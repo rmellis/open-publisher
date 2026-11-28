@@ -459,6 +459,9 @@ function renderPage(pageData) {
     if (window.AdvertisementEngine && typeof window.AdvertisementEngine.init === 'function') window.AdvertisementEngine.init();
     if (typeof window.ensureTemplateElementsEditable === 'function') window.ensureTemplateElementsEditable(paper);
     if (typeof window.initTextFlowLinks === 'function') window.initTextFlowLinks(paper);
+    if (window.OpenPubImporter && typeof window.OpenPubImporter.refreshPageTextWrap === 'function') {
+        window.OpenPubImporter.refreshPageTextWrap(paper);
+    }
     
     toggleHeaderFooter(state.headersVisible, true);
     if (window.MasterHeaderFooterEngine && typeof window.MasterHeaderFooterEngine.updateAllPageNumbers === 'function') {

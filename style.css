@@ -1781,6 +1781,20 @@ body.classic-cursors-enabled .force-move-cursor * {
 .pub-element [contenteditable="true"]:not(.wa-text):focus-visible {
     outline: none !important;
 }
+.op-wrap-spacer {
+    display: block;
+    pointer-events: none !important;
+    user-select: none !important;
+    -webkit-user-select: none !important;
+    box-sizing: border-box;
+    border: none !important;
+    background: transparent !important;
+}
+@media print {
+    .op-wrap-spacer {
+        visibility: hidden !important;
+    }
+}
 /* --- Modern Chromium / Edge Spellcheck & Grammar Proofing under Canvas Transform (v5.6.0) --- */
 ::highlight(spelling-error) {
     text-decoration: underline wavy #e74c3c !important;

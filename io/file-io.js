@@ -2514,6 +2514,893 @@ window.OpenPubImporter = (function() {
         return data;
     }
 
+    const ODG_MM_TO_PX = 96 / 25.4;
+    const ODG_PT_TO_PX = 96 / 72;
+    const ODG_STANDARD_PAGE_MM = [
+        { mmW: 210, mmH: 297, pxW: 794, pxH: 1123 },
+        { mmW: 148, mmH: 210, pxW: 559, pxH: 794 },
+        { mmW: 297, mmH: 420, pxW: 1123, pxH: 1587 },
+        { mmW: 215.9, mmH: 279.4, pxW: 816, pxH: 1056 },
+        { mmW: 215.9, mmH: 355.6, pxW: 816, pxH: 1344 },
+        { mmW: 279.4, mmH: 431.8, pxW: 1056, pxH: 1632 },
+        { mmW: 88.9, mmH: 50.8, pxW: 336, pxH: 192 }
+    ];
+
+    function escapeOdgHtml(str) {
+        return String(str == null ? '' : str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function escapeOdgTextWithSpacing(str) {
+        let s = escapeOdgHtml(str);
+        s = s.replace(/\t/g, '&nbsp;&nbsp;&nbsp;&nbsp;');
+        s = s.replace(/ {2,}/g, m => ' ' + '&nbsp;'.repeat(m.length - 1));
+        return s;
+    }
+
+    function sanitizeOdgHref(href) {
+        if (!href || typeof href !== 'string') return '';
+        const trimmed = href.trim();
+        if (/^(https?:\/\/|mailto:|tel:|#)/i.test(trimmed)) return trimmed;
+        return '';
+    }
+
+    function odgMeasureToPx(mmVal, ptVal, pxVal, fallback = 0) {
+        if (typeof mmVal === 'number' && !isNaN(mmVal)) return mmVal * ODG_MM_TO_PX;
+        if (typeof ptVal === 'number' && !isNaN(ptVal)) return ptVal * ODG_PT_TO_PX;
+        if (typeof pxVal === 'number' && !isNaN(pxVal)) return pxVal;
+        const parsed = parseFloat(pxVal);
+        return !isNaN(parsed) ? parsed : fallback;
+    }
+
+    function resolveOdgRectPx(item) {
+        const x = odgMeasureToPx(item.xMm, item.xPt, item.left != null ? item.left : item.x, 0);
+        const y = odgMeasureToPx(item.yMm, item.yPt, item.top != null ? item.top : item.y, 0);
+        const w = odgMeasureToPx(item.widthMm, item.widthPt, item.width, 0);
+        const h = odgMeasureToPx(item.heightMm, item.heightPt, item.height, 0);
+        return { x, y, w, h };
+    }
+
+    function snapOdgPageDimensions(sp) {
+        const rawMmW = (typeof sp.widthMm === 'number' && sp.widthMm > 0)
+            ? sp.widthMm
+            : ((typeof sp.widthPt === 'number' && sp.widthPt > 0) ? (sp.widthPt * 25.4 / 72) : 215.9);
+        const rawMmH = (typeof sp.heightMm === 'number' && sp.heightMm > 0)
+            ? sp.heightMm
+            : ((typeof sp.heightPt === 'number' && sp.heightPt > 0) ? (sp.heightPt * 25.4 / 72) : 279.4);
+
+        const tolMm = 1.5;
+        for (const preset of ODG_STANDARD_PAGE_MM) {
+            if (Math.abs(rawMmW - preset.mmW) <= tolMm && Math.abs(rawMmH - preset.mmH) <= tolMm) {
+                return { width: preset.pxW, height: preset.pxH };
+            }
+            if (Math.abs(rawMmW - preset.mmH) <= tolMm && Math.abs(rawMmH - preset.mmW) <= tolMm) {
+                return { width: preset.pxH, height: preset.pxW };
+            }
+        }
+        return {
+            width: Math.max(48, Math.round(rawMmW * ODG_MM_TO_PX)),
+            height: Math.max(48, Math.round(rawMmH * ODG_MM_TO_PX))
+        };
+    }
+
+    function isDuplicateOdgStoryPage(sp, data) {
+        if (!sp) return false;
+        const hasImages = Array.isArray(sp.images) && sp.images.length > 0;
+        const hasShapes = Array.isArray(sp.shapes) && sp.shapes.length > 0;
+        const hasCustom = Array.isArray(sp.customShapes) && sp.customShapes.length > 0;
+        const hasTables = Array.isArray(sp.tables) && sp.tables.length > 0;
+        if (hasImages || hasShapes || hasCustom || hasTables || sp.hasComplexVectors === true) {
+            return false;
+        }
+        if (sp.duplicateTextOfPageIndex !== null && sp.duplicateTextOfPageIndex !== undefined) {
+            return true;
+        }
+        if (Array.isArray(data && data.duplicateStoryPages)) {
+            return data.duplicateStoryPages.some(d =>
+                d && d.pageIndex === sp.pageIndex && d.hasImages === false && d.hasShapes === false
+            );
+        }
+        return false;
+    }
+
+    function normalizeOdgTextAlign(val) {
+        if (!val) return '';
+        const v = String(val).toLowerCase();
+        if (v === 'start') return 'left';
+        if (v === 'end') return 'right';
+        if (v === 'left' || v === 'center' || v === 'right' || v === 'justify') return v;
+        return '';
+    }
+
+    function normalizeOdgLineHeight(val) {
+        if (val == null || val === '') return '';
+        if (typeof val === 'number' && val > 0) return String(Number(val.toFixed(3)));
+        const s = String(val).trim();
+        if (/^([0-9.]+)pt$/i.test(s)) {
+            return `${(parseFloat(s) * ODG_PT_TO_PX).toFixed(2)}px`;
+        }
+        if (/^([0-9.]+)(px|%|em|rem)?$/i.test(s)) return s;
+        return '';
+    }
+
+    function buildOdgParagraphsHtml(paragraphs, defaultAlign) {
+        const list = Array.isArray(paragraphs) ? paragraphs : [];
+        let html = '';
+        let openListTag = null;
+
+        const closeListIfOpen = () => {
+            if (openListTag) {
+                html += `</${openListTag}>`;
+                openListTag = null;
+            }
+        };
+
+        for (let i = 0; i < list.length; i++) {
+            const p = list[i] || {};
+            const isList = Boolean(p.list && p.list.isList);
+            const listTag = isList ? ((p.list.listType === 'ordered' || p.list.style === 'number' || p.list.ordered) ? 'ol' : 'ul') : null;
+
+            if (isList) {
+                if (openListTag && openListTag !== listTag) closeListIfOpen();
+                if (!openListTag) {
+                    const listPadPx = Math.max(18, odgMeasureToPx(p.marginLeftMm, p.marginLeftPt, p.marginLeftPx, 18));
+                    html += `<${listTag} style="margin: 0; padding-left: ${listPadPx.toFixed(1)}px;">`;
+                    openListTag = listTag;
+                }
+            } else {
+                closeListIfOpen();
+            }
+
+            const pStyles = [];
+            const mt = odgMeasureToPx(p.spaceBeforeMm, p.spaceBeforePt, p.spaceBeforePx, 0);
+            const mb = odgMeasureToPx(p.spaceAfterMm, p.spaceAfterPt, p.spaceAfterPx, 0);
+            const ml = isList ? 0 : odgMeasureToPx(p.marginLeftMm, p.marginLeftPt, p.marginLeftPx, 0);
+            const mr = odgMeasureToPx(p.marginRightMm, p.marginRightPt, p.marginRightPx, 0);
+            const ti = isList ? 0 : odgMeasureToPx(p.textIndentMm, p.textIndentPt, p.textIndentPx, 0);
+            const align = normalizeOdgTextAlign(p.textAlign || defaultAlign);
+            const lh = normalizeOdgLineHeight(p.lineHeight);
+
+            pStyles.push(`margin-top: ${Math.max(0, mt).toFixed(2)}px`);
+            pStyles.push(`margin-bottom: ${Math.max(0, mb).toFixed(2)}px`);
+            if (ml > 0) pStyles.push(`margin-left: ${ml.toFixed(2)}px`);
+            if (mr > 0) pStyles.push(`margin-right: ${mr.toFixed(2)}px`);
+            if (ti !== 0) pStyles.push(`text-indent: ${ti.toFixed(2)}px`);
+            if (align) pStyles.push(`text-align: ${align}`);
+            if (lh) pStyles.push(`line-height: ${lh}`);
+
+            const runs = Array.isArray(p.runs) ? p.runs : [];
+            let innerHtml = '';
+            let hasVisibleText = false;
+
+            if (runs.length > 0) {
+                runs.forEach(r => {
+                    if (!r) return;
+                    const rawTxt = r.text != null ? String(r.text) : '';
+                    if (!rawTxt) return;
+                    hasVisibleText = true;
+
+                    const rStyles = [];
+                    if (r.fontFamily) rStyles.push(`font-family: ${mapPublisherFont(r.fontFamily)}`);
+                    if (typeof r.fontSizePt === 'number' && r.fontSizePt > 0) {
+                        rStyles.push(`font-size: ${(r.fontSizePt * ODG_PT_TO_PX).toFixed(2)}px`);
+                    } else if (typeof r.fontSizePx === 'number' && r.fontSizePx > 0) {
+                        rStyles.push(`font-size: ${r.fontSizePx.toFixed(2)}px`);
+                    }
+                    if (r.bold) rStyles.push('font-weight: 700');
+                    if (r.italic) rStyles.push('font-style: italic');
+
+                    const decs = [];
+                    if (r.underline) decs.push('underline');
+                    if (r.strikethrough || r.lineThrough) decs.push('line-through');
+                    if (decs.length > 0) rStyles.push(`text-decoration: ${decs.join(' ')}`);
+
+                    if (r.color) rStyles.push(`color: ${r.color}`);
+                    if (r.backgroundColor && r.backgroundColor !== 'transparent' && r.backgroundColor !== 'none') {
+                        rStyles.push(`background-color: ${r.backgroundColor}`);
+                    }
+                    if (typeof r.letterSpacingPt === 'number' && r.letterSpacingPt !== 0) {
+                        rStyles.push(`letter-spacing: ${(r.letterSpacingPt * ODG_PT_TO_PX).toFixed(2)}px`);
+                    }
+
+                    const spanTag = `<span${rStyles.length ? ` style="${rStyles.join('; ')}"` : ''}>${escapeOdgTextWithSpacing(rawTxt)}</span>`;
+                    const safeHref = sanitizeOdgHref(r.href);
+                    if (safeHref) {
+                        const linkColor = r.color || '#0563c1';
+                        innerHtml += `<a href="${escapeOdgHtml(safeHref)}" target="_blank" rel="noopener noreferrer" style="color: ${linkColor}; text-decoration: underline;">${spanTag}</a>`;
+                    } else {
+                        innerHtml += spanTag;
+                    }
+                });
+            } else if (p.text && !p.isEmpty) {
+                hasVisibleText = true;
+                innerHtml = escapeOdgTextWithSpacing(String(p.text));
+            }
+
+            if (p.isEmpty || !hasVisibleText) {
+                const emptyFs = (p.fontSizePt && p.fontSizePt > 0)
+                    ? (p.fontSizePt * ODG_PT_TO_PX).toFixed(2)
+                    : ((runs[0] && runs[0].fontSizePt > 0) ? (runs[0].fontSizePt * ODG_PT_TO_PX).toFixed(2) : '');
+                if (emptyFs) pStyles.push(`font-size: ${emptyFs}px`);
+                innerHtml = '<br>';
+            }
+
+            const tagName = isList ? 'li' : 'p';
+            html += `<${tagName} style="${pStyles.join('; ')};">${innerHtml}</${tagName}>`;
+        }
+
+        closeListIfOpen();
+        return html;
+    }
+
+    function renderOdgTextBoxElement(tb, pageWidth, pageHeight, zValue) {
+        if (!tb) return null;
+        const rect = resolveOdgRectPx(tb);
+        const x = Math.max(0, rect.x);
+        const y = Math.max(0, rect.y);
+        const rawW = Math.max(12, rect.w);
+        const bufferedW = Math.max(rawW * 1.035, rawW + 2);
+        const w = Math.min(bufferedW, Math.max(24, pageWidth - x));
+        const h = Math.max(14, rect.h);
+
+        const paragraphs = Array.isArray(tb.paragraphs) ? tb.paragraphs : [];
+        const hasText = paragraphs.some(p => p && !p.isEmpty && ((p.runs && p.runs.some(r => r && r.text)) || p.text));
+        const hasBg = tb.fill !== 'none' && tb.backgroundColor && tb.backgroundColor !== 'transparent' && tb.backgroundColor !== 'none';
+        const hasBorder = tb.borderColor && tb.borderColor !== 'none' && Number(tb.borderWidthPt) > 0;
+
+        if (!hasText && !hasBg && !hasBorder && !tb.text) {
+            return null;
+        }
+
+        const pad = tb.padding || {};
+        const padT = odgMeasureToPx(pad.topMm, pad.topPt, pad.topPx, 0);
+        const padR = odgMeasureToPx(pad.rightMm, pad.rightPt, pad.rightPx, 0);
+        const padB = odgMeasureToPx(pad.bottomMm, pad.bottomPt, pad.bottomPx, 0);
+        const padL = odgMeasureToPx(pad.leftMm, pad.leftPt, pad.leftPx, 0);
+
+        const vAlignRaw = String(tb.verticalAlign || '').toLowerCase();
+        const isVerticalCell = vAlignRaw === 'middle' || vAlignRaw === 'center' || vAlignRaw === 'bottom';
+        const vAlignCss = vAlignRaw === 'center' ? 'middle' : vAlignRaw;
+
+        const contentStyles = [];
+        if (hasBg) contentStyles.push(`background-color: ${tb.backgroundColor}`);
+        if (hasBorder) {
+            const bw = Math.max(0.75, Number(tb.borderWidthPt) * ODG_PT_TO_PX);
+            contentStyles.push(`border: ${bw.toFixed(2)}px solid ${tb.borderColor}`);
+            contentStyles.push('box-sizing: border-box');
+        }
+        if (isVerticalCell) {
+            contentStyles.push('display: table; table-layout: fixed; width: 100%; height: 100%');
+        }
+
+        const editStyles = [
+            'outline: none',
+            'word-wrap: break-word',
+            'overflow-wrap: break-word',
+            'box-sizing: border-box',
+            `padding: ${padT.toFixed(1)}px ${padR.toFixed(1)}px ${padB.toFixed(1)}px ${padL.toFixed(1)}px`,
+            'width: 100%'
+        ];
+        if (isVerticalCell) {
+            editStyles.push(`display: table-cell; vertical-align: ${vAlignCss}; height: 100%`);
+        } else {
+            editStyles.push('display: block; height: 100%');
+        }
+
+        const bodyHtml = paragraphs.length > 0
+            ? buildOdgParagraphsHtml(paragraphs, tb.textAlign)
+            : (tb.text ? `<p style="margin: 0;">${escapeOdgTextWithSpacing(String(tb.text))}</p>` : '<p style="margin: 0;"><br></p>');
+
+        const rot = Number(tb.rotationDeg) || 0;
+        const filterAttrs = {};
+        if (tb.chainNextName) filterAttrs['data-odg-chain-next'] = String(tb.chainNextName);
+
+        return {
+            left: `${x.toFixed(2)}px`,
+            top: `${y.toFixed(2)}px`,
+            width: `${w.toFixed(2)}px`,
+            height: `${h.toFixed(2)}px`,
+            transform: rot !== 0 ? `rotate(${rot}deg)` : 'none',
+            zIndex: String(zValue),
+            type: 'box',
+            innerHTML: `<div style="${editStyles.join('; ')};" contenteditable="true" spellcheck="false" data-odg-textbox="true">${bodyHtml}</div>`,
+            contentCssText: contentStyles.length ? (contentStyles.join('; ') + ';') : '',
+            clipPath: '',
+            bg: hasBg ? tb.backgroundColor : '',
+            cropMode: false,
+            filterAttributes: Object.keys(filterAttrs).length ? filterAttrs : undefined
+        };
+    }
+
+    function renderOdgImageElement(img, imagesMap, zValue) {
+        if (!img) return { el: null, unsupported: true };
+        const info = imagesMap && img.href ? imagesMap[img.href] : null;
+        if (!info || info.supported === false || !info.dataUri) {
+            return { el: null, unsupported: true, reason: (info && info.reason) || 'unsupported_or_missing_image' };
+        }
+        const rect = resolveOdgRectPx(img);
+        const w = Math.max(1, rect.w);
+        const h = Math.max(1, rect.h);
+        const rot = Number(img.rotationDeg) || 0;
+        const hasOpacity = typeof img.opacity === 'number' && img.opacity >= 0 && img.opacity < 1;
+
+        const imgStyle = {
+            width: '100%',
+            height: '100%',
+            top: '0px',
+            left: '0px',
+            position: 'absolute',
+            objectFit: 'fill'
+        };
+        if (hasOpacity) imgStyle.opacity = String(img.opacity);
+
+        return {
+            unsupported: false,
+            el: {
+                left: `${rect.x.toFixed(2)}px`,
+                top: `${rect.y.toFixed(2)}px`,
+                width: `${w.toFixed(2)}px`,
+                height: `${h.toFixed(2)}px`,
+                transform: rot !== 0 ? `rotate(${rot}deg)` : 'none',
+                zIndex: String(zValue),
+                type: 'image',
+                isImage: true,
+                innerHTML: '',
+                imgSrc: info.dataUri,
+                altText: img.name || img.href || 'Imported image',
+                clipPath: '',
+                bg: '',
+                cropMode: false,
+                imgStyle,
+                imgOpacity: hasOpacity ? String(img.opacity) : undefined,
+                filterAttributes: {
+                    'data-odg-href': String(img.href || '')
+                }
+            }
+        };
+    }
+
+    function renderOdgShapeElement(shape, zValue) {
+        if (!shape) return null;
+        const rect = resolveOdgRectPx(shape);
+        const strokeColor = (shape.strokeColor && shape.strokeColor !== 'none') ? shape.strokeColor : '';
+        const strokeWidthPx = shape.strokeWidthPt != null ? Math.max(0.75, Number(shape.strokeWidthPt) * ODG_PT_TO_PX) : (strokeColor ? 1.5 : 0);
+        const fillColor = (shape.fill === 'none' || shape.fillColor === 'none' || !shape.fillColor) ? 'none' : shape.fillColor;
+        const bgOrFill = (fillColor !== 'none') ? fillColor : ((shape.backgroundColor && shape.backgroundColor !== 'none' && shape.fill !== 'none') ? shape.backgroundColor : 'none');
+
+        if (bgOrFill === 'none' && !strokeColor && !shape.d && !shape.svgPath && !shape.text && !(Array.isArray(shape.paragraphs) && shape.paragraphs.length)) {
+            return null;
+        }
+
+        const kind = String(shape.kind || shape.shapeType || shape.type || 'rect').toLowerCase();
+        const minLineBox = Math.max(strokeWidthPx + 4, 6);
+        let boxX = rect.x;
+        let boxY = rect.y;
+        let boxW = rect.w;
+        let boxH = rect.h;
+
+        let svgViewBox = '0 0 100 100';
+        let shapeGeo = '';
+
+        if (kind === 'line') {
+            if (boxH < minLineBox) {
+                boxY -= (minLineBox - boxH) / 2;
+                boxH = minLineBox;
+            }
+            if (boxW < minLineBox) {
+                boxX -= (minLineBox - boxW) / 2;
+                boxW = minLineBox;
+            }
+            const x1 = shape.x1Mm != null ? ((shape.x1Mm * ODG_MM_TO_PX - boxX) / Math.max(1, boxW)) * 100 : (rect.w < 2 ? 50 : 0);
+            const y1 = shape.y1Mm != null ? ((shape.y1Mm * ODG_MM_TO_PX - boxY) / Math.max(1, boxH)) * 100 : (rect.h < 2 ? 50 : 0);
+            const x2 = shape.x2Mm != null ? ((shape.x2Mm * ODG_MM_TO_PX - boxX) / Math.max(1, boxW)) * 100 : (rect.w < 2 ? 50 : 100);
+            const y2 = shape.y2Mm != null ? ((shape.y2Mm * ODG_MM_TO_PX - boxY) / Math.max(1, boxH)) * 100 : (rect.h < 2 ? 50 : 100);
+            shapeGeo = `<line x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}" />`;
+        } else {
+            boxW = Math.max(2, boxW);
+            boxH = Math.max(2, boxH);
+            if (kind === 'ellipse' || kind === 'circle') {
+                shapeGeo = '<ellipse cx="50" cy="50" rx="50" ry="50" />';
+            } else if ((kind === 'polygon' || kind === 'polyline') && Array.isArray(shape.points) && shape.points.length > 0) {
+                const pts = shape.points.map(pt => {
+                    const px = odgMeasureToPx(pt.xMm, pt.xPt, pt.x, 0);
+                    const py = odgMeasureToPx(pt.yMm, pt.yPt, pt.y, 0);
+                    const nx = ((px - boxX) / Math.max(1, boxW)) * 100;
+                    const ny = ((py - boxY) / Math.max(1, boxH)) * 100;
+                    return `${nx.toFixed(2)},${ny.toFixed(2)}`;
+                }).join(' ');
+                shapeGeo = `<${kind} points="${pts}" />`;
+            } else if ((shape.d || shape.svgPath)) {
+                const rawPath = String(shape.d || shape.svgPath);
+                if (shape.viewBox) svgViewBox = String(shape.viewBox);
+                else svgViewBox = `0 0 ${Math.max(1, boxW).toFixed(2)} ${Math.max(1, boxH).toFixed(2)}`;
+                shapeGeo = `<path d="${escapeOdgHtml(rawPath)}" />`;
+            } else {
+                const rx = shape.rxPt ? Math.min(50, ((shape.rxPt * ODG_PT_TO_PX) / boxW) * 100) : 0;
+                const ry = shape.ryPt ? Math.min(50, ((shape.ryPt * ODG_PT_TO_PX) / boxH) * 100) : rx;
+                shapeGeo = `<rect x="0" y="0" width="100" height="100"${rx > 0 ? ` rx="${rx.toFixed(2)}" ry="${ry.toFixed(2)}"` : ''} />`;
+            }
+        }
+
+        const dashAttr = shape.strokeDash ? ` stroke-dasharray="${escapeOdgHtml(String(shape.strokeDash))}"` : '';
+        const opStyle = (typeof shape.opacity === 'number' && shape.opacity < 1) ? `opacity: ${shape.opacity};` : '';
+        const rot = Number(shape.rotationDeg) || 0;
+
+        let inner = `<svg preserveAspectRatio="none" viewBox="${escapeOdgHtml(svgViewBox)}" style="width:100%; height:100%; overflow:visible; position:absolute; top:0; left:0; ${opStyle}"><g class="shape-path" vector-effect="non-scaling-stroke" fill="${escapeOdgHtml(bgOrFill)}" stroke="${escapeOdgHtml(strokeColor || 'none')}" stroke-width="${strokeColor ? strokeWidthPx.toFixed(2) : 0}"${dashAttr}>${shapeGeo}</g></svg>`;
+
+        if (Array.isArray(shape.paragraphs) && shape.paragraphs.length > 0 && shape.paragraphs.some(p => p && !p.isEmpty)) {
+            inner += `<div style="position:relative; width:100%; height:100%; display:table; table-layout:fixed; padding:4px; box-sizing:border-box;"><div style="display:table-cell; vertical-align:middle; text-align:center; outline:none;" contenteditable="true" spellcheck="false">${buildOdgParagraphsHtml(shape.paragraphs, 'center')}</div></div>`;
+        } else if (shape.text) {
+            inner += `<div style="position:relative; width:100%; height:100%; display:table; table-layout:fixed; padding:4px; box-sizing:border-box;"><div style="display:table-cell; vertical-align:middle; text-align:center; outline:none;" contenteditable="true" spellcheck="false">${escapeOdgTextWithSpacing(shape.text)}</div></div>`;
+        }
+
+        return {
+            left: `${boxX.toFixed(2)}px`,
+            top: `${boxY.toFixed(2)}px`,
+            width: `${boxW.toFixed(2)}px`,
+            height: `${boxH.toFixed(2)}px`,
+            transform: rot !== 0 ? `rotate(${rot}deg)` : 'none',
+            zIndex: String(zValue),
+            type: 'shape',
+            innerHTML: inner,
+            clipPath: '',
+            bg: '',
+            cropMode: false
+        };
+    }
+
+    function renderOdgTableElement(tbl, zValue) {
+        if (!tbl || !Array.isArray(tbl.rows) || tbl.rows.length === 0) return null;
+        const rect = resolveOdgRectPx(tbl);
+        const w = Math.max(40, rect.w);
+        const h = Math.max(20, rect.h);
+
+        let colgroupHtml = '';
+        if (Array.isArray(tbl.colWidthsMm) && tbl.colWidthsMm.length > 0) {
+            const totalMm = tbl.colWidthsMm.reduce((a, b) => a + (Number(b) || 0), 0) || 1;
+            colgroupHtml = '<colgroup>' + tbl.colWidthsMm.map(cw => `<col style="width:${(((Number(cw) || 0) / totalMm) * 100).toFixed(2)}%">`).join('') + '</colgroup>';
+        }
+
+        let rowsHtml = '';
+        tbl.rows.forEach(row => {
+            const rowH = row && row.heightMm ? ` style="height:${(row.heightMm * ODG_MM_TO_PX).toFixed(1)}px"` : '';
+            rowsHtml += `<tr${rowH}>`;
+            const cells = Array.isArray(row && row.cells) ? row.cells : [];
+            cells.forEach(cell => {
+                if (!cell || cell.covered) return;
+                const cs = [];
+                cs.push(`border: ${escapeOdgHtml(cell.border || '1px solid #999999')}`);
+                cs.push('padding: 4px 6px');
+                if (cell.backgroundColor && cell.backgroundColor !== 'none' && cell.backgroundColor !== 'transparent') {
+                    cs.push(`background-color: ${cell.backgroundColor}`);
+                }
+                if (cell.verticalAlign) cs.push(`vertical-align: ${cell.verticalAlign}`);
+                const spanAttrs = [];
+                if (cell.colSpan > 1) spanAttrs.push(` colspan="${Number(cell.colSpan)}"`);
+                if (cell.rowSpan > 1) spanAttrs.push(` rowspan="${Number(cell.rowSpan)}"`);
+                const cellInner = Array.isArray(cell.paragraphs) && cell.paragraphs.length > 0
+                    ? buildOdgParagraphsHtml(cell.paragraphs, cell.textAlign)
+                    : (cell.text ? escapeOdgTextWithSpacing(cell.text) : '<br>');
+                rowsHtml += `<td${spanAttrs.join('')} contenteditable="true" style="${cs.join('; ')};">${cellInner}</td>`;
+            });
+            rowsHtml += '</tr>';
+        });
+
+        const rot = Number(tbl.rotationDeg) || 0;
+        return {
+            left: `${rect.x.toFixed(2)}px`,
+            top: `${rect.y.toFixed(2)}px`,
+            width: `${w.toFixed(2)}px`,
+            height: `${h.toFixed(2)}px`,
+            transform: rot !== 0 ? `rotate(${rot}deg)` : 'none',
+            zIndex: String(zValue),
+            type: 'table',
+            innerHTML: `<table style="width:100%; height:100%; border-spacing:0; table-layout:fixed; border-collapse:collapse;">${colgroupHtml}<tbody>${rowsHtml}</tbody></table>`,
+            clipPath: '',
+            bg: '',
+            cropMode: false
+        };
+    }
+
+    function applyAutoTextWrapMarks(pageObj) {
+        if (!pageObj || !Array.isArray(pageObj.elements)) return;
+        const pageW = parseFloat(pageObj.width) || 794;
+        const pageH = parseFloat(pageObj.height) || 1123;
+        const pageArea = pageW * pageH;
+
+        const textBoxes = pageObj.elements.filter(el => {
+            if (!el || (el.type !== 'box' && el.type !== 'text')) return false;
+            const pCount = ((el.innerHTML || '').match(/<(p|li|div|br)\b/gi) || []).length;
+            const plainLen = (el.innerHTML || '').replace(/<[^>]+>/g, '').trim().length;
+            return pCount >= 2 || plainLen >= 60;
+        });
+        if (textBoxes.length === 0) return;
+
+        pageObj.elements.forEach(imgEl => {
+            if (!imgEl || (!imgEl.isImage && imgEl.type !== 'image')) return;
+            const ix = parseFloat(imgEl.left) || 0;
+            const iy = parseFloat(imgEl.top) || 0;
+            const iw = parseFloat(imgEl.width) || 0;
+            const ih = parseFloat(imgEl.height) || 0;
+            const imgArea = iw * ih;
+            // Skip 1-4px decorative hairlines and full-page backdrops (>=60% of page area)
+            if (iw <= 4 || ih <= 4 || imgArea < 100) return;
+            if (iw >= pageW * 0.92 && ih >= pageH * 0.92) return;
+            if (imgArea >= 0.60 * pageArea) return;
+
+            const intersectsTextBox = textBoxes.some(tb => {
+                const bx = parseFloat(tb.left) || 0;
+                const by = parseFloat(tb.top) || 0;
+                const bw = parseFloat(tb.width) || 0;
+                const bh = parseFloat(tb.height) || 0;
+                const ox = Math.min(ix + iw, bx + bw) - Math.max(ix, bx);
+                const oy = Math.min(iy + ih, by + bh) - Math.max(iy, by);
+                return ox > 4 && oy > 4;
+            });
+
+            if (intersectsTextBox) {
+                imgEl.filterAttributes = imgEl.filterAttributes || {};
+                imgEl.filterAttributes['data-wrap-around'] = 'true';
+            }
+        });
+    }
+
+    function refreshPageTextWrap(containerEl) {
+        const root = containerEl || document.getElementById('paper');
+        if (!root || !root.querySelectorAll) return;
+
+        root.querySelectorAll('.op-wrap-spacer').forEach(sp => {
+            const p = sp.parentNode;
+            sp.remove();
+            if (p && p.normalize) p.normalize();
+        });
+
+        const wrappedImgs = Array.from(root.querySelectorAll('.pub-element[data-wrap-around="true"]'));
+        if (wrappedImgs.length === 0) return;
+
+        const pageW = parseFloat(root.style.width) || root.clientWidth || 794;
+        const pageH = parseFloat(root.style.height) || root.clientHeight || 1123;
+        const pageArea = pageW * pageH;
+
+        const textEls = Array.from(root.querySelectorAll('.pub-element[data-type="box"], .pub-element[data-type="text"]'));
+        if (textEls.length === 0) return;
+
+        // Sort strictly top-to-bottom so upper floats reflow lines before lower images measure overlap
+        const sortedImgs = wrappedImgs
+            .map((el, idx) => ({
+                el,
+                idx,
+                x: parseFloat(el.style.left) || el.offsetLeft || 0,
+                y: parseFloat(el.style.top) || el.offsetTop || 0,
+                w: parseFloat(el.style.width) || el.offsetWidth || 0,
+                h: parseFloat(el.style.height) || el.offsetHeight || 0
+            }))
+            .filter(item => item.w > 4 && item.h > 4 && (item.w * item.h) < 0.60 * pageArea)
+            .sort((a, b) => (a.y !== b.y ? a.y - b.y : a.x - b.x));
+
+        sortedImgs.forEach(({ el: imgEl, idx: imgIdx, x: ix, y: iy, w: iw, h: ih }) => {
+            textEls.forEach(tbEl => {
+                const editable = tbEl.querySelector('[contenteditable="true"]');
+                if (!editable) return;
+                if (editable.textContent.trim().length < 25) return;
+
+                const bx = parseFloat(tbEl.style.left) || tbEl.offsetLeft || 0;
+                const by = parseFloat(tbEl.style.top) || tbEl.offsetTop || 0;
+                const bw = parseFloat(tbEl.style.width) || tbEl.offsetWidth || 0;
+                const nominalBh = parseFloat(tbEl.style.height) || tbEl.offsetHeight || 0;
+                const bh = Math.max(nominalBh, editable.scrollHeight || 0);
+
+                const ox1 = Math.max(ix, bx);
+                const oy1 = Math.max(iy, by);
+                const ox2 = Math.min(ix + iw, bx + bw);
+                const oy2 = Math.min(iy + ih, by + bh);
+                if ((ox2 - ox1) <= 4 || (oy2 - oy1) <= 4) return;
+
+                const cs = window.getComputedStyle ? window.getComputedStyle(editable) : null;
+                const padTop = cs ? (parseFloat(cs.paddingTop) || 0) : 0;
+                const padLeft = cs ? (parseFloat(cs.paddingLeft) || 0) : 0;
+                const padRight = cs ? (parseFloat(cs.paddingRight) || 0) : 0;
+
+                const relLeft = ox1 - bx;
+                const relRight = ox2 - bx;
+                const distFromLeft = Math.max(0, relLeft);
+                const distFromRight = Math.max(0, bw - relRight);
+                const side = distFromLeft <= distFromRight ? 'left' : 'right';
+
+                const wrapGap = 8;
+                let spacerW = side === 'left'
+                    ? (relRight - padLeft + wrapGap)
+                    : ((bw - relLeft) - padRight + wrapGap);
+                spacerW = Math.max(16, Math.min(Math.max(24, bw - 32), Math.ceil(spacerW)));
+
+                const relTop = Math.max(0, oy1 - by - padTop);
+                const relBottom = Math.max(relTop + 16, oy2 - by - padTop + 4);
+
+                const editRect = editable.getBoundingClientRect();
+                const scaleY = (editable.offsetHeight > 0 && editRect.height > 0)
+                    ? (editRect.height / editable.offsetHeight)
+                    : 1;
+                const getBlockBounds = (b) => {
+                    if (editRect && editRect.height > 0 && b.getBoundingClientRect) {
+                        const br = b.getBoundingClientRect();
+                        return {
+                            top: (br.top - editRect.top) / scaleY - padTop,
+                            bottom: (br.bottom - editRect.top) / scaleY - padTop
+                        };
+                    }
+                    return { top: b.offsetTop || 0, bottom: (b.offsetTop || 0) + (b.offsetHeight || 0) };
+                };
+
+                const blocks = Array.from(editable.querySelectorAll('p, div, li, h1, h2, h3, h4, h5, h6'));
+                let targetBlock = null;
+                let targetBounds = null;
+                if (relTop > 8) {
+                    for (let bi = 0; bi < blocks.length; bi++) {
+                        const bounds = getBlockBounds(blocks[bi]);
+                        if (bounds.bottom > relTop + 2 && bounds.top < relBottom) {
+                            targetBlock = blocks[bi];
+                            targetBounds = bounds;
+                            break;
+                        }
+                    }
+                    // No live block currently reaches this lower image band; do not misplace a float at box top
+                    if (!targetBlock) return;
+                }
+
+                const spacer = document.createElement('span');
+                spacer.className = 'op-wrap-spacer';
+                spacer.setAttribute('contenteditable', 'false');
+                spacer.setAttribute('aria-hidden', 'true');
+                spacer.setAttribute('data-op-wrap-spacer', String(imgEl.id || imgIdx));
+
+                let insertedAtLine = false;
+                let insertedLineTop = 0;
+                if (targetBlock) {
+                    const bTop = targetBounds ? targetBounds.top : (targetBlock.offsetTop || 0);
+                    insertedLineTop = bTop;
+                    if (relTop - bTop > 8 && typeof document.createRange === 'function') {
+                        const walker = document.createTreeWalker(targetBlock, NodeFilter.SHOW_TEXT, null);
+                        const targetViewportY = editRect.top + ((padTop + relTop) * scaleY);
+                        let node;
+                        while ((node = walker.nextNode()) && !insertedAtLine) {
+                            const txt = node.nodeValue || '';
+                            const len = txt.length;
+                            if (!len) continue;
+                            const range = document.createRange();
+                            for (let idx = 0; idx < len; idx++) {
+                                if (idx > 0 && !/\s/.test(txt[idx - 1])) continue;
+                                range.setStart(node, idx);
+                                range.setEnd(node, Math.min(len, idx + 1));
+                                const rect = range.getBoundingClientRect();
+                                // Trigger on the first word of the first visual line whose bottom enters image top - 4px
+                                if (rect && rect.height > 0 && rect.bottom > targetViewportY - 4) {
+                                    const rest = node.splitText(idx);
+                                    node.parentNode.insertBefore(spacer, rest);
+                                    insertedLineTop = (rect.top - editRect.top) / scaleY - padTop;
+                                    insertedAtLine = true;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    if (!insertedAtLine) {
+                        targetBlock.insertBefore(spacer, targetBlock.firstChild);
+                    }
+                } else {
+                    editable.insertBefore(spacer, editable.firstChild);
+                }
+
+                // Height must cover from the actual DOM insertion Y down to relBottom so the float reaches the bottom edge
+                const anchorTop = insertedAtLine
+                    ? Math.min(relTop, insertedLineTop)
+                    : (targetBlock && targetBounds ? targetBounds.top : 0);
+                const spacerH = Math.max(16, Math.ceil(relBottom - anchorTop));
+                spacer.style.cssText = `display:block; float:${side}; width:${spacerW}px; height:${spacerH}px; pointer-events:none; user-select:none;`;
+            });
+        });
+
+        // Prevent ODG imported boxes from clipping final wrapped lines if cascading floats pushed text slightly taller
+        textEls.forEach(tbEl => {
+            const editable = tbEl.querySelector('[contenteditable="true"][data-odg-textbox="true"]');
+            if (!editable) return;
+            const curH = parseFloat(tbEl.style.height) || tbEl.offsetHeight || 0;
+            const by = parseFloat(tbEl.style.top) || tbEl.offsetTop || 0;
+            const maxAllowedH = Math.max(curH, pageH - by - 8);
+            const neededH = Math.ceil((editable.scrollHeight || 0) + 4);
+            if (curH > 0 && neededH > curH + 4 && neededH <= maxAllowedH) {
+                tbEl.style.height = `${neededH}px`;
+            }
+        });
+    }
+
+    function bakeTextWrapAcrossPages(pages) {
+        if (!Array.isArray(pages) || pages.length === 0 || !document.body) return;
+        const measurer = document.createElement('div');
+        measurer.style.cssText = 'position:fixed; left:-20000px; top:0; visibility:hidden; pointer-events:none; margin:0; padding:0;';
+        document.body.appendChild(measurer);
+
+        try {
+            pages.forEach(page => {
+                if (!page || !Array.isArray(page.elements)) return;
+                const hasWrapped = page.elements.some(e => e && e.filterAttributes && e.filterAttributes['data-wrap-around'] === 'true');
+                if (!hasWrapped) return;
+
+                measurer.innerHTML = '';
+                measurer.style.width = page.width || '794px';
+                measurer.style.height = page.height || '1123px';
+
+                const domMap = [];
+                page.elements.forEach((elData, idx) => {
+                    if (!elData) return;
+                    const elDiv = document.createElement('div');
+                    elDiv.className = 'pub-element';
+                    if (elData.type) elDiv.setAttribute('data-type', elData.type);
+                    if (elData.filterAttributes) {
+                        for (const [k, v] of Object.entries(elData.filterAttributes)) {
+                            elDiv.setAttribute(k, v);
+                        }
+                    }
+                    elDiv.style.cssText = `position:absolute; left:${elData.left}; top:${elData.top}; width:${elData.width}; height:${elData.height}; z-index:${elData.zIndex || 1};`;
+                    const content = document.createElement('div');
+                    content.className = 'element-content';
+                    if (elData.contentCssText) content.style.cssText = elData.contentCssText;
+                    if (elData.innerHTML) content.innerHTML = elData.innerHTML;
+                    elDiv.appendChild(content);
+                    measurer.appendChild(elDiv);
+                    domMap.push({ idx, elDiv, content });
+                });
+
+                refreshPageTextWrap(measurer);
+
+                domMap.forEach(({ idx, elDiv, content }) => {
+                    const targetData = page.elements[idx];
+                    if (targetData && (targetData.type === 'box' || targetData.type === 'text')) {
+                        targetData.innerHTML = content.innerHTML;
+                        if (elDiv.style.height) targetData.height = elDiv.style.height;
+                    }
+                });
+            });
+        } finally {
+            measurer.remove();
+        }
+    }
+
+    async function buildOdgV2PageData(sp, dataImages, pdfDoc, origPageIndex) {
+        const dims = snapOdgPageDimensions(sp);
+        const pageWidth = dims.width;
+        const pageHeight = dims.height;
+
+        let needsHybridFallback = sp.hasComplexVectors === true;
+        const imagesPlacement = Array.isArray(sp.images) ? sp.images : [];
+        if (!needsHybridFallback) {
+            for (const imgPl of imagesPlacement) {
+                const info = dataImages && imgPl && imgPl.href ? dataImages[imgPl.href] : null;
+                if (!info || info.supported === false || !info.dataUri) {
+                    needsHybridFallback = true;
+                    break;
+                }
+            }
+        }
+
+        const elements = [];
+
+        if (needsHybridFallback && pdfDoc) {
+            const pdfPageNum = Math.min(pdfDoc.numPages, Math.max(1, (Number(origPageIndex) || 0) + 1));
+            const pdfPage = await pdfDoc.getPage(pdfPageNum);
+            const vp = pdfPage.getViewport({ scale: 2.0 });
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = vp.width;
+            canvas.height = vp.height;
+            ctx.fillText = () => {};
+            ctx.strokeText = () => {};
+            await pdfPage.render({ canvasContext: ctx, viewport: vp }).promise;
+            const backdropDataUrl = canvas.toDataURL('image/png');
+
+            elements.push({
+                left: '0px',
+                top: '0px',
+                width: '100%',
+                height: '100%',
+                transform: 'none',
+                zIndex: '1',
+                type: 'image',
+                isImage: true,
+                innerHTML: '',
+                imgSrc: backdropDataUrl,
+                clipPath: '',
+                bg: '',
+                cropMode: false,
+                imgStyle: {
+                    width: '100%',
+                    height: '100%',
+                    top: '0px',
+                    left: '0px',
+                    position: 'absolute',
+                    objectFit: 'fill',
+                    pointerEvents: 'none'
+                }
+            });
+
+            const overlayItems = [];
+            (Array.isArray(sp.textBoxes) ? sp.textBoxes : []).forEach((tb, idx) => {
+                overlayItems.push({ kind: 'textBox', item: tb, z: Number(tb && tb.zIndex) || (idx + 2) });
+            });
+            (Array.isArray(sp.tables) ? sp.tables : []).forEach((tbl, idx) => {
+                overlayItems.push({ kind: 'table', item: tbl, z: Number(tbl && tbl.zIndex) || (idx + 2) });
+            });
+            overlayItems.sort((a, b) => a.z - b.z);
+
+            overlayItems.forEach((entry, idx) => {
+                const zOut = Math.max(2, idx + 2);
+                const rendered = entry.kind === 'table'
+                    ? renderOdgTableElement(entry.item, zOut)
+                    : renderOdgTextBoxElement(entry.item, pageWidth, pageHeight, zOut);
+                if (rendered) elements.push(rendered);
+            });
+        } else {
+            const rawItems = [];
+            (Array.isArray(sp.shapes) ? sp.shapes : []).forEach((sh, i) => {
+                rawItems.push({ kind: 'shape', item: sh, z: Number(sh && sh.zIndex), order: rawItems.length + i });
+            });
+            (Array.isArray(sp.customShapes) ? sp.customShapes : []).forEach((sh, i) => {
+                rawItems.push({ kind: 'shape', item: sh, z: Number(sh && sh.zIndex), order: rawItems.length + i });
+            });
+            imagesPlacement.forEach((im, i) => {
+                rawItems.push({ kind: 'image', item: im, z: Number(im && im.zIndex), order: rawItems.length + i });
+            });
+            (Array.isArray(sp.tables) ? sp.tables : []).forEach((tbl, i) => {
+                rawItems.push({ kind: 'table', item: tbl, z: Number(tbl && tbl.zIndex), order: rawItems.length + i });
+            });
+            (Array.isArray(sp.textBoxes) ? sp.textBoxes : []).forEach((tb, i) => {
+                rawItems.push({ kind: 'textBox', item: tb, z: Number(tb && tb.zIndex), order: rawItems.length + i });
+            });
+
+            rawItems.sort((a, b) => {
+                const az = isNaN(a.z) ? a.order : a.z;
+                const bz = isNaN(b.z) ? b.order : b.z;
+                return az !== bz ? az - bz : a.order - b.order;
+            });
+
+            rawItems.forEach((entry, idx) => {
+                const zOut = idx + 1;
+                let rendered = null;
+                if (entry.kind === 'image') {
+                    rendered = renderOdgImageElement(entry.item, dataImages, zOut).el;
+                } else if (entry.kind === 'shape') {
+                    rendered = renderOdgShapeElement(entry.item, zOut);
+                } else if (entry.kind === 'table') {
+                    rendered = renderOdgTableElement(entry.item, zOut);
+                } else {
+                    rendered = renderOdgTextBoxElement(entry.item, pageWidth, pageHeight, zOut);
+                }
+                if (rendered) elements.push(rendered);
+            });
+        }
+
+        const bgCol = (sp.backgroundColor && sp.backgroundColor !== 'none' && sp.backgroundColor !== 'transparent')
+            ? sp.backgroundColor
+            : '#ffffff';
+
+        const pageObj = {
+            id: Date.now() + (Number(origPageIndex) || 0) + 1,
+            width: `${pageWidth}px`,
+            height: `${pageHeight}px`,
+            background: bgCol,
+            elements,
+            header: '',
+            footer: '',
+            borderStyle: 'none',
+            thumb: ''
+        };
+        applyAutoTextWrapMarks(pageObj);
+        return pageObj;
+    }
+
     return {
         mapPublisherFont,
         sanitizePublisherText,
@@ -2522,6 +3409,12 @@ window.OpenPubImporter = (function() {
         processPdfPage,
         parseLibmspubSvg,
         sanitizeLegacyOpubData,
+        buildOdgV2PageData,
+        snapOdgPageDimensions,
+        isDuplicateOdgStoryPage,
+        applyAutoTextWrapMarks,
+        refreshPageTextWrap,
+        bakeTextWrapAcrossPages,
         WINDOWS_KEY_SVG_DATA_URL
     };
 })();
@@ -2662,75 +3555,126 @@ function uploadAndConvertPub(file) {
                 
                 try {
                     const data = JSON.parse(xhr.responseText);
-                    const binaryString = window.atob(data.pdfData);
-                    const binaryLen = binaryString.length;
-                    const bytes = new Uint8Array(binaryLen);
-                    for (let i = 0; i < binaryLen; i++) {
-                        bytes[i] = binaryString.charCodeAt(i);
-                    }
-
-                    const pdf = await pdfjsLib.getDocument({ data: bytes }).promise;
+                    const hasOdgV2Payload = !isImageMode && data && Number(data.odgVersion) >= 2 && data.odgStatus === 'ok' && Array.isArray(data.structuredPages) && data.structuredPages.length > 0;
                     let opPages = [];
-                    let hasImages = false;
-                    const ops = pdfjsLib.OPS || { paintJpegXObject: 82, paintImageXObject: 85, paintImageMaskXObject: 83 };
-                    const imageOps = [ops.paintJpegXObject, ops.paintImageXObject, ops.paintImageMaskXObject];
 
-                    for (let i = 1; i <= pdf.numPages; i++) {
-                        const page = await pdf.getPage(i);
-                        const opList = await page.getOperatorList();
-                        if (opList.fnArray.some(op => imageOps.includes(op))) {
-                            hasImages = true; break; 
-                        }
-                    }
-
-                    for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
-                        const page = await pdf.getPage(pageNum);
-                        const viewport = page.getViewport({ scale: 1.0 });
-                        const ratio = 96 / 72;
-                        
-                        const pageWidth = Math.round(viewport.width * ratio);
-                        const pageHeight = Math.round(viewport.height * ratio);
-
-                        let elements = [];
-                        
-                        if (isImageMode) {
-                            const status = document.getElementById('convert-status-pub');
-                            if (status) status.innerText = `Rendering High-Res Image (Page ${pageNum})...`;
-                            
-                            const viewportImg = page.getViewport({ scale: 2.5 }); 
-                            const canvas = document.createElement('canvas');
-                            const ctx = canvas.getContext('2d');
-                            canvas.width = viewportImg.width; canvas.height = viewportImg.height;
-                            await page.render({ canvasContext: ctx, viewport: viewportImg }).promise;
-                            
-                            const imgDataUrl = canvas.toDataURL('image/jpeg', 0.95);
-
-                            elements.push({
-                                left: "0px", top: "0px", width: "100%", height: "100%",
-                                transform: "none", zIndex: "1", type: "box", 
-                                innerHTML: "", imgSrc: imgDataUrl, clipPath: "", bg: "", cropMode: false,
-                                imgStyle: { width: "100%", height: "100%", position: "absolute", pointerEvents: "none" },
-                                scaleX: "1", scaleY: "1"
-                            });
-
-                        } else {
-                            const status = document.getElementById('convert-status-pub');
-                            if (status) status.innerText = `Extracting Editable Text (Page ${pageNum})...`;
-
-                            const pageResult = await window.OpenPubImporter.processPdfPage(page, pageNum, {
-                                isPublisher: true,
-                                hasImages,
-                                structuredPage: (data.structuredPages && data.structuredPages[pageNum - 1]) || null
-                            });
-                            elements = pageResult.elements;
-                        }
-
-                        opPages.push({
-                            id: Date.now() + pageNum,
-                            width: `${pageWidth}px`, height: `${pageHeight}px`,
-                            background: "#ffffff", elements: elements,
-                            header: "", footer: "", borderStyle: "none", thumb: ""
+                    if (hasOdgV2Payload) {
+                        const rawPages = data.structuredPages;
+                        const keptPages = [];
+                        rawPages.forEach((sp, idx) => {
+                            const origIdx = (sp && typeof sp.pageIndex === 'number') ? sp.pageIndex : idx;
+                            if (window.OpenPubImporter.isDuplicateOdgStoryPage(sp, data)) {
+                                console.info(`[OpenPubImporter ODG v2] Skipping duplicate linked-story overflow pageIndex=${origIdx} (matches pageIndex=${sp.duplicateTextOfPageIndex != null ? sp.duplicateTextOfPageIndex : 'duplicateStoryPages'}).`);
+                                return;
+                            }
+                            keptPages.push({ sp, origIdx });
                         });
+                        if (keptPages.length === 0 && rawPages.length > 0) {
+                            const firstIdx = typeof rawPages[0].pageIndex === 'number' ? rawPages[0].pageIndex : 0;
+                            keptPages.push({ sp: rawPages[0], origIdx: firstIdx });
+                        }
+
+                        const needsPdfFallback = keptPages.some(({ sp }) => {
+                            if (sp.hasComplexVectors === true) return true;
+                            const imgs = Array.isArray(sp.images) ? sp.images : [];
+                            return imgs.some(im => {
+                                const info = data.images && im && im.href ? data.images[im.href] : null;
+                                return !info || info.supported === false || !info.dataUri;
+                            });
+                        });
+
+                        let pdfDoc = null;
+                        if (needsPdfFallback && data.pdfData) {
+                            const binaryString = window.atob(data.pdfData);
+                            const binaryLen = binaryString.length;
+                            const bytes = new Uint8Array(binaryLen);
+                            for (let i = 0; i < binaryLen; i++) {
+                                bytes[i] = binaryString.charCodeAt(i);
+                            }
+                            pdfDoc = await pdfjsLib.getDocument({ data: bytes }).promise;
+                        }
+
+                        for (let k = 0; k < keptPages.length; k++) {
+                            const { sp, origIdx } = keptPages[k];
+                            const status = document.getElementById('convert-status-pub');
+                            if (status) status.innerText = `Assembling Native Layout (Page ${k + 1} of ${keptPages.length})...`;
+                            const pageObj = await window.OpenPubImporter.buildOdgV2PageData(sp, data.images || {}, pdfDoc, origIdx);
+                            pageObj.id = Date.now() + k + 1;
+                            opPages.push(pageObj);
+                        }
+                    } else {
+                        if (data && Number(data.odgVersion) >= 2 && data.odgStatus && data.odgStatus !== 'ok') {
+                            console.info(`[OpenPubImporter ODG v2] Falling back to PDF pipeline (odgStatus=${data.odgStatus}${data.odgError ? `: ${data.odgError}` : ''}).`);
+                        }
+                        const binaryString = window.atob(data.pdfData);
+                        const binaryLen = binaryString.length;
+                        const bytes = new Uint8Array(binaryLen);
+                        for (let i = 0; i < binaryLen; i++) {
+                            bytes[i] = binaryString.charCodeAt(i);
+                        }
+
+                        const pdf = await pdfjsLib.getDocument({ data: bytes }).promise;
+                        let hasImages = false;
+                        const ops = pdfjsLib.OPS || { paintJpegXObject: 82, paintImageXObject: 85, paintImageMaskXObject: 83 };
+                        const imageOps = [ops.paintJpegXObject, ops.paintImageXObject, ops.paintImageMaskXObject];
+
+                        for (let i = 1; i <= pdf.numPages; i++) {
+                            const page = await pdf.getPage(i);
+                            const opList = await page.getOperatorList();
+                            if (opList.fnArray.some(op => imageOps.includes(op))) {
+                                hasImages = true; break; 
+                            }
+                        }
+
+                        for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+                            const page = await pdf.getPage(pageNum);
+                            const viewport = page.getViewport({ scale: 1.0 });
+                            const ratio = 96 / 72;
+                            
+                            const pageWidth = Math.round(viewport.width * ratio);
+                            const pageHeight = Math.round(viewport.height * ratio);
+
+                            let elements = [];
+                            
+                            if (isImageMode) {
+                                const status = document.getElementById('convert-status-pub');
+                                if (status) status.innerText = `Rendering High-Res Image (Page ${pageNum})...`;
+                                
+                                const viewportImg = page.getViewport({ scale: 2.5 }); 
+                                const canvas = document.createElement('canvas');
+                                const ctx = canvas.getContext('2d');
+                                canvas.width = viewportImg.width; canvas.height = viewportImg.height;
+                                await page.render({ canvasContext: ctx, viewport: viewportImg }).promise;
+                                
+                                const imgDataUrl = canvas.toDataURL('image/jpeg', 0.95);
+
+                                elements.push({
+                                    left: "0px", top: "0px", width: "100%", height: "100%",
+                                    transform: "none", zIndex: "1", type: "box", 
+                                    innerHTML: "", imgSrc: imgDataUrl, clipPath: "", bg: "", cropMode: false,
+                                    imgStyle: { width: "100%", height: "100%", position: "absolute", pointerEvents: "none" },
+                                    scaleX: "1", scaleY: "1"
+                                });
+
+                            } else {
+                                const status = document.getElementById('convert-status-pub');
+                                if (status) status.innerText = `Extracting Editable Text (Page ${pageNum})...`;
+
+                                const pageResult = await window.OpenPubImporter.processPdfPage(page, pageNum, {
+                                    isPublisher: true,
+                                    hasImages,
+                                    structuredPage: (data.structuredPages && data.structuredPages[pageNum - 1]) || null
+                                });
+                                elements = pageResult.elements;
+                            }
+
+                            opPages.push({
+                                id: Date.now() + pageNum,
+                                width: `${pageWidth}px`, height: `${pageHeight}px`,
+                                background: "#ffffff", elements: elements,
+                                header: "", footer: "", borderStyle: "none", thumb: ""
+                            });
+                        }
                     }
 
                     const pb = document.getElementById('convert-progress-pub');
@@ -2739,7 +3683,10 @@ function uploadAndConvertPub(file) {
                         if (typeof window.notifyDesktopNewDocument === 'function') {
                             window.notifyDesktopNewDocument(true);
                         }
-                        document.getElementById('doc-title').innerText = data.title;
+                        if (hasOdgV2Payload && window.OpenPubImporter && typeof window.OpenPubImporter.bakeTextWrapAcrossPages === 'function') {
+                            window.OpenPubImporter.bakeTextWrapAcrossPages(opPages);
+                        }
+                        document.getElementById('doc-title').innerText = data.title || 'Untitled Publication';
                         state.pages = opPages;
                         state.hasMasterPage = false;
                         state.headersVisible = false;

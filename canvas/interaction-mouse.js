@@ -1166,6 +1166,9 @@ window.handleMouseUp = function() {
             }
         }
         setTimeout(() => { if(typeof updateThumbnails === 'function') updateThumbnails(); }, 50);
+        if (window.OpenPubImporter && typeof window.OpenPubImporter.refreshPageTextWrap === 'function') {
+            window.OpenPubImporter.refreshPageTextWrap(paper);
+        }
         if(typeof pushHistory === 'function') pushHistory();
         if(state.selectedEl && (!state.multiSelected || state.multiSelected.length === 0) && typeof showFloatToolbar === 'function') showFloatToolbar();
         if(typeof window.renderSelectionOverlays === 'function') window.renderSelectionOverlays();
