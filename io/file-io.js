@@ -3500,8 +3500,54 @@ function uploadAndConvertPub(file) {
         
         // --- 2. PROGRESS BAR ---
         const progressHtml = `
+            <style>
+                #convert-doodle-wrap-pub {
+                    width: 248px;
+                    max-width: 100%;
+                    height: 138px;
+                    margin: 0 auto 12px auto;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    overflow: hidden;
+                    border-radius: 10px;
+                }
+                #convert-doodle-pub {
+                    max-width: 100%;
+                    max-height: 100%;
+                    width: auto;
+                    height: auto;
+                    object-fit: contain;
+                    display: block;
+                    border-radius: 10px;
+                    transition: opacity 0.2s ease, transform 0.2s ease;
+                }
+                #convert-status-pub {
+                    margin: 0 0 14px 0;
+                    min-height: 36px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    font-weight: bold;
+                    line-height: 1.3;
+                    transition: opacity 0.2s ease, transform 0.2s ease;
+                }
+                #convert-doodle-pub.is-rolling-out,
+                #convert-status-pub.is-rolling-out {
+                    opacity: 0;
+                    transform: translateY(-4px);
+                }
+                #convert-doodle-pub.is-rolling-in,
+                #convert-status-pub.is-rolling-in {
+                    opacity: 0;
+                    transform: translateY(4px);
+                }
+            </style>
             <div style="text-align:center; padding: 10px;">
-                <p id="convert-status-pub" style="margin-bottom:15px; font-weight:bold;">Processing Publisher Document...</p>
+                <div id="convert-doodle-wrap-pub">
+                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.25.1" alt="" />
+                </div>
+                <p id="convert-status-pub">Processing Publisher Document...</p>
                 <div style="width:100%; background:#eee; border-radius:10px; overflow:hidden; height:10px;">
                     <div id="convert-progress-pub" style="width:0%; height:100%; background:var(--selection); transition: width 0.3s;"></div>
                 </div>
@@ -3511,6 +3557,138 @@ function uploadAndConvertPub(file) {
         DialogSystem.show('Processing...', progressHtml, null, true);
         const newConfirm = document.getElementById('custom-dialog-confirm');
         if (newConfirm) newConfirm.style.display = 'none';
+
+        const PUB_WAIT_STATUS_STEPS = [
+            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.25.1" },
+            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.25.1" },
+            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.25.1" },
+            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.25.1" },
+            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.25.1" },
+            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.25.1" },
+            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.25.1" },
+            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.25.1" },
+            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.25.1" },
+            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.25.1" },
+            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.25.1" },
+            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.25.1" }
+        ];
+
+        // Preload doodle webp frames so transitions swap cleanly without flash
+        PUB_WAIT_STATUS_STEPS.forEach((step) => {
+            const preImg = new Image();
+            preImg.src = step.img;
+        });
+
+        clearInterval(window.convertIntervalPub);
+        clearInterval(window.convertPubWaitInterval);
+        clearTimeout(window.convertPubWaitFadeTimer);
+
+        let waitTickerStarted = false;
+        let waitFinished = false;
+
+        const stopPubWaitTicker = (finalText) => {
+            waitFinished = true;
+            clearInterval(window.convertIntervalPub);
+            clearInterval(window.convertPubWaitInterval);
+            clearTimeout(window.convertPubWaitFadeTimer);
+            const doodleEl = document.getElementById('convert-doodle-pub');
+            if (doodleEl) doodleEl.classList.remove('is-rolling-out', 'is-rolling-in');
+            const statusEl = document.getElementById('convert-status-pub');
+            if (statusEl) {
+                statusEl.classList.remove('is-rolling-out', 'is-rolling-in');
+                if (typeof finalText === 'string') {
+                    statusEl.innerText = finalText;
+                }
+            }
+        };
+
+        const startPubWaitTicker = () => {
+            if (waitTickerStarted || waitFinished) return;
+            waitTickerStarted = true;
+
+            const restPool = PUB_WAIT_STATUS_STEPS.slice(2);
+            for (let i = restPool.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                const tmp = restPool[i];
+                restPool[i] = restPool[j];
+                restPool[j] = tmp;
+            }
+            const queue = [
+                PUB_WAIT_STATUS_STEPS[0],
+                PUB_WAIT_STATUS_STEPS[1],
+                ...restPool
+            ];
+            let msgIdx = 0;
+
+            const showRolledStep = (step, immediate) => {
+                const statusEl = document.getElementById('convert-status-pub');
+                const doodleEl = document.getElementById('convert-doodle-pub');
+                if (!statusEl || waitFinished) {
+                    stopPubWaitTicker();
+                    return;
+                }
+                if (immediate) {
+                    statusEl.classList.remove('is-rolling-out', 'is-rolling-in');
+                    statusEl.innerText = step.text;
+                    if (doodleEl) {
+                        doodleEl.classList.remove('is-rolling-out', 'is-rolling-in');
+                        doodleEl.src = step.img;
+                    }
+                    return;
+                }
+                statusEl.classList.remove('is-rolling-in');
+                statusEl.classList.add('is-rolling-out');
+                if (doodleEl) {
+                    doodleEl.classList.remove('is-rolling-in');
+                    doodleEl.classList.add('is-rolling-out');
+                }
+                clearTimeout(window.convertPubWaitFadeTimer);
+                window.convertPubWaitFadeTimer = setTimeout(() => {
+                    const liveEl = document.getElementById('convert-status-pub');
+                    const liveDoodle = document.getElementById('convert-doodle-pub');
+                    if (!liveEl || waitFinished) return;
+                    liveEl.classList.remove('is-rolling-out');
+                    liveEl.classList.add('is-rolling-in');
+                    liveEl.innerText = step.text;
+                    if (liveDoodle) {
+                        liveDoodle.classList.remove('is-rolling-out');
+                        liveDoodle.classList.add('is-rolling-in');
+                        liveDoodle.src = step.img;
+                    }
+                    requestAnimationFrame(() => {
+                        if (!waitFinished) {
+                            if (liveEl) liveEl.classList.remove('is-rolling-in');
+                            if (liveDoodle) liveDoodle.classList.remove('is-rolling-in');
+                        }
+                    });
+                }, 180);
+            };
+
+            showRolledStep(queue[0], true);
+
+            window.convertPubWaitInterval = setInterval(() => {
+                if (waitFinished || !document.getElementById('convert-status-pub')) {
+                    stopPubWaitTicker();
+                    return;
+                }
+                msgIdx = (msgIdx + 1) % queue.length;
+                showRolledStep(queue[msgIdx], false);
+            }, 2700);
+
+            let fakeProgress = 40;
+            clearInterval(window.convertIntervalPub);
+            window.convertIntervalPub = setInterval(() => {
+                if (waitFinished || !document.getElementById('convert-progress-pub')) {
+                    clearInterval(window.convertIntervalPub);
+                    return;
+                }
+                if (fakeProgress < 75) {
+                    fakeProgress += 1;
+                    const pb = document.getElementById('convert-progress-pub');
+                    if (pb) pb.style.width = fakeProgress + '%';
+                }
+            }, 800);
+        };
 
         // --- 3. EXECUTE CONVERSION ---
         const formData = new FormData();
@@ -3529,23 +3707,21 @@ function uploadAndConvertPub(file) {
                 if (progressBar) progressBar.style.width = percentComplete + '%';
                 
                 if (percentComplete >= 40) {
-                    const statusText = document.getElementById('convert-status-pub');
-                    if (statusText) statusText.innerText = "Generating the layout...";
-                    
-                    let fakeProgress = 40;
-                    window.convertIntervalPub = setInterval(() => {
-                        if(fakeProgress < 75) {
-                            fakeProgress += 1;
-                            const pb = document.getElementById('convert-progress-pub');
-                            if (pb) pb.style.width = fakeProgress + '%';
-                        }
-                    }, 800);
+                    startPubWaitTicker();
                 }
             }
         };
 
+        xhr.upload.onload = function() {
+            const progressBar = document.getElementById('convert-progress-pub');
+            if (progressBar && parseFloat(progressBar.style.width || '0') < 40) {
+                progressBar.style.width = '40%';
+            }
+            startPubWaitTicker();
+        };
+
         xhr.onload = async function() {
-            clearInterval(window.convertIntervalPub);
+            stopPubWaitTicker();
             
             if (xhr.status === 200) {
                 const pb = document.getElementById('convert-progress-pub');
@@ -3716,7 +3892,7 @@ function uploadAndConvertPub(file) {
         };
 
         xhr.onerror = function() {
-            clearInterval(window.convertIntervalPub);
+            stopPubWaitTicker();
             DialogSystem.close();
             DialogSystem.alert('Error', "Could not reach the conversion server.");
         };
