@@ -2617,19 +2617,97 @@ window.OpenPubImporter = (function() {
         return '';
     }
 
+    // Single line spacing used by LibreOffice Draw for ODG text when no explicit spacing is given
+    const ODG_DEFAULT_LINE_HEIGHT = 1.14;
+    // Fallback body size (11pt) when no run, paragraph, or box size is known
+    const ODG_FALLBACK_FONT_PX = 11 * ODG_PT_TO_PX;
+
+    // Returns a CSS line-height value. Percentages are converted to unitless ratios because a
+    // CSS percentage line-height is resolved once against the <p> font size and then inherited
+    // as a fixed pixel value by every child run, which inflates lines with smaller runs.
     function normalizeOdgLineHeight(val) {
         if (val == null || val === '') return '';
-        if (typeof val === 'number' && val > 0) return String(Number(val.toFixed(3)));
-        const s = String(val).trim();
-        if (/^([0-9.]+)pt$/i.test(s)) {
-            return `${(parseFloat(s) * ODG_PT_TO_PX).toFixed(2)}px`;
+        if (typeof val === 'number') {
+            return val > 0 ? String(Number(val.toFixed(3))) : '';
         }
-        if (/^([0-9.]+)(px|%|em|rem)?$/i.test(s)) return s;
+        const s = String(val).trim();
+        let m = s.match(/^([0-9]*\.?[0-9]+)%$/);
+        if (m) {
+            const pct = parseFloat(m[1]);
+            return pct > 0 ? String(Number(((pct / 100) * ODG_DEFAULT_LINE_HEIGHT).toFixed(3))) : '';
+        }
+        m = s.match(/^([0-9]*\.?[0-9]+)pt$/i);
+        if (m) {
+            return `${(parseFloat(m[1]) * ODG_PT_TO_PX).toFixed(2)}px`;
+        }
+        if (/^([0-9]*\.?[0-9]+)(px|em|rem)$/i.test(s)) return s;
+        if (/^([0-9]*\.?[0-9]+)$/.test(s)) {
+            const ratio = parseFloat(s);
+            return ratio > 0 ? String(Number(ratio.toFixed(3))) : '';
+        }
         return '';
     }
 
-    function buildOdgParagraphsHtml(paragraphs, defaultAlign) {
+    function odgRunFontPx(r) {
+        if (!r) return 0;
+        if (typeof r.fontSizePt === 'number' && r.fontSizePt > 0) return r.fontSizePt * ODG_PT_TO_PX;
+        if (typeof r.fontSizePx === 'number' && r.fontSizePx > 0) return r.fontSizePx;
+        return 0;
+    }
+
+    // Effective paragraph font size in px: largest visible run size, then any run size,
+    // then the paragraph's own size. Returns 0 when nothing is known.
+    function odgParagraphFontPx(p) {
+        if (!p) return 0;
+        const runs = Array.isArray(p.runs) ? p.runs : [];
+        let maxVisible = 0;
+        let maxAny = 0;
+        runs.forEach(r => {
+            const px = odgRunFontPx(r);
+            if (!px) return;
+            if (px > maxAny) maxAny = px;
+            if (r && r.text != null && String(r.text).trim() && px > maxVisible) maxVisible = px;
+        });
+        if (maxVisible) return maxVisible;
+        if (maxAny) return maxAny;
+        if (typeof p.fontSizePt === 'number' && p.fontSizePt > 0) return p.fontSizePt * ODG_PT_TO_PX;
+        if (typeof p.fontSizePx === 'number' && p.fontSizePx > 0) return p.fontSizePx;
+        return 0;
+    }
+
+    // Dominant font size (weighted by text length) across a set of paragraphs, used as the
+    // container base size so CSS line-box struts match the actual text.
+    function computeOdgBaseFontPx(paragraphs, boxFontPt) {
+        const weights = new Map();
+        (Array.isArray(paragraphs) ? paragraphs : []).forEach(p => {
+            const runs = p && Array.isArray(p.runs) ? p.runs : [];
+            runs.forEach(r => {
+                const px = odgRunFontPx(r);
+                const len = r && r.text != null ? String(r.text).trim().length : 0;
+                if (!px || !len) return;
+                const key = Math.round(px * 100) / 100;
+                weights.set(key, (weights.get(key) || 0) + len);
+            });
+        });
+        let best = 0;
+        let bestWeight = 0;
+        weights.forEach((wgt, px) => {
+            if (wgt > bestWeight) { best = px; bestWeight = wgt; }
+        });
+        if (best) return best;
+        if (typeof boxFontPt === 'number' && boxFontPt > 0) return boxFontPt * ODG_PT_TO_PX;
+        let anySize = 0;
+        (Array.isArray(paragraphs) ? paragraphs : []).forEach(p => {
+            const px = odgParagraphFontPx(p);
+            if (px && !anySize) anySize = px;
+        });
+        return anySize || ODG_FALLBACK_FONT_PX;
+    }
+
+    function buildOdgParagraphsHtml(paragraphs, defaultAlign, opts) {
         const list = Array.isArray(paragraphs) ? paragraphs : [];
+        const baseFontPx = (opts && opts.baseFontPx > 0) ? opts.baseFontPx : computeOdgBaseFontPx(list);
+        let lastFontPx = 0;
         let html = '';
         let openListTag = null;
 
@@ -2663,7 +2741,12 @@ window.OpenPubImporter = (function() {
             const mr = odgMeasureToPx(p.marginRightMm, p.marginRightPt, p.marginRightPx, 0);
             const ti = isList ? 0 : odgMeasureToPx(p.textIndentMm, p.textIndentPt, p.textIndentPx, 0);
             const align = normalizeOdgTextAlign(p.textAlign || defaultAlign);
-            const lh = normalizeOdgLineHeight(p.lineHeight);
+            // Effective font size for this paragraph: own runs first, then the previous
+            // paragraph (empty spacer lines), then the text box dominant size. Never the 16px default.
+            let paraFontPx = odgParagraphFontPx(p);
+            if (!paraFontPx) paraFontPx = lastFontPx || baseFontPx || ODG_FALLBACK_FONT_PX;
+            lastFontPx = paraFontPx;
+            const lh = normalizeOdgLineHeight(p.lineHeight) || (paraFontPx >= 24 ? '1.02' : String(ODG_DEFAULT_LINE_HEIGHT));
 
             pStyles.push(`margin-top: ${Math.max(0, mt).toFixed(2)}px`);
             pStyles.push(`margin-bottom: ${Math.max(0, mb).toFixed(2)}px`);
@@ -2671,7 +2754,8 @@ window.OpenPubImporter = (function() {
             if (mr > 0) pStyles.push(`margin-right: ${mr.toFixed(2)}px`);
             if (ti !== 0) pStyles.push(`text-indent: ${ti.toFixed(2)}px`);
             if (align) pStyles.push(`text-align: ${align}`);
-            if (lh) pStyles.push(`line-height: ${lh}`);
+            pStyles.push(`font-size: ${paraFontPx.toFixed(2)}px`);
+            pStyles.push(`line-height: ${lh}`);
 
             const runs = Array.isArray(p.runs) ? p.runs : [];
             let innerHtml = '';
@@ -2722,10 +2806,6 @@ window.OpenPubImporter = (function() {
             }
 
             if (p.isEmpty || !hasVisibleText) {
-                const emptyFs = (p.fontSizePt && p.fontSizePt > 0)
-                    ? (p.fontSizePt * ODG_PT_TO_PX).toFixed(2)
-                    : ((runs[0] && runs[0].fontSizePt > 0) ? (runs[0].fontSizePt * ODG_PT_TO_PX).toFixed(2) : '');
-                if (emptyFs) pStyles.push(`font-size: ${emptyFs}px`);
                 innerHtml = '<br>';
             }
 
@@ -2737,15 +2817,31 @@ window.OpenPubImporter = (function() {
         return html;
     }
 
-    function renderOdgTextBoxElement(tb, pageWidth, pageHeight, zValue) {
+    function renderOdgTextBoxElement(tb, pageWidth, pageHeight, zValue, siblingTextBoxes) {
         if (!tb) return null;
         const rect = resolveOdgRectPx(tb);
         const x = Math.max(0, rect.x);
         const y = Math.max(0, rect.y);
         const rawW = Math.max(12, rect.w);
-        const bufferedW = Math.max(rawW * 1.035, rawW + 2);
-        const w = Math.min(bufferedW, Math.max(24, pageWidth - x));
         const h = Math.max(14, rect.h);
+        const bufferedW = Math.max(rawW * 1.035, rawW + 2);
+        let maxW = Math.max(24, pageWidth - x);
+
+        // Do not let the width buffer collide with a neighbouring column: stop at least 4px
+        // short of the nearest text box to the right whose vertical range overlaps this one.
+        if (Array.isArray(siblingTextBoxes)) {
+            siblingTextBoxes.forEach(other => {
+                if (!other || other === tb) return;
+                const o = resolveOdgRectPx(other);
+                if (!(o.w > 0) || !(o.h > 0)) return;
+                const verticalOverlap = o.y < (y + h) && (o.y + o.h) > y;
+                if (!verticalOverlap) return;
+                if (o.x < x + rawW * 0.5) return;
+                maxW = Math.min(maxW, o.x - 4 - x);
+            });
+        }
+        // Never shrink below the original ODG width because of the buffer guard
+        const w = Math.max(Math.min(rawW, Math.max(24, pageWidth - x)), Math.min(bufferedW, maxW));
 
         const paragraphs = Array.isArray(tb.paragraphs) ? tb.paragraphs : [];
         const hasText = paragraphs.some(p => p && !p.isEmpty && ((p.runs && p.runs.some(r => r && r.text)) || p.text));
@@ -2777,13 +2873,17 @@ window.OpenPubImporter = (function() {
             contentStyles.push('display: table; table-layout: fixed; width: 100%; height: 100%');
         }
 
+        const baseFontPx = computeOdgBaseFontPx(paragraphs, tb.fontSizePt);
+
         const editStyles = [
             'outline: none',
             'word-wrap: break-word',
             'overflow-wrap: break-word',
             'box-sizing: border-box',
             `padding: ${padT.toFixed(1)}px ${padR.toFixed(1)}px ${padB.toFixed(1)}px ${padL.toFixed(1)}px`,
-            'width: 100%'
+            'width: 100%',
+            `font-size: ${baseFontPx.toFixed(2)}px`,
+            `line-height: ${ODG_DEFAULT_LINE_HEIGHT}`
         ];
         if (isVerticalCell) {
             editStyles.push(`display: table-cell; vertical-align: ${vAlignCss}; height: 100%`);
@@ -2791,9 +2891,10 @@ window.OpenPubImporter = (function() {
             editStyles.push('display: block; height: 100%');
         }
 
+        const plainP = `font-size: ${baseFontPx.toFixed(2)}px; line-height: ${ODG_DEFAULT_LINE_HEIGHT}`;
         const bodyHtml = paragraphs.length > 0
-            ? buildOdgParagraphsHtml(paragraphs, tb.textAlign)
-            : (tb.text ? `<p style="margin: 0;">${escapeOdgTextWithSpacing(String(tb.text))}</p>` : '<p style="margin: 0;"><br></p>');
+            ? buildOdgParagraphsHtml(paragraphs, tb.textAlign, { baseFontPx })
+            : (tb.text ? `<p style="margin: 0; ${plainP};">${escapeOdgTextWithSpacing(String(tb.text))}</p>` : `<p style="margin: 0; ${plainP};"><br></p>`);
 
         const rot = Number(tb.rotationDeg) || 0;
         const filterAttrs = {};
@@ -2807,7 +2908,7 @@ window.OpenPubImporter = (function() {
             transform: rot !== 0 ? `rotate(${rot}deg)` : 'none',
             zIndex: String(zValue),
             type: 'box',
-            innerHTML: `<div style="${editStyles.join('; ')};" contenteditable="true" spellcheck="false" data-odg-textbox="true">${bodyHtml}</div>`,
+            innerHTML: `<div style="${editStyles.join('; ')};" contenteditable="true" spellcheck="false" data-spellcheck="false" data-odg-textbox="true">${bodyHtml}</div>`,
             contentCssText: contentStyles.length ? (contentStyles.join('; ') + ';') : '',
             clipPath: '',
             bg: hasBg ? tb.backgroundColor : '',
@@ -2864,6 +2965,51 @@ window.OpenPubImporter = (function() {
         };
     }
 
+    function normalizeOdgPointsToViewBox(rawPoints, viewBoxStr) {
+        const pts = (Array.isArray(rawPoints) ? rawPoints : []).map(pt => {
+            if (Array.isArray(pt)) {
+                return { x: Number(pt[0]) || 0, y: Number(pt[1]) || 0 };
+            }
+            const xVal = pt && (pt.x != null ? pt.x : (pt.xMm != null ? pt.xMm : pt.xPt));
+            const yVal = pt && (pt.y != null ? pt.y : (pt.yMm != null ? pt.yMm : pt.yPt));
+            return { x: Number(xVal) || 0, y: Number(yVal) || 0 };
+        });
+        if (pts.length === 0) return [];
+
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        pts.forEach(p => {
+            if (p.x < minX) minX = p.x;
+            if (p.x > maxX) maxX = p.x;
+            if (p.y < minY) minY = p.y;
+            if (p.y > maxY) maxY = p.y;
+        });
+
+        // Case 1: Already normalized in [0..1]
+        if (maxX <= 1.05 && maxY <= 1.05 && minX >= -0.05 && minY >= -0.05) {
+            return pts.map(p => ({ x: p.x * 100, y: p.y * 100 }));
+        }
+
+        // Case 2: Explicit SVG viewBox provided
+        if (viewBoxStr) {
+            const vbParts = String(viewBoxStr).trim().split(/[\s,]+/).map(Number);
+            if (vbParts.length === 4 && vbParts.every(n => !isNaN(n)) && vbParts[2] > 0 && vbParts[3] > 0) {
+                const [vx, vy, vw, vh] = vbParts;
+                return pts.map(p => ({
+                    x: ((p.x - vx) / vw) * 100,
+                    y: ((p.y - vy) / vh) * 100
+                }));
+            }
+        }
+
+        // Case 3: Normalize directly from points bounding box into 0..100 (map zero-span axes to 50)
+        const spanX = maxX - minX;
+        const spanY = maxY - minY;
+        return pts.map(p => ({
+            x: spanX === 0 ? 50 : ((p.x - minX) / spanX) * 100,
+            y: spanY === 0 ? 50 : ((p.y - minY) / spanY) * 100
+        }));
+    }
+
     function renderOdgShapeElement(shape, zValue) {
         if (!shape) return null;
         const rect = resolveOdgRectPx(shape);
@@ -2895,10 +3041,22 @@ window.OpenPubImporter = (function() {
                 boxX -= (minLineBox - boxW) / 2;
                 boxW = minLineBox;
             }
-            const x1 = shape.x1Mm != null ? ((shape.x1Mm * ODG_MM_TO_PX - boxX) / Math.max(1, boxW)) * 100 : (rect.w < 2 ? 50 : 0);
-            const y1 = shape.y1Mm != null ? ((shape.y1Mm * ODG_MM_TO_PX - boxY) / Math.max(1, boxH)) * 100 : (rect.h < 2 ? 50 : 0);
-            const x2 = shape.x2Mm != null ? ((shape.x2Mm * ODG_MM_TO_PX - boxX) / Math.max(1, boxW)) * 100 : (rect.w < 2 ? 50 : 100);
-            const y2 = shape.y2Mm != null ? ((shape.y2Mm * ODG_MM_TO_PX - boxY) / Math.max(1, boxH)) * 100 : (rect.h < 2 ? 50 : 100);
+            let normLine = null;
+            if (Array.isArray(shape.points) && shape.points.length >= 2) {
+                normLine = normalizeOdgPointsToViewBox([shape.points[0], shape.points[shape.points.length - 1]], shape.viewBox);
+            } else if (shape.x1 != null || shape.y1 != null || shape.x2 != null || shape.y2 != null ||
+                       shape.x1Mm != null || shape.y1Mm != null || shape.x2Mm != null || shape.y2Mm != null ||
+                       shape.x1Pt != null || shape.y1Pt != null || shape.x2Pt != null || shape.y2Pt != null) {
+                const lx1 = shape.x1 != null ? shape.x1 : (shape.x1Mm != null ? shape.x1Mm : (shape.x1Pt != null ? shape.x1Pt : 0));
+                const ly1 = shape.y1 != null ? shape.y1 : (shape.y1Mm != null ? shape.y1Mm : (shape.y1Pt != null ? shape.y1Pt : 0));
+                const lx2 = shape.x2 != null ? shape.x2 : (shape.x2Mm != null ? shape.x2Mm : (shape.x2Pt != null ? shape.x2Pt : (rect.w < 2 ? 0 : 1)));
+                const ly2 = shape.y2 != null ? shape.y2 : (shape.y2Mm != null ? shape.y2Mm : (shape.y2Pt != null ? shape.y2Pt : (rect.h < 2 ? 0 : 1)));
+                normLine = normalizeOdgPointsToViewBox([{ x: lx1, y: ly1 }, { x: lx2, y: ly2 }], shape.viewBox);
+            }
+            const x1 = normLine ? normLine[0].x : (rect.w < 2 ? 50 : 0);
+            const y1 = normLine ? normLine[0].y : (rect.h < 2 ? 50 : 0);
+            const x2 = normLine ? normLine[1].x : (rect.w < 2 ? 50 : 100);
+            const y2 = normLine ? normLine[1].y : (rect.h < 2 ? 50 : 100);
             shapeGeo = `<line x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}" />`;
         } else {
             boxW = Math.max(2, boxW);
@@ -2906,13 +3064,8 @@ window.OpenPubImporter = (function() {
             if (kind === 'ellipse' || kind === 'circle') {
                 shapeGeo = '<ellipse cx="50" cy="50" rx="50" ry="50" />';
             } else if ((kind === 'polygon' || kind === 'polyline') && Array.isArray(shape.points) && shape.points.length > 0) {
-                const pts = shape.points.map(pt => {
-                    const px = odgMeasureToPx(pt.xMm, pt.xPt, pt.x, 0);
-                    const py = odgMeasureToPx(pt.yMm, pt.yPt, pt.y, 0);
-                    const nx = ((px - boxX) / Math.max(1, boxW)) * 100;
-                    const ny = ((py - boxY) / Math.max(1, boxH)) * 100;
-                    return `${nx.toFixed(2)},${ny.toFixed(2)}`;
-                }).join(' ');
+                const normPts = normalizeOdgPointsToViewBox(shape.points, shape.viewBox);
+                const pts = normPts.map(p => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ');
                 shapeGeo = `<${kind} points="${pts}" />`;
             } else if ((shape.d || shape.svgPath)) {
                 const rawPath = String(shape.d || shape.svgPath);
@@ -3049,9 +3202,44 @@ window.OpenPubImporter = (function() {
         });
     }
 
+    // Imported ODG text boxes hide proofing underlines until the user actually edits them.
+    // SpellCheckEngine skips editables marked data-spellcheck="false", so toggle both the native
+    // and engine attributes on focus/blur with one delegated listener (survives re-render and undo).
+    function setOdgTextBoxSpellcheck(editable, enabled) {
+        if (!editable || !editable.setAttribute) return;
+        const val = enabled ? 'true' : 'false';
+        if (editable.getAttribute('spellcheck') === val && editable.getAttribute('data-spellcheck') === val) return;
+        editable.setAttribute('spellcheck', val);
+        editable.setAttribute('data-spellcheck', val);
+        if (window.SpellCheckEngine && typeof window.SpellCheckEngine.trigger === 'function') {
+            window.SpellCheckEngine.trigger(50);
+        }
+    }
+
+    function normalizeOdgSpellcheck(rootEl) {
+        if (!rootEl || !rootEl.querySelectorAll) return;
+        rootEl.querySelectorAll('[data-odg-textbox="true"]').forEach(ed => {
+            if (document.activeElement !== ed) setOdgTextBoxSpellcheck(ed, false);
+        });
+    }
+
+    if (typeof document !== 'undefined' && !window._odgSpellcheckFocusBound) {
+        window._odgSpellcheckFocusBound = true;
+        document.addEventListener('focusin', function(e) {
+            const ed = e.target && e.target.closest ? e.target.closest('[data-odg-textbox="true"]') : null;
+            if (ed) setOdgTextBoxSpellcheck(ed, true);
+        }, true);
+        document.addEventListener('focusout', function(e) {
+            const ed = e.target && e.target.closest ? e.target.closest('[data-odg-textbox="true"]') : null;
+            if (ed) setOdgTextBoxSpellcheck(ed, false);
+        }, true);
+    }
+
     function refreshPageTextWrap(containerEl) {
         const root = containerEl || document.getElementById('paper');
         if (!root || !root.querySelectorAll) return;
+
+        normalizeOdgSpellcheck(root);
 
         root.querySelectorAll('.op-wrap-spacer').forEach(sp => {
             const p = sp.parentNode;
@@ -3339,7 +3527,7 @@ window.OpenPubImporter = (function() {
                 const zOut = Math.max(2, idx + 2);
                 const rendered = entry.kind === 'table'
                     ? renderOdgTableElement(entry.item, zOut)
-                    : renderOdgTextBoxElement(entry.item, pageWidth, pageHeight, zOut);
+                    : renderOdgTextBoxElement(entry.item, pageWidth, pageHeight, zOut, sp.textBoxes);
                 if (rendered) elements.push(rendered);
             });
         } else {
@@ -3376,7 +3564,7 @@ window.OpenPubImporter = (function() {
                 } else if (entry.kind === 'table') {
                     rendered = renderOdgTableElement(entry.item, zOut);
                 } else {
-                    rendered = renderOdgTextBoxElement(entry.item, pageWidth, pageHeight, zOut);
+                    rendered = renderOdgTextBoxElement(entry.item, pageWidth, pageHeight, zOut, sp.textBoxes);
                 }
                 if (rendered) elements.push(rendered);
             });
@@ -3545,7 +3733,7 @@ function uploadAndConvertPub(file) {
             </style>
             <div style="text-align:center; padding: 10px;">
                 <div id="convert-doodle-wrap-pub">
-                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.26.3" alt="" />
+                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.26.4" alt="" />
                 </div>
                 <p id="convert-status-pub">Processing Publisher Document...</p>
                 <div style="width:100%; background:#eee; border-radius:10px; overflow:hidden; height:10px;">
@@ -3559,18 +3747,18 @@ function uploadAndConvertPub(file) {
         if (newConfirm) newConfirm.style.display = 'none';
 
         const PUB_WAIT_STATUS_STEPS = [
-            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.26.3" },
-            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.26.3" },
-            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.26.3" },
-            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.26.3" },
-            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.26.3" },
-            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.26.3" },
-            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.26.3" },
-            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.26.3" },
-            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.26.3" },
-            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.26.3" },
-            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.26.3" },
-            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.26.3" }
+            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.26.4" },
+            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.26.4" },
+            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.26.4" },
+            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.26.4" },
+            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.26.4" },
+            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.26.4" },
+            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.26.4" },
+            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.26.4" },
+            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.26.4" },
+            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.26.4" },
+            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.26.4" },
+            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.26.4" }
         ];
 
         // Preload doodle webp frames so transitions swap cleanly without flash
