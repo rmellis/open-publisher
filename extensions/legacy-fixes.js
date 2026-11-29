@@ -1423,6 +1423,7 @@ if (!window._sliderFillListenerInstalled) {
         // Check up front whether the user has text highlighted inside a contenteditable.
         // We must do this BEFORE the recover-focus block below changes focus/selection.
         const savedCtxRange = window._contextTargetRange && !window._contextTargetRange.collapsed ? window._contextTargetRange : null;
+        window._leftWindowSinceInternalCopy = false;
         const selBeforeRecover = window.getSelection();
         const hasTextSelectionBeforeRecover = (selBeforeRecover && selBeforeRecover.rangeCount > 0 && !selBeforeRecover.isCollapsed) || !!savedCtxRange;
 
@@ -1567,6 +1568,9 @@ if (!window._sliderFillListenerInstalled) {
 
         state.copiedElements = []; // New array to hold all copied items
         state.copiedText = ""; // Clear text clipboard
+        window._leftWindowSinceInternalCopy = false;
+
+        let copiedSingleImgEl = null;
 
         if (state.multiSelected && state.multiSelected.length > 0) {
             // Copy all selected items
@@ -1583,11 +1587,36 @@ if (!window._sliderFillListenerInstalled) {
         } else if (state.selectedEl) {
             // Copy single selected item
             state.copiedElements.push(state.selectedEl.cloneNode(true));
+            if (!isCut) {
+                const isNonPictureWidget = Boolean(
+                    state.selectedEl.querySelector('[contenteditable="true"], table, .progress-bar-widget') ||
+                    state.selectedEl.getAttribute('data-type') === 'chart' ||
+                    state.selectedEl.getAttribute('data-type') === 'advertisement' ||
+                    state.selectedEl.hasAttribute('data-chart-config') ||
+                    state.selectedEl.hasAttribute('data-ad-preset')
+                );
+                if (!isNonPictureWidget) {
+                    const candidateImg = typeof window.getElementContentImage === 'function'
+                        ? window.getElementContentImage(state.selectedEl)
+                        : Array.from(state.selectedEl.querySelectorAll('img')).find(img => !img.closest('.element-border-art, .border-art-wrapper, #native-border-art-border'));
+                    if (candidateImg && (candidateImg.currentSrc || candidateImg.src || candidateImg.getAttribute('src'))) {
+                        copiedSingleImgEl = candidateImg;
+                    }
+                }
+            }
             if (isCut) {
                 state.selectedEl.remove();
                 state.selectedEl = null;
                 document.getElementById('selection-box').style.display = 'none';
                 if(typeof pushHistory !== 'undefined') pushHistory();
+            }
+        }
+
+        // Write single picture selection directly to OS clipboard as PNG inside the user gesture
+        if (copiedSingleImgEl && typeof window.copyImageToSystemClipboard === 'function') {
+            const wroteSystemImage = window.copyImageToSystemClipboard(copiedSingleImgEl);
+            if (wroteSystemImage) {
+                return;
             }
         }
 
@@ -1805,6 +1834,134 @@ if (!window._sliderFillListenerInstalled) {
         }
     }, true); 
 
+    // Export a live DOM <img> element to an untainted PNG Blob (preserving CSS filters)
+    function imageElementToPngBlob(imgEl) {
+        if (!imgEl) return Promise.reject(new Error('No image element provided'));
+        const src = imgEl.currentSrc || imgEl.src || imgEl.getAttribute('src') || '';
+        if (!src) return Promise.reject(new Error('Image element has no src'));
+
+        const computedFilter = window.getComputedStyle ? window.getComputedStyle(imgEl).filter : (imgEl.style && imgEl.style.filter);
+
+        const renderToPngBlob = (sourceImg) => {
+            const w = sourceImg.naturalWidth || sourceImg.width || 0;
+            const h = sourceImg.naturalHeight || sourceImg.height || 0;
+            if (!w || !h) return Promise.reject(new Error('Image has zero dimensions'));
+
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return Promise.reject(new Error('Unable to acquire 2D canvas context'));
+
+            if (computedFilter && computedFilter !== 'none') {
+                ctx.filter = computedFilter;
+            }
+            ctx.drawImage(sourceImg, 0, 0, w, h);
+
+            return new Promise((resolve, reject) => {
+                canvas.toBlob((blob) => {
+                    if (blob) resolve(blob);
+                    else reject(new Error('Canvas toBlob returned null'));
+                }, 'image/png');
+            });
+        };
+
+        const isLocalUri = src.startsWith('data:') || src.startsWith('blob:');
+        if (!isLocalUri && imgEl.crossOrigin !== 'anonymous') {
+            return new Promise((resolve, reject) => {
+                const corsImg = new Image();
+                corsImg.crossOrigin = 'anonymous';
+                corsImg.onload = () => renderToPngBlob(corsImg).then(resolve, reject);
+                corsImg.onerror = () => reject(new Error('CORS reload failed for image clipboard export'));
+                corsImg.src = src;
+            });
+        }
+
+        if (!imgEl.complete) {
+            return new Promise((resolve, reject) => {
+                const onLoad = () => {
+                    imgEl.removeEventListener('load', onLoad);
+                    imgEl.removeEventListener('error', onError);
+                    renderToPngBlob(imgEl).then(resolve, reject);
+                };
+                const onError = () => {
+                    imgEl.removeEventListener('load', onLoad);
+                    imgEl.removeEventListener('error', onError);
+                    reject(new Error('Image failed to finish loading'));
+                };
+                imgEl.addEventListener('load', onLoad);
+                imgEl.addEventListener('error', onError);
+            });
+        }
+
+        return renderToPngBlob(imgEl);
+    }
+
+    function copyImageToSystemClipboard(imgEl) {
+        if (!imgEl) return false;
+        if (typeof navigator === 'undefined' || !navigator.clipboard || typeof navigator.clipboard.write !== 'function' || typeof ClipboardItem === 'undefined') {
+            console.warn('System image clipboard copy unavailable in this browser/context');
+            return false;
+        }
+
+        let pngBlobPromise;
+        try {
+            pngBlobPromise = imageElementToPngBlob(imgEl);
+        } catch (err) {
+            console.warn('Failed to prepare PNG blob for clipboard:', err);
+            return false;
+        }
+
+        const writeResolvedFallback = (initialErr) => {
+            return pngBlobPromise
+                .then((resolvedBlob) => navigator.clipboard.write([
+                    new ClipboardItem({ 'image/png': resolvedBlob })
+                ]))
+                .catch((fallbackErr) => {
+                    console.warn('Failed to copy image to system clipboard:', fallbackErr || initialErr);
+                });
+        };
+
+        try {
+            // Keep Promise<Blob> inside ClipboardItem synchronously inside the user gesture for Safari/Chromium
+            const writePromise = navigator.clipboard.write([
+                new ClipboardItem({ 'image/png': pngBlobPromise })
+            ]);
+            Promise.resolve(writePromise).catch(writeResolvedFallback);
+            return true;
+        } catch (err) {
+            // Firefox compatibility fallback: await resolved Blob before calling ClipboardItem
+            writeResolvedFallback(err);
+            return true;
+        }
+    }
+
+    window.imageElementToPngBlob = imageElementToPngBlob;
+    window.copyImageToSystemClipboard = copyImageToSystemClipboard;
+    window._leftWindowSinceInternalCopy = window._leftWindowSinceInternalCopy || false;
+
+    if (!window._opClipboardBlurBound) {
+        window.addEventListener('blur', function() {
+            window._leftWindowSinceInternalCopy = true;
+        });
+        window._opClipboardBlurBound = true;
+    }
+
+    if (window.ContextMenuActions && typeof window.ContextMenuActions.pasteNormal === 'function' && !window.ContextMenuActions._opSysPasteWrapped) {
+        const origPasteNormal = window.ContextMenuActions.pasteNormal;
+        window.ContextMenuActions.pasteNormal = function(inPlace = false) {
+            const activeEl = document.activeElement;
+            const isTextEditing = activeEl && (activeEl.isContentEditable || activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA');
+            const hasInternal = typeof state !== 'undefined' && ((state.copiedElements && state.copiedElements.length > 0) || state.copiedEl);
+            if (!isTextEditing && !window._leftWindowSinceInternalCopy && hasInternal && typeof window.pasteEl === 'function') {
+                window.pasteEl(inPlace);
+                return Promise.resolve();
+            }
+            return origPasteNormal.apply(this, arguments);
+        };
+        window.ContextMenuActions._opSysPasteWrapped = true;
+    }
+
     window.addEventListener('paste', function(e) {
         const activeEl = document.activeElement;
         if (activeEl && (activeEl.isContentEditable || activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.closest('[contenteditable="true"]'))) return; 
@@ -1813,14 +1970,27 @@ if (!window._sliderFillListenerInstalled) {
             const clipboardData = e.clipboardData || window.clipboardData;
             if (!clipboardData) return;
             
-            // 1. Check if it's an image first. If it is, it's external (we don't write images to clipboard internally).
-            // Let it fall through to smart-images.js
+            // 1. Check if OS clipboard contains an image item.
+            // If user never left the window since an internal element copy, prefer the rich internal copy;
+            // if they left the window (e.g. Paint.NET edit) or have no internal copy, let smart-images.js handle the external image.
+            let hasImageItem = false;
             if (clipboardData.items) {
                 for (let i = 0; i < clipboardData.items.length; i++) {
-                    if (clipboardData.items[i].type.startsWith('image/')) {
-                        return; // Bypass internal text check because an image was explicitly copied
+                    if (clipboardData.items[i].type && clipboardData.items[i].type.startsWith('image/')) {
+                        hasImageItem = true;
+                        break;
                     }
                 }
+            }
+            if (hasImageItem) {
+                const hasInternalElements = typeof state !== 'undefined' && state.copiedElements && state.copiedElements.length > 0;
+                if (!window._leftWindowSinceInternalCopy && hasInternalElements && typeof window.pasteEl === 'function') {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    window.pasteEl();
+                    return;
+                }
+                return;
             }
             
             // 2. Check if the clipboard contains our internal copy marker
