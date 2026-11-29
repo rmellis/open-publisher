@@ -2824,24 +2824,6 @@ window.OpenPubImporter = (function() {
         const y = Math.max(0, rect.y);
         const rawW = Math.max(12, rect.w);
         const h = Math.max(14, rect.h);
-        const bufferedW = Math.max(rawW * 1.035, rawW + 2);
-        let maxW = Math.max(24, pageWidth - x);
-
-        // Do not let the width buffer collide with a neighbouring column: stop at least 4px
-        // short of the nearest text box to the right whose vertical range overlaps this one.
-        if (Array.isArray(siblingTextBoxes)) {
-            siblingTextBoxes.forEach(other => {
-                if (!other || other === tb) return;
-                const o = resolveOdgRectPx(other);
-                if (!(o.w > 0) || !(o.h > 0)) return;
-                const verticalOverlap = o.y < (y + h) && (o.y + o.h) > y;
-                if (!verticalOverlap) return;
-                if (o.x < x + rawW * 0.5) return;
-                maxW = Math.min(maxW, o.x - 4 - x);
-            });
-        }
-        // Never shrink below the original ODG width because of the buffer guard
-        const w = Math.max(Math.min(rawW, Math.max(24, pageWidth - x)), Math.min(bufferedW, maxW));
 
         const paragraphs = Array.isArray(tb.paragraphs) ? tb.paragraphs : [];
         const hasText = paragraphs.some(p => p && !p.isEmpty && ((p.runs && p.runs.some(r => r && r.text)) || p.text));
@@ -2857,6 +2839,73 @@ window.OpenPubImporter = (function() {
         const padR = odgMeasureToPx(pad.rightMm, pad.rightPt, pad.rightPx, 0);
         const padB = odgMeasureToPx(pad.bottomMm, pad.bottomPt, pad.bottomPx, 0);
         const padL = odgMeasureToPx(pad.leftMm, pad.leftPt, pad.leftPx, 0);
+        const horizPad = Math.max(0, padL) + Math.max(0, padR);
+
+        // Determine selective buffer (+7.5% capped at +28px for short italic/large-font boxes, else +3.5%)
+        let hasItalic = false;
+        let maxFontPx = (typeof tb.fontSizePt === 'number' && tb.fontSizePt > 0) ? (tb.fontSizePt * ODG_PT_TO_PX) : 0;
+        const nonEmptyAligns = [];
+        paragraphs.forEach(p => {
+            if (!p) return;
+            const pPx = odgParagraphFontPx(p);
+            if (pPx > maxFontPx) maxFontPx = pPx;
+            const runs = Array.isArray(p.runs) ? p.runs : [];
+            let paraHasText = Boolean(!p.isEmpty && p.text && String(p.text).trim());
+            runs.forEach(r => {
+                if (!r) return;
+                if (r.italic) hasItalic = true;
+                const rPx = odgRunFontPx(r);
+                if (rPx > maxFontPx) maxFontPx = rPx;
+                if (!p.isEmpty && r.text != null && String(r.text).trim()) paraHasText = true;
+            });
+            if (paraHasText) {
+                nonEmptyAligns.push(normalizeOdgTextAlign(p.textAlign || tb.textAlign) || 'left');
+            }
+        });
+
+        const isShortDisplayBox = paragraphs.length <= 3 && (hasItalic || maxFontPx >= 16);
+        const baseExtraW = isShortDisplayBox
+            ? Math.min(28, Math.max(rawW * 0.075, 2))
+            : Math.max(rawW * 0.035, 2);
+        const targetExtraW = baseExtraW + horizPad;
+
+        const rot = Number(tb.rotationDeg) || 0;
+        let leftExtra = 0;
+        let rightExtra = targetExtraW;
+        if (rot === 0 && nonEmptyAligns.length > 0) {
+            if (nonEmptyAligns.every(a => a === 'right')) {
+                leftExtra = targetExtraW;
+                rightExtra = 0;
+            } else if (nonEmptyAligns.every(a => a === 'center')) {
+                leftExtra = targetExtraW * 0.5;
+                rightExtra = targetExtraW * 0.5;
+            }
+        }
+
+        // Clamp horizontal expansion at least 4px clear of overlapping left/right sibling columns and page bounds
+        let minLeft = 0;
+        let maxRight = Math.max(x + rawW, pageWidth);
+        if (Array.isArray(siblingTextBoxes)) {
+            siblingTextBoxes.forEach(other => {
+                if (!other || other === tb) return;
+                const o = resolveOdgRectPx(other);
+                if (!(o.w > 0) || !(o.h > 0)) return;
+                const verticalOverlap = o.y < (y + h) && (o.y + o.h) > y;
+                if (!verticalOverlap) return;
+                if (o.x >= x + rawW * 0.5) {
+                    maxRight = Math.min(maxRight, o.x - 4);
+                } else if ((o.x + o.w) <= x + rawW * 0.5) {
+                    minLeft = Math.max(minLeft, o.x + o.w + 4);
+                }
+            });
+        }
+
+        const availLeft = Math.max(0, x - minLeft);
+        const availRight = Math.max(0, maxRight - (x + rawW));
+        const actualLeftShift = rot === 0 ? Math.min(leftExtra, availLeft) : 0;
+        const actualRightGrow = Math.min(rightExtra, availRight);
+        const boxLeft = x - actualLeftShift;
+        const w = Math.max(Math.min(rawW, Math.max(24, pageWidth - boxLeft)), rawW + actualLeftShift + actualRightGrow);
 
         const vAlignRaw = String(tb.verticalAlign || '').toLowerCase();
         const isVerticalCell = vAlignRaw === 'middle' || vAlignRaw === 'center' || vAlignRaw === 'bottom';
@@ -2896,12 +2945,11 @@ window.OpenPubImporter = (function() {
             ? buildOdgParagraphsHtml(paragraphs, tb.textAlign, { baseFontPx })
             : (tb.text ? `<p style="margin: 0; ${plainP};">${escapeOdgTextWithSpacing(String(tb.text))}</p>` : `<p style="margin: 0; ${plainP};"><br></p>`);
 
-        const rot = Number(tb.rotationDeg) || 0;
         const filterAttrs = {};
         if (tb.chainNextName) filterAttrs['data-odg-chain-next'] = String(tb.chainNextName);
 
         return {
-            left: `${x.toFixed(2)}px`,
+            left: `${boxLeft.toFixed(2)}px`,
             top: `${y.toFixed(2)}px`,
             width: `${w.toFixed(2)}px`,
             height: `${h.toFixed(2)}px`,
@@ -3258,16 +3306,37 @@ window.OpenPubImporter = (function() {
         if (textEls.length === 0) return;
 
         // Sort strictly top-to-bottom so upper floats reflow lines before lower images measure overlap
+        const resolveDimPx = (styleVal, offsetVal, pageSpan) => {
+            const s = String(styleVal || '').trim();
+            if (s.endsWith('%')) {
+                if (offsetVal > 0) return offsetVal;
+                const pct = parseFloat(s);
+                return !isNaN(pct) ? (pct / 100) * pageSpan : 0;
+            }
+            const parsed = parseFloat(s);
+            return (!isNaN(parsed) && parsed > 0) ? parsed : (offsetVal || 0);
+        };
+
         const sortedImgs = wrappedImgs
+            .filter(el => {
+                if (!el) return false;
+                if (el.dataset && (el.dataset.isBackdrop === 'true' || el.dataset.wrapAround === 'false')) return false;
+                if (el.style && el.style.width === '100%' && el.style.height === '100%') return false;
+                return true;
+            })
             .map((el, idx) => ({
                 el,
                 idx,
-                x: parseFloat(el.style.left) || el.offsetLeft || 0,
-                y: parseFloat(el.style.top) || el.offsetTop || 0,
-                w: parseFloat(el.style.width) || el.offsetWidth || 0,
-                h: parseFloat(el.style.height) || el.offsetHeight || 0
+                x: String(el.style.left || '').trim().endsWith('%') ? (el.offsetLeft || 0) : (parseFloat(el.style.left) || el.offsetLeft || 0),
+                y: String(el.style.top || '').trim().endsWith('%') ? (el.offsetTop || 0) : (parseFloat(el.style.top) || el.offsetTop || 0),
+                w: resolveDimPx(el.style.width, el.offsetWidth, pageW),
+                h: resolveDimPx(el.style.height, el.offsetHeight, pageH)
             }))
-            .filter(item => item.w > 4 && item.h > 4 && (item.w * item.h) < 0.60 * pageArea)
+            .filter(item => {
+                if (item.w <= 4 || item.h <= 4) return false;
+                if (item.w >= pageW * 0.85 && item.h >= pageH * 0.85) return false;
+                return (item.w * item.h) < 0.60 * pageArea;
+            })
             .sort((a, b) => (a.y !== b.y ? a.y - b.y : a.x - b.x));
 
         sortedImgs.forEach(({ el: imgEl, idx: imgIdx, x: ix, y: iy, w: iw, h: ih }) => {
@@ -3498,11 +3567,16 @@ window.OpenPubImporter = (function() {
                 zIndex: '1',
                 type: 'image',
                 isImage: true,
+                wrapAround: false,
                 innerHTML: '',
                 imgSrc: backdropDataUrl,
                 clipPath: '',
                 bg: '',
                 cropMode: false,
+                filterAttributes: {
+                    'data-is-backdrop': 'true',
+                    'data-wrap-around': 'false'
+                },
                 imgStyle: {
                     width: '100%',
                     height: '100%',
@@ -3733,7 +3807,7 @@ function uploadAndConvertPub(file) {
             </style>
             <div style="text-align:center; padding: 10px;">
                 <div id="convert-doodle-wrap-pub">
-                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.26.4" alt="" />
+                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.26.5" alt="" />
                 </div>
                 <p id="convert-status-pub">Processing Publisher Document...</p>
                 <div style="width:100%; background:#eee; border-radius:10px; overflow:hidden; height:10px;">
@@ -3747,18 +3821,18 @@ function uploadAndConvertPub(file) {
         if (newConfirm) newConfirm.style.display = 'none';
 
         const PUB_WAIT_STATUS_STEPS = [
-            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.26.4" },
-            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.26.4" },
-            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.26.4" },
-            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.26.4" },
-            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.26.4" },
-            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.26.4" },
-            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.26.4" },
-            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.26.4" },
-            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.26.4" },
-            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.26.4" },
-            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.26.4" },
-            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.26.4" }
+            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.26.5" },
+            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.26.5" },
+            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.26.5" },
+            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.26.5" },
+            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.26.5" },
+            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.26.5" },
+            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.26.5" },
+            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.26.5" },
+            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.26.5" },
+            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.26.5" },
+            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.26.5" },
+            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.26.5" }
         ];
 
         // Preload doodle webp frames so transitions swap cleanly without flash
