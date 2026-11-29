@@ -3545,7 +3545,7 @@ function uploadAndConvertPub(file) {
             </style>
             <div style="text-align:center; padding: 10px;">
                 <div id="convert-doodle-wrap-pub">
-                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.25.1" alt="" />
+                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.25.2" alt="" />
                 </div>
                 <p id="convert-status-pub">Processing Publisher Document...</p>
                 <div style="width:100%; background:#eee; border-radius:10px; overflow:hidden; height:10px;">
@@ -3559,18 +3559,18 @@ function uploadAndConvertPub(file) {
         if (newConfirm) newConfirm.style.display = 'none';
 
         const PUB_WAIT_STATUS_STEPS = [
-            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.25.1" },
-            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.25.1" },
-            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.25.1" },
-            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.25.1" },
-            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.25.1" },
-            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.25.1" },
-            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.25.1" },
-            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.25.1" },
-            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.25.1" },
-            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.25.1" },
-            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.25.1" },
-            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.25.1" }
+            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.25.2" },
+            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.25.2" },
+            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.25.2" },
+            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.25.2" },
+            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.25.2" },
+            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.25.2" },
+            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.25.2" },
+            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.25.2" },
+            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.25.2" },
+            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.25.2" },
+            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.25.2" },
+            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.25.2" }
         ];
 
         // Preload doodle webp frames so transitions swap cleanly without flash
