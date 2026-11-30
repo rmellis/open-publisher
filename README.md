@@ -1,4 +1,5 @@
-<p align="center">
+<p align="center"><img width="800" alt="image" src="https://github.com/user-attachments/assets/b3d126b7-4ee3-4e13-a90d-19e1d5b73239" />
+<br>&nbsp;<br>
   <img src="https://github.com/user-attachments/assets/bbedf7fb-a92a-4628-b117-25d729f62f66" alt="Open Publisher Logo" width="500"/>
 </p>
 <p align="center">
