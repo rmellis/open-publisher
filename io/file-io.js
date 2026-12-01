@@ -3058,9 +3058,227 @@ window.OpenPubImporter = (function() {
         }));
     }
 
+    function safeSvgPath(d) {
+        if (d == null) return '';
+        return String(d).replace(/[^0-9eE.,+\-\sMmLlHhVvCcSsQqTtAaZz]/g, '').trim();
+    }
+
+    function safeSvgPoints(pts) {
+        if (pts == null) return '';
+        let raw = '';
+        if (Array.isArray(pts)) {
+            raw = pts.map(pt => {
+                if (Array.isArray(pt)) return `${Number(pt[0]) || 0},${Number(pt[1]) || 0}`;
+                if (pt && typeof pt === 'object') {
+                    const xVal = pt.x != null ? pt.x : (pt.xMm != null ? pt.xMm : pt.xPt);
+                    const yVal = pt.y != null ? pt.y : (pt.yMm != null ? pt.yMm : pt.yPt);
+                    return `${Number(xVal) || 0},${Number(yVal) || 0}`;
+                }
+                return String(pt);
+            }).join(' ');
+        } else {
+            raw = String(pts);
+        }
+        return raw.replace(/[^0-9eE.,+\-\s]/g, '').trim();
+    }
+
+    function safeSvgColor(c) {
+        if (c == null) return 'none';
+        const s = String(c).trim();
+        if (!s || s.toLowerCase() === 'none') return 'none';
+        if (s.toLowerCase() === 'transparent') return 'transparent';
+        if (/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(s)) return s;
+        if (/^rgba?\(\s*[0-9.%\s,/]+\s*\)$/i.test(s)) return s;
+        if (/^[a-zA-Z]+$/.test(s)) return s;
+        return 'none';
+    }
+
+    function parseSvgViewBoxQuad(vb) {
+        if (Array.isArray(vb) && vb.length === 4) {
+            const nums = vb.map(Number);
+            if (nums.every(n => !isNaN(n)) && nums[2] > 0 && nums[3] > 0) return nums;
+        } else if (typeof vb === 'string' && vb.trim()) {
+            const nums = vb.trim().split(/[\s,]+/).map(Number);
+            if (nums.length === 4 && nums.every(n => !isNaN(n)) && nums[2] > 0 && nums[3] > 0) return nums;
+        }
+        return null;
+    }
+
+    function buildSvgStrokeOpacityAttrs(stroke, strokeWidth, opacity, strokeDash) {
+        const parts = [];
+        if (stroke !== 'none' && strokeWidth > 0) {
+            parts.push(`stroke="${stroke}" stroke-width="${strokeWidth}" vector-effect="non-scaling-stroke"`);
+            if (strokeDash) parts.push(`stroke-dasharray="${escapeOdgHtml(String(strokeDash))}"`);
+        } else {
+            parts.push('stroke="none"');
+        }
+        if (opacity < 1) {
+            parts.push(`opacity="${opacity}"`);
+        }
+        return parts.join(' ');
+    }
+
     function renderOdgShapeElement(shape, zValue) {
         if (!shape) return null;
         const rect = resolveOdgRectPx(shape);
+        const kind = String(shape.kind || shape.shapeType || shape.type || 'rect').toLowerCase();
+
+        // 1. Composite multi-child SVG vector clipart group (shape.type === 'compositeSvg')
+        if (kind === 'compositesvg' && Array.isArray(shape.children) && shape.children.length > 0) {
+            const boxX = rect.x;
+            const boxY = rect.y;
+            const boxW = Math.max(2, rect.w);
+            const boxH = Math.max(2, rect.h);
+            const parsedW = parseFloat(shape.width);
+            const parsedH = parseFloat(shape.height);
+            const vbW = Math.max((!isNaN(parsedW) && parsedW > 0) ? parsedW : boxW, 1);
+            const vbH = Math.max((!isNaN(parsedH) && parsedH > 0) ? parsedH : boxH, 1);
+
+            const childPieces = [];
+            shape.children.forEach(child => {
+                if (!child) return;
+                const fill = safeSvgColor(child.fill != null ? child.fill : (child.fillColor != null ? child.fillColor : 'none'));
+                const stroke = safeSvgColor(child.stroke != null ? child.stroke : (child.strokeColor != null ? child.strokeColor : 'none'));
+                const strokeWidth = Number(child.strokeWidth != null ? child.strokeWidth : (child.strokeWidthPt != null ? Number(child.strokeWidthPt) * ODG_PT_TO_PX : 0)) || 0;
+                const rawOp = child.opacity != null ? Number(child.opacity) : 1;
+                const opacity = isNaN(rawOp) ? 1 : Math.max(0, Math.min(1, rawOp));
+
+                if (fill === 'none' && (stroke === 'none' || strokeWidth <= 0)) {
+                    return;
+                }
+
+                const strokeAttrs = buildSvgStrokeOpacityAttrs(stroke, strokeWidth, opacity, child.strokeDash);
+                const tag = String(child.tag || '').toLowerCase();
+
+                if (tag === 'path' && child.d) {
+                    const cleanD = safeSvgPath(child.d);
+                    if (!cleanD) return;
+                    const vbQuad = parseSvgViewBoxQuad(child.viewBox) || [0, 0, Math.max(Number(child.w) || 1, 1), Math.max(Number(child.h) || 1, 1)];
+                    const [cVbX, cVbY, cVbW, cVbH] = vbQuad;
+                    const sx = cVbW > 0 ? ((Number(child.w) || 0) / cVbW) : 1;
+                    const sy = cVbH > 0 ? ((Number(child.h) || 0) / cVbH) : 1;
+                    const tx = (Number(child.dx) || 0) - cVbX * sx;
+                    const ty = (Number(child.dy) || 0) - cVbY * sy;
+                    childPieces.push(`<g transform="translate(${tx.toFixed(3)} ${ty.toFixed(3)}) scale(${sx.toFixed(6)} ${sy.toFixed(6)})"><path d="${cleanD}" fill="${fill}" ${strokeAttrs}/></g>`);
+                } else if ((tag === 'polygon' || tag === 'polyline') && child.points) {
+                    const cleanPts = safeSvgPoints(child.points);
+                    if (!cleanPts) return;
+                    const vbQuad = parseSvgViewBoxQuad(child.viewBox);
+                    if (vbQuad) {
+                        const [cVbX, cVbY, cVbW, cVbH] = vbQuad;
+                        const sx = cVbW > 0 ? ((Number(child.w) || 0) / cVbW) : 1;
+                        const sy = cVbH > 0 ? ((Number(child.h) || 0) / cVbH) : 1;
+                        const tx = (Number(child.dx) || 0) - cVbX * sx;
+                        const ty = (Number(child.dy) || 0) - cVbY * sy;
+                        childPieces.push(`<g transform="translate(${tx.toFixed(3)} ${ty.toFixed(3)}) scale(${sx.toFixed(6)} ${sy.toFixed(6)})"><${tag} points="${cleanPts}" fill="${fill}" ${strokeAttrs}/></g>`);
+                    } else {
+                        childPieces.push(`<${tag} points="${cleanPts}" fill="${fill}" ${strokeAttrs}/>`);
+                    }
+                } else if (tag === 'line') {
+                    const x1 = Number(child.x1) || 0;
+                    const y1 = Number(child.y1) || 0;
+                    const x2 = Number(child.x2) || 0;
+                    const y2 = Number(child.y2) || 0;
+                    childPieces.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" ${strokeAttrs}/>`);
+                } else if (tag === 'rect') {
+                    const dx = Number(child.dx) || 0;
+                    const dy = Number(child.dy) || 0;
+                    const cw = Number(child.w) || 0;
+                    const ch = Number(child.h) || 0;
+                    const rx = Number(child.rx) || 0;
+                    const ry = Number(child.ry) || 0;
+                    childPieces.push(`<rect x="${dx}" y="${dy}" width="${cw}" height="${ch}" rx="${rx}" ry="${ry}" fill="${fill}" ${strokeAttrs}/>`);
+                } else if (tag === 'ellipse' || tag === 'circle') {
+                    const cw = Number(child.w) || 0;
+                    const ch = Number(child.h) || 0;
+                    const cx = (Number(child.dx) || 0) + cw / 2;
+                    const cy = (Number(child.dy) || 0) + ch / 2;
+                    childPieces.push(`<ellipse cx="${cx}" cy="${cy}" rx="${cw / 2}" ry="${ch / 2}" fill="${fill}" ${strokeAttrs}/>`);
+                }
+            });
+
+            if (childPieces.length === 0) return null;
+
+            const groupOp = (typeof shape.opacity === 'number' && shape.opacity < 1) ? `opacity: ${Math.max(0, shape.opacity)};` : '';
+            const rot = Number(shape.rotationDeg) || 0;
+            const inner = `<svg preserveAspectRatio="none" viewBox="0 0 ${vbW} ${vbH}" style="width:100%; height:100%; overflow:visible; position:absolute; top:0; left:0; ${groupOp}">${childPieces.join('')}</svg>`;
+
+            return {
+                left: `${boxX.toFixed(2)}px`,
+                top: `${boxY.toFixed(2)}px`,
+                width: `${boxW.toFixed(2)}px`,
+                height: `${boxH.toFixed(2)}px`,
+                transform: rot !== 0 ? `rotate(${rot}deg)` : 'none',
+                zIndex: String(zValue),
+                type: 'shape',
+                innerHTML: inner,
+                clipPath: '',
+                bg: '',
+                cropMode: false
+            };
+        }
+
+        // 2. Standalone SVG path shape (shape.type === 'path' with non-empty shape.d)
+        if (kind === 'path' && typeof shape.d === 'string' && shape.d.trim()) {
+            const cleanD = safeSvgPath(shape.d);
+            if (!cleanD) return null;
+
+            const boxX = rect.x;
+            const boxY = rect.y;
+            const boxW = Math.max(2, rect.w);
+            const boxH = Math.max(2, rect.h);
+            const parsedW = parseFloat(shape.width);
+            const parsedH = parseFloat(shape.height);
+            const fallbackVbW = Math.max((!isNaN(parsedW) && parsedW > 0) ? parsedW : boxW, 1);
+            const fallbackVbH = Math.max((!isNaN(parsedH) && parsedH > 0) ? parsedH : boxH, 1);
+            const [vbX, vbY, vbW, vbH] = parseSvgViewBoxQuad(shape.viewBox) || [0, 0, fallbackVbW, fallbackVbH];
+
+            const rawFill = (shape.fillColor && shape.fillColor !== 'none')
+                ? shape.fillColor
+                : ((shape.fill && shape.fill !== 'none' && shape.fill !== 'solid')
+                    ? shape.fill
+                    : ((shape.backgroundColor && shape.backgroundColor !== 'none' && shape.fill !== 'none') ? shape.backgroundColor : 'none'));
+            const fill = safeSvgColor(rawFill);
+            const rawStroke = (shape.stroke && shape.stroke !== 'none')
+                ? shape.stroke
+                : ((shape.strokeColor && shape.strokeColor !== 'none') ? shape.strokeColor : 'none');
+            const stroke = safeSvgColor(rawStroke);
+            const strokeWidth = shape.strokeWidth != null
+                ? (Number(shape.strokeWidth) || 0)
+                : (shape.strokeWidthPt != null ? Math.max(0.75, Number(shape.strokeWidthPt) * ODG_PT_TO_PX) : (stroke !== 'none' ? 1.5 : 0));
+            const rawOp = shape.opacity != null ? Number(shape.opacity) : 1;
+            const opacity = isNaN(rawOp) ? 1 : Math.max(0, Math.min(1, rawOp));
+
+            const hasEmbeddedParas = Array.isArray(shape.paragraphs) && shape.paragraphs.length > 0 && shape.paragraphs.some(p => p && !p.isEmpty);
+            if (fill === 'none' && (stroke === 'none' || strokeWidth <= 0) && !hasEmbeddedParas && !shape.text) {
+                return null;
+            }
+
+            const strokeAttrs = buildSvgStrokeOpacityAttrs(stroke, strokeWidth, opacity, shape.strokeDash);
+            const rot = Number(shape.rotationDeg) || 0;
+            let inner = `<svg preserveAspectRatio="none" viewBox="${vbX} ${vbY} ${vbW} ${vbH}" style="width:100%; height:100%; overflow:visible; position:absolute; top:0; left:0;"><path d="${cleanD}" fill="${fill}" ${strokeAttrs}/></svg>`;
+
+            if (hasEmbeddedParas) {
+                inner += `<div style="position:relative; width:100%; height:100%; display:table; table-layout:fixed; padding:4px; box-sizing:border-box;"><div style="display:table-cell; vertical-align:middle; text-align:center; outline:none;" contenteditable="true" spellcheck="false">${buildOdgParagraphsHtml(shape.paragraphs, 'center')}</div></div>`;
+            } else if (shape.text) {
+                inner += `<div style="position:relative; width:100%; height:100%; display:table; table-layout:fixed; padding:4px; box-sizing:border-box;"><div style="display:table-cell; vertical-align:middle; text-align:center; outline:none;" contenteditable="true" spellcheck="false">${escapeOdgTextWithSpacing(shape.text)}</div></div>`;
+            }
+
+            return {
+                left: `${boxX.toFixed(2)}px`,
+                top: `${boxY.toFixed(2)}px`,
+                width: `${boxW.toFixed(2)}px`,
+                height: `${boxH.toFixed(2)}px`,
+                transform: rot !== 0 ? `rotate(${rot}deg)` : 'none',
+                zIndex: String(zValue),
+                type: 'shape',
+                innerHTML: inner,
+                clipPath: '',
+                bg: '',
+                cropMode: false
+            };
+        }
+
         const strokeColor = (shape.strokeColor && shape.strokeColor !== 'none') ? shape.strokeColor : '';
         const strokeWidthPx = shape.strokeWidthPt != null ? Math.max(0.75, Number(shape.strokeWidthPt) * ODG_PT_TO_PX) : (strokeColor ? 1.5 : 0);
         const fillColor = (shape.fill === 'none' || shape.fillColor === 'none' || !shape.fillColor) ? 'none' : shape.fillColor;
@@ -3070,7 +3288,6 @@ window.OpenPubImporter = (function() {
             return null;
         }
 
-        const kind = String(shape.kind || shape.shapeType || shape.type || 'rect').toLowerCase();
         const minLineBox = Math.max(strokeWidthPx + 4, 6);
         let boxX = rect.x;
         let boxY = rect.y;
@@ -3807,7 +4024,7 @@ function uploadAndConvertPub(file) {
             </style>
             <div style="text-align:center; padding: 10px;">
                 <div id="convert-doodle-wrap-pub">
-                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.26.6" alt="" />
+                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.26.7" alt="" />
                 </div>
                 <p id="convert-status-pub">Processing Publisher Document...</p>
                 <div style="width:100%; background:#eee; border-radius:10px; overflow:hidden; height:10px;">
@@ -3821,18 +4038,18 @@ function uploadAndConvertPub(file) {
         if (newConfirm) newConfirm.style.display = 'none';
 
         const PUB_WAIT_STATUS_STEPS = [
-            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.26.6" },
-            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.26.6" },
-            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.26.6" },
-            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.26.6" },
-            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.26.6" },
-            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.26.6" },
-            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.26.6" },
-            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.26.6" },
-            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.26.6" },
-            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.26.6" },
-            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.26.6" },
-            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.26.6" }
+            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.26.7" },
+            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.26.7" },
+            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.26.7" },
+            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.26.7" },
+            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.26.7" },
+            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.26.7" },
+            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.26.7" },
+            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.26.7" },
+            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.26.7" },
+            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.26.7" },
+            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.26.7" },
+            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.26.7" }
         ];
 
         // Preload doodle webp frames so transitions swap cleanly without flash
