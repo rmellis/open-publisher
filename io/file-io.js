@@ -2704,6 +2704,105 @@ window.OpenPubImporter = (function() {
         return anySize || ODG_FALLBACK_FONT_PX;
     }
 
+    function buildDesktopPreservingFontStack(rawFont, genericFamily) {
+        if (!rawFont) return '';
+        const GENERIC_FAMILIES = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui', 'ui-sans-serif', 'ui-serif', 'ui-monospace']);
+        const TRAILING_WEIGHT_STRETCH_RE = /(?:\s+(?:Ultra\s*Bold|Extra\s*Bold|Semi\s*Bold|Demi\s*Bold|Extra\s*Light|Ultra\s*Light|UltraBold|ExtraBold|SemiBold|DemiBold|ExtraLight|UltraLight|Bold|Black|Heavy|Light|Thin|Medium|Condensed|Narrow|Extended))+$/i;
+
+        const cleanToken = (name) => String(name || '')
+            .trim()
+            .replace(/^["']+|["']+$/g, '')
+            .replace(/["';<>\\]/g, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+
+        const formatCssFamily = (name) => {
+            if (!name) return '';
+            const low = name.toLowerCase();
+            if (GENERIC_FAMILIES.has(low)) return low;
+            if (/[\s\d]/.test(name) || !/^[a-zA-Z-]+$/.test(name)) {
+                return `'${name}'`;
+            }
+            return name;
+        };
+
+        const rawParts = String(rawFont).split(',').map(cleanToken).filter(Boolean);
+        if (rawParts.length === 0) return '';
+
+        const stack = [];
+        const seen = new Set();
+        let hasGeneric = false;
+
+        const pushUnique = (familyName) => {
+            if (!familyName) return;
+            const low = familyName.toLowerCase();
+            if (GENERIC_FAMILIES.has(low)) hasGeneric = true;
+            if (seen.has(low)) return;
+            seen.add(low);
+            stack.push(formatCssFamily(familyName));
+        };
+
+        rawParts.forEach((part, idx) => {
+            pushUnique(part);
+            if (idx === 0 && !GENERIC_FAMILIES.has(part.toLowerCase())) {
+                const base = part.replace(TRAILING_WEIGHT_STRETCH_RE, '').trim();
+                if (base && base.length >= 2 && base.toLowerCase() !== part.toLowerCase()) {
+                    pushUnique(base);
+                }
+            }
+        });
+
+        if (!hasGeneric) {
+            const genRaw = cleanToken(genericFamily).toLowerCase();
+            const odfGenericMap = {
+                roman: 'serif',
+                serif: 'serif',
+                swiss: 'sans-serif',
+                'sans-serif': 'sans-serif',
+                modern: 'monospace',
+                monospace: 'monospace',
+                script: 'cursive',
+                cursive: 'cursive',
+                decorative: 'fantasy',
+                fantasy: 'fantasy'
+            };
+            let resolvedGeneric = odfGenericMap[genRaw] || '';
+            if (!resolvedGeneric) {
+                const primaryLow = rawParts[0].toLowerCase();
+                if (/(courier|consolas|mono|typewriter)/.test(primaryLow)) {
+                    resolvedGeneric = 'monospace';
+                } else if (/(script|brush|comic|hand|callig|cursive)/.test(primaryLow)) {
+                    resolvedGeneric = 'cursive';
+                } else if (/(times|georgia|garamond|cambria|palatino|antiqua|baskerville|bookman|century schoolbook|caladea|\bserif\b)/.test(primaryLow) && !/\bsans\b/.test(primaryLow)) {
+                    resolvedGeneric = 'serif';
+                } else {
+                    resolvedGeneric = 'sans-serif';
+                }
+            }
+            pushUnique(resolvedGeneric);
+        }
+
+        return stack.join(', ');
+    }
+
+    function resolveOdgFontWeight(runOrStyle, rawFontName) {
+        if (!runOrStyle || typeof runOrStyle !== 'object') return 'normal';
+        const fw = runOrStyle.fontWeight;
+        if (typeof fw === 'number' && Number.isFinite(fw) && fw >= 100 && fw <= 900) {
+            return String(Math.round(fw));
+        }
+        if (typeof fw === 'string' && fw.trim()) {
+            const s = fw.trim().toLowerCase();
+            if (/^\d{3}$/.test(s)) {
+                const n = parseInt(s, 10);
+                if (n >= 100 && n <= 900) return String(n);
+            }
+            if (s === 'bold') return '700';
+            if (s === 'normal') return runOrStyle.bold === true ? '700' : 'normal';
+        }
+        return runOrStyle.bold === true ? '700' : 'normal';
+    }
+
     function buildOdgParagraphsHtml(paragraphs, defaultAlign, opts) {
         const list = Array.isArray(paragraphs) ? paragraphs : [];
         const baseFontPx = (opts && opts.baseFontPx > 0) ? opts.baseFontPx : computeOdgBaseFontPx(list);
@@ -2756,6 +2855,16 @@ window.OpenPubImporter = (function() {
             if (align) pStyles.push(`text-align: ${align}`);
             pStyles.push(`font-size: ${paraFontPx.toFixed(2)}px`);
             pStyles.push(`line-height: ${lh}`);
+            const rawParaFont = p.fontFamily || p.fontName;
+            if (rawParaFont) {
+                const paraStack = buildDesktopPreservingFontStack(rawParaFont, p.fontGeneric || p.genericFamily || p.fontGenericFamily);
+                if (paraStack) pStyles.push(`font-family: ${paraStack}`);
+            }
+            const hasParaWeight = p.fontWeight != null && String(p.fontWeight).trim() !== '';
+            const paraWeight = resolveOdgFontWeight(p, rawParaFont);
+            if (hasParaWeight || paraWeight !== 'normal') {
+                pStyles.push(`font-weight: ${paraWeight}`);
+            }
 
             const runs = Array.isArray(p.runs) ? p.runs : [];
             let innerHtml = '';
@@ -2769,13 +2878,21 @@ window.OpenPubImporter = (function() {
                     hasVisibleText = true;
 
                     const rStyles = [];
-                    if (r.fontFamily) rStyles.push(`font-family: ${mapPublisherFont(r.fontFamily)}`);
+                    const rawRunFont = r.fontFamily || r.fontName;
+                    if (rawRunFont) {
+                        const fontStack = buildDesktopPreservingFontStack(rawRunFont, r.fontGeneric || r.genericFamily || r.fontGenericFamily || p.fontGeneric || p.genericFamily || p.fontGenericFamily);
+                        if (fontStack) rStyles.push(`font-family: ${fontStack}`);
+                    }
                     if (typeof r.fontSizePt === 'number' && r.fontSizePt > 0) {
                         rStyles.push(`font-size: ${(r.fontSizePt * ODG_PT_TO_PX).toFixed(2)}px`);
                     } else if (typeof r.fontSizePx === 'number' && r.fontSizePx > 0) {
                         rStyles.push(`font-size: ${r.fontSizePx.toFixed(2)}px`);
                     }
-                    if (r.bold) rStyles.push('font-weight: 700');
+                    const hasExplicitWeight = r.fontWeight != null && String(r.fontWeight).trim() !== '';
+                    const resolvedWeight = resolveOdgFontWeight(r, rawRunFont);
+                    if (hasExplicitWeight || resolvedWeight !== 'normal') {
+                        rStyles.push(`font-weight: ${resolvedWeight}`);
+                    }
                     if (r.italic) rStyles.push('font-style: italic');
 
                     const decs = [];
@@ -2940,7 +3057,18 @@ window.OpenPubImporter = (function() {
             editStyles.push('display: block; height: 100%');
         }
 
-        const plainP = `font-size: ${baseFontPx.toFixed(2)}px; line-height: ${ODG_DEFAULT_LINE_HEIGHT}`;
+        const plainStyles = [`font-size: ${baseFontPx.toFixed(2)}px`, `line-height: ${ODG_DEFAULT_LINE_HEIGHT}`];
+        const rawTbFont = tb.fontFamily || tb.fontName;
+        if (rawTbFont) {
+            const tbStack = buildDesktopPreservingFontStack(rawTbFont, tb.fontGeneric || tb.genericFamily || tb.fontGenericFamily);
+            if (tbStack) plainStyles.push(`font-family: ${tbStack}`);
+        }
+        const hasTbWeight = tb.fontWeight != null && String(tb.fontWeight).trim() !== '';
+        const tbWeight = resolveOdgFontWeight(tb, rawTbFont);
+        if (hasTbWeight || tbWeight !== 'normal') {
+            plainStyles.push(`font-weight: ${tbWeight}`);
+        }
+        const plainP = plainStyles.join('; ');
         const bodyHtml = paragraphs.length > 0
             ? buildOdgParagraphsHtml(paragraphs, tb.textAlign, { baseFontPx })
             : (tb.text ? `<p style="margin: 0; ${plainP};">${escapeOdgTextWithSpacing(String(tb.text))}</p>` : `<p style="margin: 0; ${plainP};"><br></p>`);
@@ -4069,7 +4197,7 @@ function uploadAndConvertPub(file) {
             </style>
             <div style="text-align:center; padding: 10px;">
                 <div id="convert-doodle-wrap-pub">
-                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.26.9" alt="" />
+                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.26.10" alt="" />
                 </div>
                 <p id="convert-status-pub">Processing Publisher Document...</p>
                 <div style="width:100%; background:#eee; border-radius:10px; overflow:hidden; height:10px;">
@@ -4083,18 +4211,18 @@ function uploadAndConvertPub(file) {
         if (newConfirm) newConfirm.style.display = 'none';
 
         const PUB_WAIT_STATUS_STEPS = [
-            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.26.9" },
-            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.26.9" },
-            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.26.9" },
-            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.26.9" },
-            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.26.9" },
-            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.26.9" },
-            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.26.9" },
-            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.26.9" },
-            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.26.9" },
-            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.26.9" },
-            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.26.9" },
-            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.26.9" }
+            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.26.10" },
+            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.26.10" },
+            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.26.10" },
+            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.26.10" },
+            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.26.10" },
+            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.26.10" },
+            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.26.10" },
+            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.26.10" },
+            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.26.10" },
+            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.26.10" },
+            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.26.10" },
+            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.26.10" }
         ];
 
         // Preload doodle webp frames so transitions swap cleanly without flash
