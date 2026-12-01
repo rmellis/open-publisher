@@ -3219,11 +3219,10 @@ window.OpenPubImporter = (function() {
             };
         }
 
-        // 2. Standalone SVG path shape (shape.type === 'path' with non-empty shape.d)
-        if (kind === 'path' && typeof shape.d === 'string' && shape.d.trim()) {
-            const cleanD = safeSvgPath(shape.d);
-            if (!cleanD) return null;
-
+        // 2. Standalone SVG path shape (shape.type === 'path' with shape.d or shape.subpaths)
+        const hasPathD = typeof shape.d === 'string' && shape.d.trim().length > 0;
+        const hasSubpaths = Array.isArray(shape.subpaths) && shape.subpaths.length > 0;
+        if (kind === 'path' && (hasPathD || hasSubpaths)) {
             const boxX = rect.x;
             const boxY = rect.y;
             const boxW = Math.max(2, rect.w);
@@ -3251,13 +3250,44 @@ window.OpenPubImporter = (function() {
             const opacity = isNaN(rawOp) ? 1 : Math.max(0, Math.min(1, rawOp));
 
             const hasEmbeddedParas = Array.isArray(shape.paragraphs) && shape.paragraphs.length > 0 && shape.paragraphs.some(p => p && !p.isEmpty);
-            if (fill === 'none' && (stroke === 'none' || strokeWidth <= 0) && !hasEmbeddedParas && !shape.text) {
-                return null;
+            const pathPieces = [];
+
+            if (hasSubpaths) {
+                shape.subpaths.forEach(sp => {
+                    if (!sp || typeof sp.d !== 'string') return;
+                    const cleanD = safeSvgPath(sp.d);
+                    if (!cleanD) return;
+                    const spFill = safeSvgColor(sp.fill != null ? sp.fill : fill);
+                    const spStroke = safeSvgColor(sp.stroke != null ? sp.stroke : stroke);
+                    const spStrokeW = sp.strokeWidth != null ? (Number(sp.strokeWidth) || 0) : strokeWidth;
+                    const rawSpOp = sp.opacity != null ? Number(sp.opacity) : opacity;
+                    const spOpacity = isNaN(rawSpOp) ? opacity : Math.max(0, Math.min(1, rawSpOp));
+                    if (spFill === 'none' && (spStroke === 'none' || spStrokeW <= 0)) return;
+                    const spDash = sp.strokeDash != null ? sp.strokeDash : shape.strokeDash;
+                    const spStrokeAttrs = buildSvgStrokeOpacityAttrs(spStroke, spStrokeW, spOpacity, spDash);
+                    pathPieces.push(`<path d="${cleanD}" fill="${spFill}" ${spStrokeAttrs} stroke-linejoin="round" stroke-linecap="round"/>`);
+                });
+                if (pathPieces.length === 0 && !hasEmbeddedParas && !shape.text) {
+                    return null;
+                }
+            } else {
+                const cleanD = safeSvgPath(shape.d);
+                if (!cleanD) return null;
+                if (fill === 'none' && (stroke === 'none' || strokeWidth <= 0) && !hasEmbeddedParas && !shape.text) {
+                    return null;
+                }
+                const strokeAttrs = buildSvgStrokeOpacityAttrs(stroke, strokeWidth, opacity, shape.strokeDash);
+                const roundAttrs = (stroke !== 'none' && strokeWidth > 0) ? ' stroke-linejoin="round" stroke-linecap="round"' : '';
+                pathPieces.push(`<path d="${cleanD}" fill="${fill}" ${strokeAttrs}${roundAttrs}/>`);
             }
 
-            const strokeAttrs = buildSvgStrokeOpacityAttrs(stroke, strokeWidth, opacity, shape.strokeDash);
+            const flipParts = [];
+            if (shape.flipX) flipParts.push(`translate(${(vbX * 2 + vbW).toFixed(4)} 0) scale(-1 1)`);
+            if (shape.flipY) flipParts.push(`translate(0 ${(vbY * 2 + vbH).toFixed(4)}) scale(1 -1)`);
+            const svgBody = flipParts.length > 0 ? `<g transform="${flipParts.join(' ')}">${pathPieces.join('')}</g>` : pathPieces.join('');
+
             const rot = Number(shape.rotationDeg) || 0;
-            let inner = `<svg preserveAspectRatio="none" viewBox="${vbX} ${vbY} ${vbW} ${vbH}" style="width:100%; height:100%; overflow:visible; position:absolute; top:0; left:0; pointer-events:none;"><path d="${cleanD}" fill="${fill}" ${strokeAttrs}/></svg>`;
+            let inner = `<svg preserveAspectRatio="none" viewBox="${vbX} ${vbY} ${vbW} ${vbH}" style="width:100%; height:100%; overflow:visible; position:absolute; top:0; left:0; pointer-events:none;">${svgBody}</svg>`;
 
             if (hasEmbeddedParas) {
                 inner += `<div style="position:relative; width:100%; height:100%; display:table; table-layout:fixed; padding:4px; box-sizing:border-box; z-index:2;"><div style="display:table-cell; vertical-align:middle; text-align:center; outline:none; user-select:text; -webkit-user-select:text; cursor:text;" contenteditable="true" spellcheck="false">${buildOdgParagraphsHtml(shape.paragraphs, 'center')}</div></div>`;
@@ -3339,9 +3369,23 @@ window.OpenPubImporter = (function() {
                 else svgViewBox = `0 0 ${Math.max(1, boxW).toFixed(2)} ${Math.max(1, boxH).toFixed(2)}`;
                 shapeGeo = `<path d="${escapeOdgHtml(rawPath)}" />`;
             } else {
-                const rx = shape.rxPt ? Math.min(50, ((shape.rxPt * ODG_PT_TO_PX) / boxW) * 100) : 0;
-                const ry = shape.ryPt ? Math.min(50, ((shape.ryPt * ODG_PT_TO_PX) / boxH) * 100) : rx;
-                shapeGeo = `<rect x="0" y="0" width="100" height="100"${rx > 0 ? ` rx="${rx.toFixed(2)}" ry="${ry.toFixed(2)}"` : ''} />`;
+                const maxCornerR = Math.min(boxW / 2, boxH / 2);
+                let rxPx = shape.rx != null ? Number(shape.rx)
+                    : (shape.cornerRadiusPx != null ? Number(shape.cornerRadiusPx)
+                        : (shape.rxPt != null ? Number(shape.rxPt) * ODG_PT_TO_PX : NaN));
+                let ryPx = shape.ry != null ? Number(shape.ry)
+                    : (shape.cornerRadiusPx != null ? Number(shape.cornerRadiusPx)
+                        : (shape.ryPt != null ? Number(shape.ryPt) * ODG_PT_TO_PX : NaN));
+                if (!Number.isFinite(rxPx) || rxPx < 0) rxPx = Number.isFinite(ryPx) && ryPx >= 0 ? ryPx : 0;
+                if (!Number.isFinite(ryPx) || ryPx < 0) ryPx = rxPx;
+                rxPx = Math.min(maxCornerR, Math.max(0, rxPx));
+                ryPx = Math.min(maxCornerR, Math.max(0, ryPx));
+                if (rxPx > 0 || ryPx > 0) {
+                    svgViewBox = `0 0 ${boxW.toFixed(2)} ${boxH.toFixed(2)}`;
+                    shapeGeo = `<rect x="0" y="0" width="${boxW.toFixed(2)}" height="${boxH.toFixed(2)}" rx="${rxPx.toFixed(2)}" ry="${ryPx.toFixed(2)}" />`;
+                } else {
+                    shapeGeo = '<rect x="0" y="0" width="100" height="100" />';
+                }
             }
         }
 
@@ -4025,7 +4069,7 @@ function uploadAndConvertPub(file) {
             </style>
             <div style="text-align:center; padding: 10px;">
                 <div id="convert-doodle-wrap-pub">
-                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.26.8" alt="" />
+                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.26.9" alt="" />
                 </div>
                 <p id="convert-status-pub">Processing Publisher Document...</p>
                 <div style="width:100%; background:#eee; border-radius:10px; overflow:hidden; height:10px;">
@@ -4039,18 +4083,18 @@ function uploadAndConvertPub(file) {
         if (newConfirm) newConfirm.style.display = 'none';
 
         const PUB_WAIT_STATUS_STEPS = [
-            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.26.8" },
-            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.26.8" },
-            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.26.8" },
-            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.26.8" },
-            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.26.8" },
-            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.26.8" },
-            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.26.8" },
-            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.26.8" },
-            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.26.8" },
-            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.26.8" },
-            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.26.8" },
-            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.26.8" }
+            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.26.9" },
+            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.26.9" },
+            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.26.9" },
+            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.26.9" },
+            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.26.9" },
+            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.26.9" },
+            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.26.9" },
+            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.26.9" },
+            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.26.9" },
+            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.26.9" },
+            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.26.9" },
+            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.26.9" }
         ];
 
         // Preload doodle webp frames so transitions swap cleanly without flash
