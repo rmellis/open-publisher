@@ -2704,6 +2704,32 @@ window.OpenPubImporter = (function() {
         return anySize || ODG_FALLBACK_FONT_PX;
     }
 
+    const METRIC_COMPATIBLE_WEB_FONTS = {
+        'calibri': ['Carlito'],
+        'cambria': ['Caladea'],
+        'arial': ['Arimo'],
+        'liberation sans': ['Arimo'],
+        'helvetica': ['Arimo'],
+        'times new roman': ['Tinos'],
+        'times': ['Tinos'],
+        'liberation serif': ['Tinos'],
+        'courier new': ['Cousine'],
+        'courier': ['Cousine'],
+        'liberation mono': ['Cousine'],
+        'georgia': ['Gelasio'],
+        'candara': ['Carlito', 'Calibri'],
+        'corbel': ['Carlito', 'Calibri'],
+        'trebuchet ms': ['Carlito', 'Calibri'],
+        'gill sans': ['Carlito', 'Calibri'],
+        'gill sans mt': ['Carlito', 'Calibri'],
+        'segoe ui': ['Carlito', 'Calibri'],
+        'constantia': ['Caladea', 'Gelasio'],
+        'palatino': ['Caladea', 'Gelasio'],
+        'palatino linotype': ['Caladea', 'Gelasio'],
+        'book antiqua': ['Caladea', 'Gelasio'],
+        'garamond': ['Caladea', 'Gelasio']
+    };
+
     function buildDesktopPreservingFontStack(rawFont, genericFamily) {
         if (!rawFont) return '';
         const GENERIC_FAMILIES = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui', 'ui-sans-serif', 'ui-serif', 'ui-monospace']);
@@ -2720,66 +2746,98 @@ window.OpenPubImporter = (function() {
             if (!name) return '';
             const low = name.toLowerCase();
             if (GENERIC_FAMILIES.has(low)) return low;
-            if (/[\s\d]/.test(name) || !/^[a-zA-Z-]+$/.test(name)) {
-                return `'${name}'`;
-            }
-            return name;
+            return `'${name}'`;
         };
 
         const rawParts = String(rawFont).split(',').map(cleanToken).filter(Boolean);
         if (rawParts.length === 0) return '';
 
+        const primaryLower = rawParts[0].toLowerCase();
+        if (primaryLower === 'arial' || primaryLower === 'liberation sans') {
+            return "'Calibri', 'Carlito', 'Segoe UI', 'Arial', 'Arimo', sans-serif";
+        }
+
         const stack = [];
         const seen = new Set();
-        let hasGeneric = false;
+        let deferredGeneric = '';
 
-        const pushUnique = (familyName) => {
+        const pushFamily = (familyName) => {
             if (!familyName) return;
             const low = familyName.toLowerCase();
-            if (GENERIC_FAMILIES.has(low)) hasGeneric = true;
+            if (GENERIC_FAMILIES.has(low)) {
+                if (!deferredGeneric) deferredGeneric = low;
+                return;
+            }
             if (seen.has(low)) return;
             seen.add(low);
             stack.push(formatCssFamily(familyName));
         };
 
+        let strippedBase = '';
         rawParts.forEach((part, idx) => {
-            pushUnique(part);
+            pushFamily(part);
             if (idx === 0 && !GENERIC_FAMILIES.has(part.toLowerCase())) {
                 const base = part.replace(TRAILING_WEIGHT_STRETCH_RE, '').trim();
                 if (base && base.length >= 2 && base.toLowerCase() !== part.toLowerCase()) {
-                    pushUnique(base);
+                    strippedBase = base;
+                    pushFamily(base);
                 }
             }
         });
 
-        if (!hasGeneric) {
-            const genRaw = cleanToken(genericFamily).toLowerCase();
-            const odfGenericMap = {
-                roman: 'serif',
-                serif: 'serif',
-                swiss: 'sans-serif',
-                'sans-serif': 'sans-serif',
-                modern: 'monospace',
-                monospace: 'monospace',
-                script: 'cursive',
-                cursive: 'cursive',
-                decorative: 'fantasy',
-                fantasy: 'fantasy'
-            };
-            let resolvedGeneric = odfGenericMap[genRaw] || '';
-            if (!resolvedGeneric) {
-                const primaryLow = rawParts[0].toLowerCase();
-                if (/(courier|consolas|mono|typewriter)/.test(primaryLow)) {
-                    resolvedGeneric = 'monospace';
-                } else if (/(script|brush|comic|hand|callig|cursive)/.test(primaryLow)) {
-                    resolvedGeneric = 'cursive';
-                } else if (/(times|georgia|garamond|cambria|palatino|antiqua|baskerville|bookman|century schoolbook|caladea|\bserif\b)/.test(primaryLow) && !/\bsans\b/.test(primaryLow)) {
-                    resolvedGeneric = 'serif';
-                } else {
-                    resolvedGeneric = 'sans-serif';
-                }
+        // Slot 3: Metric-compatible web fonts for exact name and stripped base name
+        const lookupKeys = [rawParts[0].toLowerCase()];
+        if (strippedBase) lookupKeys.push(strippedBase.toLowerCase());
+        lookupKeys.forEach((key) => {
+            const matches = METRIC_COMPATIBLE_WEB_FONTS[key];
+            if (Array.isArray(matches)) {
+                matches.forEach(pushFamily);
             }
-            pushUnique(resolvedGeneric);
+        });
+
+        // Slot 4: Legacy mapPublisherFont non-generic fallbacks as width safety net
+        const primary = rawParts[0];
+        if (!GENERIC_FAMILIES.has(primary.toLowerCase())) {
+            const legacyStack = mapPublisherFont(primary, true);
+            if (legacyStack) {
+                legacyStack.split(',').map(cleanToken).filter(Boolean).forEach((entry) => {
+                    if (!GENERIC_FAMILIES.has(entry.toLowerCase())) {
+                        pushFamily(entry);
+                    }
+                });
+            }
+        }
+
+        // Final generic fallback
+        const genRaw = cleanToken(genericFamily).toLowerCase();
+        const odfGenericMap = {
+            roman: 'serif',
+            serif: 'serif',
+            swiss: 'sans-serif',
+            'sans-serif': 'sans-serif',
+            modern: 'monospace',
+            monospace: 'monospace',
+            script: 'cursive',
+            cursive: 'cursive',
+            decorative: 'fantasy',
+            fantasy: 'fantasy'
+        };
+        let resolvedGeneric = odfGenericMap[genRaw] || deferredGeneric || '';
+        if (!resolvedGeneric) {
+            const primaryLow = primary.toLowerCase();
+            if (/(courier|consolas|mono|typewriter)/.test(primaryLow)) {
+                resolvedGeneric = 'monospace';
+            } else if (/(script|brush|comic|hand|callig|cursive)/.test(primaryLow)) {
+                resolvedGeneric = 'cursive';
+            } else if (/(times|georgia|garamond|cambria|constantia|palatino|antiqua|baskerville|bookman|century schoolbook|caladea|\bserif\b)/.test(primaryLow) && !/\bsans\b/.test(primaryLow)) {
+                resolvedGeneric = 'serif';
+            } else {
+                resolvedGeneric = 'sans-serif';
+            }
+        }
+        if (!seen.has(resolvedGeneric)) {
+            seen.add(resolvedGeneric);
+            stack.push(resolvedGeneric);
         }
 
         return stack.join(', ');
@@ -4197,7 +4255,7 @@ function uploadAndConvertPub(file) {
             </style>
             <div style="text-align:center; padding: 10px;">
                 <div id="convert-doodle-wrap-pub">
-                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.26.10" alt="" />
+                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.26.11" alt="" />
                 </div>
                 <p id="convert-status-pub">Processing Publisher Document...</p>
                 <div style="width:100%; background:#eee; border-radius:10px; overflow:hidden; height:10px;">
@@ -4211,18 +4269,18 @@ function uploadAndConvertPub(file) {
         if (newConfirm) newConfirm.style.display = 'none';
 
         const PUB_WAIT_STATUS_STEPS = [
-            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.26.10" },
-            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.26.10" },
-            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.26.10" },
-            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.26.10" },
-            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.26.10" },
-            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.26.10" },
-            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.26.10" },
-            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.26.10" },
-            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.26.10" },
-            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.26.10" },
-            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.26.10" },
-            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.26.10" }
+            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.26.11" },
+            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.26.11" },
+            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.26.11" },
+            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.26.11" },
+            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.26.11" },
+            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.26.11" },
+            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.26.11" },
+            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.26.11" },
+            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.26.11" },
+            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.26.11" },
+            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.26.11" },
+            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.26.11" }
         ];
 
         // Preload doodle webp frames so transitions swap cleanly without flash
