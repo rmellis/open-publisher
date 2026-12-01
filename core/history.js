@@ -238,6 +238,7 @@ function serializeCurrentPage() {
                 attr.name.startsWith('data-shadow-') || 
                 attr.name.startsWith('data-border-') ||
                 attr.name.startsWith('data-is-') ||
+                attr.name === 'data-composite-svg' ||
                 attr.name.startsWith('data-skin-tone') ||
                 attr.name.startsWith('data-base-') ||
                 attr.name.startsWith('data-current-') ||

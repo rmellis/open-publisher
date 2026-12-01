@@ -119,9 +119,12 @@ function handleMouseDown(e) {
         const contentImg = window.getElementContentImage ? window.getElementContentImage(el) : Array.from(el.querySelectorAll('img')).find(img => !img.closest('.element-border-art, .border-art-wrapper, #native-border-art-border'));
         const isImage = !!contentImg;
         const isShape = el.getAttribute('data-type') === 'shape';
+        const clickedNode = e.target.nodeType === 3 ? e.target.parentNode : e.target;
+        const clickedEditable = clickedNode && clickedNode.closest ? clickedNode.closest('[contenteditable="true"]') : null;
+        const clickedInEditable = !!(clickedEditable && el.contains(clickedEditable));
         
-        // 1. NON-TEXT ITEMS: Always drag immediately
-        if(isClipart || isImage || isShape) {
+        // 1. NON-TEXT ITEMS: Drag immediately unless clicking inside an active shape text overlay
+        if ((isClipart || isImage || isShape) && !clickedInEditable) {
              if (el.getAttribute('data-locked') === 'true') {
                  e.preventDefault();
                  return;
@@ -138,13 +141,23 @@ function handleMouseDown(e) {
         // 2. TEXT/EDITABLE ITEMS:
         // Drag if clicking edge OR using move cursor area
         const rect = el.getBoundingClientRect();
-        const edgeSize = 15; 
+        const edgeSize = isShape ? Math.min(12, Math.max(6, Math.floor(Math.min(rect.width, rect.height) * 0.15))) : 15; 
         const x = e.clientX; 
         const y = e.clientY;
         
         const nearEdge = (x < rect.left + edgeSize) || (x > rect.right - edgeSize) || 
                          (y < rect.top + edgeSize) || (y > rect.bottom - edgeSize);
         
+        if (clickedInEditable && !nearEdge) {
+            clickedEditable.style.userSelect = 'text';
+            clickedEditable.style.webkitUserSelect = 'text';
+            clickedEditable.style.cursor = 'text';
+            if (document.activeElement !== clickedEditable) {
+                clickedEditable.focus();
+            }
+            return;
+        }
+
         // --- FIX: Allow dragging over and over unless specifically in text edit mode ---
         // If the user clicks inside, but isn't explicitly targeting a text cursor or selected text
         // we should allow drag. 
@@ -180,11 +193,23 @@ function handleMouseMove(e) {
                 return;
             }
             const contentImg = window.getElementContentImage ? window.getElementContentImage(el) : Array.from(el.querySelectorAll('img')).find(img => !img.closest('.element-border-art, .border-art-wrapper, #native-border-art-border'));
-            const isShape = contentImg || el.querySelector('svg') || el.getAttribute('data-type') === 'shape';
+            const isShapeEl = el.getAttribute('data-type') === 'shape';
+            const isShape = contentImg || el.querySelector('svg') || isShapeEl;
             const rect = el.getBoundingClientRect();
+            const hoverNode = e.target.nodeType === 3 ? e.target.parentNode : e.target;
+            const hoverEditable = hoverNode && hoverNode.closest ? hoverNode.closest('[contenteditable="true"]') : null;
             
             if (isShape) {
-                el.style.cursor = 'move';
+                if (hoverEditable && el.contains(hoverEditable)) {
+                    const shapeEdge = Math.min(12, Math.max(6, Math.floor(Math.min(rect.width, rect.height) * 0.15)));
+                    const nearEdge = (e.clientX < rect.left + shapeEdge) || (e.clientX > rect.right - shapeEdge) ||
+                                     (e.clientY < rect.top + shapeEdge) || (e.clientY > rect.bottom - shapeEdge);
+                    const cursorVal = nearEdge ? 'move' : 'text';
+                    el.style.cursor = cursorVal;
+                    hoverEditable.style.cursor = cursorVal;
+                } else {
+                    el.style.cursor = 'move';
+                }
             } else {
                 // For text boxes, only edges are move
                 const edgeSize = 15;

@@ -1,4 +1,4 @@
-// Open Publisher Connect-the-Dots (Dot-to-Dot) Path Tool (v5.26.7)
+// Open Publisher Connect-the-Dots (Dot-to-Dot) Path Tool (v5.26.8)
 // Converts any canvas vector path, shape outline, built-in silhouette, custom SVG path,
 // or click-plotted path into a numbered sequence of dot nodes with configurable intervals
 // (1s, 2s, 5s, 10s, A-Z, a-z), curved or straight guide hints, and automatic Page 2 Answer Keys.
@@ -521,8 +521,44 @@
         return list;
     }
 
+    function isUnsupportedMultiPathSvg(el) {
+        if (!el) return false;
+        if (typeof window.isCompositeSvgElement === 'function' && window.isCompositeSvgElement(el)) {
+            return true;
+        }
+        const content = (el.querySelector && el.querySelector('.element-content')) || el;
+        if (!content || !content.querySelectorAll) return false;
+        const svgs = Array.from(content.querySelectorAll('svg')).filter(svg => {
+            return !svg.closest('.element-border-art, .border-art-wrapper, .element-picture-frame, #native-border-art-border');
+        });
+        let totalPaths = 0;
+        for (let i = 0; i < svgs.length; i++) {
+            totalPaths += svgs[i].querySelectorAll('path, polygon, polyline, rect, circle, ellipse, line').length;
+            if (totalPaths > 10) return true;
+        }
+        return false;
+    }
+
+    function notifyMultiPathBlocked() {
+        const msg = 'Connect the Dots requires a single shape or image. Multi-path vector clipart cannot be converted.';
+        const statusMsg = document.getElementById('status-msg');
+        if (statusMsg) statusMsg.innerText = msg;
+        if (typeof window.showToastNotification === 'function') {
+            window.showToastNotification(msg, 'fa-info-circle');
+            return;
+        }
+        const existingToast = document.getElementById('op-dtd-blocked-toast');
+        if (existingToast) existingToast.remove();
+        const toast = document.createElement('div');
+        toast.id = 'op-dtd-blocked-toast';
+        toast.textContent = msg;
+        toast.style.cssText = 'position:fixed;bottom:58px;left:50%;transform:translateX(-50%);background:#1e293b;color:#f8fafc;padding:9px 16px;border-radius:8px;font-size:12.5px;font-weight:500;box-shadow:0 8px 24px rgba(0,0,0,0.25);z-index:99999;pointer-events:none;';
+        document.body.appendChild(toast);
+        setTimeout(() => { if (toast.parentNode) toast.remove(); }, 3500);
+    }
+
     function extractPolylineFromElement(el) {
-        if (!el) return null;
+        if (!el || isUnsupportedMultiPathSvg(el)) return null;
         const elW = parseFloat(el.style && el.style.width) || el.offsetWidth || 100;
         const elH = parseFloat(el.style && el.style.height) || el.offsetHeight || 100;
         const content = el.querySelector('.element-content') || el;
@@ -689,6 +725,7 @@
         allEls.forEach((el, idx) => {
             if (el.hasAttribute('data-dot-to-dot')) return;
             if (el.getAttribute('data-wordsearch') || el.getAttribute('data-crossword') || el.getAttribute('data-codebreaker') || el.getAttribute('data-cryptogram') || el.getAttribute('data-bingo-raffle')) return;
+            if (isUnsupportedMultiPathSvg(el)) return;
             if (el.style.display === 'none') return;
 
             const content = el.querySelector('.element-content') || el;
@@ -2124,6 +2161,11 @@
         if (existingHelp) existingHelp.remove();
 
         const editEl = (opts.editEl && document.contains(opts.editEl)) ? opts.editEl : null;
+        const currentSel = (typeof state !== 'undefined') ? state.selectedEl : null;
+        if (!editEl && currentSel && isUnsupportedMultiPathSvg(currentSel)) {
+            notifyMultiPathBlocked();
+            if (opts.useSelected) return;
+        }
         let savedData = null;
         if (editEl) {
             try {

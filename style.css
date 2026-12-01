@@ -9133,7 +9133,7 @@ body.dark-mode .template-multipage-banner div > div:nth-child(2) {
 /* Floating General Toast Notification */
 #op-toast-notification {
     position: fixed;
-    bottom: 35px;
+    bottom: 58px;
     left: 50%;
     transform: translateX(-50%) translateY(20px);
     background: linear-gradient(135deg, var(--ui-theme-dark, #005a55) 0%, var(--ui-theme-color, #007670) 100%);

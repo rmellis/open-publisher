@@ -133,6 +133,12 @@ window.saveGlobalOptions = function(closeDialog = true) {
 window.toggleShapeEditPoints = function(el) {
     el = el || state.selectedEl;
     if(!el) return;
+    if (window.isCompositeSvgElement && window.isCompositeSvgElement(el)) {
+        if (state.shapeEditMode && typeof window.exitShapeEditMode === 'function') {
+            window.exitShapeEditMode();
+        }
+        return;
+    }
     if(state.shapeEditMode) {
         window.exitShapeEditMode();
         return;
@@ -202,6 +208,7 @@ window.toggleShapeEditPoints = function(el) {
 window.renderShapeEditHandles = function() {
     if(!state.shapeEditMode || !window._shapeEditContext) return;
     const { el, points, type } = window._shapeEditContext;
+    if (window.isCompositeSvgElement && window.isCompositeSvgElement(el)) return;
     
     // Remove existing handles
     el.querySelectorAll('.shape-edit-handle').forEach(h => h.remove());

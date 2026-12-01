@@ -6037,9 +6037,11 @@ window.decryptDocumentData = async function(encryptedObj, password) {
             const contentImg = window.getElementContentImage ? window.getElementContentImage(el) : null;
             const clickedEditableNode = (e.target.nodeType === 3 ? e.target.parentNode : e.target);
             const clickedEditable = clickedEditableNode && clickedEditableNode.closest ? clickedEditableNode.closest('[contenteditable="true"]') : null;
-            const hasEditableText = !!(clickedEditable && el.contains(clickedEditable) && (el.textContent || '').replace(/@import[^;]+;/g, '').trim().length > 0);
+            const clickedInEditable = !!(clickedEditable && el.contains(clickedEditable));
+            const hasEditableText = !!(clickedInEditable && (el.textContent || '').replace(/@import[^;]+;/g, '').trim().length > 0);
             const isChartEl = window.isChartElement ? window.isChartElement(el) : (el.getAttribute('data-type') === 'chart');
-            if ((el.querySelector('svg') && !hasEditableText) || isChartEl || (contentImg && !hasEditableText) || el.getAttribute('data-type') === 'shape') {
+            const isShapeEl = el.getAttribute('data-type') === 'shape';
+            if ((el.querySelector('svg') && !clickedInEditable) || isChartEl || (contentImg && !hasEditableText) || (isShapeEl && !clickedInEditable)) {
                 if (el.getAttribute('data-locked') === 'true') {
                     e.preventDefault();
                     return;
@@ -6054,17 +6056,20 @@ window.decryptDocumentData = async function(encryptedObj, password) {
 
             const targetNode = e.target.nodeType === 3 ? e.target.parentNode : e.target;
             const editable = targetNode.closest('[contenteditable="true"]');
-            const targetIsText = !!editable;
-            const rect = el.getBoundingClientRect(), edgeSize = 15;
+            const targetIsText = !!(editable && el.contains(editable));
+            const rect = el.getBoundingClientRect();
+            const edgeSize = isShapeEl ? Math.min(12, Math.max(6, Math.floor(Math.min(rect.width, rect.height) * 0.15))) : 15;
             const nearEdge = (e.clientX < rect.left + edgeSize) || (e.clientX > rect.right - edgeSize) || (e.clientY < rect.top + edgeSize) || (e.clientY > rect.bottom - edgeSize);
             const activeEl = document.activeElement, isEditingText = activeEl && el.contains(activeEl) && (activeEl.isContentEditable);
 
             if (targetIsText && !nearEdge) {
-                // Clicking directly on the text: force focus for Firefox to allow native selection to start immediately
+                // Clicking directly on the text: allow native mouse drag-to-highlight selection
+                editable.style.userSelect = 'text';
+                editable.style.webkitUserSelect = 'text';
+                editable.style.cursor = 'text';
                 if (editable && document.activeElement !== editable) {
                     editable.focus();
                 }
-                // Let native selection/cursor placement happen
                 return;
             }
 
@@ -6098,11 +6103,22 @@ window.decryptDocumentData = async function(encryptedObj, password) {
                     return;
                 }
                 const contentImg = window.getElementContentImage ? window.getElementContentImage(el) : Array.from(el.querySelectorAll('img')).find(img => !img.closest('.element-border-art, .border-art-wrapper, #native-border-art-border'));
-                const isShape = contentImg || el.querySelector('svg') || el.getAttribute('data-type') === 'shape';
+                const isShapeEl = el.getAttribute('data-type') === 'shape';
+                const isShape = contentImg || el.querySelector('svg') || isShapeEl;
                 const rect = el.getBoundingClientRect();
                 const moveCursor = window.useClassicCursors ? 'var(--cursor-move-truck)' : 'move';
-                if (isShape) { 
-                    el.style.cursor = moveCursor; 
+                const hoverNode = e.target.nodeType === 3 ? e.target.parentNode : e.target;
+                const hoverEditable = hoverNode && hoverNode.closest ? hoverNode.closest('[contenteditable="true"]') : null;
+                if (isShape) {
+                    if (hoverEditable && el.contains(hoverEditable)) {
+                        const shapeEdge = Math.min(12, Math.max(6, Math.floor(Math.min(rect.width, rect.height) * 0.15)));
+                        const isNearEdge = ((e.clientX < rect.left + shapeEdge) || (e.clientX > rect.right - shapeEdge) || (e.clientY < rect.top + shapeEdge) || (e.clientY > rect.bottom - shapeEdge));
+                        const cursorVal = isNearEdge ? moveCursor : 'text';
+                        el.style.cursor = cursorVal;
+                        hoverEditable.style.cursor = cursorVal;
+                    } else {
+                        el.style.cursor = moveCursor;
+                    }
                 } else { 
                     const edgeSize = 15; 
                     const isNearEdge = ((e.clientX < rect.left + edgeSize) || (e.clientX > rect.right - edgeSize) || (e.clientY < rect.top + edgeSize) || (e.clientY > rect.bottom - edgeSize));

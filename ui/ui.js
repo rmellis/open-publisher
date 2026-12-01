@@ -1069,9 +1069,22 @@ window.ContextMenuActions = {
     addShapeText: function() {
         if(!state.selectedEl) return;
         const content = state.selectedEl.querySelector('.element-content');
+        if (!content) return;
+        const svg = content.querySelector('svg');
+        if (svg) svg.style.pointerEvents = 'none';
         // Overlay a transparent flexbox text area perfectly over the shape
-        if(!content.querySelector('.shape-text')) {
-            content.insertAdjacentHTML('beforeend', `<div class="shape-text" contenteditable="true" style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:white; font-family:Arial; font-weight:bold; text-align:center; z-index:2;">Edit Text</div>`);
+        let shapeText = content.querySelector('.shape-text');
+        if (!shapeText) {
+            content.insertAdjacentHTML('beforeend', `<div class="shape-text" contenteditable="true" spellcheck="false" style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:white; font-family:Arial; font-weight:bold; text-align:center; z-index:2; user-select:text; -webkit-user-select:text; cursor:text; outline:none;">Edit Text</div>`);
+            shapeText = content.querySelector('.shape-text');
+        } else {
+            shapeText.style.zIndex = '2';
+            shapeText.style.userSelect = 'text';
+            shapeText.style.webkitUserSelect = 'text';
+            shapeText.style.cursor = 'text';
+        }
+        if (shapeText && typeof shapeText.focus === 'function') {
+            shapeText.focus();
         }
     },
     setDefaultShape: function() {

@@ -1,3 +1,358 @@
+window.isCompositeSvgElement = function(el) {
+    if (!el || !el.querySelector) return false;
+    if ((el.dataset && el.dataset.compositeSvg === 'true') ||
+        (el.getAttribute && el.getAttribute('data-composite-svg') === 'true')) {
+        return true;
+    }
+    const content = el.querySelector('.element-content') || el;
+    const svgs = Array.from(content.querySelectorAll('svg')).filter(svg => {
+        return !svg.closest('.element-border-art, .border-art-wrapper, .element-picture-frame, #native-border-art-border');
+    });
+    let totalPrimitives = 0;
+    for (let i = 0; i < svgs.length; i++) {
+        totalPrimitives += svgs[i].querySelectorAll('path, polygon, polyline, rect, ellipse, circle, line').length;
+        if (totalPrimitives > 1) return true;
+    }
+    return false;
+};
+
+/**
+ * Splits a compositeSvg vector clipart element into individually editable shapes.
+ */
+window.ungroupCompositeSvg = function(el) {
+    el = el || (typeof state !== 'undefined' ? state.selectedEl : null);
+    if (!el || !window.isCompositeSvgElement || !window.isCompositeSvgElement(el)) return;
+
+    const content = el.querySelector('.element-content') || el;
+    const rootSvg = Array.from(content.querySelectorAll('svg')).find(s => {
+        return !s.closest('.element-border-art, .border-art-wrapper, .element-picture-frame, #native-border-art-border');
+    });
+    if (!rootSvg) return;
+
+    const container = el.parentNode || document.getElementById('paper');
+    if (!container) return;
+
+    const parentLeft = parseFloat(el.style.left) || 0;
+    const parentTop = parseFloat(el.style.top) || 0;
+    const parentW = parseFloat(el.style.width) || el.offsetWidth || 100;
+    const parentH = parseFloat(el.style.height) || el.offsetHeight || 100;
+    const parentZ = el.style.zIndex || '10';
+
+    let rotDeg = 0;
+    const rotMatch = (el.style.transform || '').match(/rotate\(([-0-9.]+)deg\)/i);
+    if (rotMatch) rotDeg = parseFloat(rotMatch[1]) || 0;
+
+    let vbX = 0, vbY = 0, vbW = parentW, vbH = parentH;
+    const vbAttr = (rootSvg.getAttribute('viewBox') || '').trim();
+    if (vbAttr) {
+        const vbParts = vbAttr.split(/[\s,]+/).map(Number);
+        if (vbParts.length === 4 && vbParts.every(Number.isFinite) && vbParts[2] > 0 && vbParts[3] > 0) {
+            [vbX, vbY, vbW, vbH] = vbParts;
+        }
+    }
+    const scaleX = parentW / vbW;
+    const scaleY = parentH / vbH;
+    const parentCx = parentLeft + parentW / 2;
+    const parentCy = parentTop + parentH / 2;
+
+    const rootOpRaw = (rootSvg.style && rootSvg.style.opacity !== '') ? rootSvg.style.opacity : rootSvg.getAttribute('opacity');
+    const rootOpacity = (rootOpRaw != null && rootOpRaw !== '' && !isNaN(Number(rootOpRaw)))
+        ? Math.max(0, Math.min(1, Number(rootOpRaw)))
+        : 1;
+
+    function getFallbackBBox(node) {
+        const tag = (node.tagName || '').toLowerCase();
+        if (tag === 'rect') {
+            return {
+                x: parseFloat(node.getAttribute('x')) || 0,
+                y: parseFloat(node.getAttribute('y')) || 0,
+                width: parseFloat(node.getAttribute('width')) || 0,
+                height: parseFloat(node.getAttribute('height')) || 0
+            };
+        }
+        if (tag === 'ellipse') {
+            const cx = parseFloat(node.getAttribute('cx')) || 0;
+            const cy = parseFloat(node.getAttribute('cy')) || 0;
+            const rx = parseFloat(node.getAttribute('rx')) || 0;
+            const ry = parseFloat(node.getAttribute('ry')) || 0;
+            return { x: cx - rx, y: cy - ry, width: rx * 2, height: ry * 2 };
+        }
+        if (tag === 'circle') {
+            const cx = parseFloat(node.getAttribute('cx')) || 0;
+            const cy = parseFloat(node.getAttribute('cy')) || 0;
+            const r = parseFloat(node.getAttribute('r')) || 0;
+            return { x: cx - r, y: cy - r, width: r * 2, height: r * 2 };
+        }
+        if (tag === 'line') {
+            const x1 = parseFloat(node.getAttribute('x1')) || 0;
+            const y1 = parseFloat(node.getAttribute('y1')) || 0;
+            const x2 = parseFloat(node.getAttribute('x2')) || 0;
+            const y2 = parseFloat(node.getAttribute('y2')) || 0;
+            return { x: Math.min(x1, x2), y: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1) };
+        }
+        return null;
+    }
+
+    function multiplyMat(m1, m2) {
+        return {
+            a: m1.a * m2.a + m1.c * m2.b,
+            b: m1.b * m2.a + m1.d * m2.b,
+            c: m1.a * m2.c + m1.c * m2.d,
+            d: m1.b * m2.c + m1.d * m2.d,
+            e: m1.a * m2.e + m1.c * m2.f + m1.e,
+            f: m1.b * m2.e + m1.d * m2.f + m1.f
+        };
+    }
+
+    function parseAttrTransform(str) {
+        let m = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+        if (!str) return m;
+        const re = /(translate|scale|matrix)\(([^)]+)\)/gi;
+        let match;
+        while ((match = re.exec(str)) !== null) {
+            const fn = match[1].toLowerCase();
+            const nums = match[2].trim().split(/[\s,]+/).map(Number);
+            let op = null;
+            if (fn === 'translate' && nums.length >= 1) {
+                op = { a: 1, b: 0, c: 0, d: 1, e: nums[0] || 0, f: nums[1] || 0 };
+            } else if (fn === 'scale' && nums.length >= 1) {
+                const sx = Number.isFinite(nums[0]) ? nums[0] : 1;
+                const sy = nums.length >= 2 && Number.isFinite(nums[1]) ? nums[1] : sx;
+                op = { a: sx, b: 0, c: 0, d: sy, e: 0, f: 0 };
+            } else if (fn === 'matrix' && nums.length >= 6) {
+                op = { a: nums[0], b: nums[1], c: nums[2], d: nums[3], e: nums[4], f: nums[5] };
+            }
+            if (op) m = multiplyMat(m, op);
+        }
+        return m;
+    }
+
+    function getLocalToRootMatrix(prim) {
+        try {
+            if (typeof rootSvg.getCTM === 'function' && typeof prim.getCTM === 'function') {
+                const rootCtm = rootSvg.getCTM();
+                const primCtm = prim.getCTM();
+                if (rootCtm && primCtm && typeof rootCtm.inverse === 'function') {
+                    const rel = rootCtm.inverse().multiply(primCtm);
+                    if ([rel.a, rel.b, rel.c, rel.d, rel.e, rel.f].every(Number.isFinite)) {
+                        return { a: rel.a, b: rel.b, c: rel.c, d: rel.d, e: rel.e, f: rel.f };
+                    }
+                }
+            }
+        } catch (err) {}
+
+        const chain = [];
+        let cur = prim;
+        while (cur && cur !== rootSvg) {
+            const tAttr = cur.getAttribute ? cur.getAttribute('transform') : '';
+            if (tAttr) chain.unshift(tAttr);
+            cur = cur.parentNode;
+        }
+        let mat = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+        chain.forEach(tStr => {
+            mat = multiplyMat(mat, parseAttrTransform(tStr));
+        });
+        return mat;
+    }
+
+    const primitives = Array.from(rootSvg.querySelectorAll('path, polygon, polyline, rect, ellipse, circle, line'));
+    const items = [];
+    const rad = rotDeg * Math.PI / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+
+    primitives.forEach(prim => {
+        const fillRaw = (prim.style && prim.style.fill) || prim.getAttribute('fill') || 'none';
+        const strokeRaw = (prim.style && prim.style.stroke) || prim.getAttribute('stroke') || 'none';
+        const swRaw = (prim.style && prim.style.strokeWidth) || prim.getAttribute('stroke-width') || '';
+        const strokeWidth = parseFloat(swRaw) || 0;
+        const dashRaw = (prim.style && prim.style.strokeDasharray) || prim.getAttribute('stroke-dasharray') || '';
+        const primOpRaw = (prim.style && prim.style.opacity !== '') ? prim.style.opacity : prim.getAttribute('opacity');
+        const primOpacity = (primOpRaw != null && primOpRaw !== '' && !isNaN(Number(primOpRaw)))
+            ? Math.max(0, Math.min(1, Number(primOpRaw)))
+            : 1;
+        const combinedOpacity = Math.max(0, Math.min(1, primOpacity * rootOpacity));
+
+        if (String(fillRaw).trim().toLowerCase() === 'none' &&
+            (String(strokeRaw).trim().toLowerCase() === 'none' || strokeWidth <= 0)) {
+            return;
+        }
+
+        let bbox = null;
+        try {
+            if (typeof prim.getBBox === 'function') bbox = prim.getBBox();
+        } catch (err) {}
+        if (!bbox || (!Number.isFinite(bbox.x) || !Number.isFinite(bbox.y))) {
+            bbox = getFallbackBBox(prim);
+        }
+        if (!bbox) return;
+
+        const mat = getLocalToRootMatrix(prim);
+        const corners = [
+            { x: bbox.x, y: bbox.y },
+            { x: bbox.x + bbox.width, y: bbox.y },
+            { x: bbox.x, y: bbox.y + bbox.height },
+            { x: bbox.x + bbox.width, y: bbox.y + bbox.height }
+        ];
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        corners.forEach(pt => {
+            const tx = mat.a * pt.x + mat.c * pt.y + mat.e;
+            const ty = mat.b * pt.x + mat.d * pt.y + mat.f;
+            if (tx < minX) minX = tx;
+            if (ty < minY) minY = ty;
+            if (tx > maxX) maxX = tx;
+            if (ty > maxY) maxY = ty;
+        });
+
+        const minPx = Math.max(2, strokeWidth > 0 ? strokeWidth : 2);
+        const minVbW = minPx / Math.max(scaleX, 0.001);
+        const minVbH = minPx / Math.max(scaleY, 0.001);
+        if ((maxX - minX) < minVbW) {
+            const mx = (minX + maxX) / 2;
+            minX = mx - minVbW / 2;
+            maxX = mx + minVbW / 2;
+        }
+        if ((maxY - minY) < minVbH) {
+            const my = (minY + maxY) / 2;
+            minY = my - minVbH / 2;
+            maxY = my + minVbH / 2;
+        }
+
+        const rw = maxX - minX;
+        const rh = maxY - minY;
+        const localLeft = (minX - vbX) * scaleX;
+        const localTop = (minY - vbY) * scaleY;
+        const childW = Math.max(2, rw * scaleX);
+        const childH = Math.max(2, rh * scaleY);
+
+        const relCx = (localLeft + childW / 2) - parentW / 2;
+        const relCy = (localTop + childH / 2) - parentH / 2;
+        const finalLeft = rotDeg !== 0 ? (parentCx + (relCx * cos - relCy * sin) - childW / 2) : (parentLeft + localLeft);
+        const finalTop = rotDeg !== 0 ? (parentCy + (relCx * sin + relCy * cos) - childH / 2) : (parentTop + localTop);
+
+        const cloned = prim.cloneNode(false);
+        if (cloned.style) {
+            cloned.style.fill = '';
+            cloned.style.stroke = '';
+            cloned.style.strokeWidth = '';
+            cloned.style.strokeDasharray = '';
+            cloned.style.opacity = '';
+        }
+        cloned.removeAttribute('transform');
+        cloned.setAttribute('fill', fillRaw);
+        if (String(strokeRaw).trim().toLowerCase() !== 'none' && strokeWidth > 0) {
+            cloned.setAttribute('stroke', strokeRaw);
+            cloned.setAttribute('stroke-width', String(strokeWidth));
+            cloned.setAttribute('vector-effect', 'non-scaling-stroke');
+            if (dashRaw) cloned.setAttribute('stroke-dasharray', dashRaw);
+        } else {
+            cloned.setAttribute('stroke', 'none');
+            cloned.removeAttribute('stroke-width');
+            cloned.removeAttribute('stroke-dasharray');
+        }
+        if (combinedOpacity < 1) {
+            cloned.setAttribute('opacity', combinedOpacity.toFixed(3));
+        } else {
+            cloned.removeAttribute('opacity');
+        }
+
+        const primHtml = cloned.outerHTML;
+        const isPurePositiveScaleTranslate = Math.abs(mat.b) < 1e-6 && Math.abs(mat.c) < 1e-6 && mat.a > 1e-6 && mat.d > 1e-6;
+        let svgHtml;
+        if (isPurePositiveScaleTranslate) {
+            const lVbX = (minX - mat.e) / mat.a;
+            const lVbY = (minY - mat.f) / mat.d;
+            const lVbW = Math.max(1e-4, rw / mat.a);
+            const lVbH = Math.max(1e-4, rh / mat.d);
+            svgHtml = `<svg preserveAspectRatio="none" viewBox="${lVbX.toFixed(4)} ${lVbY.toFixed(4)} ${lVbW.toFixed(4)} ${lVbH.toFixed(4)}" style="width:100%; height:100%; overflow:visible; position:absolute; top:0; left:0; pointer-events:none;">${primHtml}</svg>`;
+        } else {
+            svgHtml = `<svg preserveAspectRatio="none" viewBox="${minX.toFixed(4)} ${minY.toFixed(4)} ${rw.toFixed(4)} ${rh.toFixed(4)}" style="width:100%; height:100%; overflow:visible; position:absolute; top:0; left:0; pointer-events:none;"><g transform="matrix(${mat.a.toFixed(6)} ${mat.b.toFixed(6)} ${mat.c.toFixed(6)} ${mat.d.toFixed(6)} ${mat.e.toFixed(4)} ${mat.f.toFixed(4)})">${primHtml}</g></svg>`;
+        }
+
+        items.push({
+            left: finalLeft,
+            top: finalTop,
+            width: childW,
+            height: childH,
+            svgHtml
+        });
+    });
+
+    if (items.length === 0) return;
+
+    const executeUngroup = () => {
+        if (!document.contains(el)) return;
+        const frag = document.createDocumentFragment();
+        const created = [];
+        items.forEach(item => {
+            const shapeEl = document.createElement('div');
+            shapeEl.className = 'pub-element';
+            shapeEl.setAttribute('data-type', 'shape');
+            shapeEl.setAttribute('data-scaleX', '1');
+            shapeEl.setAttribute('data-scaleY', '1');
+            shapeEl.style.left = `${item.left.toFixed(2)}px`;
+            shapeEl.style.top = `${item.top.toFixed(2)}px`;
+            shapeEl.style.width = `${item.width.toFixed(2)}px`;
+            shapeEl.style.height = `${item.height.toFixed(2)}px`;
+            shapeEl.style.zIndex = parentZ;
+            shapeEl.style.transform = rotDeg !== 0 ? `rotate(${rotDeg}deg)` : 'none';
+            shapeEl.innerHTML = `
+                <div class="element-content">${item.svgHtml}</div>
+                <div class="resize-handle rh-nw" data-dir="nw"></div>
+                <div class="resize-handle rh-n" data-dir="n"></div>
+                <div class="resize-handle rh-ne" data-dir="ne"></div>
+                <div class="resize-handle rh-e" data-dir="e"></div>
+                <div class="resize-handle rh-se" data-dir="se"></div>
+                <div class="resize-handle rh-s" data-dir="s"></div>
+                <div class="resize-handle rh-sw" data-dir="sw"></div>
+                <div class="resize-handle rh-w" data-dir="w"></div>
+                <div class="rotate-stick"></div>
+                <div class="rotate-handle"></div>
+            `;
+            frag.appendChild(shapeEl);
+            created.push(shapeEl);
+        });
+
+        if (typeof state !== 'undefined' && state.shapeEditMode && typeof window.exitShapeEditMode === 'function') {
+            window.exitShapeEditMode();
+        }
+        container.insertBefore(frag, el);
+        el.remove();
+
+        if (created.length > 0 && typeof selectElement === 'function') {
+            selectElement(created[0]);
+        } else if (typeof deselect === 'function') {
+            deselect();
+        }
+        if (typeof pushHistory === 'function') pushHistory();
+        if (typeof updateThumbnails === 'function') updateThumbnails();
+
+        const msg = `Ungrouped vector clipart into ${created.length} editable shapes.`;
+        const statusEl = document.getElementById('status-msg');
+        if (statusEl) statusEl.innerText = msg;
+        if (typeof window.showToastNotification === 'function') {
+            window.showToastNotification(msg, 'fa-object-ungroup');
+        }
+    };
+
+    if (items.length > 25) {
+        const promptText = `Split this vector graphic into ${items.length} individual editable shapes? You can undo this with Ctrl+Z.`;
+        if (window.DialogSystem && typeof window.DialogSystem.show === 'function') {
+            window.DialogSystem.show(
+                'Ungroup Vector Clipart',
+                `<p style="margin:0; line-height:1.5;">Split this vector graphic into <strong>${items.length}</strong> individual editable shapes? You can undo this with <strong>Ctrl+Z</strong>.</p>`,
+                executeUngroup,
+                false,
+                'Ungroup'
+            );
+        } else if (window.confirm(promptText)) {
+            executeUngroup();
+        }
+    } else {
+        executeUngroup();
+    }
+};
+
 window.exitShapeEditMode = function() {
     if(!state.shapeEditMode) return;
     state.shapeEditMode = false;
@@ -8,10 +363,13 @@ window.exitShapeEditMode = function() {
         const el = window._shapeEditContext.el;
         el.classList.remove('editing-shape');
         el.querySelectorAll('.shape-edit-handle').forEach(h => h.remove());
-        elToFlatten = el;
+        if (!(window.isCompositeSvgElement && window.isCompositeSvgElement(el))) {
+            elToFlatten = el;
+        }
         window._shapeEditContext = null;
     }
-    document.getElementById('status-msg').innerText = "Element Selected";
+    const statusMsg = document.getElementById('status-msg');
+    if (statusMsg) statusMsg.innerText = "Element Selected";
     
     if (elToFlatten && window.ContextMenuActions && window.ContextMenuActions.flattenToImage) {
         const previouslySelected = state.selectedEl;
@@ -1188,6 +1546,12 @@ window.initShapes = function() {
 window.toggleShapeEditPoints = function(el) {
     el = el || state.selectedEl;
     if(!el) return;
+    if (window.isCompositeSvgElement && window.isCompositeSvgElement(el)) {
+        if (state.shapeEditMode && typeof window.exitShapeEditMode === 'function') {
+            window.exitShapeEditMode();
+        }
+        return;
+    }
     if(state.shapeEditMode) {
         window.exitShapeEditMode();
         return;
@@ -1257,6 +1621,7 @@ window.toggleShapeEditPoints = function(el) {
 window.renderShapeEditHandles = function() {
     if(!state.shapeEditMode || !window._shapeEditContext) return;
     const { el, points, type } = window._shapeEditContext;
+    if (window.isCompositeSvgElement && window.isCompositeSvgElement(el)) return;
     
     // Remove existing handles
     el.querySelectorAll('.shape-edit-handle').forEach(h => h.remove());

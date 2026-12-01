@@ -1,4 +1,4 @@
-// Open Publisher UI Interactions (v5.26.7)
+// Open Publisher UI Interactions (v5.26.8)
 (function installRulerTrackingEngine() {
     console.log("🛠️ Ruler Tracking Engine initializing (Selection & Cursor Indicators v5.19.1)...");
 
@@ -964,7 +964,7 @@
             aboutGroup.id = 'about-btn-group';
             aboutGroup.className = 'group';
             aboutGroup.innerHTML = `
-                <div class="tool-btn" onclick="window.showKnowledgeBase()"><img src="ui/icons/kb.webp?v=5.26.7" style="width:22px; height:22px; object-fit:contain; pointer-events:none; margin-bottom: 0px; filter: hue-rotate(var(--ui-theme-hue-shift, 0deg)) grayscale(var(--ui-theme-grayscale, 0%));">Knowledge<br>Base</div>
+                <div class="tool-btn" onclick="window.showKnowledgeBase()"><img src="ui/icons/kb.webp?v=5.26.8" style="width:22px; height:22px; object-fit:contain; pointer-events:none; margin-bottom: 0px; filter: hue-rotate(var(--ui-theme-hue-shift, 0deg)) grayscale(var(--ui-theme-grayscale, 0%));">Knowledge<br>Base</div>
                 <div class="tool-btn" onclick="window.showAboutDialog()"><i class="fas fa-info-circle"></i>About</div>
                 <div class="group-label">Help</div>
             `;
@@ -1286,7 +1286,7 @@
             <div class="about-container">
                 <div class="about-header">
                     <div class="about-title"><i class="v5-logo-icon"></i> Open Publisher</div>
-                    <div class="about-subtitle">Free Online Desktop Publishing Tool • v5.26.7</div>
+                    <div class="about-subtitle">Free Online Desktop Publishing Tool • v5.26.8</div>
                 </div>
                 
                 <div class="about-desc">
@@ -1296,7 +1296,7 @@
                     <br><br>
                     <div class="about-action-btns" style="display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;">
                         <a href="#" onclick="window.showKnowledgeBase(); return false;" class="about-action-btn about-kb-btn" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; background: var(--ui-theme-color); color: #fff; border-radius: 20px; text-decoration: none; font-weight: 600; font-size: 13px; transition: opacity 0.2s;" onmouseover="this.style.opacity='0.85'" onmouseout="this.style.opacity='1'">
-                            <img src="ui/icons/kb.webp?v=5.26.7" style="width:16px; height:16px; object-fit:contain; filter: brightness(0) invert(1);"> Open Knowledge Base
+                            <img src="ui/icons/kb.webp?v=5.26.8" style="width:16px; height:16px; object-fit:contain; filter: brightness(0) invert(1);"> Open Knowledge Base
                         </a>
                         <a href="https://www.facebook.com/people/OpenPublisher-Free-Desktop-Publishing/61595980781121/" target="_blank" rel="noopener noreferrer" class="about-action-btn about-fb-btn" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; background: #1877F2; color: #fff; border-radius: 20px; text-decoration: none; font-weight: 600; font-size: 13px; transition: opacity 0.2s;" onmouseover="this.style.opacity='0.85'" onmouseout="this.style.opacity='1'">
                             <i class="fab fa-facebook" style="font-size: 15px;"></i> Facebook Page
@@ -2604,6 +2604,10 @@
             );
 
             const textGroups = new Map(); // hex -> { hex, nodes: [], label }
+            const svgPrimitiveCount = content.querySelectorAll('svg path, svg polygon, svg polyline, svg rect, svg ellipse, svg circle, svg line').length;
+            const shouldGroupSvg = (typeof window.isCompositeSvgElement === 'function' && window.isCompositeSvgElement(el)) || svgPrimitiveCount > 8;
+            const svgFillGroups = new Map();
+            const svgStrokeGroups = new Map();
 
             nodes.forEach((node) => {
                 if (!node.style && !['SVG', 'PATH', 'RECT', 'CIRCLE', 'POLYGON', 'ELLIPSE', 'LINE', 'POLYLINE'].includes(node.tagName)) return;
@@ -2731,35 +2735,53 @@
                     const strokeAttr = node.getAttribute('stroke') || (node.style && node.style.stroke);
                     const fillHex = this.toHex(fillAttr);
                     if (fillHex) {
-                        const sSlot = {
-                            category: 'svg',
-                            node: node,
-                            label: `SVG ${tag.toLowerCase()} Fill`,
-                            shortLabel: 'Vector',
-                            hex: fillHex,
-                            apply: (newHex) => {
-                                if (node.hasAttribute('fill')) node.setAttribute('fill', newHex);
-                                if (node.style && node.style.fill) node.style.fill = newHex;
+                        if (shouldGroupSvg) {
+                            const key = fillHex.toLowerCase();
+                            if (!svgFillGroups.has(key)) {
+                                svgFillGroups.set(key, { hex: fillHex, nodes: [node], tag: tag.toLowerCase() });
+                            } else {
+                                svgFillGroups.get(key).nodes.push(node);
                             }
-                        };
-                        result.svgs.push(sSlot);
-                        result.allSwatches.push(sSlot);
+                        } else {
+                            const sSlot = {
+                                category: 'svg',
+                                node: node,
+                                label: `SVG ${tag.toLowerCase()} Fill`,
+                                shortLabel: 'Vector',
+                                hex: fillHex,
+                                apply: (newHex) => {
+                                    if (node.hasAttribute('fill')) node.setAttribute('fill', newHex);
+                                    if (node.style && node.style.fill) node.style.fill = newHex;
+                                }
+                            };
+                            result.svgs.push(sSlot);
+                            result.allSwatches.push(sSlot);
+                        }
                     }
                     const strokeHex = this.toHex(strokeAttr);
                     if (strokeHex) {
-                        const stSlot = {
-                            category: 'svg',
-                            node: node,
-                            label: `SVG ${tag.toLowerCase()} Stroke`,
-                            shortLabel: 'Stroke',
-                            hex: strokeHex,
-                            apply: (newHex) => {
-                                if (node.hasAttribute('stroke')) node.setAttribute('stroke', newHex);
-                                if (node.style && node.style.stroke) node.style.stroke = newHex;
+                        if (shouldGroupSvg) {
+                            const key = strokeHex.toLowerCase();
+                            if (!svgStrokeGroups.has(key)) {
+                                svgStrokeGroups.set(key, { hex: strokeHex, nodes: [node], tag: tag.toLowerCase() });
+                            } else {
+                                svgStrokeGroups.get(key).nodes.push(node);
                             }
-                        };
-                        result.svgs.push(stSlot);
-                        result.allSwatches.push(stSlot);
+                        } else {
+                            const stSlot = {
+                                category: 'svg',
+                                node: node,
+                                label: `SVG ${tag.toLowerCase()} Stroke`,
+                                shortLabel: 'Stroke',
+                                hex: strokeHex,
+                                apply: (newHex) => {
+                                    if (node.hasAttribute('stroke')) node.setAttribute('stroke', newHex);
+                                    if (node.style && node.style.stroke) node.style.stroke = newHex;
+                                }
+                            };
+                            result.svgs.push(stSlot);
+                            result.allSwatches.push(stSlot);
+                        }
                     }
                 }
 
@@ -2811,6 +2833,45 @@
                     }
                 }
             });
+
+            if (shouldGroupSvg) {
+                svgFillGroups.forEach((grp) => {
+                    const slot = {
+                        category: 'svg',
+                        node: grp.nodes[0],
+                        nodes: grp.nodes,
+                        label: grp.nodes.length > 1 ? `SVG Fill (${grp.nodes.length} shapes)` : `SVG ${grp.tag} Fill`,
+                        shortLabel: 'Vector',
+                        hex: grp.hex,
+                        apply: (newHex) => {
+                            grp.nodes.forEach(n => {
+                                if (n.hasAttribute('fill') || !(n.style && n.style.fill)) n.setAttribute('fill', newHex);
+                                if (n.style && n.style.fill) n.style.fill = newHex;
+                            });
+                        }
+                    };
+                    result.svgs.push(slot);
+                    result.allSwatches.push(slot);
+                });
+                svgStrokeGroups.forEach((grp) => {
+                    const slot = {
+                        category: 'svg',
+                        node: grp.nodes[0],
+                        nodes: grp.nodes,
+                        label: grp.nodes.length > 1 ? `SVG Stroke (${grp.nodes.length} shapes)` : `SVG ${grp.tag} Stroke`,
+                        shortLabel: 'Stroke',
+                        hex: grp.hex,
+                        apply: (newHex) => {
+                            grp.nodes.forEach(n => {
+                                if (n.hasAttribute('stroke') || !(n.style && n.style.stroke)) n.setAttribute('stroke', newHex);
+                                if (n.style && n.style.stroke) n.style.stroke = newHex;
+                            });
+                        }
+                    };
+                    result.svgs.push(slot);
+                    result.allSwatches.push(slot);
+                });
+            }
 
             textGroups.forEach((tg) => {
                 const slot = {
