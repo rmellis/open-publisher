@@ -3602,6 +3602,51 @@ window.OpenPubImporter = (function() {
         };
     }
 
+    function resolveOdgCellBorderCss(sideVal, hasExplicitBorderInfo, fallbackCss = '1px solid #999999') {
+        if (sideVal === null || sideVal === undefined || sideVal === '') {
+            return hasExplicitBorderInfo ? 'none' : fallbackCss;
+        }
+        if (sideVal === false) return 'none';
+        if (typeof sideVal === 'number') {
+            if (!Number.isFinite(sideVal) || sideVal <= 0) return 'none';
+            return `${sideVal.toFixed(2)}px solid #000000`;
+        }
+        if (typeof sideVal === 'object') {
+            if (sideVal.css != null) {
+                return resolveOdgCellBorderCss(sideVal.css, hasExplicitBorderInfo, fallbackCss);
+            }
+            const st = String(sideVal.style != null ? sideVal.style : 'solid').trim().toLowerCase();
+            if (st === 'none' || st === 'hidden') return 'none';
+            if (sideVal.widthPt != null && Number(sideVal.widthPt) <= 0) return 'none';
+            if (sideVal.widthPx != null && Number(sideVal.widthPx) <= 0) return 'none';
+            let wStr = '';
+            if (sideVal.widthPx != null && Number.isFinite(Number(sideVal.widthPx))) {
+                wStr = `${Number(sideVal.widthPx)}px`;
+            } else if (sideVal.widthPt != null && Number.isFinite(Number(sideVal.widthPt))) {
+                wStr = `${Number(sideVal.widthPt)}pt`;
+            } else if (sideVal.width != null) {
+                const rawW = String(sideVal.width).trim().toLowerCase();
+                if (!rawW || /^0(?:\.0+)?(?:px|pt|cm|mm|in|em|rem|%)?$/.test(rawW)) return 'none';
+                wStr = rawW;
+            } else {
+                wStr = '1px';
+            }
+            const col = String(sideVal.color != null ? sideVal.color : '#000000').trim();
+            if (!col || col.toLowerCase() === 'none' || col.toLowerCase() === 'transparent') return 'none';
+            return `${wStr} ${st || 'solid'} ${col}`;
+        }
+
+        const rawStr = String(sideVal).trim();
+        if (!rawStr) return hasExplicitBorderInfo ? 'none' : fallbackCss;
+        const low = rawStr.toLowerCase();
+        if (low === 'none' || low === 'hidden' || /^0(?:\.0+)?(?:px|pt|cm|mm|in|em|rem|%)?$/.test(low)) {
+            return 'none';
+        }
+        if (/\b(?:none|hidden)\b/i.test(low)) return 'none';
+        if (/^0(?:\.0+)?(?:px|pt|cm|mm|in|em|rem|%)?(?:\s|$)/i.test(low)) return 'none';
+        return rawStr;
+    }
+
     function renderOdgTableElement(tbl, zValue) {
         if (!tbl || !Array.isArray(tbl.rows) || tbl.rows.length === 0) return null;
         const rect = resolveOdgRectPx(tbl);
@@ -3614,6 +3659,33 @@ window.OpenPubImporter = (function() {
             colgroupHtml = '<colgroup>' + tbl.colWidthsMm.map(cw => `<col style="width:${(((Number(cw) || 0) / totalMm) * 100).toFixed(2)}%">`).join('') + '</colgroup>';
         }
 
+        const hasTableExplicitBorder = Boolean(
+            tbl.borderless ||
+            tbl.hasExplicitBorders ||
+            tbl.hasExplicitBorderInfo ||
+            tbl.border != null ||
+            tbl.borders != null
+        );
+        let anyCellExplicitBorder = hasTableExplicitBorder;
+        if (!anyCellExplicitBorder) {
+            for (let rIdx = 0; rIdx < tbl.rows.length && !anyCellExplicitBorder; rIdx++) {
+                const cells = Array.isArray(tbl.rows[rIdx] && tbl.rows[rIdx].cells) ? tbl.rows[rIdx].cells : [];
+                for (let cIdx = 0; cIdx < cells.length; cIdx++) {
+                    const c = cells[cIdx];
+                    if (!c || c.covered) continue;
+                    if (c.borderless || c.hasExplicitBorder || c.hasExplicitBorders ||
+                        c.border != null || c.borders != null ||
+                        c.borderTop != null || c.borderRight != null ||
+                        c.borderBottom != null || c.borderLeft != null) {
+                        anyCellExplicitBorder = true;
+                        break;
+                    }
+                }
+            }
+        }
+
+        let totalCells = 0;
+        let allCellsBorderless = true;
         let rowsHtml = '';
         tbl.rows.forEach(row => {
             const rowH = row && row.heightMm ? ` style="height:${(row.heightMm * ODG_MM_TO_PX).toFixed(1)}px"` : '';
@@ -3621,8 +3693,48 @@ window.OpenPubImporter = (function() {
             const cells = Array.isArray(row && row.cells) ? row.cells : [];
             cells.forEach(cell => {
                 if (!cell || cell.covered) return;
+                totalCells++;
                 const cs = [];
-                cs.push(`border: ${escapeOdgHtml(cell.border || '1px solid #999999')}`);
+                const cellHasExplicit = Boolean(
+                    tbl.borderless ||
+                    anyCellExplicitBorder ||
+                    cell.borderless ||
+                    cell.hasExplicitBorder ||
+                    cell.hasExplicitBorders
+                );
+                let bTop, bRight, bBottom, bLeft;
+                if (tbl.borderless === true || cell.borderless === true) {
+                    bTop = bRight = bBottom = bLeft = 'none';
+                } else {
+                    const cellBordersObj = (cell.borders && typeof cell.borders === 'object') ? cell.borders : null;
+                    const tblBordersObj = (tbl.borders && typeof tbl.borders === 'object') ? tbl.borders : null;
+                    const pickSide = (directVal, objKey) => {
+                        if (directVal != null) return directVal;
+                        if (cellBordersObj && cellBordersObj[objKey] != null) return cellBordersObj[objKey];
+                        if (cell.border != null) return cell.border;
+                        if (tblBordersObj && tblBordersObj[objKey] != null) return tblBordersObj[objKey];
+                        if (tbl.border != null) return tbl.border;
+                        return undefined;
+                    };
+                    bTop = resolveOdgCellBorderCss(pickSide(cell.borderTop, 'top'), cellHasExplicit);
+                    bRight = resolveOdgCellBorderCss(pickSide(cell.borderRight, 'right'), cellHasExplicit);
+                    bBottom = resolveOdgCellBorderCss(pickSide(cell.borderBottom, 'bottom'), cellHasExplicit);
+                    bLeft = resolveOdgCellBorderCss(pickSide(cell.borderLeft, 'left'), cellHasExplicit);
+                }
+
+                if (bTop !== 'none' || bRight !== 'none' || bBottom !== 'none' || bLeft !== 'none') {
+                    allCellsBorderless = false;
+                }
+
+                if (bTop === bRight && bRight === bBottom && bBottom === bLeft) {
+                    cs.push(`border: ${escapeOdgHtml(bTop)}`);
+                } else {
+                    cs.push(`border-top: ${escapeOdgHtml(bTop)}`);
+                    cs.push(`border-right: ${escapeOdgHtml(bRight)}`);
+                    cs.push(`border-bottom: ${escapeOdgHtml(bBottom)}`);
+                    cs.push(`border-left: ${escapeOdgHtml(bLeft)}`);
+                }
+
                 cs.push('padding: 4px 6px');
                 if (cell.backgroundColor && cell.backgroundColor !== 'none' && cell.backgroundColor !== 'transparent') {
                     cs.push(`background-color: ${cell.backgroundColor}`);
@@ -3639,8 +3751,11 @@ window.OpenPubImporter = (function() {
             rowsHtml += '</tr>';
         });
 
+        const isBorderlessTable = Boolean(tbl.borderless) || (totalCells > 0 && allCellsBorderless);
+        const tableAttr = isBorderlessTable ? ' data-borderless-table="true"' : '';
+        const tableBorderCss = isBorderlessTable ? ' border:none;' : '';
         const rot = Number(tbl.rotationDeg) || 0;
-        return {
+        const result = {
             left: `${rect.x.toFixed(2)}px`,
             top: `${rect.y.toFixed(2)}px`,
             width: `${w.toFixed(2)}px`,
@@ -3648,11 +3763,16 @@ window.OpenPubImporter = (function() {
             transform: rot !== 0 ? `rotate(${rot}deg)` : 'none',
             zIndex: String(zValue),
             type: 'table',
-            innerHTML: `<table style="width:100%; height:100%; border-spacing:0; table-layout:fixed; border-collapse:collapse;">${colgroupHtml}<tbody>${rowsHtml}</tbody></table>`,
+            innerHTML: `<table${tableAttr} style="width:100%; height:100%; border-spacing:0; table-layout:fixed; border-collapse:collapse;${tableBorderCss}">${colgroupHtml}<tbody>${rowsHtml}</tbody></table>`,
             clipPath: '',
             bg: '',
             cropMode: false
         };
+        if (isBorderlessTable) {
+            result.contentCssText = 'border: none;';
+            result.filterAttributes = { 'data-borderless-table': 'true' };
+        }
+        return result;
     }
 
     function applyAutoTextWrapMarks(pageObj) {
@@ -4255,7 +4375,7 @@ function uploadAndConvertPub(file) {
             </style>
             <div style="text-align:center; padding: 10px;">
                 <div id="convert-doodle-wrap-pub">
-                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.26.11" alt="" />
+                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.26.12" alt="" />
                 </div>
                 <p id="convert-status-pub">Processing Publisher Document...</p>
                 <div style="width:100%; background:#eee; border-radius:10px; overflow:hidden; height:10px;">
@@ -4269,18 +4389,18 @@ function uploadAndConvertPub(file) {
         if (newConfirm) newConfirm.style.display = 'none';
 
         const PUB_WAIT_STATUS_STEPS = [
-            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.26.11" },
-            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.26.11" },
-            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.26.11" },
-            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.26.11" },
-            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.26.11" },
-            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.26.11" },
-            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.26.11" },
-            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.26.11" },
-            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.26.11" },
-            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.26.11" },
-            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.26.11" },
-            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.26.11" }
+            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.26.12" },
+            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.26.12" },
+            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.26.12" },
+            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.26.12" },
+            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.26.12" },
+            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.26.12" },
+            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.26.12" },
+            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.26.12" },
+            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.26.12" },
+            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.26.12" },
+            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.26.12" },
+            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.26.12" }
         ];
 
         // Preload doodle webp frames so transitions swap cleanly without flash
