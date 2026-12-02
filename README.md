@@ -1,4 +1,4 @@
-<p align="center"><img width="800" alt="image" src="https://github.com/user-attachments/assets/b3d126b7-4ee3-4e13-a90d-19e1d5b73239" />
+<p align="center">
 <br>&nbsp;<br>
   <img src="https://github.com/user-attachments/assets/bbedf7fb-a92a-4628-b117-25d729f62f66" alt="Open Publisher Logo" width="500"/>
 </p>
@@ -25,7 +25,7 @@
   <a href="https://www.facebook.com/people/OpenPublisher-Free-Desktop-Publishing/61595980781121/"><img src="https://openpublisher.app/ui/icons/facebook.png?v=5.24.8" alt="Facebook Page" height="28"/></a>
 </p>
 
-<p align="center">
+<p align="center"><img width="500" alt="P_Button" src="https://github.com/user-attachments/assets/e6329491-22e3-420a-936d-2134d4601bf7" /><br>
   <a href="#download"><strong>Download</strong></a> &nbsp;·&nbsp;
   <a href="#features-at-a-glance">Features</a> &nbsp;·&nbsp;
   <a href="#quick-start">Quick Start</a> &nbsp;·&nbsp;
