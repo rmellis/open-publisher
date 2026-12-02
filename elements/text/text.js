@@ -1638,6 +1638,341 @@ function openThesaurus() {
 }
 
 
+const OP_FONT_WEIGHTS = [
+    { weight: 100, label: 'Thin' },
+    { weight: 200, label: 'Extra Light' },
+    { weight: 300, label: 'Light' },
+    { weight: 400, label: 'Regular' },
+    { weight: 500, label: 'Medium' },
+    { weight: 600, label: 'Semi Bold' },
+    { weight: 700, label: 'Bold' },
+    { weight: 800, label: 'Extra Bold' },
+    { weight: 900, label: 'Black' }
+];
+const OP_FONT_WEIGHT_LABELS = OP_FONT_WEIGHTS.reduce((acc, item) => {
+    acc[item.weight] = item.label;
+    return acc;
+}, {});
+
+function normalizeComputedFontWeight(rawFw) {
+    if (typeof rawFw === 'number' && Number.isFinite(rawFw)) {
+        const clamped = Math.max(100, Math.min(900, Math.round(rawFw / 100) * 100));
+        return clamped;
+    }
+    const s = String(rawFw || '').trim().toLowerCase();
+    if (!s || s === 'normal') return 400;
+    if (s === 'bold' || s === 'bolder') return 700;
+    if (s === 'lighter') return 300;
+    const n = parseInt(s, 10);
+    if (Number.isFinite(n) && n > 0) {
+        return Math.max(100, Math.min(900, Math.round(n / 100) * 100));
+    }
+    return 400;
+}
+
+window.ensureFontWeightSplitButtons = function() {
+    const candidates = document.querySelectorAll('#ribbon-bold-btn, #float-bold-btn, #template-float-bold-btn, #float-fallback-bold-btn, .modern-format-btn[onclick*="bold"], .float-mini-btn[onclick*="bold"], #float-toolbar .mini-btn[onclick*="bold"]');
+    candidates.forEach(btn => {
+        if (!btn || !btn.parentNode) return;
+        const inSplit = btn.closest('.font-weight-split');
+        if (inSplit) {
+            btn.classList.add('font-weight-main-btn');
+            return;
+        }
+        const split = document.createElement('div');
+        const isFloat = btn.classList.contains('float-mini-btn') || !!(btn.closest && btn.closest('#float-toolbar'));
+        split.className = isFloat ? 'font-weight-split float-fw-split' : 'font-weight-split';
+        if (btn.id) split.id = `${btn.id}-split`;
+
+        btn.parentNode.insertBefore(split, btn);
+        btn.classList.add('font-weight-main-btn');
+        btn.setAttribute('onmousedown', btn.getAttribute('onmousedown') || 'event.preventDefault()');
+        split.appendChild(btn);
+
+        const arrow = document.createElement('div');
+        arrow.className = 'font-weight-arrow-btn';
+        if (btn.id) arrow.id = `${btn.id}-arrow`;
+        arrow.setAttribute('onmousedown', 'event.preventDefault()');
+        arrow.setAttribute('onclick', 'if(window.toggleFontWeightMenu) window.toggleFontWeightMenu(this, event)');
+        arrow.setAttribute('title', 'Select Font Weight (100 to 900)');
+        arrow.setAttribute('aria-haspopup', 'menu');
+        arrow.setAttribute('aria-expanded', 'false');
+        arrow.innerHTML = '&#9662;';
+        split.appendChild(arrow);
+    });
+};
+
+if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => {
+            if (typeof window.ensureFontWeightSplitButtons === 'function') window.ensureFontWeightSplitButtons();
+        });
+    } else {
+        setTimeout(() => {
+            if (typeof window.ensureFontWeightSplitButtons === 'function') window.ensureFontWeightSplitButtons();
+        }, 0);
+    }
+    window.addEventListener('load', () => {
+        setTimeout(() => {
+            if (typeof window.ensureFontWeightSplitButtons === 'function') window.ensureFontWeightSplitButtons();
+        }, 120);
+    });
+}
+
+window.closeFontWeightMenu = function() {
+    const menu = document.getElementById('op-font-weight-menu');
+    if (menu) menu.style.display = 'none';
+    document.querySelectorAll('.font-weight-split.open').forEach(s => s.classList.remove('open'));
+    document.querySelectorAll('.font-weight-arrow-btn[aria-expanded="true"]').forEach(a => a.setAttribute('aria-expanded', 'false'));
+    window._activeFontWeightSplit = null;
+};
+
+window.toggleFontWeightMenu = function(triggerEl, ev) {
+    if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+
+    let menu = document.getElementById('op-font-weight-menu');
+    if (!menu) {
+        menu = document.createElement('div');
+        menu.id = 'op-font-weight-menu';
+        menu.setAttribute('role', 'menu');
+        menu.innerHTML = `<div class="op-fw-header">Font Weight</div>` +
+            OP_FONT_WEIGHTS.map(w => `
+                <div class="op-fw-item" role="menuitem" data-weight="${w.weight}" onmousedown="event.preventDefault()" onclick="window.applyFontWeight(${w.weight})" style="font-weight:${w.weight};">
+                    <span class="op-fw-check"><i class="fas fa-check"></i></span>
+                    <span class="op-fw-num">${w.weight}</span>
+                    <span class="op-fw-label">${w.label}</span>
+                </div>
+            `).join('');
+        document.body.appendChild(menu);
+
+        if (!window._fontWeightMenuBound) {
+            window._fontWeightMenuBound = true;
+            document.addEventListener('mousedown', (e) => {
+                const m = document.getElementById('op-font-weight-menu');
+                if (!m || m.style.display !== 'block') return;
+                if (m.contains(e.target)) return;
+                if (e.target && e.target.closest && e.target.closest('.font-weight-split')) return;
+                window.closeFontWeightMenu();
+            });
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') window.closeFontWeightMenu();
+            });
+        }
+    }
+
+    const anchor = (triggerEl && triggerEl.closest && triggerEl.closest('.font-weight-split')) || triggerEl || document.getElementById('ribbon-bold-split');
+    const isVisible = menu.style.display === 'block';
+    if (isVisible && window._activeFontWeightSplit === anchor) {
+        window.closeFontWeightMenu();
+        return;
+    }
+
+    document.querySelectorAll('.font-weight-split.open').forEach(s => s.classList.remove('open'));
+    document.querySelectorAll('.font-weight-arrow-btn[aria-expanded="true"]').forEach(a => a.setAttribute('aria-expanded', 'false'));
+
+    const activeWeight = window._activeFontWeight || 400;
+    menu.querySelectorAll('.op-fw-item').forEach(item => {
+        item.classList.toggle('active', Number(item.getAttribute('data-weight')) === activeWeight);
+    });
+
+    menu.style.display = 'block';
+    if (anchor && anchor.getBoundingClientRect) {
+        const rect = anchor.getBoundingClientRect();
+        const menuW = menu.offsetWidth || 176;
+        const menuH = menu.offsetHeight || 280;
+        const left = Math.max(8, Math.min(rect.left, window.innerWidth - menuW - 8));
+        const fitsBelow = (rect.bottom + 4 + menuH) <= (window.innerHeight - 8);
+        const top = fitsBelow
+            ? (rect.bottom + 4)
+            : Math.max(8, rect.top - menuH - 4);
+        menu.style.left = `${left}px`;
+        menu.style.top = `${top}px`;
+    }
+
+    if (anchor && anchor.classList) {
+        anchor.classList.add('open');
+        const arrow = anchor.querySelector('.font-weight-arrow-btn');
+        if (arrow) arrow.setAttribute('aria-expanded', 'true');
+    }
+    window._activeFontWeightSplit = anchor || null;
+};
+
+function applyFontWeightToRange(range, wStr) {
+    if (!range || range.collapsed) return false;
+    const ancestor = range.commonAncestorContainer;
+    const ancestorEl = ancestor.nodeType === 1 ? ancestor : ancestor.parentElement;
+
+    if (range.startContainer === range.endContainer && range.startContainer.nodeType === 3) {
+        const tNode = range.startContainer;
+        const parentEl = tNode.parentElement;
+        if (parentEl && parentEl.tagName === 'SPAN' && parentEl.childNodes.length === 1 &&
+            range.startOffset === 0 && range.endOffset === tNode.nodeValue.length) {
+            parentEl.style.fontWeight = wStr;
+            return true;
+        }
+    } else if (ancestorEl && ancestorEl.tagName === 'SPAN' && range.toString() === ancestorEl.textContent) {
+        ancestorEl.style.fontWeight = wStr;
+        return true;
+    }
+
+    const walkerRoot = ancestor.nodeType === 1 ? ancestor : ancestor.parentNode;
+    if (!walkerRoot) return false;
+    const walker = document.createTreeWalker(walkerRoot, NodeFilter.SHOW_TEXT, null);
+    const intersecting = [];
+    let cur;
+    while ((cur = walker.nextNode())) {
+        if (!cur.nodeValue) continue;
+        try {
+            if (range.intersectsNode(cur)) intersecting.push(cur);
+        } catch (err) {}
+    }
+    if (intersecting.length === 0) return false;
+
+    const wrappedSpans = [];
+    const startCont = range.startContainer;
+    const startOff = range.startOffset;
+    const endCont = range.endContainer;
+    const endOff = range.endOffset;
+
+    intersecting.forEach(tNode => {
+        let targetText = tNode;
+        let localStart = (targetText === startCont) ? startOff : 0;
+        let localEnd = (targetText === endCont) ? endOff : targetText.nodeValue.length;
+
+        if (localEnd < targetText.nodeValue.length && localEnd > 0) {
+            targetText.splitText(localEnd);
+        }
+        if (localStart > 0 && localStart < targetText.nodeValue.length) {
+            targetText = targetText.splitText(localStart);
+        }
+        if (!targetText.nodeValue) return;
+
+        const parent = targetText.parentElement;
+        if (parent && parent.tagName === 'SPAN' && parent.childNodes.length === 1) {
+            parent.style.fontWeight = wStr;
+            wrappedSpans.push(parent);
+        } else {
+            const span = document.createElement('span');
+            span.style.fontWeight = wStr;
+            targetText.parentNode.insertBefore(span, targetText);
+            span.appendChild(targetText);
+            wrappedSpans.push(span);
+        }
+    });
+
+    if (wrappedSpans.length > 0) {
+        const sel = window.getSelection();
+        if (sel) {
+            const newRange = document.createRange();
+            newRange.setStartBefore(wrappedSpans[0]);
+            newRange.setEndAfter(wrappedSpans[wrappedSpans.length - 1]);
+            sel.removeAllRanges();
+            sel.addRange(newRange);
+            if (typeof state !== 'undefined') state.lastRange = newRange.cloneRange();
+        }
+        return true;
+    }
+    return false;
+}
+
+window.applyFontWeight = function(weight) {
+    const wNum = normalizeComputedFontWeight(weight);
+    const wStr = String(wNum);
+    window.closeFontWeightMenu();
+
+    if (typeof state !== 'undefined' && state.lastRange && state.lastRange.commonAncestorContainer && state.lastRange.commonAncestorContainer.isConnected) {
+        if (!state.selectedEl || state.selectedEl.contains(state.lastRange.commonAncestorContainer)) {
+            const sel = window.getSelection();
+            if (sel) {
+                sel.removeAllRanges();
+                sel.addRange(state.lastRange);
+            }
+        }
+    }
+
+    if (window._tableSelectedCells && window._tableSelectedCells.length > 1) {
+        window._tableSelectedCells.forEach(cell => {
+            const editable = cell.querySelector('[contenteditable="true"]') || cell;
+            editable.style.fontWeight = wStr;
+            editable.querySelectorAll('[style*="font-weight"], b, strong').forEach(n => {
+                n.style.fontWeight = wStr;
+            });
+        });
+        if (typeof window.syncFormatButtonHighlights === 'function') window.syncFormatButtonHighlights();
+        if (typeof updateFloatToolbarValues === 'function') updateFloatToolbarValues();
+        if (typeof updateThumbnails === 'function') updateThumbnails();
+        if (typeof pushHistory === 'function') pushHistory();
+        return;
+    }
+
+    const sel = window.getSelection();
+    const activeRange = (sel && sel.rangeCount > 0) ? sel.getRangeAt(0) : null;
+    const selectedEl = (typeof state !== 'undefined') ? state.selectedEl : null;
+
+    let applied = false;
+    if (activeRange && !activeRange.collapsed) {
+        const anc = activeRange.commonAncestorContainer;
+        const ancEl = anc.nodeType === 1 ? anc : anc.parentElement;
+        const editable = ancEl && ancEl.closest ? ancEl.closest('[contenteditable="true"]') : null;
+        if (editable && (!selectedEl || selectedEl.contains(editable))) {
+            applied = applyFontWeightToRange(activeRange, wStr);
+        }
+    }
+
+    if (!applied && selectedEl) {
+        const waText = selectedEl.querySelector ? (selectedEl.querySelector('.wa-text') || (selectedEl.classList.contains('wa-text') ? selectedEl : null)) : null;
+        const editable = selectedEl.getAttribute('contenteditable') === 'true'
+            ? selectedEl
+            : (selectedEl.querySelector ? selectedEl.querySelector('[contenteditable="true"]') : null);
+
+        if (editable) {
+            const caretInsideEditable = Boolean(
+                document.activeElement &&
+                editable.contains(document.activeElement) &&
+                activeRange &&
+                activeRange.collapsed &&
+                editable.contains(activeRange.startContainer)
+            );
+            if (caretInsideEditable) {
+                const anchorEl = activeRange.startContainer.nodeType === 1 ? activeRange.startContainer : activeRange.startContainer.parentElement;
+                const spanEl = anchorEl && anchorEl.closest ? anchorEl.closest('span') : null;
+                if (spanEl && editable.contains(spanEl) && spanEl !== editable) {
+                    spanEl.style.fontWeight = wStr;
+                } else {
+                    const blockEl = anchorEl && anchorEl.closest ? anchorEl.closest('p, li, div') : null;
+                    if (blockEl && editable.contains(blockEl) && blockEl !== editable) {
+                        blockEl.style.fontWeight = wStr;
+                    } else {
+                        editable.style.fontWeight = wStr;
+                    }
+                }
+                applied = true;
+            } else {
+                editable.style.fontWeight = wStr;
+                editable.querySelectorAll('[style*="font-weight"], b, strong').forEach(n => {
+                    n.style.fontWeight = wStr;
+                });
+                applied = true;
+            }
+        } else if (waText) {
+            waText.style.fontWeight = wStr;
+            applied = true;
+        }
+        if (applied && waText && typeof syncWordArt === 'function') {
+            syncWordArt(selectedEl);
+        }
+    }
+
+    if (!applied) return;
+
+    if (typeof window.syncFormatButtonHighlights === 'function') {
+        window.syncFormatButtonHighlights();
+    }
+    if (typeof updateFloatToolbarValues === 'function') updateFloatToolbarValues();
+    if (typeof updateThumbnails === 'function') updateThumbnails();
+    if (typeof pushHistory === 'function') pushHistory();
+};
+
 window.syncFormatButtonHighlights = function(customNode) {
     let node = customNode;
     if (node === undefined) {
@@ -1664,12 +1999,13 @@ window.syncFormatButtonHighlights = function(customNode) {
                 : (state.selectedEl.querySelector('[contenteditable="true"], .wa-text') ||
                    state.selectedEl.querySelector('.element-content > div') ||
                    state.selectedEl);
-            const styledChild = editable ? editable.querySelector('[style*="font-family"], font[face], b, strong, i, em, u, s, strike, del, [style*="line-through"]') : null;
+            const styledChild = editable ? editable.querySelector('[style*="font-family"], [style*="font-weight"], font[face], b, strong, i, em, u, s, strike, del, [style*="line-through"]') : null;
             node = styledChild || editable;
         }
     }
 
     let isBold = false;
+    let activeWeight = 400;
     let isItalic = false;
     let isUnderline = false;
     let isStrike = false;
@@ -1681,18 +2017,25 @@ window.syncFormatButtonHighlights = function(customNode) {
     ));
 
     if (hasTextContext && node && node.nodeType === 1) {
-        try { isBold = document.queryCommandState('bold'); } catch(e) {}
+        let isBoldCmd = false;
+        try { isBoldCmd = document.queryCommandState('bold'); } catch(e) {}
         try { isItalic = document.queryCommandState('italic'); } catch(e) {}
         try { isUnderline = document.queryCommandState('underline'); } catch(e) {}
         try { isStrike = document.queryCommandState('strikeThrough'); } catch(e) {}
 
         const computed = window.getComputedStyle(node);
-        if (!isBold && computed) {
-            const fw = computed.fontWeight;
-            const isWeightBold = fw === 'bold' || fw === 'bolder' || (parseInt(fw, 10) >= 600);
-            const hasBoldAncestor = !!(node.closest && node.closest('b, strong, [style*="font-weight: bold"], [style*="font-weight: 700"], [style*="font-weight: 800"], [style*="font-weight: 900"]'));
-            isBold = isWeightBold || hasBoldAncestor;
+        if (computed) {
+            activeWeight = normalizeComputedFontWeight(computed.fontWeight);
         }
+        if (activeWeight < 600 && isBoldCmd) {
+            activeWeight = 700;
+        }
+        isBold = activeWeight >= 600;
+        if (!isBold && node.closest && node.closest('b, strong')) {
+            if (activeWeight < 600) activeWeight = 700;
+            isBold = true;
+        }
+
         if (!isItalic && computed) {
             const fs = computed.fontStyle;
             const hasItalicAncestor = !!(node.closest && node.closest('i, em, [style*="font-style: italic"], [style*="font-style: oblique"]'));
@@ -1710,11 +2053,30 @@ window.syncFormatButtonHighlights = function(customNode) {
         }
     }
 
+    if (typeof window.ensureFontWeightSplitButtons === 'function') {
+        window.ensureFontWeightSplitButtons();
+    }
+
+    window._activeFontWeight = activeWeight;
+    document.querySelectorAll('.font-weight-split').forEach(split => {
+        split.classList.toggle('active', !!isBold);
+        split.classList.toggle('active-tool', !!isBold);
+    });
+
+    const weightTitle = `Bold / Font Weight: ${activeWeight} (${OP_FONT_WEIGHT_LABELS[activeWeight] || 'Regular'})`;
+    const fwMenu = document.getElementById('op-font-weight-menu');
+    if (fwMenu) {
+        fwMenu.querySelectorAll('.op-fw-item').forEach(item => {
+            item.classList.toggle('active', Number(item.getAttribute('data-weight')) === activeWeight);
+        });
+    }
+
     const boldBtns = document.querySelectorAll('#ribbon-bold-btn, #float-bold-btn, #template-float-bold-btn, #float-fallback-bold-btn, .modern-format-btn[onclick*="bold"], .float-mini-btn[onclick*="bold"], #float-toolbar .mini-btn[onclick*="bold"]');
     boldBtns.forEach(btn => {
         btn.classList.toggle('active', !!isBold);
         btn.classList.toggle('active-tool', !!isBold);
         btn.setAttribute('aria-pressed', isBold ? 'true' : 'false');
+        btn.setAttribute('title', weightTitle);
     });
 
     const italicBtns = document.querySelectorAll('#ribbon-italic-btn, #float-italic-btn, #template-float-italic-btn, #float-fallback-italic-btn, .modern-format-btn[onclick*="italic"], .float-mini-btn[onclick*="italic"], #float-toolbar .mini-btn[onclick*="italic"]');

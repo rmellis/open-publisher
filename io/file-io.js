@@ -2588,6 +2588,140 @@ window.OpenPubImporter = (function() {
         };
     }
 
+    function detectStandardPageSize(widthMm, heightMm) {
+        const wMm = Number(widthMm);
+        const hMm = Number(heightMm);
+        if (!Number.isFinite(wMm) || !Number.isFinite(hMm) || wMm <= 0 || hMm <= 0) {
+            return 'Custom';
+        }
+        const shortSide = Math.min(wMm, hMm);
+        const longSide = Math.max(wMm, hMm);
+        const tolMm = 3.5;
+        const specs = [
+            { name: 'A4', shortMm: 210, longMm: 297 },
+            { name: 'Letter', shortMm: 215.9, longMm: 279.4 },
+            { name: 'Legal', shortMm: 215.9, longMm: 355.6 },
+            { name: 'Tabloid', shortMm: 279.4, longMm: 431.8 },
+            { name: 'A5', shortMm: 148, longMm: 210 },
+            { name: 'A3', shortMm: 297, longMm: 420 }
+        ];
+        for (let i = 0; i < specs.length; i++) {
+            const s = specs[i];
+            if (Math.abs(shortSide - s.shortMm) <= tolMm && Math.abs(longSide - s.longMm) <= tolMm) {
+                return s.name;
+            }
+        }
+        return 'Custom';
+    }
+
+    function detectImportedMarginPreset(pageObj, pageWidthPx, pageHeightPx) {
+        if (!pageObj || typeof pageObj !== 'object') return 'normal';
+
+        const snapMmToPreset = (mmVal) => {
+            if (!Number.isFinite(mmVal) || mmVal < 4) return 'none';
+            if (mmVal <= 16) return 'narrow';
+            if (mmVal <= 28) return 'normal';
+            return 'wide';
+        };
+
+        const toMm = (val, unitHint) => {
+            const n = Number(val);
+            if (!Number.isFinite(n) || n <= 0) return NaN;
+            if (unitHint === 'pt') return n * 25.4 / 72;
+            if (unitHint === 'px') return n / ODG_MM_TO_PX;
+            if (unitHint === 'in') return n * 25.4;
+            return n;
+        };
+
+        // 1. Prefer explicit ODG page margins if present and positive
+        const explicitMm = [];
+        const addSideMm = (val, unitHint) => {
+            const mm = toMm(val, unitHint);
+            if (Number.isFinite(mm) && mm > 0) explicitMm.push(mm);
+        };
+        if (pageObj.margins && typeof pageObj.margins === 'object') {
+            const m = pageObj.margins;
+            const unitHint = String(m.unit || pageObj.marginsUnit || '').toLowerCase();
+            ['top', 'right', 'bottom', 'left'].forEach(side => {
+                const cap = side.charAt(0).toUpperCase() + side.slice(1);
+                if (m[`${side}Mm`] != null) addSideMm(m[`${side}Mm`], 'mm');
+                else if (m[`${side}Pt`] != null) addSideMm(m[`${side}Pt`], 'pt');
+                else if (m[`${side}Px`] != null) addSideMm(m[`${side}Px`], 'px');
+                else if (m[`${side}In`] != null) addSideMm(m[`${side}In`], 'in');
+                else if (m[side] != null) addSideMm(m[side], unitHint || 'mm');
+                if (pageObj[`margin${cap}Mm`] != null) addSideMm(pageObj[`margin${cap}Mm`], 'mm');
+            });
+        } else {
+            ['Top', 'Right', 'Bottom', 'Left'].forEach(cap => {
+                if (pageObj[`margin${cap}Mm`] != null) addSideMm(pageObj[`margin${cap}Mm`], 'mm');
+                else if (pageObj[`margin${cap}Pt`] != null) addSideMm(pageObj[`margin${cap}Pt`], 'pt');
+                else if (pageObj[`margin${cap}Px`] != null) addSideMm(pageObj[`margin${cap}Px`], 'px');
+            });
+        }
+        if (explicitMm.length > 0) {
+            return snapMmToPreset(Math.min.apply(null, explicitMm));
+        }
+
+        // 2. Scan non-background Page 1 elements for smallest positive edge inset
+        const pw = Number(pageWidthPx) || parseFloat(pageObj.width) || (pageObj.widthMm ? pageObj.widthMm * ODG_MM_TO_PX : 0);
+        const ph = Number(pageHeightPx) || parseFloat(pageObj.height) || (pageObj.heightMm ? pageObj.heightMm * ODG_MM_TO_PX : 0);
+        if (!Number.isFinite(pw) || !Number.isFinite(ph) || pw <= 0 || ph <= 0) {
+            return 'normal';
+        }
+
+        const candidateRects = [];
+        const rawCollections = [pageObj.textBoxes, pageObj.shapes, pageObj.customShapes, pageObj.images, pageObj.tables];
+        rawCollections.forEach(arr => {
+            if (!Array.isArray(arr)) return;
+            arr.forEach(item => {
+                if (!item || typeof item !== 'object') return;
+                const r = resolveOdgRectPx(item);
+                if (r && Number.isFinite(r.w) && Number.isFinite(r.h) && r.w > 0 && r.h > 0) {
+                    candidateRects.push(r);
+                }
+            });
+        });
+
+        if (Array.isArray(pageObj.elements)) {
+            pageObj.elements.forEach(el => {
+                if (!el || typeof el !== 'object') return;
+                if (el.filterAttributes && el.filterAttributes['data-is-backdrop'] === 'true') return;
+                const wStr = String(el.width != null ? el.width : '');
+                const hStr = String(el.height != null ? el.height : '');
+                if (wStr.includes('%') || hStr.includes('%')) return;
+                const rx = parseFloat(el.left != null ? el.left : el.x);
+                const ry = parseFloat(el.top != null ? el.top : el.y);
+                const rw = parseFloat(el.width != null ? el.width : el.w);
+                const rh = parseFloat(el.height != null ? el.height : el.h);
+                if (Number.isFinite(rx) && Number.isFinite(ry) && Number.isFinite(rw) && Number.isFinite(rh) && rw > 0 && rh > 0) {
+                    candidateRects.push({ x: rx, y: ry, w: rw, h: rh });
+                }
+            });
+        }
+
+        let minLeft = Infinity;
+        let minTop = Infinity;
+        let maxRight = -Infinity;
+        let maxBottom = -Infinity;
+        let contentCount = 0;
+
+        candidateRects.forEach(r => {
+            if (r.w >= pw * 0.95 || r.h >= ph * 0.95) return;
+            contentCount++;
+            if (r.x < minLeft) minLeft = r.x;
+            if (r.y < minTop) minTop = r.y;
+            if (r.x + r.w > maxRight) maxRight = r.x + r.w;
+            if (r.y + r.h > maxBottom) maxBottom = r.y + r.h;
+        });
+
+        if (contentCount === 0) return 'normal';
+
+        const positiveInsetsPx = [minLeft, minTop, pw - maxRight, ph - maxBottom].filter(v => Number.isFinite(v) && v > 0);
+        const minInsetPx = positiveInsetsPx.length > 0 ? Math.min.apply(null, positiveInsetsPx) : 0;
+        const minInsetMm = minInsetPx / ODG_MM_TO_PX;
+        return snapMmToPreset(minInsetMm);
+    }
+
     function isDuplicateOdgStoryPage(sp, data) {
         if (!sp) return false;
         const hasImages = Array.isArray(sp.images) && sp.images.length > 0;
@@ -4216,10 +4350,15 @@ window.OpenPubImporter = (function() {
             ? sp.backgroundColor
             : '#ffffff';
 
+        const rawMmW = (typeof sp.widthMm === 'number' && sp.widthMm > 0) ? sp.widthMm : (pageWidth / ODG_MM_TO_PX);
+        const rawMmH = (typeof sp.heightMm === 'number' && sp.heightMm > 0) ? sp.heightMm : (pageHeight / ODG_MM_TO_PX);
+        const detectedFormat = detectStandardPageSize(rawMmW, rawMmH);
+
         const pageObj = {
             id: Date.now() + (Number(origPageIndex) || 0) + 1,
             width: `${pageWidth}px`,
             height: `${pageHeight}px`,
+            format: detectedFormat,
             background: bgCol,
             elements,
             header: '',
@@ -4241,6 +4380,8 @@ window.OpenPubImporter = (function() {
         sanitizeLegacyOpubData,
         buildOdgV2PageData,
         snapOdgPageDimensions,
+        detectStandardPageSize,
+        detectImportedMarginPreset,
         isDuplicateOdgStoryPage,
         applyAutoTextWrapMarks,
         refreshPageTextWrap,
@@ -4375,7 +4516,7 @@ function uploadAndConvertPub(file) {
             </style>
             <div style="text-align:center; padding: 10px;">
                 <div id="convert-doodle-wrap-pub">
-                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.26.12" alt="" />
+                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.26.13" alt="" />
                 </div>
                 <p id="convert-status-pub">Processing Publisher Document...</p>
                 <div style="width:100%; background:#eee; border-radius:10px; overflow:hidden; height:10px;">
@@ -4389,18 +4530,18 @@ function uploadAndConvertPub(file) {
         if (newConfirm) newConfirm.style.display = 'none';
 
         const PUB_WAIT_STATUS_STEPS = [
-            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.26.12" },
-            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.26.12" },
-            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.26.12" },
-            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.26.12" },
-            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.26.12" },
-            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.26.12" },
-            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.26.12" },
-            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.26.12" },
-            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.26.12" },
-            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.26.12" },
-            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.26.12" },
-            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.26.12" }
+            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.26.13" },
+            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.26.13" },
+            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.26.13" },
+            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.26.13" },
+            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.26.13" },
+            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.26.13" },
+            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.26.13" },
+            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.26.13" },
+            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.26.13" },
+            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.26.13" },
+            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.26.13" },
+            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.26.13" }
         ];
 
         // Preload doodle webp frames so transitions swap cleanly without flash
@@ -4563,6 +4704,7 @@ function uploadAndConvertPub(file) {
                     const data = JSON.parse(xhr.responseText);
                     const hasOdgV2Payload = !isImageMode && data && Number(data.odgVersion) >= 2 && data.odgStatus === 'ok' && Array.isArray(data.structuredPages) && data.structuredPages.length > 0;
                     let opPages = [];
+                    let firstOdgPage = null;
 
                     if (hasOdgV2Payload) {
                         const rawPages = data.structuredPages;
@@ -4578,6 +4720,9 @@ function uploadAndConvertPub(file) {
                         if (keptPages.length === 0 && rawPages.length > 0) {
                             const firstIdx = typeof rawPages[0].pageIndex === 'number' ? rawPages[0].pageIndex : 0;
                             keptPages.push({ sp: rawPages[0], origIdx: firstIdx });
+                        }
+                        if (keptPages.length > 0) {
+                            firstOdgPage = keptPages[0].sp;
                         }
 
                         const needsPdfFallback = keptPages.some(({ sp }) => {
@@ -4674,9 +4819,13 @@ function uploadAndConvertPub(file) {
                                 elements = pageResult.elements;
                             }
 
+                            const pdfPageFmt = (window.OpenPubImporter && typeof window.OpenPubImporter.detectStandardPageSize === 'function')
+                                ? window.OpenPubImporter.detectStandardPageSize(pageWidth / (96 / 25.4), pageHeight / (96 / 25.4))
+                                : 'Custom';
                             opPages.push({
                                 id: Date.now() + pageNum,
                                 width: `${pageWidth}px`, height: `${pageHeight}px`,
+                                format: pdfPageFmt,
                                 background: "#ffffff", elements: elements,
                                 header: "", footer: "", borderStyle: "none", thumb: ""
                             });
@@ -4702,7 +4851,31 @@ function uploadAndConvertPub(file) {
                         state.history = [];
                         state.historyIndex = -1;
                         state.currentPageIndex = 0;
+
+                        const firstPage = opPages[0] || null;
+                        const p0W = parseFloat(firstPage && firstPage.width) || 794;
+                        const p0H = parseFloat(firstPage && firstPage.height) || 1123;
+                        const detectedFormat = (firstPage && firstPage.format) ||
+                            ((window.OpenPubImporter && typeof window.OpenPubImporter.detectStandardPageSize === 'function')
+                                ? window.OpenPubImporter.detectStandardPageSize(p0W / (96 / 25.4), p0H / (96 / 25.4))
+                                : 'A4');
+                        state.format = detectedFormat;
+                        if (firstPage && !firstPage.format) firstPage.format = detectedFormat;
+
+                        const detectedMarginPreset = (window.OpenPubImporter && typeof window.OpenPubImporter.detectImportedMarginPreset === 'function')
+                            ? window.OpenPubImporter.detectImportedMarginPreset(firstOdgPage || firstPage, p0W, p0H)
+                            : 'normal';
+                        const marginInchesMap = { none: 0, narrow: 0.25, normal: 0.5, wide: 1.0 };
+                        const marginIn = marginInchesMap[detectedMarginPreset] != null ? marginInchesMap[detectedMarginPreset] : 0.5;
+                        const activeDpi = state.dpi || 96;
+                        const marginPx = Math.round(marginIn * activeDpi);
+                        state.margins = { top: marginPx, right: marginPx, bottom: marginPx, left: marginPx };
+                        state.marginsDpi = activeDpi;
+                        state.marginPreset = detectedMarginPreset;
+
                         renderPage(state.pages[0]);
+                        if (typeof window.setPageFormatIcon === 'function') window.setPageFormatIcon(detectedFormat);
+                        if (typeof window.syncMarginGuideOverlay === 'function') window.syncMarginGuideOverlay();
                         
                         updateSidebar();
                         if(typeof updateThumbnails === 'function') updateThumbnails();
