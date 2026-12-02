@@ -3742,8 +3742,8 @@ window.decryptDocumentData = async function(encryptedObj, password) {
             return;
         }
 
-        // If clicking inside the UI (context menu, ribbon, sidebars), do not clear the selection
-        if (e.target.closest('.pub-context-menu') || e.target.closest('.ribbon-container') || e.target.closest('.op-sidebar') || e.target.closest('#op-table-sidebar')) {
+        // If clicking inside the UI (context menu, ribbon, sidebars, dropdowns, modals, color picker), do not clear the selection
+        if (e.target.closest('.pub-context-menu') || e.target.closest('.ribbon-container') || e.target.closest('.op-sidebar') || e.target.closest('#op-table-sidebar') || e.target.closest('.custom-dropdown') || e.target.closest('.dropdown-menu') || e.target.closest('#custom-dialog-overlay') || e.target.closest('.custom-color-picker')) {
             return;
         }
 
@@ -4914,22 +4914,27 @@ window.decryptDocumentData = async function(encryptedObj, password) {
                     <div class="group-label">Shading</div>
                 </div>
                 <div class="group">
-                    <div style="display:flex; flex-direction:column; padding: 2px; justify-content:center; gap:6px; height:100%;">
-                        <div style="display:flex; align-items:center; gap:4px; font-size:11px;">
-                            <i class="fas fa-border-all" style="color:#666; width:14px; text-align:center;"></i>
-                            <div class="modern-spinner" style="width: 54px;">
-                                <input type="text" id="ctx-tbl-border-ribbon" value="1" onchange="ContextRibbonActions.applyBorderThickness(this.value)">
-                                <div class="spin-btns">
-                                    <div onclick="document.getElementById('ctx-tbl-border-ribbon').value=Math.min(64, parseInt(document.getElementById('ctx-tbl-border-ribbon').value)+1); ContextRibbonActions.applyBorderThickness(document.getElementById('ctx-tbl-border-ribbon').value)"><i class="fas fa-chevron-up"></i></div>
-                                    <div onclick="document.getElementById('ctx-tbl-border-ribbon').value=Math.max(0, parseInt(document.getElementById('ctx-tbl-border-ribbon').value)-1); ContextRibbonActions.applyBorderThickness(document.getElementById('ctx-tbl-border-ribbon').value)"><i class="fas fa-chevron-down"></i></div>
+                    <div style="display:flex; align-items:center; gap:6px; padding: 2px; height:100%;">
+                        <div style="display:flex; flex-direction:column; justify-content:center; gap:6px; height:100%;">
+                            <div style="display:flex; align-items:center; gap:4px; font-size:11px;">
+                                <i class="fas fa-border-all" style="color:#666; width:14px; text-align:center;"></i>
+                                <div class="modern-spinner" style="width: 54px;">
+                                    <input type="text" id="ctx-tbl-border-ribbon" value="1" onchange="ContextRibbonActions.applyBorderThickness(this.value)">
+                                    <div class="spin-btns">
+                                        <div onclick="document.getElementById('ctx-tbl-border-ribbon').value=Math.min(64, parseInt(document.getElementById('ctx-tbl-border-ribbon').value)+1); ContextRibbonActions.applyBorderThickness(document.getElementById('ctx-tbl-border-ribbon').value)"><i class="fas fa-chevron-up"></i></div>
+                                        <div onclick="document.getElementById('ctx-tbl-border-ribbon').value=Math.max(0, parseInt(document.getElementById('ctx-tbl-border-ribbon').value)-1); ContextRibbonActions.applyBorderThickness(document.getElementById('ctx-tbl-border-ribbon').value)"><i class="fas fa-chevron-down"></i></div>
+                                    </div>
                                 </div>
+                                px
                             </div>
-                            px
+                            <div style="display:flex; align-items:center; gap:4px; font-size:11px;">
+                                <i class="fas fa-palette" style="color:#666; width:14px; text-align:center;"></i>
+                                <div class="modern-color-picker" id="ctx-tbl-border-color-ribbon" style="background-color: #000000; width: 54px; height: 22px; cursor: pointer; border: 1px solid #ccc;" onclick="CustomColorPicker.open(this, this.style.backgroundColor || '#000000', (color) => { this.style.backgroundColor = color; ContextRibbonActions.tableBorderColor(color); })"></div> 
+                                Color
+                            </div>
                         </div>
-                        <div style="display:flex; align-items:center; gap:4px; font-size:11px;">
-                            <i class="fas fa-palette" style="color:#666; width:14px; text-align:center;"></i>
-                            <div class="modern-color-picker" style="background-color: #000000; width: 54px; height: 22px; cursor: pointer; border: 1px solid #ccc;" onclick="CustomColorPicker.open(this, this.style.backgroundColor || '#000000', (color) => { this.style.backgroundColor = color; ContextRibbonActions.tableBorderColor(color); })"></div> 
-                            Color
+                        <div class="tool-btn op-tbl-borders-btn" id="ctx-tbl-borders-btn" onmousedown="event.preventDefault()" onclick="if(window.toggleTableBordersMenu) window.toggleTableBordersMenu(this, event)" title="Cell Borders" aria-haspopup="menu" aria-expanded="false">
+                            <i class="fas fa-border-all" style="color:var(--ui-theme-color)"></i> Borders <i class="fas fa-caret-down"></i>
                         </div>
                     </div>
                     <div class="group-label">Borders</div>

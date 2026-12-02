@@ -711,6 +711,28 @@
             ]
         },
 
+        'cell-borders': {
+            title: 'Cell Borders Help',
+            buttonTitle: 'Cell Borders Help',
+            topics: [
+                {
+                    id: 'selecting-edges',
+                    title: 'Selecting Edges & Multi-Cell Grids',
+                    body: '<p>Select one or more cells in your table before opening the <strong>Borders</strong> menu or clicking <strong>Custom Borders...</strong>:</p><ul><li><strong>Hold Edge Buttons Down:</strong> Click <strong>Top</strong>, <strong>Bottom</strong>, <strong>Left</strong>, <strong>Right</strong>, <strong>Inside H</strong>, or <strong>Inside V</strong> (or click any edge line directly in the preview box) to hold one or more edges selected in teal.</li><li><strong>Inside Lines:</strong> When multiple cells are selected, <strong>Inside H</strong> and <strong>Inside V</strong> let you format interior gridlines independently from the outer perimeter.</li><li><strong>Release an Edge:</strong> Click a held-down edge again to deselect it while keeping its current border formatting.</li></ul>'
+                },
+                {
+                    id: 'styling-borders',
+                    title: 'Live Line Style, Width & Custom Color',
+                    body: '<p>With one or more edges held down in the preview, any formatting change updates those selected edges immediately:</p><ul><li><strong>Line Style:</strong> Choose <em>Solid</em>, <em>Dashed</em>, <em>Dotted</em>, <em>Double</em>, or <em>None</em> to update all held-down edges right away.</li><li><strong>Width:</strong> Drag the slider or enter an exact pixel thickness from <code>0</code> to <code>12 px</code>.</li><li><strong>Custom Color Picker:</strong> Click the <strong>Color</strong> swatch button to open Open Publisher\'s full color studio, or click a quick palette circle.</li></ul>'
+                },
+                {
+                    id: 'presets-borderless',
+                    title: 'Quick Presets & Borderless Layout Tables',
+                    body: '<p>Apply common border layouts in one click:</p><ul><li><strong>Preview Pills:</strong> Use <strong>None</strong>, <strong>Outside</strong>, or <strong>All</strong> above the preview box to set perimeter or full-grid borders at once.</li><li><strong>Ribbon Dropdown:</strong> The <strong>Borders</strong> menu applies <em>All</em>, <em>Outside</em>, <em>Inside</em>, <em>Top</em>, <em>Bottom</em>, <em>Left</em>, <em>Right</em>, or <em>No Border</em> using the ribbon\'s width and color.</li><li><strong>Borderless Tables:</strong> Clearing every cell edge marks the table as a clean borderless layout grid while keeping subtle editor guides visible while editing.</li></ul>'
+                }
+            ]
+        },
+
         'business-info': {
             title: 'Business Information Manager Help',
             buttonTitle: 'Business Information Help',
@@ -1198,6 +1220,7 @@
         'insert custom table': 'tables',
         'styled tables': 'tables',
         'table borders': 'tables',
+        'cell borders': 'cell-borders',
         'convert table to text': 'tables',
         'edit business information': 'business-info',
         'insert symbol': 'symbols',

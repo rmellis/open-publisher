@@ -436,6 +436,7 @@ const ContextMenuSystem = {
                     html += this.buildDivider();
                     
                     const targetCell = e.target.closest('td, th');
+                    window._tableContextCell = targetCell || null;
                     const isMerged = targetCell && (parseInt(targetCell.getAttribute('colspan')) > 1 || parseInt(targetCell.getAttribute('rowspan')) > 1);
 
                     if (window._tableSelectedCells && window._tableSelectedCells.length > 1) {
@@ -457,6 +458,20 @@ const ContextMenuSystem = {
                         html += this.buildItem('Clear Cell Text', 'fa-eraser', 'if(window.clearSelectedCellText) window.clearSelectedCellText()');
                     }
                     html += this.buildItem('Convert to Text', 'fa-align-left', 'if(window.ContextRibbonActions) ContextRibbonActions.convertTableToText()');
+                    html += this.buildFlyoutItem('Borders', 'fa-border-all', `
+                        ${this.buildItem('All Borders', 'fa-border-all', "if(window.applyTableBorderPreset) window.applyTableBorderPreset('all', { fromContextMenu: true })")}
+                        ${this.buildItem('Outside Borders', 'fa-border-style', "if(window.applyTableBorderPreset) window.applyTableBorderPreset('outside', { fromContextMenu: true })")}
+                        ${this.buildItem('Inside Borders', 'fa-th', "if(window.applyTableBorderPreset) window.applyTableBorderPreset('inside', { fromContextMenu: true })")}
+                        ${this.buildDivider()}
+                        ${this.buildItem('Top Border', 'fa-arrow-up', "if(window.applyTableBorderPreset) window.applyTableBorderPreset('top', { fromContextMenu: true })")}
+                        ${this.buildItem('Bottom Border', 'fa-arrow-down', "if(window.applyTableBorderPreset) window.applyTableBorderPreset('bottom', { fromContextMenu: true })")}
+                        ${this.buildItem('Left Border', 'fa-arrow-left', "if(window.applyTableBorderPreset) window.applyTableBorderPreset('left', { fromContextMenu: true })")}
+                        ${this.buildItem('Right Border', 'fa-arrow-right', "if(window.applyTableBorderPreset) window.applyTableBorderPreset('right', { fromContextMenu: true })")}
+                        ${this.buildDivider()}
+                        ${this.buildItem('No Border', 'fa-border-none', "if(window.applyTableBorderPreset) window.applyTableBorderPreset('none', { fromContextMenu: true })")}
+                        ${this.buildDivider()}
+                        ${this.buildItem('Custom Borders...', 'fa-sliders-h', "if(window.openCellBordersModal) window.openCellBordersModal({ fromContextMenu: true })")}
+                    `);
                     if (window._contextTargetLink) {
                         html += this.buildDivider();
                         html += this.buildItem('Remove Hyperlink', 'fa-unlink', 'ContextMenuActions.removeHyperlink()');

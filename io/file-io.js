@@ -4395,82 +4395,8 @@ function uploadAndConvertPub(file) {
         try { DashboardSystem.close(); } catch (e) {}
     }
     
-    // --- 1. THE PRE-FLIGHT MENU ---
-    const promptHtml = `
-        <style>
-            .op-import-modal { font-family: 'Segoe UI', sans-serif; color: #334155; width: 100%; box-sizing: border-box; }
-            .op-import-modal p { margin-top: 0; font-size: 13px; margin-bottom: 12px; font-weight: 500; }
-            .op-import-card { display: block; padding: 10px; border: 2px solid #e2e8f0; border-radius: 8px; margin-bottom: 10px; cursor: pointer; transition: all 0.2s ease; background: #ffffff; width: 100%; box-sizing: border-box; }
-            .op-import-card:hover { border-color: #94a3b8; background: #f8fafc; }
-            .op-import-card:has(input:checked) { border-color: #0ea5e9; background: #f0f9ff; }
-            .op-import-card.safe-mode { border-color: #fde68a; background: #fffbeb; }
-            .op-import-card.safe-mode:hover { border-color: #fcd34d; background: #fef3c7; }
-            .op-import-card.safe-mode:has(input:checked) { border-color: #f59e0b; background: #fef3c7; }
-            .op-card-header { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
-            .op-import-card input[type="radio"] { width: 16px; height: 16px; margin: 0; cursor: pointer; accent-color: #0ea5e9; }
-            .op-import-card.safe-mode input[type="radio"] { accent-color: #d97706; }
-            .op-import-icon { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; font-size: 13px; }
-            .icon-edit { background: #e0f2fe; color: #0284c7; }
-            .icon-safe { background: #fef3c7; color: #d97706; }
-            .op-import-title { font-weight: 600; font-size: 13px; color: #0f172a; }
-            .title-safe { color: #92400e; }
-            .op-import-desc { font-size: 11.5px; color: #64748b; line-height: 1.4; margin-left: 24px; display: block; white-space: normal; }
-            .desc-safe { color: #92400e; }
-            .op-import-actions { display: flex; gap: 8px; margin-top: 15px; width: 100%; box-sizing: border-box; }
-            .op-btn { flex: 1; padding: 8px 0; border-radius: 6px; font-weight: 600; font-size: 12.5px; cursor: pointer; transition: all 0.2s; border: none; text-align: center; }
-            .op-btn-cancel { background: #f1f5f9; color: #475569; }
-            .op-btn-cancel:hover { background: #e2e8f0; color: #0f172a; }
-            .op-btn-start { background: #0ea5e9; color: white; }
-            .op-btn-start:hover { background: #0284c7; }
-        </style>
-
-        <div class="op-import-modal">
-            <p>Select how to process this Publisher file:</p>
-            <label class="op-import-card">
-                <div class="op-card-header">
-                    <input type="radio" name="importModePub" id="mode-editable-pub" value="editable" checked>
-                    <div class="op-import-icon icon-edit"><i class="fas fa-file-signature"></i></div>
-                    <span class="op-import-title">Editable Text Mode</span>
-                </div>
-                <span class="op-import-desc">Extracts text and layout. Best for files that you need to edit.</span>
-            </label>
-
-            <label class="op-import-card safe-mode">
-                <div class="op-card-header">
-                    <input type="radio" name="importModePub" id="mode-image-pub" value="image">
-                    <div class="op-import-icon icon-safe"><i class="fas fa-file-image"></i></div>
-                    <span class="op-import-title title-safe">Flattened Image Mode</span>
-                </div>
-                <span class="op-import-desc desc-safe">Converts the document to a high-res, uneditable image. 100% accurate layout.</span>
-            </label>
-
-            <div class="op-import-actions">
-                <button id="btn-cancel-pub" class="op-btn op-btn-cancel">Cancel</button>
-                <button id="btn-start-pub" class="op-btn op-btn-start"><i class="fas fa-cloud-upload-alt" style="margin-right:6px;"></i>Start</button>
-            </div>
-        </div>
-    `;
-
-    DialogSystem.show('Import Publisher File', promptHtml, null, true);
-    
-    setTimeout(() => {
-        const dialogContent = document.getElementById('custom-dialog-content');
-        if (dialogContent && dialogContent.parentElement) {
-            dialogContent.parentElement.style.width = '520px';
-            dialogContent.parentElement.style.maxWidth = '95vw';
-        }
-    }, 10);    
-    
-    const defaultConfirm = document.getElementById('custom-dialog-confirm');
-    if (defaultConfirm) defaultConfirm.style.display = 'none';
-
-    document.getElementById('btn-cancel-pub').onclick = () => DialogSystem.close();
-
-    document.getElementById('btn-start-pub').onclick = () => {
-        const isImageMode = document.getElementById('mode-image-pub').checked;
-        
-        // --- 2. PROGRESS BAR ---
-        const progressHtml = `
+    // --- 1. PROGRESS BAR ---
+    const progressHtml = `
             <style>
                 #convert-doodle-wrap-pub {
                     width: 248px;
@@ -4516,11 +4442,14 @@ function uploadAndConvertPub(file) {
             </style>
             <div style="text-align:center; padding: 10px;">
                 <div id="convert-doodle-wrap-pub">
-                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.26.13" alt="" />
+                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.26.14" alt="" />
                 </div>
                 <p id="convert-status-pub">Processing Publisher Document...</p>
-                <div style="width:100%; background:#eee; border-radius:10px; overflow:hidden; height:10px;">
-                    <div id="convert-progress-pub" style="width:0%; height:100%; background:var(--selection); transition: width 0.3s;"></div>
+                <div style="display:flex; align-items:center; gap:10px; width:100%;">
+                    <div style="flex:1; background:var(--ui-border, #e5e7eb); border-radius:10px; overflow:hidden; height:10px;">
+                        <div id="convert-progress-pub" style="width:0%; height:100%; background:var(--ui-theme-color, #007670); transition: width 0.3s;"></div>
+                    </div>
+                    <span id="convert-percent-pub" style="min-width:38px; text-align:right; font-size:13px; font-weight:700; font-variant-numeric:tabular-nums; color:var(--ui-theme-color, #007670);">0%</span>
                 </div>
             </div>
         `;
@@ -4529,19 +4458,29 @@ function uploadAndConvertPub(file) {
         const newConfirm = document.getElementById('custom-dialog-confirm');
         if (newConfirm) newConfirm.style.display = 'none';
 
+        let currentPubProgress = 0;
+        const setPubProgress = (pct) => {
+            const clamped = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+            currentPubProgress = clamped;
+            const pb = document.getElementById('convert-progress-pub');
+            if (pb) pb.style.width = clamped + '%';
+            const pc = document.getElementById('convert-percent-pub');
+            if (pc) pc.textContent = clamped + '%';
+        };
+
         const PUB_WAIT_STATUS_STEPS = [
-            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.26.13" },
-            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.26.13" },
-            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.26.13" },
-            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.26.13" },
-            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.26.13" },
-            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.26.13" },
-            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.26.13" },
-            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.26.13" },
-            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.26.13" },
-            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.26.13" },
-            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.26.13" },
-            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.26.13" }
+            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.26.14" },
+            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.26.14" },
+            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.26.14" },
+            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.26.14" },
+            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.26.14" },
+            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.26.14" },
+            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.26.14" },
+            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.26.14" },
+            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.26.14" },
+            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.26.14" },
+            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.26.14" },
+            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.26.14" }
         ];
 
         // Preload doodle webp frames so transitions swap cleanly without flash
@@ -4655,8 +4594,7 @@ function uploadAndConvertPub(file) {
                 }
                 if (fakeProgress < 75) {
                     fakeProgress += 1;
-                    const pb = document.getElementById('convert-progress-pub');
-                    if (pb) pb.style.width = fakeProgress + '%';
+                    setPubProgress(fakeProgress);
                 }
             }, 800);
         };
@@ -4674,8 +4612,7 @@ function uploadAndConvertPub(file) {
         xhr.upload.onprogress = function(e) {
             if (e.lengthComputable) {
                 const percentComplete = (e.loaded / e.total) * 40; 
-                const progressBar = document.getElementById('convert-progress-pub');
-                if (progressBar) progressBar.style.width = percentComplete + '%';
+                setPubProgress(percentComplete);
                 
                 if (percentComplete >= 40) {
                     startPubWaitTicker();
@@ -4684,9 +4621,8 @@ function uploadAndConvertPub(file) {
         };
 
         xhr.upload.onload = function() {
-            const progressBar = document.getElementById('convert-progress-pub');
-            if (progressBar && parseFloat(progressBar.style.width || '0') < 40) {
-                progressBar.style.width = '40%';
+            if (currentPubProgress < 40) {
+                setPubProgress(40);
             }
             startPubWaitTicker();
         };
@@ -4695,14 +4631,13 @@ function uploadAndConvertPub(file) {
             stopPubWaitTicker();
             
             if (xhr.status === 200) {
-                const pb = document.getElementById('convert-progress-pub');
-                if (pb) pb.style.width = '85%';
+                setPubProgress(85);
                 const statusText = document.getElementById('convert-status-pub');
                 if (statusText) statusText.innerText = "Processing Mapping...";
                 
                 try {
                     const data = JSON.parse(xhr.responseText);
-                    const hasOdgV2Payload = !isImageMode && data && Number(data.odgVersion) >= 2 && data.odgStatus === 'ok' && Array.isArray(data.structuredPages) && data.structuredPages.length > 0;
+                    const hasOdgV2Payload = Boolean(data && Number(data.odgVersion) >= 2 && data.odgStatus === 'ok' && Array.isArray(data.structuredPages) && data.structuredPages.length > 0);
                     let opPages = [];
                     let firstOdgPage = null;
 
@@ -4749,6 +4684,7 @@ function uploadAndConvertPub(file) {
                             const { sp, origIdx } = keptPages[k];
                             const status = document.getElementById('convert-status-pub');
                             if (status) status.innerText = `Assembling Native Layout (Page ${k + 1} of ${keptPages.length})...`;
+                            setPubProgress(85 + Math.round(((k + 1) / keptPages.length) * 13));
                             const pageObj = await window.OpenPubImporter.buildOdgV2PageData(sp, data.images || {}, pdfDoc, origIdx);
                             pageObj.id = Date.now() + k + 1;
                             opPages.push(pageObj);
@@ -4785,39 +4721,16 @@ function uploadAndConvertPub(file) {
                             const pageWidth = Math.round(viewport.width * ratio);
                             const pageHeight = Math.round(viewport.height * ratio);
 
-                            let elements = [];
-                            
-                            if (isImageMode) {
-                                const status = document.getElementById('convert-status-pub');
-                                if (status) status.innerText = `Rendering High-Res Image (Page ${pageNum})...`;
-                                
-                                const viewportImg = page.getViewport({ scale: 2.5 }); 
-                                const canvas = document.createElement('canvas');
-                                const ctx = canvas.getContext('2d');
-                                canvas.width = viewportImg.width; canvas.height = viewportImg.height;
-                                await page.render({ canvasContext: ctx, viewport: viewportImg }).promise;
-                                
-                                const imgDataUrl = canvas.toDataURL('image/jpeg', 0.95);
+                            const status = document.getElementById('convert-status-pub');
+                            if (status) status.innerText = `Extracting Editable Text (Page ${pageNum})...`;
+                            setPubProgress(85 + Math.round((pageNum / pdf.numPages) * 13));
 
-                                elements.push({
-                                    left: "0px", top: "0px", width: "100%", height: "100%",
-                                    transform: "none", zIndex: "1", type: "box", 
-                                    innerHTML: "", imgSrc: imgDataUrl, clipPath: "", bg: "", cropMode: false,
-                                    imgStyle: { width: "100%", height: "100%", position: "absolute", pointerEvents: "none" },
-                                    scaleX: "1", scaleY: "1"
-                                });
-
-                            } else {
-                                const status = document.getElementById('convert-status-pub');
-                                if (status) status.innerText = `Extracting Editable Text (Page ${pageNum})...`;
-
-                                const pageResult = await window.OpenPubImporter.processPdfPage(page, pageNum, {
-                                    isPublisher: true,
-                                    hasImages,
-                                    structuredPage: (data.structuredPages && data.structuredPages[pageNum - 1]) || null
-                                });
-                                elements = pageResult.elements;
-                            }
+                            const pageResult = await window.OpenPubImporter.processPdfPage(page, pageNum, {
+                                isPublisher: true,
+                                hasImages,
+                                structuredPage: (data.structuredPages && data.structuredPages[pageNum - 1]) || null
+                            });
+                            const elements = pageResult.elements;
 
                             const pdfPageFmt = (window.OpenPubImporter && typeof window.OpenPubImporter.detectStandardPageSize === 'function')
                                 ? window.OpenPubImporter.detectStandardPageSize(pageWidth / (96 / 25.4), pageHeight / (96 / 25.4))
@@ -4832,8 +4745,7 @@ function uploadAndConvertPub(file) {
                         }
                     }
 
-                    const pb = document.getElementById('convert-progress-pub');
-                    if (pb) pb.style.width = '100%';
+                    setPubProgress(100);
                     setTimeout(() => {
                         if (typeof window.notifyDesktopNewDocument === 'function') {
                             window.notifyDesktopNewDocument(true);
@@ -4901,7 +4813,6 @@ function uploadAndConvertPub(file) {
         };
 
         xhr.send(formData);
-    };
 }
 
 /* =========================================================================
