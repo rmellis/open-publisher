@@ -442,6 +442,21 @@ function renderPage(pageData) {
             if (data.frameOrigY) el.setAttribute('data-frame-orig-y', data.frameOrigY);
         }
         paper.appendChild(el);
+        if (data.animSrc) {
+            const restoredFrame = Number.isFinite(Number(data.animFrame)) ? Math.max(0, Math.floor(Number(data.animFrame))) : 0;
+            if (el.dataset) {
+                el.dataset.animSrc = data.animSrc;
+                el.dataset.animFrame = String(restoredFrame);
+            }
+            const restoredImg = el.querySelector('.element-content img') || el.querySelector('img');
+            if (restoredImg && restoredImg.dataset) {
+                restoredImg.dataset.animSrc = data.animSrc;
+                restoredImg.dataset.animFrame = String(restoredFrame);
+            }
+        }
+        if ((data.animSrc || data.imgSrc || data.type === 'image') && window.OpenPubAnimFramePicker && typeof window.OpenPubAnimFramePicker.attachIfAnimated === 'function') {
+            window.OpenPubAnimFramePicker.attachIfAnimated(el);
+        }
         if (el.hasAttribute('data-picture-frame') && window.PictureFrameEngine) {
             window.PictureFrameEngine.refreshElement(el);
         }

@@ -13675,7 +13675,57 @@ body.dark-mode .opcb-foot .btn-secondary:hover {
     background: var(--ui-hover-bg);
 }
 
+.op-anim-frame-bar {
+    position: absolute;
+    left: 50%;
+    bottom: 6px;
+    transform: translateX(-50%);
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(20, 24, 31, 0.86);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
+    color: #ffffff;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    font-size: 11px;
+    line-height: 1;
+    white-space: nowrap;
+    max-width: calc(100% - 12px);
+    box-sizing: border-box;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.14s ease;
+}
+
+.pub-element[data-anim-frames]:hover > .op-anim-frame-bar,
+.pub-element[data-anim-frames] > .op-anim-frame-bar.is-scrubbing,
+.pub-element[data-anim-frames] > .op-anim-frame-bar:focus-within {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.op-anim-frame-slider {
+    width: 84px;
+    max-width: 100%;
+    margin: 0;
+    cursor: ew-resize;
+    accent-color: #38bdf8;
+}
+
+.op-anim-frame-label {
+    font-variant-numeric: tabular-nums;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.92);
+    user-select: none;
+}
+
 @media print {
+    .op-anim-frame-bar,
     #master-page-edit-bar,
     #op-hf-hover-pill,
     #paper.master-page-editing .op-hf-box::before,

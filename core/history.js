@@ -312,6 +312,12 @@ function serializeCurrentPage() {
                 }
             }
             data.imgSrc = srcVal;
+            const animSrc = (el.dataset && el.dataset.animSrc) || (img && img.dataset && img.dataset.animSrc) || '';
+            if (animSrc) {
+                data.animSrc = animSrc;
+                const rawAnimFrame = parseInt((el.dataset && el.dataset.animFrame) || (img && img.dataset && img.dataset.animFrame) || '0', 10);
+                data.animFrame = Number.isFinite(rawAnimFrame) && rawAnimFrame >= 0 ? rawAnimFrame : 0;
+            }
             data.altText = (img && img.alt) || (data.type === 'emoji' ? 'emoji' : '');
             const targetEl = img || svg;
             const imgClipPath = (targetEl && (targetEl.style.clipPath || targetEl.style.webkitClipPath)) || '';
