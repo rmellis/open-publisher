@@ -3204,9 +3204,247 @@ window.OpenPubImporter = (function() {
         };
     }
 
+    function sanitizeOdgTextShadow(rawShadow) {
+        if (!rawShadow || typeof rawShadow !== 'string') return '';
+        const trimmed = rawShadow.trim();
+        if (!trimmed || trimmed.length > 256) return '';
+        if (/[;{}'"<>\\]|url\s*\(|expression\s*\(|var\s*\(|calc\s*\(|\/\*|\*\//i.test(trimmed)) {
+            return '';
+        }
+
+        // Split layers on commas outside rgb()/rgba() parentheses
+        const layers = [];
+        let depth = 0;
+        let start = 0;
+        for (let i = 0; i < trimmed.length; i++) {
+            const ch = trimmed[i];
+            if (ch === '(') depth++;
+            else if (ch === ')') {
+                depth--;
+                if (depth < 0) return '';
+            } else if (ch === ',' && depth === 0) {
+                layers.push(trimmed.slice(start, i).trim());
+                start = i + 1;
+            }
+        }
+        if (depth !== 0) return '';
+        layers.push(trimmed.slice(start).trim());
+        if (layers.length === 0 || layers.some(l => !l)) return '';
+
+        const FORBIDDEN_COLOR_NAMES = new Set(['none', 'inherit', 'initial', 'unset', 'revert', 'url', 'expression', 'transparent']);
+        const isSafeColorToken = (tok) => {
+            if (/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(tok)) return true;
+            if (/^rgba?\(\s*[0-9.%\s,/]+\s*\)$/i.test(tok)) return true;
+            if (/^[a-zA-Z]{3,20}$/.test(tok) && !FORBIDDEN_COLOR_NAMES.has(tok.toLowerCase())) return true;
+            return false;
+        };
+
+        const outLayers = [];
+        for (let i = 0; i < layers.length; i++) {
+            const tokens = layers[i].match(/rgba?\([^)]*\)|\S+/gi);
+            if (!tokens || tokens.length < 2 || tokens.length > 4) return '';
+
+            let color = '';
+            const lengthTokens = [];
+            for (let t = 0; t < tokens.length; t++) {
+                const tok = tokens[t];
+                const isEdge = t === 0 || t === tokens.length - 1;
+                if (isEdge && !color && isSafeColorToken(tok)) {
+                    color = tok;
+                } else {
+                    lengthTokens.push(tok);
+                }
+            }
+
+            if (lengthTokens.length !== 2 && lengthTokens.length !== 3) return '';
+            const parsedLens = [];
+            for (let j = 0; j < lengthTokens.length; j++) {
+                const lt = lengthTokens[j];
+                if (!/^-?(?:\d+(?:\.\d+)?|\.\d+)(?:px)?$/i.test(lt)) return '';
+                const hasPx = /px$/i.test(lt);
+                const num = parseFloat(lt);
+                if (!Number.isFinite(num)) return '';
+                if (!hasPx && num !== 0) return '';
+                if (num < -50 || num > 50) return '';
+                if (j === 2 && num < 0) return '';
+                parsedLens.push(num === 0 ? '0px' : `${Number(num.toFixed(2))}px`);
+            }
+
+            outLayers.push(color ? `${parsedLens.join(' ')} ${color}` : parsedLens.join(' '));
+        }
+        return outLayers.join(', ');
+    }
+
+    function buildOdgTextStrokeAndShadowCss(run, para, tb) {
+        const sources = [run, para, tb];
+        const pickFirstString = (keys) => {
+            for (let s = 0; s < sources.length; s++) {
+                const obj = sources[s];
+                if (!obj || typeof obj !== 'object') continue;
+                for (let k = 0; k < keys.length; k++) {
+                    const val = obj[keys[k]];
+                    if (val != null && String(val).trim() !== '') {
+                        return String(val).trim();
+                    }
+                }
+            }
+            return '';
+        };
+        const pickFirstNumber = (keys) => {
+            for (let s = 0; s < sources.length; s++) {
+                const obj = sources[s];
+                if (!obj || typeof obj !== 'object') continue;
+                for (let k = 0; k < keys.length; k++) {
+                    const val = obj[keys[k]];
+                    if (val != null && val !== '' && Number.isFinite(Number(val))) {
+                        return Number(val);
+                    }
+                }
+            }
+            return NaN;
+        };
+
+        const parts = [];
+        const rawStrokeColor = pickFirstString(['textStrokeColor', 'strokeColor', 'stroke']);
+        const safeStrokeColor = safeSvgColor(rawStrokeColor);
+        if (safeStrokeColor && safeStrokeColor !== 'none' && safeStrokeColor !== 'transparent') {
+            const rawWidthPx = pickFirstNumber(['textStrokeWidthPx', 'textStrokeWidth', 'strokeWidth']);
+            let strokePx = 1.5;
+            if (Number.isFinite(rawWidthPx) && rawWidthPx > 0) {
+                if (rawWidthPx <= 0.2) {
+                    strokePx = Number(Math.max(0.6, Math.min(0.8, rawWidthPx * 4)).toFixed(2));
+                } else {
+                    strokePx = Number(Math.max(1.0, Math.min(6.0, rawWidthPx * 1.6)).toFixed(2));
+                }
+            }
+            parts.push(`-webkit-text-stroke: ${strokePx}px ${safeStrokeColor}`);
+            parts.push('paint-order: stroke fill');
+        }
+
+        const rawShadow = pickFirstString(['textShadow', 'shadow']);
+        const safeShadow = sanitizeOdgTextShadow(rawShadow);
+        if (safeShadow) {
+            parts.push(`text-shadow: ${safeShadow}`);
+        }
+
+        return parts.join('; ');
+    }
+
+    function parseOdgImageClipPolygonPct(imgItem) {
+        const rawClip = imgItem && imgItem.clipPolygon;
+        if (!rawClip) return null;
+
+        let rawPoints = null;
+        let rawVb = null;
+        let explicitPxUnits = false;
+        if (Array.isArray(rawClip) || typeof rawClip === 'string') {
+            rawPoints = rawClip;
+        } else if (typeof rawClip === 'object') {
+            rawPoints = rawClip.points;
+            rawVb = rawClip.viewBox;
+            explicitPxUnits = String(rawClip.units || '').toLowerCase() === 'px';
+        }
+        if (!rawPoints) return null;
+
+        const pts = [];
+        if (Array.isArray(rawPoints)) {
+            for (let i = 0; i < rawPoints.length; i++) {
+                const pt = rawPoints[i];
+                let x = NaN;
+                let y = NaN;
+                if (Array.isArray(pt) && pt.length >= 2) {
+                    x = Number(pt[0]);
+                    y = Number(pt[1]);
+                } else if (pt && typeof pt === 'object') {
+                    const xVal = pt.x != null ? pt.x : (pt.xMm != null ? pt.xMm : pt.xPt);
+                    const yVal = pt.y != null ? pt.y : (pt.yMm != null ? pt.yMm : pt.yPt);
+                    x = Number(xVal);
+                    y = Number(yVal);
+                }
+                if (Number.isFinite(x) && Number.isFinite(y)) {
+                    pts.push({ x, y });
+                }
+            }
+        } else if (typeof rawPoints === 'string') {
+            const nums = rawPoints.replace(/%/g, '').trim().split(/[\s,]+/).filter(Boolean).map(Number);
+            if (nums.length >= 6 && nums.length % 2 === 0 && nums.every(Number.isFinite)) {
+                for (let i = 0; i < nums.length; i += 2) {
+                    pts.push({ x: nums[i], y: nums[i + 1] });
+                }
+            }
+        }
+        if (pts.length < 3) return null;
+
+        let vb = null;
+        if (Array.isArray(rawVb) && rawVb.length === 4) {
+            const nums = rawVb.map(Number);
+            if (nums.every(Number.isFinite) && nums[2] > 0 && nums[3] > 0) {
+                vb = { minX: nums[0], minY: nums[1], width: nums[2], height: nums[3] };
+            }
+        } else if (typeof rawVb === 'string' && rawVb.trim()) {
+            const nums = rawVb.trim().split(/[\s,]+/).map(Number);
+            if (nums.length === 4 && nums.every(Number.isFinite) && nums[2] > 0 && nums[3] > 0) {
+                vb = { minX: nums[0], minY: nums[1], width: nums[2], height: nums[3] };
+            }
+        } else if (rawVb && typeof rawVb === 'object') {
+            const minX = Number(rawVb.minX != null ? rawVb.minX : (rawVb.x != null ? rawVb.x : 0));
+            const minY = Number(rawVb.minY != null ? rawVb.minY : (rawVb.y != null ? rawVb.y : 0));
+            const width = Number(rawVb.width != null ? rawVb.width : rawVb.w);
+            const height = Number(rawVb.height != null ? rawVb.height : rawVb.h);
+            if (Number.isFinite(minX) && Number.isFinite(minY) && Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0) {
+                vb = { minX, minY, width, height };
+            }
+        }
+
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        for (let i = 0; i < pts.length; i++) {
+            const p = pts[i];
+            if (p.x < minX) minX = p.x;
+            if (p.x > maxX) maxX = p.x;
+            if (p.y < minY) minY = p.y;
+            if (p.y > maxY) maxY = p.y;
+        }
+
+        let pctPts = null;
+        if (vb) {
+            pctPts = pts.map(p => ({
+                x: ((p.x - vb.minX) / vb.width) * 100,
+                y: ((p.y - vb.minY) / vb.height) * 100
+            }));
+        } else if (minX >= -0.05 && minY >= -0.05 && maxX <= 1.05 && maxY <= 1.05) {
+            pctPts = pts.map(p => ({ x: p.x * 100, y: p.y * 100 }));
+        } else if (!explicitPxUnits && minX >= -0.5 && minY >= -0.5 && maxX <= 100.5 && maxY <= 100.5) {
+            pctPts = pts.map(p => ({ x: p.x, y: p.y }));
+        } else {
+            const rect = resolveOdgRectPx(imgItem);
+            if (rect && rect.w > 0 && rect.h > 0 && minX >= -0.5 && minY >= -0.5 && maxX <= rect.w * 1.05 && maxY <= rect.h * 1.05) {
+                pctPts = pts.map(p => ({ x: (p.x / rect.w) * 100, y: (p.y / rect.h) * 100 }));
+            } else {
+                const spanX = maxX - minX;
+                const spanY = maxY - minY;
+                pctPts = pts.map(p => ({
+                    x: spanX === 0 ? 50 : ((p.x - minX) / spanX) * 100,
+                    y: spanY === 0 ? 50 : ((p.y - minY) / spanY) * 100
+                }));
+            }
+        }
+
+        return pctPts.map(p => ({
+            x: Number(Math.max(0, Math.min(100, p.x)).toFixed(2)),
+            y: Number(Math.max(0, Math.min(100, p.y)).toFixed(2))
+        }));
+    }
+
+    function buildOdgImageClipPathCss(imgItem) {
+        const pctPts = parseOdgImageClipPolygonPct(imgItem);
+        if (!pctPts || pctPts.length < 3) return null;
+        return `polygon(${pctPts.map(p => `${p.x}% ${p.y}%`).join(', ')})`;
+    }
+
     function buildOdgParagraphsHtml(paragraphs, defaultAlign, opts) {
         const list = Array.isArray(paragraphs) ? paragraphs : [];
         const baseFontPx = (opts && opts.baseFontPx > 0) ? opts.baseFontPx : computeOdgBaseFontPx(list);
+        const tb = (opts && opts.textBox) ? opts.textBox : null;
         let lastFontPx = 0;
         let html = '';
         let openListTag = null;
@@ -3275,6 +3513,10 @@ window.OpenPubImporter = (function() {
             if (emitParaWeight) {
                 pStyles.push(`font-weight: ${paraWeight}`);
             }
+            const paraStrokeShadowCss = buildOdgTextStrokeAndShadowCss(null, p, tb);
+            if (paraStrokeShadowCss) {
+                pStyles.push(paraStrokeShadowCss);
+            }
 
             const runs = Array.isArray(p.runs) ? p.runs : [];
             let innerHtml = '';
@@ -3332,6 +3574,10 @@ window.OpenPubImporter = (function() {
                     }
                     if (typeof r.letterSpacingPt === 'number' && r.letterSpacingPt !== 0) {
                         rStyles.push(`letter-spacing: ${(r.letterSpacingPt * ODG_PT_TO_PX).toFixed(2)}px`);
+                    }
+                    const runStrokeShadowCss = buildOdgTextStrokeAndShadowCss(r, p, tb);
+                    if (runStrokeShadowCss) {
+                        rStyles.push(runStrokeShadowCss);
                     }
 
                     const spanTag = `<span${rStyles.length ? ` style="${rStyles.join('; ')}"` : ''}>${escapeOdgTextWithSpacing(rawTxt)}</span>`;
@@ -3503,9 +3749,13 @@ window.OpenPubImporter = (function() {
         if (emitTbWeight) {
             plainStyles.push(`font-weight: ${tbWeight}`);
         }
+        const tbStrokeShadowCss = buildOdgTextStrokeAndShadowCss(null, null, tb);
+        if (tbStrokeShadowCss) {
+            plainStyles.push(tbStrokeShadowCss);
+        }
         const plainP = plainStyles.join('; ');
         const bodyHtml = paragraphs.length > 0
-            ? buildOdgParagraphsHtml(paragraphs, tb.textAlign, { baseFontPx })
+            ? buildOdgParagraphsHtml(paragraphs, tb.textAlign, { baseFontPx, textBox: tb })
             : (tb.text ? `<p style="margin: 0; ${plainP};">${escapeOdgTextWithSpacing(String(tb.text))}</p>` : `<p style="margin: 0; ${plainP};"><br></p>`);
 
         const filterAttrs = {};
@@ -3540,6 +3790,48 @@ window.OpenPubImporter = (function() {
         const rot = Number(img.rotationDeg) || 0;
         const hasOpacity = typeof img.opacity === 'number' && img.opacity >= 0 && img.opacity < 1;
 
+        const pctPts = parseOdgImageClipPolygonPct(img);
+        const safeClipStroke = safeSvgColor(img.clipStrokeColor);
+        const rawClipStrokeW = img.clipStrokeWidthPx != null
+            ? Number(img.clipStrokeWidthPx)
+            : (img.clipStrokeWidthPt != null ? Number(img.clipStrokeWidthPt) * ODG_PT_TO_PX : 0);
+
+        if (pctPts && pctPts.length >= 3 && safeClipStroke && safeClipStroke !== 'none' && safeClipStroke !== 'transparent' && Number.isFinite(rawClipStrokeW) && rawClipStrokeW > 0) {
+            const vbW = Number(w.toFixed(2));
+            const vbH = Number(h.toFixed(2));
+            const ptsAttr = pctPts.map(p => {
+                const px = Number(((p.x / 100) * vbW).toFixed(2));
+                const py = Number(((p.y / 100) * vbH).toFixed(2));
+                return `${px},${py}`;
+            }).join(' ');
+            const clipId = `op_odg_imgclip_${++_odgClipSeq}`;
+            const safeDataUri = escapeOdgHtml(String(info.dataUri));
+            const strokeW = Number(Math.max(0.5, rawClipStrokeW).toFixed(2));
+            const opStyle = hasOpacity ? ` opacity:${Math.max(0, img.opacity)};` : '';
+            const unifiedSvg = `<svg viewBox="0 0 ${vbW} ${vbH}" preserveAspectRatio="none" style="width:100%; height:100%; overflow:visible; display:block;${opStyle}"><defs><clipPath id="${clipId}"><polygon points="${ptsAttr}"/></clipPath></defs><image href="${safeDataUri}" x="0" y="0" width="${vbW}" height="${vbH}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clipId})"/><polygon class="shape-path" points="${ptsAttr}" fill="none" stroke="${safeClipStroke}" stroke-width="${strokeW}" stroke-linejoin="miter" vector-effect="non-scaling-stroke"/></svg>`;
+
+            return {
+                unsupported: false,
+                el: {
+                    left: `${rect.x.toFixed(2)}px`,
+                    top: `${rect.y.toFixed(2)}px`,
+                    width: `${w.toFixed(2)}px`,
+                    height: `${h.toFixed(2)}px`,
+                    transform: rot !== 0 ? `rotate(${rot}deg)` : 'none',
+                    zIndex: String(zValue),
+                    type: 'shape',
+                    innerHTML: unifiedSvg,
+                    clipPath: '',
+                    bg: '',
+                    cropMode: false,
+                    filterAttributes: {
+                        'data-odg-href': String(img.href || ''),
+                        'data-odg-clipped-outlined': 'true'
+                    }
+                }
+            };
+        }
+
         const imgStyle = {
             width: '100%',
             height: '100%',
@@ -3549,6 +3841,11 @@ window.OpenPubImporter = (function() {
             objectFit: 'fill'
         };
         if (hasOpacity) imgStyle.opacity = String(img.opacity);
+        const clipPoly = buildOdgImageClipPathCss(img);
+        if (clipPoly) {
+            imgStyle.clipPath = clipPoly;
+            imgStyle.webkitClipPath = clipPoly;
+        }
 
         return {
             unsupported: false,
@@ -3682,6 +3979,8 @@ window.OpenPubImporter = (function() {
     }
 
     let _odgGradSeq = 0;
+    let _odgClipSeq = 0;
+    let _odgShadowSeq = 0;
 
     function buildOdgSvgGradientDef(fillGradient, gradId) {
         if (!fillGradient || typeof fillGradient !== 'object') return null;
@@ -3721,6 +4020,116 @@ window.OpenPubImporter = (function() {
         }
 
         return `<defs><linearGradient id="${safeId}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"><stop offset="0%" stop-color="${startColor}"/><stop offset="100%" stop-color="${endColor}"/></linearGradient></defs>`;
+    }
+
+    function hexOrColorWithOpacity(colorStr, opacity) {
+        const clean = safeSvgColor(colorStr);
+        if (!clean || clean === 'none' || clean === 'transparent') return null;
+        const op = Number(Math.max(0, Math.min(1, opacity)).toFixed(2));
+        let m = /^#([0-9a-fA-F]{3})$/.exec(clean);
+        if (m) {
+            const r = parseInt(m[1][0] + m[1][0], 16);
+            const g = parseInt(m[1][1] + m[1][1], 16);
+            const b = parseInt(m[1][2] + m[1][2], 16);
+            return `rgba(${r}, ${g}, ${b}, ${op})`;
+        }
+        m = /^#([0-9a-fA-F]{6})(?:[0-9a-fA-F]{2})?$/.exec(clean);
+        if (m) {
+            const r = parseInt(m[1].slice(0, 2), 16);
+            const g = parseInt(m[1].slice(2, 4), 16);
+            const b = parseInt(m[1].slice(4, 6), 16);
+            return `rgba(${r}, ${g}, ${b}, ${op})`;
+        }
+        m = /^rgb\(\s*([^)]+)\s*\)$/i.exec(clean);
+        if (m) {
+            const parts = m[1].split(/[,\s/]+/).filter(Boolean).slice(0, 3);
+            if (parts.length === 3) {
+                return `rgba(${parts.join(', ')}, ${op})`;
+            }
+        }
+        return clean;
+    }
+
+    function buildOdgShapeShadowSvgAndStyle(shape, shapeMarkup, vbW, vbH, shadowId, vbX, vbY) {
+        if (!shape || !shape.shadow || typeof shape.shadow !== 'object') return null;
+        const sh = shape.shadow;
+        const shType = String(sh.type || '').toLowerCase().trim();
+        if (shType !== 'perspective-below' && shType !== 'drop') return null;
+
+        const safeColor = safeSvgColor(sh.color != null ? sh.color : '#000000');
+        if (!safeColor || safeColor === 'none' || safeColor === 'transparent') return null;
+
+        const rawOp = sh.opacity != null ? Number(sh.opacity) : 0.35;
+        const opacity = Number((Number.isFinite(rawOp) ? Math.max(0.05, Math.min(1, rawOp)) : 0.35).toFixed(2));
+        const rawOx = sh.offsetX != null ? Number(sh.offsetX) : 2.67;
+        const rawOy = sh.offsetY != null ? Number(sh.offsetY) : 2.67;
+        const rawBlur = sh.blur != null ? Number(sh.blur) : 0;
+        const offsetX = Number.isFinite(rawOx) ? Math.max(-60, Math.min(60, rawOx)) : 2.67;
+        const offsetY = Number.isFinite(rawOy) ? Math.max(-60, Math.min(60, rawOy)) : 2.67;
+        const blur = Number.isFinite(rawBlur) ? Math.max(0, Math.min(40, rawBlur)) : 0;
+
+        if (shType === 'perspective-below') {
+            const safeShadowId = String(shadowId || '').replace(/[^a-zA-Z0-9_-]/g, '');
+            if (!safeShadowId) return null;
+            const safeVbX = Number.isFinite(Number(vbX)) ? Number(vbX) : 0;
+            const safeVbY = Number.isFinite(Number(vbY)) ? Number(vbY) : 0;
+            const safeVbW = Math.max(1, Number(vbW) || 100);
+            const safeVbH = Math.max(1, Number(vbH) || 100);
+
+            const rawScaleY = sh.scaleY != null ? Number(sh.scaleY) : 0.26;
+            const scaleY = Number((Number.isFinite(rawScaleY) && rawScaleY > 0 ? Math.max(0.12, Math.min(0.45, Math.abs(rawScaleY))) : 0.26).toFixed(2));
+            const vbMin = Math.min(safeVbW, safeVbH);
+            const blurStd = Number((blur > 0
+                ? Math.max(vbMin * 0.012, Math.min(vbMin * 0.045, vbMin * (blur / 220)))
+                : (vbMin * 0.02)).toFixed(2));
+            const fX = Number((safeVbX - safeVbW * 0.5).toFixed(2));
+            const fY = Number((safeVbY - safeVbH * 0.5).toFixed(2));
+            const fW = Number((safeVbW * 2.0).toFixed(2));
+            const fH = Number((safeVbH * 2.6).toFixed(2));
+
+            const gapVb = safeVbH * 0.02 + (offsetY > 0 ? Math.min(safeVbH * 0.08, (offsetY / 100) * safeVbH) : 0);
+            const ty = Number(((safeVbY + safeVbH - safeVbH * 0.04 + gapVb) - safeVbY * scaleY).toFixed(2));
+            const tx = Number((Math.abs(offsetX) > 0.5 ? Math.max(-safeVbW * 0.12, Math.min(safeVbW * 0.12, (offsetX / 150) * safeVbW)) : 0).toFixed(2));
+
+            const shadowGeo = String(shapeMarkup || '').replace(
+                /\s+(?:fill|fill-opacity|stroke|stroke-width|stroke-dasharray|stroke-linecap|stroke-linejoin|stroke-opacity|opacity|vector-effect|class)="[^"]*"/gi,
+                ''
+            );
+
+            return {
+                type: 'perspective-below',
+                defsHtml: `<defs><filter id="${safeShadowId}" filterUnits="userSpaceOnUse" x="${fX}" y="${fY}" width="${fW}" height="${fH}"><feGaussianBlur stdDeviation="${blurStd}"/></filter></defs>`,
+                shadowGroupHtml: `<g data-op-shape-shadow="perspective-below" transform="translate(${tx} ${ty}) scale(1 ${scaleY})" fill="${safeColor}" fill-opacity="${opacity}" stroke="none" filter="url(#${safeShadowId})">${shadowGeo}</g>`,
+                svgFilterStyle: ''
+            };
+        }
+
+        const ox = Number(Math.max(-50, Math.min(50, offsetX)).toFixed(2));
+        const oy = Number(Math.max(-50, Math.min(50, offsetY)).toFixed(2));
+        const blurPx = Number(Math.max(0, Math.min(40, blur > 0 ? blur : 3)).toFixed(2));
+        const rgbaColor = hexOrColorWithOpacity(safeColor, opacity) || safeColor;
+        return {
+            type: 'drop',
+            defsHtml: '',
+            shadowGroupHtml: '',
+            svgFilterStyle: `filter: drop-shadow(${ox}px ${oy}px ${blurPx}px ${rgbaColor});`
+        };
+    }
+
+    function resolveOdgShapeShadowParts(shape, shapeMarkup, vbW, vbH, pageIdx, shapeIdx, vbX, vbY) {
+        if (!shape || !shape.shadow || typeof shape.shadow !== 'object') {
+            return { defsHtml: '', groupHtml: '', svgStyle: '' };
+        }
+        const shadowId = `op_odg_shd_${Number(pageIdx) || 0}_${Number(shapeIdx) || 0}_${++_odgShadowSeq}`;
+        const shInfo = buildOdgShapeShadowSvgAndStyle(shape, shapeMarkup, vbW, vbH, shadowId, vbX, vbY);
+        if (!shInfo) {
+            return { defsHtml: '', groupHtml: '', svgStyle: '' };
+        }
+        return {
+            defsHtml: shInfo.defsHtml || '',
+            groupHtml: shInfo.shadowGroupHtml || '',
+            svgStyle: shInfo.svgFilterStyle ? ` ${shInfo.svgFilterStyle}` : ''
+        };
     }
 
     function renderOdgShapeElement(shape, zValue, pageIdx, shapeIdx) {
@@ -3902,7 +4311,8 @@ window.OpenPubImporter = (function() {
             const svgBody = flipParts.length > 0 ? `<g transform="${flipParts.join(' ')}">${pathPieces.join('')}</g>` : pathPieces.join('');
 
             const rot = Number(shape.rotationDeg) || 0;
-            let inner = `<svg preserveAspectRatio="none" viewBox="${vbX} ${vbY} ${vbW} ${vbH}" style="width:100%; height:100%; overflow:visible; position:absolute; top:0; left:0; pointer-events:none;">${gradDefsHtml}${svgBody}</svg>`;
+            const shParts = resolveOdgShapeShadowParts(shape, svgBody, vbW, vbH, pageIdx, shapeIdx, vbX, vbY);
+            let inner = `<svg preserveAspectRatio="none" viewBox="${vbX} ${vbY} ${vbW} ${vbH}" style="width:100%; height:100%; overflow:visible; position:absolute; top:0; left:0; pointer-events:none;${shParts.svgStyle}">${gradDefsHtml}${shParts.defsHtml}${shParts.groupHtml}${svgBody}</svg>`;
 
             if (hasEmbeddedParas) {
                 inner += `<div style="position:relative; width:100%; height:100%; display:table; table-layout:fixed; padding:4px; box-sizing:border-box; z-index:2;"><div style="display:table-cell; vertical-align:middle; text-align:center; outline:none; user-select:text; -webkit-user-select:text; cursor:text;" contenteditable="true" spellcheck="false">${buildOdgParagraphsHtml(shape.paragraphs, 'center')}</div></div>`;
@@ -4019,7 +4429,10 @@ window.OpenPubImporter = (function() {
         const opStyle = (typeof shape.opacity === 'number' && shape.opacity < 1) ? `opacity: ${shape.opacity};` : '';
         const rot = Number(shape.rotationDeg) || 0;
 
-        let inner = `<svg preserveAspectRatio="none" viewBox="${escapeOdgHtml(svgViewBox)}" style="width:100%; height:100%; overflow:visible; position:absolute; top:0; left:0; ${opStyle}">${gradDefsHtml}<g class="shape-path" vector-effect="non-scaling-stroke" fill="${escapeOdgHtml(effectiveFill)}" stroke="${escapeOdgHtml(strokeColor || 'none')}" stroke-width="${strokeColor ? strokeWidthPx.toFixed(2) : 0}"${dashAttr}>${shapeGeo}</g></svg>`;
+        const [sVbX, sVbY, sVbW, sVbH] = parseSvgViewBoxQuad(svgViewBox) || [0, 0, 100, 100];
+        const shParts = resolveOdgShapeShadowParts(shape, shapeGeo, sVbW, sVbH, pageIdx, shapeIdx, sVbX, sVbY);
+
+        let inner = `<svg preserveAspectRatio="none" viewBox="${escapeOdgHtml(svgViewBox)}" style="width:100%; height:100%; overflow:visible; position:absolute; top:0; left:0; ${opStyle}${shParts.svgStyle}">${gradDefsHtml}${shParts.defsHtml}${shParts.groupHtml}<g class="shape-path" vector-effect="non-scaling-stroke" fill="${escapeOdgHtml(effectiveFill)}" stroke="${escapeOdgHtml(strokeColor || 'none')}" stroke-width="${strokeColor ? strokeWidthPx.toFixed(2) : 0}"${dashAttr}>${shapeGeo}</g></svg>`;
 
         if (Array.isArray(shape.paragraphs) && shape.paragraphs.length > 0 && shape.paragraphs.some(p => p && !p.isEmpty)) {
             inner += `<div style="position:relative; width:100%; height:100%; display:table; table-layout:fixed; padding:4px; box-sizing:border-box;"><div style="display:table-cell; vertical-align:middle; text-align:center; outline:none;" contenteditable="true" spellcheck="false">${buildOdgParagraphsHtml(shape.paragraphs, 'center')}</div></div>`;
@@ -4689,6 +5102,10 @@ window.OpenPubImporter = (function() {
         detectStandardPageSize,
         detectImportedMarginPreset,
         buildOdgSvgGradientDef,
+        buildOdgShapeShadowSvgAndStyle,
+        sanitizeOdgTextShadow,
+        buildOdgTextStrokeAndShadowCss,
+        buildOdgImageClipPathCss,
         isLocalDesktopFontAvailable,
         resolveHeavySuffixedFontFallback,
         isDuplicateOdgStoryPage,
@@ -4751,7 +5168,7 @@ function uploadAndConvertPub(file) {
             </style>
             <div style="text-align:center; padding: 10px;">
                 <div id="convert-doodle-wrap-pub">
-                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.26.16" alt="" />
+                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.26.17" alt="" />
                 </div>
                 <p id="convert-status-pub">Processing Publisher Document...</p>
                 <div style="display:flex; align-items:center; gap:10px; width:100%;">
@@ -4778,18 +5195,18 @@ function uploadAndConvertPub(file) {
         };
 
         const PUB_WAIT_STATUS_STEPS = [
-            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.26.16" },
-            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.26.16" },
-            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.26.16" },
-            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.26.16" },
-            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.26.16" },
-            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.26.16" },
-            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.26.16" },
-            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.26.16" },
-            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.26.16" },
-            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.26.16" },
-            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.26.16" },
-            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.26.16" }
+            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.26.17" },
+            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.26.17" },
+            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.26.17" },
+            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.26.17" },
+            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.26.17" },
+            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.26.17" },
+            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.26.17" },
+            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.26.17" },
+            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.26.17" },
+            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.26.17" },
+            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.26.17" },
+            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.26.17" }
         ];
 
         // Preload doodle webp frames so transitions swap cleanly without flash

@@ -13,6 +13,37 @@
     }
     window.shouldApplyCors = shouldApplyCors;
 
+    function rewriteSvgIdsForPrint(html, suffix) {
+        if (!html || typeof html !== 'string' || !/<svg\b/i.test(html)) return html;
+        const safeSuffix = String(suffix || '').replace(/[^a-zA-Z0-9_-]/g, '');
+        if (!safeSuffix) return html;
+
+        return html.replace(/<svg\b[\s\S]*?<\/svg>/gi, (svgBlock) => {
+            const declaredIds = [];
+            const seen = new Set();
+            const idRe = /\bid=["']([^"']+)["']/gi;
+            let m;
+            while ((m = idRe.exec(svgBlock)) !== null) {
+                const origId = m[1];
+                if (!origId || origId.endsWith(safeSuffix) || seen.has(origId)) continue;
+                seen.add(origId);
+                declaredIds.push(origId);
+            }
+            if (declaredIds.length === 0) return svgBlock;
+
+            let updated = svgBlock;
+            for (const origId of declaredIds) {
+                const esc = origId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                const nextId = `${origId}${safeSuffix}`;
+                updated = updated.replace(new RegExp(`(\\bid=["'])${esc}(["'])`, 'g'), `$1${nextId}$2`);
+                updated = updated.replace(new RegExp(`url\\(\\s*(["']?)#${esc}\\1\\s*\\)`, 'g'), `url(#${nextId})`);
+                updated = updated.replace(new RegExp(`((?:xlink:)?href=["'])#${esc}(["'])`, 'g'), `$1#${nextId}$2`);
+            }
+            return updated;
+        });
+    }
+    window.rewriteSvgIdsForPrint = rewriteSvgIdsForPrint;
+
     async function buildPrintDOM() {
         let pagesToPrint = state && state.pages ? state.pages : [];
         if ((window._isBookletPrinting || window._isMultiUpPrinting) && window._imposedSpreads) {
@@ -178,7 +209,7 @@
                     elementsToRender = elementsToRender.filter(el => !(el.innerHTML && (el.innerHTML.includes('op-theme-container') || el.innerHTML.includes('op-theme-bg'))));
                 }
                 
-                elementsToRender.forEach(el => {
+                elementsToRender.forEach((el, elIdx) => {
                     let elDiv = document.createElement('div');
                     elDiv.className = 'pub-element';
                     if (el.id) elDiv.id = el.id;
@@ -297,8 +328,10 @@
                         const sX = el.scaleX || "1";
                         const sY = el.scaleY || "1";
                         let cleanHTML = el.innerHTML.replace(/contenteditable="true"/g, 'contenteditable="false"');
+                        cleanHTML = rewriteSvgIdsForPrint(cleanHTML, `_opprint_${pageIdx}_${elIdx}`);
                         
                         let css = el.contentCssText || `transform: scale(${sX}, ${sY}); width:100%; height:100%; transform-origin: center center; outline: none; border: none;`;
+                        css += '; overflow: visible !important;';
                         
                         let pVal = null;
                         css = css.replace(/perspective\s*\(\s*([^)]+)\s*\)/i, (match, p1) => { pVal = p1; return ''; });
@@ -2453,6 +2486,130 @@
 
     window.normalizeObjectFitImagesForPrint = normalizeObjectFitImagesForPrint;
 
+    function buildExpandedPrintSvgForShadowedShape(svgMarkup, elW, elH) {
+        if (!svgMarkup || typeof svgMarkup !== 'string') return null;
+        const svgMatch = svgMarkup.match(/^<svg\b([^>]*)>([\s\S]*)<\/svg>$/i);
+        if (!svgMatch) return null;
+
+        const attrsStr = svgMatch[1] || '';
+        const svgInner = svgMatch[2] || '';
+        const styleMatch = attrsStr.match(/\bstyle=(["'])([\s\S]*?)\1/i);
+        const styleVal = styleMatch ? styleMatch[2] : '';
+
+        const hasPerspShadow = svgInner.includes('data-op-shape-shadow="perspective-below"')
+            || /<filter\b[^>]*id="op_odg_shd_/i.test(svgInner)
+            || /filter="url\(#op_odg_shd_/i.test(svgInner);
+        const dropMatch = styleVal.match(/filter:\s*[^;"]*drop-shadow\(\s*(-?[\d.]+)px\s+(-?[\d.]+)px\s+([\d.]+)px\s+(rgba?\([^)]+\)|#[0-9a-fA-F]{3,8}|[a-zA-Z]+)\s*\)/i);
+
+        if (!hasPerspShadow && !dropMatch) return null;
+
+        const w = Math.max(1, Number(elW) || 100);
+        const h = Math.max(1, Number(elH) || 100);
+        let padLeft = 0;
+        let padRight = 0;
+        let padTop = 0;
+        let padBottom = 0;
+
+        if (hasPerspShadow) {
+            padLeft = Math.max(padLeft, Math.ceil(w * 0.45));
+            padRight = Math.max(padRight, Math.ceil(w * 0.45));
+            padTop = Math.max(padTop, Math.ceil(h * 0.35));
+            padBottom = Math.max(padBottom, Math.ceil(h * 0.95));
+        }
+
+        let ox = 0;
+        let oy = 0;
+        let blurPx = 0;
+        let dropColor = '#000000';
+        if (dropMatch) {
+            ox = Number(dropMatch[1]) || 0;
+            oy = Number(dropMatch[2]) || 0;
+            blurPx = Math.max(0, Number(dropMatch[3]) || 0);
+            dropColor = dropMatch[4] || '#000000';
+            const dp = Math.ceil(Math.max(Math.abs(ox), Math.abs(oy)) + blurPx * 2.5 + 12);
+            padLeft = Math.max(padLeft, dp);
+            padRight = Math.max(padRight, dp);
+            padTop = Math.max(padTop, dp);
+            padBottom = Math.max(padBottom, dp);
+        }
+
+        const totalW = Number((w + padLeft + padRight).toFixed(2));
+        const totalH = Number((h + padTop + padBottom).toFixed(2));
+
+        let cleanAttrs = attrsStr
+            .replace(/\s+\bstyle=(["'])[\s\S]*?\1/gi, '')
+            .replace(/\s+\b(?:width|height|x|y|overflow|xmlns)=(["'])[\s\S]*?\1/gi, '');
+
+        let cleanInnerStyle = styleVal
+            .replace(/(?:position|width|height|top|left|pointer-events|overflow)\s*:\s*[^;]+;?/gi, '');
+        if (dropMatch) {
+            cleanInnerStyle = cleanInnerStyle.replace(/filter:\s*[^;"]*drop-shadow\((?:[^)(]+|\([^)(]*\))*\)[^;"]*;?/gi, '');
+        }
+        cleanInnerStyle = cleanInnerStyle.replace(/;\s*;+/g, ';').trim();
+
+        const innerSvg = `<svg${cleanAttrs} x="${padLeft}" y="${padTop}" width="${Number(w.toFixed(2))}" height="${Number(h.toFixed(2))}" overflow="visible"${cleanInnerStyle ? ` style="${cleanInnerStyle}"` : ''}>${svgInner}</svg>`;
+
+        let body = innerSvg;
+        if (dropMatch) {
+            const stdDev = Number((blurPx / 2).toFixed(2));
+            body = `<defs><filter id="op_print_ds_1" filterUnits="userSpaceOnUse" x="0" y="0" width="${totalW}" height="${totalH}"><feDropShadow dx="${ox}" dy="${oy}" stdDeviation="${stdDev}" flood-color="${dropColor}"/></filter></defs><g filter="url(#op_print_ds_1)">${innerSvg}</g>`;
+        }
+
+        const svgText = `<svg xmlns="http://www.w3.org/2000/svg" width="${totalW}" height="${totalH}" viewBox="0 0 ${totalW} ${totalH}" overflow="visible">${body}</svg>`;
+        return {
+            svgText,
+            padLeft,
+            padTop,
+            totalW,
+            totalH,
+            hasPerspShadow,
+            hasDropShadow: Boolean(dropMatch)
+        };
+    }
+    window.buildExpandedPrintSvgForShadowedShape = buildExpandedPrintSvgForShadowedShape;
+
+    async function bakeShadowedShapeSvgsForPrint(container, targetScale = 3) {
+        if (!container || typeof container.querySelectorAll !== 'function') return;
+        const scale = Math.max(2, Math.min(4, Number(targetScale) || 3));
+        const svgs = Array.from(container.querySelectorAll('.pub-element[data-type="shape"] svg'));
+        for (const svg of svgs) {
+            try {
+                const pubEl = svg.closest ? svg.closest('.pub-element') : null;
+                const contentEl = svg.closest ? svg.closest('.element-content') : svg.parentElement;
+                const elW = (pubEl && (parseFloat(pubEl.style.width) || pubEl.offsetWidth)) || svg.offsetWidth || 100;
+                const elH = (pubEl && (parseFloat(pubEl.style.height) || pubEl.offsetHeight)) || svg.offsetHeight || 100;
+                const info = buildExpandedPrintSvgForShadowedShape(svg.outerHTML, elW, elH);
+                if (!info) continue;
+
+                const svgDataUri = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(info.svgText)}`;
+                const loaderImg = new Image();
+                await loadImageStrict(loaderImg, svgDataUri);
+                if (loaderImg.complete && loaderImg.naturalWidth === 0) continue;
+
+                const cvs = document.createElement('canvas');
+                cvs.width = Math.max(1, Math.round(info.totalW * scale));
+                cvs.height = Math.max(1, Math.round(info.totalH * scale));
+                const ctx = cvs.getContext('2d');
+                if (!ctx) continue;
+                ctx.drawImage(loaderImg, 0, 0, cvs.width, cvs.height);
+                const pngUri = cvs.toDataURL('image/png');
+
+                const bakedImg = document.createElement('img');
+                bakedImg.className = 'op-print-baked-shape-svg';
+                bakedImg.style.cssText = `position:absolute; left:${-info.padLeft}px; top:${-info.padTop}px; width:${info.totalW}px; height:${info.totalH}px; pointer-events:none; display:block; max-width:none; max-height:none; border:none; outline:none; -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important;`;
+                if (pubEl) pubEl.style.overflow = 'visible';
+                if (contentEl) contentEl.style.overflow = 'visible';
+                if (svg.parentNode) {
+                    svg.parentNode.replaceChild(bakedImg, svg);
+                    await loadImageStrict(bakedImg, pngUri);
+                }
+            } catch (err) {
+                console.warn('[Print Engine] Shadowed shape SVG print bake skipped:', err);
+            }
+        }
+    }
+    window.bakeShadowedShapeSvgsForPrint = bakeShadowedShapeSvgsForPrint;
+
     window.printFullDocument = async function(isBooklet = false) {
         // Smart pre-flight detection for business card sized pages
         if (!isBooklet && !window._isMultiUpPrinting && typeof state !== 'undefined' && state.pages && state.pages.length > 0) {
@@ -2676,7 +2833,8 @@
                 // UNCONDITIONALLY filter out any raw unbaked theme wrappers from elementsToRender so they never occlude the baked background
                 elementsToRender = elementsToRender.filter(el => !(el.innerHTML && (el.innerHTML.includes('op-theme-container') || el.innerHTML.includes('op-theme-bg'))));
 
-                for (let el of elementsToRender) {
+                for (let elIdx = 0; elIdx < elementsToRender.length; elIdx++) {
+                    const el = elementsToRender[elIdx];
                     let elDiv = document.createElement('div');
                     elDiv.className = 'pub-element';
                     if (el.type) elDiv.setAttribute('data-type', el.type);
@@ -3107,6 +3265,9 @@
                         let cleanHTML = el.innerHTML.replace(/contenteditable="true"/g, 'contenteditable="false"');
                         cleanHTML = cleanHTML.replace(/https:\/\/(www\.transparenttextures\.com[^'"]+)/g, 'https://wsrv.nl/?url=$1');
                         cleanHTML = fixWordArtSpacesInHtml(cleanHTML);
+                        if (typeof window.rewriteSvgIdsForPrint === 'function') {
+                            cleanHTML = window.rewriteSvgIdsForPrint(cleanHTML, `_opprint_${i}_${elIdx}`);
+                        }
                         
                         let css = el.contentCssText || `transform: scale(${sX}, ${sY}); width:100%; height:100%; transform-origin: center center; outline: none; border: none;`;
                         css += " overflow: visible !important;";
@@ -3608,6 +3769,11 @@
                 if (typeof normalizeObjectFitImagesForPrint === 'function') {
                     if (statusEl) statusEl.innerText = `Normalizing image aspect ratios on page ${i + 1}...`;
                     await normalizeObjectFitImagesForPrint(pageWrapper, targetScale);
+                }
+
+                // Bake shadowed shape SVGs (perspective-below & drop-shadow) with generous overflow padding before html2canvas
+                if (typeof bakeShadowedShapeSvgsForPrint === 'function') {
+                    await bakeShadowedShapeSvgsForPrint(pageWrapper, targetScale || 3);
                 }
 
                 // Universal pre-flight: verify external <img> elements in pageWrapper have crossOrigin set for html2canvas
