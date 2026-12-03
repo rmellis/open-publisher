@@ -6,6 +6,64 @@
     font-display: swap;
 }
 
+/* Self-Hosted Microsoft Office / Gill Sans Fallbacks (Lazy On-Demand) */
+@font-face {
+    font-family: 'OP-GillSans-UltraBold-Fallback';
+    src: url('assets/fonts/fallbacks/PeaceSans.otf') format('opentype');
+    font-weight: 100 900;
+    font-style: normal;
+    size-adjust: 100%;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'OP-GillSans-Fallback';
+    src: url('assets/fonts/fallbacks/GilliusADFNo2-Regular.otf') format('opentype');
+    font-weight: 100 500;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'OP-GillSans-Fallback';
+    src: url('assets/fonts/fallbacks/GilliusADFNo2-Italic.otf') format('opentype');
+    font-weight: 100 500;
+    font-style: italic;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'OP-GillSans-Fallback';
+    src: url('assets/fonts/fallbacks/GilliusADFNo2-Bold.otf') format('opentype');
+    font-weight: 600 900;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'OP-GillSans-Fallback';
+    src: url('assets/fonts/fallbacks/GilliusADFNo2-BoldItalic.otf') format('opentype');
+    font-weight: 600 900;
+    font-style: italic;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'OP-GillSans-Cond-Fallback';
+    src: url('assets/fonts/fallbacks/GilliusADFNo2-Cond.otf') format('opentype');
+    font-weight: 100 500;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'OP-GillSans-Cond-Fallback';
+    src: url('assets/fonts/fallbacks/GilliusADFNo2-BoldCond.otf') format('opentype');
+    font-weight: 600 900;
+    font-style: normal;
+    font-display: swap;
+}
+
 :root {
     --pub-color: #007670;
     --pub-dark: #005a55;
@@ -1078,6 +1136,55 @@ body.dark-mode.dark-ui-theme .op-fw-item.active {
 .font-item.highlighted {
     background: var(--ui-theme-color) !important;
     color: #ffffff !important;
+}
+.op-font-fallback-badge {
+    display: inline;
+    margin-left: 4px;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif !important;
+    font-size: 0.78em;
+    font-weight: 400 !important;
+    font-style: normal !important;
+    opacity: 0.75;
+    letter-spacing: normal;
+    color: inherit;
+    pointer-events: none;
+}
+
+#op-font-fallback-tooltip {
+    position: fixed;
+    z-index: 1000000;
+    pointer-events: none;
+    max-width: 280px;
+    padding: 6px 10px;
+    border-radius: 6px;
+    background: rgba(24, 28, 34, 0.96);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+    color: #ffffff;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    font-size: 12px;
+    line-height: 1.35;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(2px);
+    transition: opacity 0.12s ease, transform 0.12s ease;
+}
+
+#op-font-fallback-tooltip.visible {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+}
+
+.op-fb-tt-title {
+    font-weight: 600;
+    color: #ffffff;
+}
+
+.op-fb-tt-sub {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.78);
+    margin-top: 2px;
 }
 
 /* --- FLOAT TOOLBAR --- */

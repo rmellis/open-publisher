@@ -2953,8 +2953,11 @@ window.OpenPubImporter = (function() {
         'candara': ['Carlito', 'Calibri'],
         'corbel': ['Carlito', 'Calibri'],
         'trebuchet ms': ['Carlito', 'Calibri'],
-        'gill sans': ['Carlito', 'Calibri'],
-        'gill sans mt': ['Carlito', 'Calibri'],
+        'gill sans': ['OP-GillSans-Fallback'],
+        'gill sans mt': ['OP-GillSans-Fallback'],
+        'gill sans nova': ['OP-GillSans-Fallback'],
+        'gill sans mt condensed': ['OP-GillSans-Cond-Fallback', 'OP-GillSans-Fallback'],
+        'gill sans condensed': ['OP-GillSans-Cond-Fallback', 'OP-GillSans-Fallback'],
         'segoe ui': ['Carlito', 'Calibri'],
         'constantia': ['Caladea', 'Gelasio'],
         'palatino': ['Caladea', 'Gelasio'],
@@ -2963,7 +2966,118 @@ window.OpenPubImporter = (function() {
         'garamond': ['Caladea', 'Gelasio']
     };
 
-    function buildDesktopPreservingFontStack(rawFont, genericFamily) {
+    function classifyOfficeFontFallback(rawName) {
+        const clean = String(rawName || '').trim().replace(/^["']+|["']+$/g, '').replace(/\s+/g, ' ').trim();
+        if (!clean) return null;
+        const low = clean.toLowerCase();
+
+        const EXTRA_BOLD_RE = /\bextra\s*bold\b/i;
+        const BOLD_DEMI_RE = /\b(bold|demi|semi\s*bold)\b/i;
+        const HEAVY_SUFFIX_RE = /\b(ultra\s*bold|extra\s*bold|black|heavy|poster|fat)\b/i;
+
+        // 1. Self-hosted Gill Sans family routing (ultra-bold, condensed, and standard 4-style)
+        if (/^gill\s*sans\b/i.test(clean)) {
+            if (/\b(?:ultra\s*bold|extra\s*bold|kayo)\b/i.test(low) && /\bcond(?:ensed)?\b/i.test(low)) {
+                return {
+                    fallbacks: ['OP-GillSans-Cond-Fallback', 'OP-GillSans-UltraBold-Fallback', 'Archivo Narrow', 'sans-serif'],
+                    generic: 'sans-serif',
+                    promoteWeight: true,
+                    targetWeight: '900',
+                    alwaysRouteMissing: true
+                };
+            }
+            if (/\b(?:ultra\s*bold|extra\s*bold|kayo|black|heavy)\b/i.test(low)) {
+                return {
+                    fallbacks: ['OP-GillSans-UltraBold-Fallback', 'Archivo Black', 'Arial Black', 'sans-serif'],
+                    generic: 'sans-serif',
+                    promoteWeight: true,
+                    targetWeight: EXTRA_BOLD_RE.test(clean) ? '800' : '900',
+                    alwaysRouteMissing: true
+                };
+            }
+            if (/\bcond(?:ensed)?\b/i.test(low) && !/\bext\s+condensed\b/i.test(low)) {
+                return {
+                    fallbacks: ['OP-GillSans-Cond-Fallback', 'OP-GillSans-Fallback', 'sans-serif'],
+                    generic: 'sans-serif',
+                    promoteWeight: false,
+                    targetWeight: null,
+                    alwaysRouteMissing: true
+                };
+            }
+            return {
+                fallbacks: ['OP-GillSans-Fallback', 'sans-serif'],
+                generic: 'sans-serif',
+                promoteWeight: false,
+                targetWeight: null,
+                alwaysRouteMissing: true
+            };
+        }
+
+        // 2. Heavy Slab & Display Serifs
+        if (
+            /^(?:rockwell\s+extra\s*bold|cooper\s+black|bernard\s+mt\s+condensed|bodoni\s+mt\s+black|bodoni\s+mt\s+poster|elephant|playbill)\b/i.test(low) ||
+            (/\b(?:rockwell|cooper|bodoni|bernard|clarendon|slab|serif)\b/i.test(low) && HEAVY_SUFFIX_RE.test(clean))
+        ) {
+            return {
+                fallbacks: ['Alfa Slab One', 'Rockwell', 'Georgia', 'serif'],
+                generic: 'serif',
+                promoteWeight: true,
+                targetWeight: EXTRA_BOLD_RE.test(clean) ? '800' : '900',
+                alwaysRouteMissing: false
+            };
+        }
+
+        // 3. Condensed Heavy Display Sans
+        if (
+            /^(?:haettenschweiler|britannic\s+bold|impact|tw\s*cen\s*mt\s*condensed\s*extra\s*bold|tw\s*cen\s*mt\s*condensed|arial\s+narrow\s+bold|franklin\s+gothic\s+demi\s+cond)\b/i.test(low) ||
+            (/\b(cond(?:ensed)?|narrow)\b/i.test(low) && HEAVY_SUFFIX_RE.test(clean))
+        ) {
+            return {
+                fallbacks: ['Anton', 'Oswald', 'Arial Narrow', 'sans-serif'],
+                generic: 'sans-serif',
+                promoteWeight: true,
+                targetWeight: EXTRA_BOLD_RE.test(clean) ? '800' : (BOLD_DEMI_RE.test(clean) ? '700' : '900'),
+                alwaysRouteMissing: false
+            };
+        }
+
+        // 4. Geometric Heavy Sans
+        if (/^(?:century\s+gothic\s+bold|calibri\s+bold|segoe\s+ui\s+black)\b/i.test(low)) {
+            return {
+                fallbacks: ['Montserrat', 'Archivo Black', 'sans-serif'],
+                generic: 'sans-serif',
+                promoteWeight: true,
+                targetWeight: BOLD_DEMI_RE.test(clean) && !/\bblack\b/i.test(low) ? '700' : '900',
+                alwaysRouteMissing: false
+            };
+        }
+
+        // 5. Humanist Heavy Sans
+        if (/^(?:berlin\s+sans\s+fb\s+demi|trebuchet\s+ms\s+bold|eras\s+bold\s+itc|eras\s+ultra\s+itc)\b/i.test(low)) {
+            return {
+                fallbacks: ['OP-GillSans-UltraBold-Fallback', 'Montserrat', 'Archivo Black', 'sans-serif'],
+                generic: 'sans-serif',
+                promoteWeight: true,
+                targetWeight: /\bultra\b/i.test(low) ? '900' : '700',
+                alwaysRouteMissing: false
+            };
+        }
+
+        // 6. Default Grotesque Heavy Sans (Arial Black, Franklin Gothic Heavy, Helvetica Black, etc.)
+        if (HEAVY_SUFFIX_RE.test(clean)) {
+            return {
+                fallbacks: ['Archivo Black', 'Arial Black', 'sans-serif'],
+                generic: 'sans-serif',
+                promoteWeight: true,
+                targetWeight: EXTRA_BOLD_RE.test(clean) ? '800' : '900',
+                alwaysRouteMissing: false
+            };
+        }
+
+        return null;
+    }
+
+    function resolveOdgFontFamilyStack(rawFont, genericFamily) {
         if (!rawFont) return '';
         const GENERIC_FAMILIES = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui', 'ui-sans-serif', 'ui-serif', 'ui-monospace']);
         const TRAILING_WEIGHT_STRETCH_RE = /(?:\s+(?:Ultra\s*Bold|Extra\s*Bold|Semi\s*Bold|Demi\s*Bold|Extra\s*Light|Ultra\s*Light|UltraBold|ExtraBold|SemiBold|DemiBold|ExtraLight|UltraLight|Bold|Black|Heavy|Light|Thin|Medium|Condensed|Narrow|Extended))+$/i;
@@ -2988,6 +3102,34 @@ window.OpenPubImporter = (function() {
         const primaryLower = rawParts[0].toLowerCase();
         if (primaryLower === 'arial' || primaryLower === 'liberation sans') {
             return "'Calibri', 'Carlito', 'Segoe UI', 'Arial', 'Arimo', sans-serif";
+        }
+
+        // Dedicated Gill Sans routing keeps exact Office font first and puts self-hosted fallback immediately after
+        if (/^gill\s*sans\b/i.test(rawParts[0])) {
+            const gillSpec = classifyOfficeFontFallback(rawParts[0]);
+            if (gillSpec) {
+                const gillStack = [];
+                const gillSeen = new Set();
+                let gillGeneric = '';
+                const pushGill = (fam) => {
+                    if (!fam) return;
+                    const low = fam.toLowerCase();
+                    if (GENERIC_FAMILIES.has(low)) {
+                        if (!gillGeneric) gillGeneric = low;
+                        return;
+                    }
+                    if (gillSeen.has(low)) return;
+                    gillSeen.add(low);
+                    gillStack.push(formatCssFamily(fam));
+                };
+                pushGill(rawParts[0]);
+                gillSpec.fallbacks.forEach(pushGill);
+                for (let i = 1; i < rawParts.length; i++) {
+                    pushGill(rawParts[i]);
+                }
+                gillStack.push(gillGeneric || gillSpec.generic || 'sans-serif');
+                return gillStack.join(', ');
+            }
         }
 
         const stack = [];
@@ -3076,6 +3218,10 @@ window.OpenPubImporter = (function() {
         return stack.join(', ');
     }
 
+    function buildDesktopPreservingFontStack(rawFont, genericFamily) {
+        return resolveOdgFontFamilyStack(rawFont, genericFamily);
+    }
+
     function resolveOdgFontWeight(runOrStyle, rawFontName) {
         if (!runOrStyle || typeof runOrStyle !== 'object') return 'normal';
         const fw = runOrStyle.fontWeight;
@@ -3142,8 +3288,6 @@ window.OpenPubImporter = (function() {
     }
 
     function resolveHeavySuffixedFontFallback(fontFamily, fontWeight, isInstalledOverride) {
-        const HEAVY_SUFFIX_RE = /\b(ultra\s*bold|extra\s*bold|black|heavy)\b/i;
-        const EXTRA_BOLD_RE = /\bextra\s*bold\b/i;
         const GENERIC_FAMILIES = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui', 'ui-sans-serif', 'ui-serif', 'ui-monospace']);
 
         const rawStack = String(fontFamily || '').trim();
@@ -3158,7 +3302,8 @@ window.OpenPubImporter = (function() {
         }
 
         const primaryClean = parts[0].replace(/^["']+|["']+$/g, '').replace(/\s+/g, ' ').trim();
-        if (!HEAVY_SUFFIX_RE.test(primaryClean)) {
+        const spec = classifyOfficeFontFallback(primaryClean);
+        if (!spec) {
             return { fontFamily: rawStack, fontWeight: rawWeight };
         }
 
@@ -3172,35 +3317,229 @@ window.OpenPubImporter = (function() {
 
         const newStack = [];
         const seen = new Set();
+        let deferredGeneric = '';
         const addToken = (tok) => {
             const cleanTok = String(tok || '').trim().replace(/^["']+|["']+$/g, '').trim();
             if (!cleanTok) return;
             const low = cleanTok.toLowerCase();
+            if (GENERIC_FAMILIES.has(low)) {
+                if (!deferredGeneric && low === spec.generic) {
+                    deferredGeneric = low;
+                }
+                return;
+            }
+            if (spec.generic === 'serif' && (low === 'archivo black' || low === 'arial black')) {
+                return;
+            }
             if (seen.has(low)) return;
             seen.add(low);
-            newStack.push(GENERIC_FAMILIES.has(low) ? low : `'${cleanTok}'`);
+            newStack.push(`'${cleanTok}'`);
         };
 
         addToken(primaryClean);
-        addToken('Archivo Black');
-        addToken('Arial Black');
+        spec.fallbacks.forEach(addToken);
         for (let i = 1; i < parts.length; i++) {
             addToken(parts[i]);
         }
-        if (!Array.from(GENERIC_FAMILIES).some(g => seen.has(g))) {
-            addToken('sans-serif');
-        }
+        newStack.push(deferredGeneric || spec.generic || 'sans-serif');
 
         let resolvedWeight = rawWeight;
-        const lowW = rawWeight.toLowerCase();
-        const numW = /^\d{3}$/.test(lowW) ? parseInt(lowW, 10) : NaN;
-        if (lowW === 'normal' || lowW === '400' || (Number.isFinite(numW) && numW <= 400)) {
-            resolvedWeight = EXTRA_BOLD_RE.test(primaryClean) ? '800' : '900';
+        if (spec.promoteWeight && spec.targetWeight) {
+            const lowW = rawWeight.toLowerCase();
+            const numW = /^\d{3}$/.test(lowW) ? parseInt(lowW, 10) : NaN;
+            if (lowW === 'normal' || lowW === '400' || (Number.isFinite(numW) && numW <= 400)) {
+                resolvedWeight = spec.targetWeight;
+            }
         }
 
         return {
             fontFamily: newStack.join(', '),
             fontWeight: resolvedWeight
+        };
+    }
+
+    const _warmedOpFallbackFonts = new Set();
+
+    function warmUpOpFallbackFontsForPage(pageObj) {
+        if (!pageObj || !Array.isArray(pageObj.elements)) return;
+        if (typeof document === 'undefined' || !document.fonts || typeof document.fonts.load !== 'function') return;
+
+        const LOAD_SPECS = {
+            'OP-GillSans-UltraBold-Fallback': ['900 16px "OP-GillSans-UltraBold-Fallback"'],
+            'OP-GillSans-Fallback': [
+                '400 16px "OP-GillSans-Fallback"',
+                'italic 400 16px "OP-GillSans-Fallback"',
+                '700 16px "OP-GillSans-Fallback"',
+                'italic 700 16px "OP-GillSans-Fallback"'
+            ],
+            'OP-GillSans-Cond-Fallback': [
+                '400 16px "OP-GillSans-Cond-Fallback"',
+                '700 16px "OP-GillSans-Cond-Fallback"'
+            ]
+        };
+
+        const foundFamilies = new Set();
+        for (let i = 0; i < pageObj.elements.length; i++) {
+            const el = pageObj.elements[i];
+            const html = el && typeof el.innerHTML === 'string' ? el.innerHTML : '';
+            if (!html || !html.includes('OP-GillSans-')) continue;
+            Object.keys(LOAD_SPECS).forEach((fam) => {
+                if (html.includes(fam)) foundFamilies.add(fam);
+            });
+        }
+
+        foundFamilies.forEach((fam) => {
+            if (_warmedOpFallbackFonts.has(fam)) return;
+            _warmedOpFallbackFonts.add(fam);
+            LOAD_SPECS[fam].forEach((fontDesc) => {
+                try {
+                    const p = document.fonts.load(fontDesc);
+                    if (p && typeof p.catch === 'function') p.catch(() => {});
+                } catch (e) {}
+            });
+        });
+    }
+
+    const KNOWN_BUNDLED_WEB_FONTS = new Set([
+        'abril fatface', 'acme', 'alex brush', 'anton', 'architects daughter', 'archivo black', 'arvo',
+        'bangers', 'barlow', 'bebas neue', 'bitter', 'bodoni moda', 'bree serif', 'bungee', 'bungee shade',
+        'cabin', 'cabin sketch', 'cairo', 'caveat', 'caveat brush', 'cinzel', 'cinzel decorative',
+        'comfortaa', 'comic neue', 'concert one', 'cookie', 'courgette', 'creepster', 'crimson text',
+        'dancing script', 'dm sans', 'dosis', 'eb garamond', 'exo 2', 'fira sans', 'fjalla one',
+        'fredoka one', 'fredericka the great', 'gloria hallelujah', 'great vibes', 'heebo', 'hind',
+        'ibm plex sans', 'inconsolata', 'indie flower', 'inter', 'josefin sans', 'kanit', 'karla',
+        'lato', 'libre baskerville', 'lobster', 'lora', 'manrope', 'maven pro', 'merriweather', 'monoton',
+        'montserrat', 'mukta', 'nanum gothic', 'noto sans', 'nunito', 'old standard tt', 'open sans',
+        'orbitron', 'oswald', 'outfit', 'oxygen', 'pacifico', 'passion one', 'patrick hand',
+        'permanent marker', 'playfair display', 'plus jakarta sans', 'poppins', 'press start 2p', 'prompt',
+        'pt sans', 'pt serif', 'quicksand', 'rajdhani', 'raleway', 'righteous', 'roboto',
+        'roboto condensed', 'roboto mono', 'roboto slab', 'rubik', 'sacramento', 'satisfy', 'schoolbell',
+        'shadows into light', 'signika', 'slabo 27px', 'source code pro', 'source sans pro',
+        'space grotesk', 'space mono', 'syne', 'teko', 'titillium web', 'ubuntu', 'varela round',
+        'vollkorn', 'work sans', 'yanone kaffeesatz', 'zilla slab', 'arimo', 'caladea', 'carlito',
+        'cousine', 'gelasio', 'tinos'
+    ]);
+
+    const OP_FALLBACK_FRIENDLY_LABELS = {
+        'op-gillsans-ultrabold-fallback': 'Peace Sans',
+        'op-gillsans-fallback': 'Gillius ADF No2',
+        'op-gillsans-cond-fallback': 'Gillius ADF No2 Condensed'
+    };
+
+    function getFontFallbackStatus(fontFamilyOrStack, fontWeight, isInstalledOverride) {
+        const GENERIC_KEYWORDS = new Set([
+            'sans-serif', 'serif', 'monospace', 'cursive', 'fantasy',
+            'system-ui', 'ui-sans-serif', 'ui-serif', 'ui-monospace', 'ui-rounded',
+            'inherit', 'initial', 'unset', 'auto', 'none'
+        ]);
+        const rawStack = String(fontFamilyOrStack || '').trim();
+        const rawWeight = fontWeight != null && String(fontWeight).trim() !== '' ? String(fontWeight).trim() : 'normal';
+        const emptyResult = {
+            primaryName: '',
+            isFallback: false,
+            fallbackName: null,
+            resolvedStack: rawStack,
+            resolvedWeight: rawWeight,
+            tooltip: ''
+        };
+        if (!rawStack) return emptyResult;
+
+        const cleanTok = (tok) => String(tok || '')
+            .replace(/&quot;/g, '"')
+            .replace(/&#39;|&apos;/g, "'")
+            .trim()
+            .replace(/^["']+|["']+$/g, '')
+            .replace(/["';<>\\]/g, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+
+        const rawTokens = rawStack.split(',').map(cleanTok).filter(Boolean);
+        const concreteTokens = rawTokens.filter(tok => !GENERIC_KEYWORDS.has(tok.toLowerCase()));
+        if (concreteTokens.length === 0) return emptyResult;
+
+        const primaryName = concreteTokens[0];
+        const primaryLow = primaryName.toLowerCase();
+
+        let isAvailable = false;
+        if (typeof isInstalledOverride === 'boolean') {
+            isAvailable = isInstalledOverride;
+        } else if (/^op-/i.test(primaryName)) {
+            isAvailable = true;
+        } else {
+            let loadedInDocument = false;
+            if (typeof document !== 'undefined' && document.fonts && typeof document.fonts.forEach === 'function') {
+                try {
+                    document.fonts.forEach((face) => {
+                        if (!face || face.status !== 'loaded') return;
+                        const fam = cleanTok(face.family).toLowerCase();
+                        if (fam === primaryLow) loadedInDocument = true;
+                    });
+                } catch (e) {}
+            }
+            if (loadedInDocument) {
+                isAvailable = true;
+            } else if (typeof window !== 'undefined' && window.VariableFontsEngine && typeof window.VariableFontsEngine.isVariableFont === 'function' && window.VariableFontsEngine.isVariableFont(primaryName)) {
+                isAvailable = true;
+            } else if (KNOWN_BUNDLED_WEB_FONTS.has(primaryLow)) {
+                isAvailable = true;
+            } else {
+                isAvailable = isLocalDesktopFontAvailable(primaryName);
+            }
+        }
+
+        const baseStack = (isAvailable && (primaryLow === 'arial' || primaryLow === 'liberation sans'))
+            ? `'${primaryName}', 'Arimo', sans-serif`
+            : resolveOdgFontFamilyStack(primaryName);
+        const resolved = resolveHeavySuffixedFontFallback(baseStack, rawWeight, isAvailable);
+
+        // Preserve any extra explicit concrete tokens from original input stack before generic
+        const resolvedParts = String(resolved.fontFamily || '').split(',').map(cleanTok).filter(Boolean);
+        const outTokens = [];
+        const seen = new Set();
+        let trailingGeneric = '';
+        const pushOut = (tok) => {
+            const c = cleanTok(tok);
+            if (!c) return;
+            const low = c.toLowerCase();
+            if (GENERIC_KEYWORDS.has(low)) {
+                if (!trailingGeneric) trailingGeneric = low;
+                return;
+            }
+            if (seen.has(low)) return;
+            seen.add(low);
+            outTokens.push(`'${c}'`);
+        };
+        resolvedParts.forEach(pushOut);
+        for (let i = 1; i < concreteTokens.length; i++) {
+            pushOut(concreteTokens[i]);
+        }
+        outTokens.push(trailingGeneric || 'sans-serif');
+        const resolvedStack = outTokens.join(', ');
+
+        let fallbackName = null;
+        if (!isAvailable) {
+            for (let i = 1; i < outTokens.length; i++) {
+                const candidate = cleanTok(outTokens[i]);
+                if (!candidate) continue;
+                const candLow = candidate.toLowerCase();
+                if (GENERIC_KEYWORDS.has(candLow) || candLow === primaryLow) continue;
+                fallbackName = OP_FALLBACK_FRIENDLY_LABELS[candLow] || candidate;
+                break;
+            }
+        }
+
+        const isFallback = Boolean(!isAvailable && fallbackName);
+        const tooltip = isFallback
+            ? `${primaryName} is not installed locally; rendering with ${fallbackName} fallback`
+            : '';
+
+        return {
+            primaryName,
+            isFallback,
+            fallbackName: isFallback ? fallbackName : null,
+            resolvedStack,
+            resolvedWeight: resolved.fontWeight,
+            tooltip
         };
     }
 
@@ -5086,6 +5425,7 @@ window.OpenPubImporter = (function() {
             thumb: ''
         };
         applyAutoTextWrapMarks(pageObj);
+        warmUpOpFallbackFontsForPage(pageObj);
         return pageObj;
     }
 
@@ -5107,7 +5447,9 @@ window.OpenPubImporter = (function() {
         buildOdgTextStrokeAndShadowCss,
         buildOdgImageClipPathCss,
         isLocalDesktopFontAvailable,
+        resolveOdgFontFamilyStack,
         resolveHeavySuffixedFontFallback,
+        getFontFallbackStatus,
         isDuplicateOdgStoryPage,
         applyAutoTextWrapMarks,
         refreshPageTextWrap,
@@ -5168,7 +5510,7 @@ function uploadAndConvertPub(file) {
             </style>
             <div style="text-align:center; padding: 10px;">
                 <div id="convert-doodle-wrap-pub">
-                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.26.17" alt="" />
+                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.26.18" alt="" />
                 </div>
                 <p id="convert-status-pub">Processing Publisher Document...</p>
                 <div style="display:flex; align-items:center; gap:10px; width:100%;">
@@ -5195,18 +5537,18 @@ function uploadAndConvertPub(file) {
         };
 
         const PUB_WAIT_STATUS_STEPS = [
-            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.26.17" },
-            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.26.17" },
-            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.26.17" },
-            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.26.17" },
-            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.26.17" },
-            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.26.17" },
-            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.26.17" },
-            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.26.17" },
-            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.26.17" },
-            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.26.17" },
-            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.26.17" },
-            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.26.17" }
+            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.26.18" },
+            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.26.18" },
+            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.26.18" },
+            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.26.18" },
+            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.26.18" },
+            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.26.18" },
+            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.26.18" },
+            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.26.18" },
+            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.26.18" },
+            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.26.18" },
+            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.26.18" },
+            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.26.18" }
         ];
 
         // Preload doodle webp frames so transitions swap cleanly without flash

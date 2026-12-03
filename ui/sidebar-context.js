@@ -453,7 +453,9 @@ function toggleCustomDropdown(type) {
         // Pre-highlight and scroll to current active font if present
         const labelId = type === 'ribbon' ? 'ribbon-font-label' : 'float-font-label';
         const labelEl = document.getElementById(labelId);
-        const currentFont = labelEl ? labelEl.innerText.trim() : '';
+        const currentFont = labelEl
+            ? ((labelEl.dataset && labelEl.dataset.fontName) || labelEl.innerText.replace(/\s*\(Fallback\)\s*$/i, '')).trim()
+            : '';
         if (currentFont) {
             const items = Array.from(menu.querySelectorAll('.font-item')).filter(it => !it.classList.contains('vf-filter-hidden') && it.style.display !== 'none');
             const matched = items.find(it => ((it.dataset && it.dataset.fontName) || it.innerText).trim().toLowerCase() === currentFont.toLowerCase());

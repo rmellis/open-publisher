@@ -14,6 +14,7 @@ window.resetFontNavState = function() {
         fontNavState.highlightedItem = null;
     }
     document.querySelectorAll('.font-item.highlighted').forEach(el => el.classList.remove('highlighted'));
+    if (typeof hideOpFontFallbackTooltip === 'function') hideOpFontFallbackTooltip();
 };
 
 function getActiveFontDropdown() {
@@ -133,18 +134,20 @@ function getDocumentFonts() {
         fontList.forEach(f => fontLookup.set(f.toLowerCase(), f));
     }
 
+    const GENERIC_FONTS = new Set([
+        'sans-serif', 'serif', 'monospace', 'cursive', 'fantasy',
+        'system-ui', 'ui-sans-serif', 'ui-serif', 'ui-monospace', 'ui-rounded',
+        'inherit', 'initial', 'unset', 'auto', 'none', 'var(--ui-theme-font)'
+    ]);
+    const INTERNAL_FALLBACK_RE = /^op-.*-fallback$/i;
+
     const cleanFontName = (raw) => {
         if (!raw || typeof raw !== 'string') return null;
         let cleaned = raw.replace(/&quot;/g, '').replace(/&#39;/g, '').replace(/&apos;/g, '').replace(/["']/g, '').trim();
         if (!cleaned) return null;
         const low = cleaned.toLowerCase();
-        // Ignore generic CSS fallback keywords
-        const generic = new Set([
-            'sans-serif', 'serif', 'monospace', 'cursive', 'fantasy', 
-            'system-ui', 'ui-sans-serif', 'ui-serif', 'ui-monospace', 'ui-rounded', 
-            'inherit', 'initial', 'unset', 'auto', 'none', 'var(--ui-theme-font)'
-        ]);
-        if (generic.has(low)) return null;
+        // Ignore generic CSS fallback keywords and internal OP fallback identifiers
+        if (GENERIC_FONTS.has(low) || INTERNAL_FALLBACK_RE.test(cleaned)) return null;
         // If matches known font list, use canonical casing
         if (fontLookup.has(low)) return fontLookup.get(low);
         // Filter out CSS declarations, measurements, or color codes
@@ -159,16 +162,16 @@ function getDocumentFonts() {
         const normalized = stack.replace(/&quot;/g, "'").replace(/&#39;/g, "'");
         const parts = normalized.split(',');
         for (const p of parts) {
+            const rawPrimary = p.replace(/&quot;/g, '').replace(/&#39;/g, '').replace(/&apos;/g, '').replace(/["']/g, '').trim();
+            if (!rawPrimary) continue;
+            if (GENERIC_FONTS.has(rawPrimary.toLowerCase())) continue;
+            if (INTERNAL_FALLBACK_RE.test(rawPrimary)) break;
+
             const font = cleanFontName(p);
             if (font) {
-                if (fontLookup.has(font.toLowerCase())) {
-                    used.add(fontLookup.get(font.toLowerCase()));
-                    break; // Primary matched font from stack
-                } else if (!used.has(font)) {
-                    used.add(font);
-                    break;
-                }
+                used.add(fontLookup.has(font.toLowerCase()) ? fontLookup.get(font.toLowerCase()) : font);
             }
+            break; // Strictly consider only the primary (first non-generic) font token
         }
     };
 
@@ -301,7 +304,7 @@ function updateDocumentFontsSection(force = false) {
 
         // 2. Document Font Items
         docFonts.forEach(font => {
-            const item = createFontDropdownItem(list, font);
+            const item = createFontDropdownItem(list, font, true);
             item.classList.add('font-item-doc');
             item.setAttribute('data-doc-font', 'true');
             docSection.appendChild(item);
@@ -323,7 +326,289 @@ function updateDocumentFontsSection(force = false) {
     });
 }
 
-function createFontDropdownItem(list, font) {
+function getSafeFontFallbackStatus(fontOrStack, fontWeight) {
+    if (typeof window !== 'undefined' && window.OpenPubImporter && typeof window.OpenPubImporter.getFontFallbackStatus === 'function') {
+        try {
+            return window.OpenPubImporter.getFontFallbackStatus(fontOrStack, fontWeight);
+        } catch (e) {}
+    }
+    return null;
+}
+
+const FONT_PICKER_TRIGGER_SELECTOR = '#ribbon-font-btn, #float-font, #float-font-btn, #ctx-font-btn-text, #ctx-font-btn-wa, .modern-select, .custom-select, .float-font-btn, .font-picker-btn';
+const _opFallbackTooltipState = {
+    el: null,
+    timer: null,
+    activeAnchor: null,
+    pendingAnchor: null
+};
+
+function getOrCreateOpFallbackTooltipEl() {
+    if (_opFallbackTooltipState.el && _opFallbackTooltipState.el.isConnected !== false) {
+        return _opFallbackTooltipState.el;
+    }
+    let tip = (typeof document !== 'undefined' && typeof document.getElementById === 'function')
+        ? document.getElementById('op-font-fallback-tooltip')
+        : null;
+    if (!tip && typeof document !== 'undefined') {
+        tip = document.createElement('div');
+        tip.id = 'op-font-fallback-tooltip';
+        if (typeof tip.setAttribute === 'function') tip.setAttribute('role', 'tooltip');
+        if (document.body && typeof document.body.appendChild === 'function') {
+            document.body.appendChild(tip);
+        }
+    }
+    _opFallbackTooltipState.el = tip;
+    return tip;
+}
+
+function readFallbackTooltipData(anchorEl) {
+    if (!anchorEl) return null;
+    const ds = anchorEl.dataset || {};
+    let tooltip = ds.fallbackTooltip || '';
+    let primary = ds.fallbackPrimary || '';
+    let sub = ds.fallbackSub || '';
+    if (!tooltip && !sub && typeof anchorEl.querySelector === 'function') {
+        const innerLabel = anchorEl.querySelector('#ribbon-font-label, #float-font-label, #ctx-font-label-text, #ctx-font-label-wa');
+        if (innerLabel && innerLabel.dataset) {
+            tooltip = innerLabel.dataset.fallbackTooltip || '';
+            primary = innerLabel.dataset.fallbackPrimary || primary;
+            sub = innerLabel.dataset.fallbackSub || '';
+        }
+    }
+    if (!tooltip && !sub) return null;
+    return { tooltip, primary, sub };
+}
+
+function resolveFallbackTooltipAnchor(target) {
+    if (!target || typeof target.closest !== 'function') return null;
+    const item = target.closest('.font-item[data-is-fallback="1"]');
+    if (item && readFallbackTooltipData(item)) return item;
+    const trigger = target.closest(FONT_PICKER_TRIGGER_SELECTOR) || target.closest('[data-fallback-tooltip]');
+    if (trigger && readFallbackTooltipData(trigger)) return trigger;
+    return null;
+}
+
+function hideOpFontFallbackTooltip() {
+    if (_opFallbackTooltipState.timer) {
+        clearTimeout(_opFallbackTooltipState.timer);
+        _opFallbackTooltipState.timer = null;
+    }
+    _opFallbackTooltipState.pendingAnchor = null;
+    _opFallbackTooltipState.activeAnchor = null;
+    const tip = _opFallbackTooltipState.el || ((typeof document !== 'undefined' && typeof document.getElementById === 'function') ? document.getElementById('op-font-fallback-tooltip') : null);
+    if (tip && tip.classList) {
+        tip.classList.remove('visible');
+    }
+}
+
+function showOpFontFallbackTooltip(anchorEl, text) {
+    if (_opFallbackTooltipState.timer) {
+        clearTimeout(_opFallbackTooltipState.timer);
+        _opFallbackTooltipState.timer = null;
+    }
+    _opFallbackTooltipState.pendingAnchor = null;
+
+    const data = readFallbackTooltipData(anchorEl);
+    const primary = data ? data.primary : '';
+    const sub = data ? data.sub : '';
+    const rawText = (typeof text === 'string' && text.trim()) ? text.trim() : (data ? data.tooltip : '');
+
+    if (!sub && !rawText) {
+        hideOpFontFallbackTooltip();
+        return;
+    }
+
+    const tip = getOrCreateOpFallbackTooltipEl();
+    if (!tip) return;
+
+    tip.textContent = '';
+    if (sub) {
+        const titleLine = document.createElement('div');
+        titleLine.className = 'op-fb-tt-title';
+        titleLine.textContent = 'Fallback: ' + sub;
+        tip.appendChild(titleLine);
+
+        const subText = primary ? (primary + ' is not installed locally') : rawText;
+        if (subText) {
+            const subLine = document.createElement('div');
+            subLine.className = 'op-fb-tt-sub';
+            subLine.textContent = subText;
+            tip.appendChild(subLine);
+        }
+    } else {
+        const titleLine = document.createElement('div');
+        titleLine.className = 'op-fb-tt-title';
+        titleLine.textContent = rawText;
+        tip.appendChild(titleLine);
+    }
+
+    const vw = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 1280;
+    const vh = (typeof window !== 'undefined' && window.innerHeight) ? window.innerHeight : 800;
+    const margin = 8;
+    const gap = 8;
+    const tipRect = typeof tip.getBoundingClientRect === 'function' ? tip.getBoundingClientRect() : null;
+    const ttW = Math.max((tipRect && tipRect.width) || tip.offsetWidth || 220, 120);
+    const ttH = Math.max((tipRect && tipRect.height) || tip.offsetHeight || 44, 28);
+    const anchorRect = (anchorEl && typeof anchorEl.getBoundingClientRect === 'function')
+        ? anchorEl.getBoundingClientRect()
+        : { left: margin, right: 160, top: margin, bottom: 44, width: 144, height: 28 };
+    const isDropdownItem = !!(anchorEl && anchorEl.classList && anchorEl.classList.contains('font-item'));
+
+    let left;
+    let top;
+    if (isDropdownItem) {
+        const menuEl = typeof anchorEl.closest === 'function' ? anchorEl.closest('.custom-dropdown') : null;
+        const menuRect = (menuEl && typeof menuEl.getBoundingClientRect === 'function') ? menuEl.getBoundingClientRect() : anchorRect;
+        left = menuRect.right + gap;
+        if (left + ttW > vw - margin) {
+            left = menuRect.left - ttW - gap;
+        }
+        left = Math.max(margin, Math.min(left, vw - ttW - margin));
+        top = anchorRect.top + Math.round(((anchorRect.height || 28) - ttH) / 2);
+        top = Math.max(margin, Math.min(top, vh - ttH - margin));
+    } else {
+        left = Math.max(margin, Math.min(anchorRect.left, vw - ttW - margin));
+        top = anchorRect.bottom + 6;
+        if (top + ttH > vh - margin) {
+            top = anchorRect.top - ttH - 6;
+        }
+        top = Math.max(margin, Math.min(top, vh - ttH - margin));
+    }
+
+    tip.style.left = Math.round(left) + 'px';
+    tip.style.top = Math.round(top) + 'px';
+    if (tip.classList) tip.classList.add('visible');
+    _opFallbackTooltipState.activeAnchor = anchorEl || null;
+}
+
+window.showOpFontFallbackTooltip = showOpFontFallbackTooltip;
+window.hideOpFontFallbackTooltip = hideOpFontFallbackTooltip;
+
+function wireOpFontFallbackTooltipListeners() {
+    if (typeof window === 'undefined' || window._opFallbackTooltipWired || typeof document === 'undefined' || typeof document.addEventListener !== 'function') {
+        return;
+    }
+    window._opFallbackTooltipWired = true;
+
+    const scheduleShow = (anchor) => {
+        if (!anchor) return;
+        if (anchor === _opFallbackTooltipState.activeAnchor || anchor === _opFallbackTooltipState.pendingAnchor) return;
+        if (_opFallbackTooltipState.timer) {
+            clearTimeout(_opFallbackTooltipState.timer);
+        }
+        _opFallbackTooltipState.pendingAnchor = anchor;
+        _opFallbackTooltipState.timer = setTimeout(() => {
+            _opFallbackTooltipState.timer = null;
+            _opFallbackTooltipState.pendingAnchor = null;
+            showOpFontFallbackTooltip(anchor);
+        }, 140);
+    };
+
+    document.addEventListener('mouseover', (e) => {
+        const anchor = resolveFallbackTooltipAnchor(e.target);
+        if (anchor) scheduleShow(anchor);
+    });
+
+    document.addEventListener('mouseout', (e) => {
+        const leavingAnchor = resolveFallbackTooltipAnchor(e.target);
+        if (!leavingAnchor) return;
+        const enteringAnchor = resolveFallbackTooltipAnchor(e.relatedTarget);
+        if (enteringAnchor !== leavingAnchor) {
+            hideOpFontFallbackTooltip();
+        }
+    });
+
+    document.addEventListener('focusin', (e) => {
+        const anchor = resolveFallbackTooltipAnchor(e.target);
+        if (anchor) scheduleShow(anchor);
+    });
+
+    document.addEventListener('focusout', (e) => {
+        const leavingAnchor = resolveFallbackTooltipAnchor(e.target);
+        if (leavingAnchor && (leavingAnchor === _opFallbackTooltipState.activeAnchor || leavingAnchor === _opFallbackTooltipState.pendingAnchor)) {
+            hideOpFontFallbackTooltip();
+        }
+    });
+
+    document.addEventListener('mousedown', hideOpFontFallbackTooltip, true);
+    document.addEventListener('click', hideOpFontFallbackTooltip, true);
+    document.addEventListener('scroll', hideOpFontFallbackTooltip, true);
+    document.addEventListener('keydown', (e) => {
+        if (e && e.key === 'Escape') hideOpFontFallbackTooltip();
+    });
+    if (typeof window.addEventListener === 'function') {
+        window.addEventListener('blur', hideOpFontFallbackTooltip);
+    }
+}
+
+window.wireOpFontFallbackTooltipListeners = wireOpFontFallbackTooltipListeners;
+wireOpFontFallbackTooltipListeners();
+
+function applyFallbackTooltipDataset(el, fbStatus, displayPrimary) {
+    if (!el) return;
+    if (el.dataset) {
+        el.dataset.isFallback = '1';
+        el.dataset.fallbackTooltip = fbStatus.tooltip || '';
+        el.dataset.fallbackPrimary = fbStatus.primaryName || displayPrimary;
+        el.dataset.fallbackSub = fbStatus.fallbackName || '';
+        delete el.dataset.opFallbackTitle;
+    }
+    if (typeof el.removeAttribute === 'function') el.removeAttribute('title');
+    el.title = '';
+}
+
+function clearFallbackTooltipDataset(el) {
+    if (!el) return;
+    if (el.dataset) {
+        el.dataset.isFallback = '0';
+        delete el.dataset.fallbackTooltip;
+        delete el.dataset.fallbackPrimary;
+        delete el.dataset.fallbackSub;
+        delete el.dataset.opFallbackTitle;
+    }
+    if (typeof el.removeAttribute === 'function') el.removeAttribute('title');
+    el.title = '';
+}
+
+function renderActiveFontPickerLabel(labelEl, fontOrStack, fontWeight) {
+    if (!labelEl) return;
+    const rawStr = String(fontOrStack || 'Segoe UI').trim() || 'Segoe UI';
+    const fbStatus = getSafeFontFallbackStatus(rawStr, fontWeight);
+    const displayPrimary = (fbStatus && fbStatus.primaryName)
+        ? fbStatus.primaryName
+        : (rawStr.replace(/['"]/g, '').split(',')[0].trim() || 'Segoe UI');
+
+    if (labelEl.dataset) {
+        labelEl.dataset.fontName = displayPrimary;
+    }
+
+    const triggerBtn = typeof labelEl.closest === 'function'
+        ? labelEl.closest(FONT_PICKER_TRIGGER_SELECTOR)
+        : labelEl.parentElement;
+
+    if (fbStatus && fbStatus.isFallback) {
+        labelEl.textContent = '';
+        labelEl.appendChild(document.createTextNode(displayPrimary));
+        const badge = document.createElement('span');
+        badge.className = 'op-font-fallback-badge';
+        badge.innerText = '(Fallback)';
+        labelEl.appendChild(badge);
+        applyFallbackTooltipDataset(labelEl, fbStatus, displayPrimary);
+        if (triggerBtn) applyFallbackTooltipDataset(triggerBtn, fbStatus, displayPrimary);
+    } else {
+        labelEl.textContent = displayPrimary;
+        clearFallbackTooltipDataset(labelEl);
+        if (triggerBtn) clearFallbackTooltipDataset(triggerBtn);
+        if (_opFallbackTooltipState.activeAnchor === labelEl || _opFallbackTooltipState.activeAnchor === triggerBtn ||
+            _opFallbackTooltipState.pendingAnchor === labelEl || _opFallbackTooltipState.pendingAnchor === triggerBtn) {
+            hideOpFontFallbackTooltip();
+        }
+    }
+}
+window.renderActiveFontPickerLabel = renderActiveFontPickerLabel;
+
+function createFontDropdownItem(list, font, isDocFont = false) {
     const item = document.createElement('div');
     item.className = 'font-item';
     item.dataset.fontName = font;
@@ -335,16 +620,38 @@ function createFontDropdownItem(list, font) {
     const hasCustomAxes = !!(vfDef && vfEngine.hasCustomAxes && vfEngine.hasCustomAxes(vfDef));
     const isRich = !!(isVf && (visAxes.length >= 2 || hasCustomAxes));
     const isSystemFont = !isVf && !isCustomVf && !!(window._opDesktopSystemFontSet && window._opDesktopSystemFontSet.has(font.toLowerCase()));
+    const fbStatus = isDocFont ? getSafeFontFallbackStatus(font) : null;
+    const isFallback = !!(fbStatus && fbStatus.isFallback);
 
     item.dataset.vf = isVf ? '1' : '0';
     item.dataset.customVf = isCustomVf ? '1' : '0';
     item.dataset.vfMulti = isRich ? '1' : '0';
     item.dataset.systemFont = isSystemFont ? '1' : '0';
+    item.dataset.isFallback = isFallback ? '1' : '0';
 
     const nameSpan = document.createElement('span');
     nameSpan.className = 'font-item-name';
-    nameSpan.innerText = font;
-    nameSpan.style.fontFamily = `"${font}", sans-serif`;
+    if (isFallback) {
+        nameSpan.appendChild(document.createTextNode(font));
+        const fbBadge = document.createElement('span');
+        fbBadge.className = 'op-font-fallback-badge';
+        fbBadge.innerText = '(Fallback)';
+        nameSpan.appendChild(fbBadge);
+        nameSpan.style.fontFamily = fbStatus.resolvedStack;
+        if (fbStatus.resolvedWeight && fbStatus.resolvedWeight !== 'normal' && fbStatus.resolvedWeight !== '400') {
+            nameSpan.style.fontWeight = fbStatus.resolvedWeight;
+        }
+        item.dataset.resolvedStack = fbStatus.resolvedStack;
+        item.dataset.resolvedWeight = fbStatus.resolvedWeight || '';
+        item.dataset.fallbackTooltip = fbStatus.tooltip || '';
+        item.dataset.fallbackPrimary = fbStatus.primaryName || font;
+        item.dataset.fallbackSub = fbStatus.fallbackName || '';
+        if (typeof item.removeAttribute === 'function') item.removeAttribute('title');
+        item.title = '';
+    } else {
+        nameSpan.innerText = font;
+        nameSpan.style.fontFamily = `"${font}", sans-serif`;
+    }
     item.appendChild(nameSpan);
 
     if (isVf) {
@@ -408,7 +715,8 @@ function applyDropdownFontFilter(list, mode, query) {
     list.dataset.vfFilterMode = m;
     list.querySelectorAll('.font-item').forEach(item => {
         const fname = (item.dataset.fontName || item.innerText || '').toLowerCase();
-        const matchesQ = !q || fname.includes(q);
+        const isFbItem = item.dataset && item.dataset.isFallback === '1';
+        const matchesQ = !q || fname.includes(q) || (isFbItem && q.length >= 2 && 'fallback'.includes(q));
         const matchesMode = m === 'all'
             || (m === 'vf' && item.dataset.vf === '1')
             || (m === 'multi' && item.dataset.vfMulti === '1')
@@ -482,6 +790,7 @@ function ensureDropdownChrome(list) {
         ftr.querySelector('.vf-dd-studio-btn').addEventListener('click', (e) => {
             e.stopPropagation();
             document.querySelectorAll('.custom-dropdown').forEach(d => d.style.display = 'none');
+            hideOpFontFallbackTooltip();
             if (typeof window.showVariableFontsModal === 'function') window.showVariableFontsModal('axes');
         });
         list.appendChild(ftr);
@@ -647,14 +956,21 @@ function initFontPickers() {
 
 
 function selectFont(fontName) {
-    // FIXED: Immediately update UI Labels visually
-    document.getElementById('ribbon-font-label').innerText = fontName;
-    document.getElementById('float-font-label').innerText = fontName;
+    const fbStatus = getSafeFontFallbackStatus(fontName);
+    const primaryFont = (fbStatus && fbStatus.primaryName) ? fbStatus.primaryName : fontName;
+    const cssFontFamily = (fbStatus && fbStatus.isFallback && fbStatus.resolvedStack) ? fbStatus.resolvedStack : primaryFont;
+    const labelSource = (fbStatus && fbStatus.resolvedStack) ? fbStatus.resolvedStack : primaryFont;
+    const labelWeight = fbStatus ? fbStatus.resolvedWeight : undefined;
+
+    ['ribbon-font-label', 'float-font-label', 'ctx-font-label-text', 'ctx-font-label-wa'].forEach(id => {
+        const lbl = document.getElementById(id);
+        if (lbl) renderActiveFontPickerLabel(lbl, labelSource, labelWeight);
+    });
     
     // Load variable Google Fonts stylesheet (with full axis ranges) or static font from cache
-    const loadPromise = (window.VariableFontsEngine && window.VariableFontsEngine.isVariableFont(fontName))
-        ? window.VariableFontsEngine.ensureFontLoaded(fontName)
-        : ((document.fonts && typeof document.fonts.load === 'function') ? document.fonts.load(`16px "${fontName}"`) : Promise.resolve());
+    const loadPromise = (window.VariableFontsEngine && window.VariableFontsEngine.isVariableFont(primaryFont))
+        ? window.VariableFontsEngine.ensureFontLoaded(primaryFont)
+        : ((document.fonts && typeof document.fonts.load === 'function') ? document.fonts.load(`16px "${primaryFont}"`) : Promise.resolve());
 
     Promise.resolve(loadPromise).then(() => {
         if (state.selectedEl && (state.selectedEl.getAttribute('data-next-box') || state.selectedEl.getAttribute('data-prev-box')) && typeof window.flowTextBoxes === 'function') {
@@ -669,32 +985,32 @@ function selectFont(fontName) {
     // Execute
     if (state.selectedEl) {
         if (state.selectedEl.classList && state.selectedEl.classList.contains('op-hf-box')) {
-            execCmd('fontName', fontName);
+            execCmd('fontName', cssFontFamily);
         } else if (window.VariableFontsEngine) {
-            if (window.VariableFontsEngine.isVariableFont(fontName)) {
-                const def = window.VariableFontsEngine.getFontDef(fontName);
+            if (window.VariableFontsEngine.isVariableFont(primaryFont)) {
+                const def = window.VariableFontsEngine.getFontDef(primaryFont);
                 const defAxes = {};
                 if (def) def.axes.forEach(a => { defAxes[a.tag] = a.default; });
                 window.VariableFontsEngine.applyVariation({
-                    family: fontName,
+                    family: primaryFont,
                     axes: defAxes,
                     opszMode: 'auto',
                     skipHistory: false,
                     targetEl: state.selectedEl
                 });
             } else {
-                window.VariableFontsEngine.clearIncompatVariationsOnStaticFont(state.selectedEl, fontName);
-                execCmd('fontName', fontName);
+                window.VariableFontsEngine.clearIncompatVariationsOnStaticFont(state.selectedEl, primaryFont);
+                execCmd('fontName', cssFontFamily);
             }
         } else {
-            execCmd('fontName', fontName);
+            execCmd('fontName', cssFontFamily);
         }
         
         // FIXED: Force immediate repaint to show font change
         forceRepaint();
     } else {
         // Set float font updates global execution state
-        setFloatFont(fontName);
+        setFloatFont(cssFontFamily);
     }
 
     if (window.VariableFontsEngine) {
@@ -2151,17 +2467,18 @@ function updateFloatToolbarValues() {
     }
 
     const computed = window.getComputedStyle(node);
-    const fam = computed.fontFamily.replace(/['"]/g, '').split(',')[0].trim() || 'Segoe UI';
+    const rawComputedFam = computed.fontFamily || 'Segoe UI';
+    const computedWeight = computed.fontWeight || 'normal';
     
     // Update Font Family Labels
     const ribbonLbl = document.getElementById('ribbon-font-label');
     const floatLbl = document.getElementById('float-font-label');
     const ctxTextLbl = document.getElementById('ctx-font-label-text');
     const ctxWaLbl = document.getElementById('ctx-font-label-wa');
-    if (ribbonLbl) ribbonLbl.innerText = fam;
-    if (floatLbl) floatLbl.innerText = fam;
-    if (ctxTextLbl) ctxTextLbl.innerText = fam;
-    if (ctxWaLbl) ctxWaLbl.innerText = fam;
+    if (ribbonLbl) renderActiveFontPickerLabel(ribbonLbl, rawComputedFam, computedWeight);
+    if (floatLbl) renderActiveFontPickerLabel(floatLbl, rawComputedFam, computedWeight);
+    if (ctxTextLbl) renderActiveFontPickerLabel(ctxTextLbl, rawComputedFam, computedWeight);
+    if (ctxWaLbl) renderActiveFontPickerLabel(ctxWaLbl, rawComputedFam, computedWeight);
 
     if (computed && computed.color && typeof window.syncTextColorIndicators === 'function') {
         window.syncTextColorIndicators(computed.color);

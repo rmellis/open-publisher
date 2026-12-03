@@ -1,4 +1,4 @@
-// Open Publisher UI Interactions (v5.26.17)
+// Open Publisher UI Interactions (v5.26.18)
 (function installRulerTrackingEngine() {
     console.log("🛠️ Ruler Tracking Engine initializing (Selection & Cursor Indicators v5.19.1)...");
 
@@ -540,16 +540,65 @@
         }
 
         // 2. Sync Font Choice back to our new labels
+        const copyRibbonFontLabelToCtx = (sourceEl, targetEl, fallbackText) => {
+            if (!targetEl) return;
+            const targetTriggerBtn = (typeof targetEl.closest === 'function'
+                ? targetEl.closest('#ctx-font-btn-text, #ctx-font-btn-wa, #ribbon-font-btn, #float-font, #float-font-btn, .modern-select, .custom-select, .float-font-btn, .font-picker-btn')
+                : null) || targetEl.parentElement;
+
+            const syncFallbackMeta = (srcDs, dstEl) => {
+                if (!dstEl) return;
+                if (typeof dstEl.removeAttribute === 'function') dstEl.removeAttribute('title');
+                dstEl.title = '';
+                if (!dstEl.dataset) return;
+                if (srcDs && srcDs.isFallback === '1' && (srcDs.fallbackTooltip || srcDs.fallbackSub)) {
+                    dstEl.dataset.isFallback = '1';
+                    dstEl.dataset.fallbackTooltip = srcDs.fallbackTooltip || '';
+                    dstEl.dataset.fallbackPrimary = srcDs.fallbackPrimary || srcDs.fontName || '';
+                    dstEl.dataset.fallbackSub = srcDs.fallbackSub || '';
+                } else {
+                    dstEl.dataset.isFallback = '0';
+                    delete dstEl.dataset.fallbackTooltip;
+                    delete dstEl.dataset.fallbackPrimary;
+                    delete dstEl.dataset.fallbackSub;
+                }
+                delete dstEl.dataset.opFallbackTitle;
+            };
+
+            if (sourceEl) {
+                if (typeof sourceEl.innerHTML === 'string') targetEl.innerHTML = sourceEl.innerHTML;
+                if (targetEl.dataset) {
+                    if (sourceEl.dataset && sourceEl.dataset.fontName) targetEl.dataset.fontName = sourceEl.dataset.fontName;
+                    else delete targetEl.dataset.fontName;
+                }
+                syncFallbackMeta(sourceEl.dataset, targetEl);
+                syncFallbackMeta(sourceEl.dataset, targetTriggerBtn);
+                return;
+            }
+            if (typeof window.renderActiveFontPickerLabel === 'function') {
+                window.renderActiveFontPickerLabel(targetEl, fallbackText);
+            } else {
+                targetEl.innerText = fallbackText;
+                syncFallbackMeta(null, targetEl);
+                syncFallbackMeta(null, targetTriggerBtn);
+            }
+        };
+
+        if (typeof window.wireOpFontFallbackTooltipListeners === 'function') {
+            window.wireOpFontFallbackTooltipListeners();
+        }
+
         if (typeof window.selectFont === 'function' && !window._patchedSelectFontCtx) {
             const originalSelectFont = window.selectFont;
             window.selectFont = function(fontName) {
                 originalSelectFont.apply(this, arguments);
                 
                 // Update labels on BOTH ribbons just to be safe
+                const ribbonLabel = document.getElementById('ribbon-font-label');
                 const lblText = document.getElementById('ctx-font-label-text');
                 const lblWA = document.getElementById('ctx-font-label-wa');
-                if (lblText) lblText.innerText = fontName;
-                if (lblWA) lblWA.innerText = fontName;
+                copyRibbonFontLabelToCtx(ribbonLabel, lblText, fontName);
+                copyRibbonFontLabelToCtx(ribbonLabel, lblWA, fontName);
             };
             window._patchedSelectFontCtx = true;
         }
@@ -565,8 +614,8 @@
                 if (ribbonLabel) {
                     const lblText = document.getElementById('ctx-font-label-text');
                     const lblWA = document.getElementById('ctx-font-label-wa');
-                    if (lblText) lblText.innerText = ribbonLabel.innerText;
-                    if (lblWA) lblWA.innerText = ribbonLabel.innerText;
+                    copyRibbonFontLabelToCtx(ribbonLabel, lblText, ribbonLabel.innerText);
+                    copyRibbonFontLabelToCtx(ribbonLabel, lblWA, ribbonLabel.innerText);
                 }
                 if (ribbonSize) {
                     const szText = document.getElementById('ctx-font-size-text');
@@ -964,7 +1013,7 @@
             aboutGroup.id = 'about-btn-group';
             aboutGroup.className = 'group';
             aboutGroup.innerHTML = `
-                <div class="tool-btn" onclick="window.showKnowledgeBase()"><img src="ui/icons/kb.webp?v=5.26.17" style="width:22px; height:22px; object-fit:contain; pointer-events:none; margin-bottom: 0px; filter: hue-rotate(var(--ui-theme-hue-shift, 0deg)) grayscale(var(--ui-theme-grayscale, 0%));">Knowledge<br>Base</div>
+                <div class="tool-btn" onclick="window.showKnowledgeBase()"><img src="ui/icons/kb.webp?v=5.26.18" style="width:22px; height:22px; object-fit:contain; pointer-events:none; margin-bottom: 0px; filter: hue-rotate(var(--ui-theme-hue-shift, 0deg)) grayscale(var(--ui-theme-grayscale, 0%));">Knowledge<br>Base</div>
                 <div class="tool-btn" onclick="window.showAboutDialog()"><i class="fas fa-info-circle"></i>About</div>
                 <div class="group-label">Help</div>
             `;
@@ -1286,7 +1335,7 @@
             <div class="about-container">
                 <div class="about-header">
                     <div class="about-title"><i class="v5-logo-icon"></i> Open Publisher</div>
-                    <div class="about-subtitle">Free Online Desktop Publishing Tool • v5.26.17</div>
+                    <div class="about-subtitle">Free Online Desktop Publishing Tool • v5.26.18</div>
                 </div>
                 
                 <div class="about-desc">
@@ -1296,7 +1345,7 @@
                     <br><br>
                     <div class="about-action-btns" style="display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;">
                         <a href="#" onclick="window.showKnowledgeBase(); return false;" class="about-action-btn about-kb-btn" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; background: var(--ui-theme-color); color: #fff; border-radius: 20px; text-decoration: none; font-weight: 600; font-size: 13px; transition: opacity 0.2s;" onmouseover="this.style.opacity='0.85'" onmouseout="this.style.opacity='1'">
-                            <img src="ui/icons/kb.webp?v=5.26.17" style="width:16px; height:16px; object-fit:contain; filter: brightness(0) invert(1);"> Open Knowledge Base
+                            <img src="ui/icons/kb.webp?v=5.26.18" style="width:16px; height:16px; object-fit:contain; filter: brightness(0) invert(1);"> Open Knowledge Base
                         </a>
                         <a href="https://www.facebook.com/people/OpenPublisher-Free-Desktop-Publishing/61595980781121/" target="_blank" rel="noopener noreferrer" class="about-action-btn about-fb-btn" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; background: #1877F2; color: #fff; border-radius: 20px; text-decoration: none; font-weight: 600; font-size: 13px; transition: opacity 0.2s;" onmouseover="this.style.opacity='0.85'" onmouseout="this.style.opacity='1'">
                             <i class="fab fa-facebook" style="font-size: 15px;"></i> Facebook Page
