@@ -237,6 +237,7 @@ function serializeCurrentPage() {
                 attr.name.startsWith('data-chart-') || 
                 attr.name.startsWith('data-shadow-') || 
                 attr.name.startsWith('data-border-') ||
+                attr.name === 'data-borderless-table' ||
                 attr.name.startsWith('data-is-') ||
                 attr.name === 'data-composite-svg' ||
                 attr.name.startsWith('data-skin-tone') ||
@@ -406,7 +407,13 @@ function serializeCurrentPage() {
                 data.innerHTML = content ? content.innerHTML : '';
                 shapeDiv.style.backgroundImage = oldBg;
             } else {
-                data.innerHTML = content ? content.innerHTML : '';
+                if (content && content.querySelector('.op-selected-cell')) {
+                    const cleanClone = content.cloneNode(true);
+                    cleanClone.querySelectorAll('.op-selected-cell').forEach(c => c.classList.remove('op-selected-cell'));
+                    data.innerHTML = cleanClone.innerHTML;
+                } else {
+                    data.innerHTML = content ? content.innerHTML : '';
+                }
             }
             if (data.innerHTML.includes('<img') || data.innerHTML.includes('<IMG')) {
                 data.isImageFallback = true;

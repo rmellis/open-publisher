@@ -827,6 +827,7 @@ function uploadAndConvertDoc(file) {
                         state.historyIndex = -1;
                         state.currentPageIndex = 0;
                         renderPage(state.pages[0]);
+                        resetImportedDocumentUiState();
                         
                         updateSidebar();
                         if(typeof updateThumbnails === 'function') updateThumbnails();
@@ -1138,6 +1139,21 @@ window.OpenPubImporter = (function() {
         if (cleaned.includes('times') || cleaned.includes('liberation serif') || cleaned.includes('dejavu serif')) {
             return "'Times New Roman', Times, Georgia, serif";
         }
+        if (cleaned.includes('typewriter')) {
+            return "'Inconsolata', 'Cousine', 'Lucida Console', monospace";
+        }
+        if (cleaned.includes('lucida sans') && !cleaned.includes('console')) {
+            return "'Lucida Sans', 'Lucida Sans Unicode', 'Carlito', 'Open Sans', sans-serif";
+        }
+        if (cleaned.includes('elephant') || cleaned.includes('bodoni')) {
+            return "'Abril Fatface', 'Bodoni Moda', 'Playfair Display', Georgia, serif";
+        }
+        if (cleaned.includes('rockwell') || cleaned.includes('cooper')) {
+            return "'Arvo', 'Roboto Slab', 'Zilla Slab', Rockwell, Georgia, serif";
+        }
+        if (cleaned.includes('gloucester') || cleaned.includes('bernard') || cleaned.includes('playbill')) {
+            return "'Old Standard TT', 'EB Garamond', 'Tinos', Georgia, serif";
+        }
         if (cleaned.includes('consolas') || cleaned.includes('courier') || cleaned.includes('mono') || cleaned.includes('lucida console')) {
             return "'Consolas', 'Courier New', monospace";
         }
@@ -1145,7 +1161,7 @@ window.OpenPubImporter = (function() {
             return "Impact, 'Arial Black', sans-serif";
         }
         if (cleaned.includes('comic')) {
-            return "'Comic Sans MS', cursive, sans-serif";
+            return "'Comic Sans MS', 'Comic Neue', cursive";
         }
         if (isPublisher && (cleaned.includes('dejavu sans') || cleaned.includes('liberation sans') || cleaned === 'sans-serif')) {
             return "'Calibri', 'Segoe UI', Arial, sans-serif";
@@ -2963,7 +2979,18 @@ window.OpenPubImporter = (function() {
         'palatino': ['Caladea', 'Gelasio'],
         'palatino linotype': ['Caladea', 'Gelasio'],
         'book antiqua': ['Caladea', 'Gelasio'],
-        'garamond': ['Caladea', 'Gelasio']
+        'garamond': ['Caladea', 'Gelasio'],
+        'comic sans ms': ['Comic Neue'],
+        'lucida sans': ['Lucida Sans Unicode', 'Carlito', 'Open Sans'],
+        'lucida sans typewriter': ['Inconsolata', 'Cousine', 'Lucida Console'],
+        'elephant': ['Abril Fatface', 'Bodoni Moda', 'Playfair Display', 'Georgia'],
+        'bodoni mt black': ['Abril Fatface', 'Bodoni Moda', 'Playfair Display', 'Georgia'],
+        'bodoni mt poster': ['Abril Fatface', 'Bodoni Moda', 'Playfair Display', 'Georgia'],
+        'rockwell extra bold': ['Arvo', 'Roboto Slab', 'Zilla Slab', 'Rockwell', 'Georgia'],
+        'cooper black': ['Arvo', 'Roboto Slab', 'Zilla Slab', 'Rockwell', 'Georgia'],
+        'gloucester mt extra condensed': ['Old Standard TT', 'EB Garamond', 'Tinos', 'Georgia'],
+        'bernard mt condensed': ['Old Standard TT', 'EB Garamond', 'Tinos', 'Georgia'],
+        'playbill': ['Old Standard TT', 'EB Garamond', 'Tinos', 'Georgia']
     };
 
     function classifyOfficeFontFallback(rawName) {
@@ -3013,16 +3040,39 @@ window.OpenPubImporter = (function() {
             };
         }
 
-        // 2. Heavy Slab & Display Serifs
+        // 2a. Fat Face & High-Contrast Display Serifs
+        if (/^(?:elephant|bodoni\s+mt\s+black|bodoni\s+mt\s+poster)\b/i.test(low)) {
+            return {
+                fallbacks: ['Abril Fatface', 'Bodoni Moda', 'Playfair Display', 'Georgia', 'serif'],
+                generic: 'serif',
+                promoteWeight: true,
+                targetWeight: '900',
+                alwaysRouteMissing: false
+            };
+        }
+
+        // 2b. Heavy Slab & Display Serifs
         if (
-            /^(?:rockwell\s+extra\s*bold|cooper\s+black|bernard\s+mt\s+condensed|bodoni\s+mt\s+black|bodoni\s+mt\s+poster|elephant|playbill)\b/i.test(low) ||
+            /^(?:rockwell\s+extra\s*bold|cooper\s+black)\b/i.test(low) ||
             (/\b(?:rockwell|cooper|bodoni|bernard|clarendon|slab|serif)\b/i.test(low) && HEAVY_SUFFIX_RE.test(clean))
         ) {
             return {
-                fallbacks: ['Alfa Slab One', 'Rockwell', 'Georgia', 'serif'],
+                fallbacks: ['Arvo', 'Roboto Slab', 'Zilla Slab', 'Rockwell', 'Georgia', 'serif'],
                 generic: 'serif',
                 promoteWeight: true,
                 targetWeight: EXTRA_BOLD_RE.test(clean) ? '800' : '900',
+                alwaysRouteMissing: false
+            };
+        }
+
+        // 2c. Condensed Display Serifs
+        if (/^(?:gloucester\s+mt\s+extra\s*condensed|bernard\s+mt\s+condensed|playbill)\b/i.test(low)) {
+            const isExplicitBold = /\b(?:bold|black)\b/i.test(low);
+            return {
+                fallbacks: ['Old Standard TT', 'EB Garamond', 'Tinos', 'Georgia', 'serif'],
+                generic: 'serif',
+                promoteWeight: isExplicitBold,
+                targetWeight: isExplicitBold ? '700' : null,
                 alwaysRouteMissing: false
             };
         }
@@ -3080,7 +3130,7 @@ window.OpenPubImporter = (function() {
     function resolveOdgFontFamilyStack(rawFont, genericFamily) {
         if (!rawFont) return '';
         const GENERIC_FAMILIES = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui', 'ui-sans-serif', 'ui-serif', 'ui-monospace']);
-        const TRAILING_WEIGHT_STRETCH_RE = /(?:\s+(?:Ultra\s*Bold|Extra\s*Bold|Semi\s*Bold|Demi\s*Bold|Extra\s*Light|Ultra\s*Light|UltraBold|ExtraBold|SemiBold|DemiBold|ExtraLight|UltraLight|Bold|Black|Heavy|Light|Thin|Medium|Condensed|Narrow|Extended))+$/i;
+        const TRAILING_WEIGHT_STRETCH_RE = /(?:\s+(?:Extra\s*Condensed|Ultra\s*Condensed|Semi\s*Condensed|Ext\s*Condensed|Extra\s*Expanded|Ultra\s*Expanded|Semi\s*Expanded|Ultra\s*Bold|Extra\s*Bold|Semi\s*Bold|Demi\s*Bold|Extra\s*Light|Ultra\s*Light|ExtraCondensed|UltraCondensed|SemiCondensed|ExtraExpanded|UltraExpanded|SemiExpanded|UltraBold|ExtraBold|SemiBold|DemiBold|ExtraLight|UltraLight|Condensed|Narrow|Extended|Expanded|Bold|Black|Heavy|Light|Thin|Medium|Regular))+$/i;
 
         const cleanToken = (name) => String(name || '')
             .trim()
@@ -3100,7 +3150,10 @@ window.OpenPubImporter = (function() {
         if (rawParts.length === 0) return '';
 
         const primaryLower = rawParts[0].toLowerCase();
-        if (primaryLower === 'arial' || primaryLower === 'liberation sans') {
+        if (primaryLower === 'arial') {
+            return "'Arial', 'Arimo', sans-serif";
+        }
+        if (primaryLower === 'liberation sans') {
             return "'Calibri', 'Carlito', 'Segoe UI', 'Arial', 'Arimo', sans-serif";
         }
 
@@ -3204,7 +3257,7 @@ window.OpenPubImporter = (function() {
                 resolvedGeneric = 'monospace';
             } else if (/(script|brush|comic|hand|callig|cursive)/.test(primaryLow)) {
                 resolvedGeneric = 'cursive';
-            } else if (/(times|georgia|garamond|cambria|constantia|palatino|antiqua|baskerville|bookman|century schoolbook|caladea|\bserif\b)/.test(primaryLow) && !/\bsans\b/.test(primaryLow)) {
+            } else if (/(times|georgia|garamond|cambria|constantia|palatino|antiqua|baskerville|bookman|century schoolbook|caladea|elephant|gloucester|rockwell|cooper|bodoni|bernard|playbill|\bserif\b)/.test(primaryLow) && !/\bsans\b/.test(primaryLow)) {
                 resolvedGeneric = 'serif';
             } else {
                 resolvedGeneric = 'sans-serif';
@@ -3243,6 +3296,39 @@ window.OpenPubImporter = (function() {
     const LOCAL_FONT_AVAILABILITY_CACHE = new Map();
     let _fontProbeCtx = null;
 
+    function normalizeFontLookupKey(name) {
+        return String(name || '')
+            .trim()
+            .replace(/^["']+|["']+$/g, '')
+            .replace(/["';<>\\]/g, '')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .toLowerCase();
+    }
+
+    function isInDesktopSystemFontRegistry(fontName) {
+        const key = normalizeFontLookupKey(fontName);
+        if (!key || typeof window === 'undefined') return false;
+        const sysSet = window._opDesktopSystemFontSet;
+        if (sysSet instanceof Set) {
+            if (sysSet.has(key)) return true;
+            for (const entry of sysSet) {
+                if (normalizeFontLookupKey(entry) === key) return true;
+            }
+        }
+        const rawList = window._opRawDesktopSystemFonts;
+        if (Array.isArray(rawList)) {
+            for (let i = 0; i < rawList.length; i++) {
+                if (normalizeFontLookupKey(rawList[i]) === key) return true;
+            }
+        }
+        return false;
+    }
+
+    function clearLocalFontAvailabilityCache() {
+        LOCAL_FONT_AVAILABILITY_CACHE.clear();
+    }
+
     function isLocalDesktopFontAvailable(fontName) {
         const clean = String(fontName || '')
             .trim()
@@ -3252,6 +3338,9 @@ window.OpenPubImporter = (function() {
             .trim();
         if (!clean) return false;
         const low = clean.toLowerCase();
+        if (isInDesktopSystemFontRegistry(clean)) {
+            return true;
+        }
         if (LOCAL_FONT_AVAILABILITY_CACHE.has(low)) {
             return LOCAL_FONT_AVAILABILITY_CACHE.get(low);
         }
@@ -3268,16 +3357,31 @@ window.OpenPubImporter = (function() {
             }
             const sample = 'mmmmmmmmmmlliWWWM0123456789';
             const baselines = ['monospace', 'sans-serif', 'serif'];
+            const probePrefixes = [''];
+            if (/\b(?:ultra\s*bold|extra\s*bold|black|heavy|poster|fat)\b/i.test(clean)) {
+                probePrefixes.push('900 ');
+            } else if (/\b(?:bold|demi|semi\s*bold)\b/i.test(clean)) {
+                probePrefixes.push('700 ');
+            }
+            if (/\b(?:extra\s*cond(?:ensed)?|ext\s*cond(?:ensed)?|ultra\s*cond(?:ensed)?)\b/i.test(clean)) {
+                probePrefixes.push('extra-condensed ', 'condensed ');
+            } else if (/\b(?:cond(?:ensed)?|narrow)\b/i.test(clean)) {
+                probePrefixes.push('condensed ');
+            }
+
             let available = false;
-            for (let i = 0; i < baselines.length; i++) {
-                const base = baselines[i];
-                _fontProbeCtx.font = `72px ${base}`;
-                const baseWidth = _fontProbeCtx.measureText(sample).width;
-                _fontProbeCtx.font = `72px "${clean}", ${base}`;
-                const probeWidth = _fontProbeCtx.measureText(sample).width;
-                if (Math.abs(probeWidth - baseWidth) > 0.5) {
-                    available = true;
-                    break;
+            for (let p = 0; p < probePrefixes.length && !available; p++) {
+                const prefix = probePrefixes[p];
+                for (let i = 0; i < baselines.length; i++) {
+                    const base = baselines[i];
+                    _fontProbeCtx.font = `${prefix}72px ${base}`;
+                    const baseWidth = _fontProbeCtx.measureText(sample).width;
+                    _fontProbeCtx.font = `${prefix}72px "${clean}", ${base}`;
+                    const probeWidth = _fontProbeCtx.measureText(sample).width;
+                    if (Math.abs(probeWidth - baseWidth) > 0.5) {
+                        available = true;
+                        break;
+                    }
                 }
             }
             LOCAL_FONT_AVAILABILITY_CACHE.set(low, available);
@@ -3482,6 +3586,8 @@ window.OpenPubImporter = (function() {
                 isAvailable = true;
             } else if (KNOWN_BUNDLED_WEB_FONTS.has(primaryLow)) {
                 isAvailable = true;
+            } else if (isInDesktopSystemFontRegistry(primaryName)) {
+                isAvailable = true;
             } else {
                 isAvailable = isLocalDesktopFontAvailable(primaryName);
             }
@@ -3518,13 +3624,29 @@ window.OpenPubImporter = (function() {
 
         let fallbackName = null;
         if (!isAvailable) {
+            const isRenderableFallbackCandidate = (cand, candLow) => {
+                if (/^op-/i.test(cand)) return true;
+                if (KNOWN_BUNDLED_WEB_FONTS.has(candLow)) return true;
+                if (typeof window !== 'undefined' && window.VariableFontsEngine && typeof window.VariableFontsEngine.isVariableFont === 'function' && window.VariableFontsEngine.isVariableFont(cand)) {
+                    return true;
+                }
+                if (isInDesktopSystemFontRegistry(cand)) return true;
+                return isLocalDesktopFontAvailable(cand);
+            };
+            let firstNonGeneric = null;
             for (let i = 1; i < outTokens.length; i++) {
                 const candidate = cleanTok(outTokens[i]);
                 if (!candidate) continue;
                 const candLow = candidate.toLowerCase();
                 if (GENERIC_KEYWORDS.has(candLow) || candLow === primaryLow) continue;
-                fallbackName = OP_FALLBACK_FRIENDLY_LABELS[candLow] || candidate;
-                break;
+                if (!firstNonGeneric) firstNonGeneric = OP_FALLBACK_FRIENDLY_LABELS[candLow] || candidate;
+                if (isRenderableFallbackCandidate(candidate, candLow)) {
+                    fallbackName = OP_FALLBACK_FRIENDLY_LABELS[candLow] || candidate;
+                    break;
+                }
+            }
+            if (!fallbackName && firstNonGeneric) {
+                fallbackName = firstNonGeneric;
             }
         }
 
@@ -4851,7 +4973,13 @@ window.OpenPubImporter = (function() {
             colgroupHtml = '<colgroup>' + tbl.colWidthsMm.map(cw => `<col style="width:${(((Number(cw) || 0) / totalMm) * 100).toFixed(2)}%">`).join('') + '</colgroup>';
         }
 
+        const hasServerBorderMeta =
+            Object.prototype.hasOwnProperty.call(tbl, 'borderless') ||
+            Object.prototype.hasOwnProperty.call(tbl, 'borderColor') ||
+            Object.prototype.hasOwnProperty.call(tbl, 'borderWidthPt');
+
         const hasTableExplicitBorder = Boolean(
+            hasServerBorderMeta ||
             tbl.borderless ||
             tbl.hasExplicitBorders ||
             tbl.hasExplicitBorderInfo ||
@@ -4945,7 +5073,7 @@ window.OpenPubImporter = (function() {
 
         const isBorderlessTable = Boolean(tbl.borderless) || (totalCells > 0 && allCellsBorderless);
         const tableAttr = isBorderlessTable ? ' data-borderless-table="true"' : '';
-        const tableBorderCss = isBorderlessTable ? ' border:none;' : '';
+        const tableBorderCss = ' border:none;';
         const rot = Number(tbl.rotationDeg) || 0;
         const result = {
             left: `${rect.x.toFixed(2)}px`,
@@ -5438,6 +5566,7 @@ window.OpenPubImporter = (function() {
         parseLibmspubSvg,
         sanitizeLegacyOpubData,
         buildOdgV2PageData,
+        renderOdgTableElement,
         snapOdgPageDimensions,
         detectStandardPageSize,
         detectImportedMarginPreset,
@@ -5447,6 +5576,7 @@ window.OpenPubImporter = (function() {
         buildOdgTextStrokeAndShadowCss,
         buildOdgImageClipPathCss,
         isLocalDesktopFontAvailable,
+        clearLocalFontAvailabilityCache,
         resolveOdgFontFamilyStack,
         resolveHeavySuffixedFontFallback,
         getFontFallbackStatus,
@@ -5457,6 +5587,27 @@ window.OpenPubImporter = (function() {
         WINDOWS_KEY_SVG_DATA_URL
     };
 })();
+
+function resetImportedDocumentUiState() {
+    if (typeof deselect === 'function') {
+        try { deselect(); } catch (e) {}
+    } else if (typeof state !== 'undefined' && state) {
+        state.selectedEl = null;
+        state.lastRange = null;
+    }
+    if (typeof window !== 'undefined' && typeof window.resetActiveFontPickerLabels === 'function') {
+        window.resetActiveFontPickerLabels('Segoe UI');
+    } else if (typeof window !== 'undefined' && typeof window.renderActiveFontPickerLabel === 'function') {
+        ['ribbon-font-label', 'float-font-label', 'ctx-font-label-text', 'ctx-font-label-wa'].forEach((id) => {
+            const lbl = typeof document !== 'undefined' ? document.getElementById(id) : null;
+            if (lbl) window.renderActiveFontPickerLabel(lbl, 'Segoe UI');
+        });
+        if (typeof window.hideOpFontFallbackTooltip === 'function') window.hideOpFontFallbackTooltip();
+    }
+    if (typeof window !== 'undefined' && typeof window.updateDocumentFontsSection === 'function') {
+        window.updateDocumentFontsSection(true);
+    }
+}
 
 function uploadAndConvertPub(file) {
     if (typeof DashboardSystem !== 'undefined' && DashboardSystem && typeof DashboardSystem.close === 'function') {
@@ -5510,7 +5661,7 @@ function uploadAndConvertPub(file) {
             </style>
             <div style="text-align:center; padding: 10px;">
                 <div id="convert-doodle-wrap-pub">
-                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.26.19" alt="" />
+                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.26.20" alt="" />
                 </div>
                 <p id="convert-status-pub">Processing Publisher Document...</p>
                 <div style="display:flex; align-items:center; gap:10px; width:100%;">
@@ -5537,18 +5688,18 @@ function uploadAndConvertPub(file) {
         };
 
         const PUB_WAIT_STATUS_STEPS = [
-            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.26.19" },
-            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.26.19" },
-            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.26.19" },
-            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.26.19" },
-            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.26.19" },
-            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.26.19" },
-            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.26.19" },
-            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.26.19" },
-            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.26.19" },
-            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.26.19" },
-            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.26.19" },
-            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.26.19" }
+            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.26.20" },
+            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.26.20" },
+            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.26.20" },
+            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.26.20" },
+            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.26.20" },
+            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.26.20" },
+            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.26.20" },
+            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.26.20" },
+            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.26.20" },
+            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.26.20" },
+            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.26.20" },
+            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.26.20" }
         ];
 
         // Preload doodle webp frames so transitions swap cleanly without flash
@@ -5854,6 +6005,7 @@ function uploadAndConvertPub(file) {
                         state.marginPreset = detectedMarginPreset;
 
                         renderPage(state.pages[0]);
+                        resetImportedDocumentUiState();
                         if (typeof window.setPageFormatIcon === 'function') window.setPageFormatIcon(detectedFormat);
                         if (typeof window.syncMarginGuideOverlay === 'function') window.syncMarginGuideOverlay();
                         
@@ -6088,6 +6240,7 @@ function openPdfDocument(file) {
                     state.historyIndex = -1;
                     state.currentPageIndex = 0;
                     renderPage(state.pages[0]);
+                    resetImportedDocumentUiState();
 
                     updateSidebar();
                     if (typeof updateThumbnails === 'function') updateThumbnails();

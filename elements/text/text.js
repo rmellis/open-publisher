@@ -608,6 +608,23 @@ function renderActiveFontPickerLabel(labelEl, fontOrStack, fontWeight) {
 }
 window.renderActiveFontPickerLabel = renderActiveFontPickerLabel;
 
+window.resetActiveFontPickerLabels = function(defaultFont = 'Segoe UI') {
+    const cleanDefault = String(defaultFont || 'Segoe UI').trim() || 'Segoe UI';
+    const fallbackIds = ['ribbon-font-label', 'float-font-label', 'ctx-font-label-text', 'ctx-font-label-wa'];
+    fallbackIds.forEach(id => {
+        const lbl = document.getElementById(id);
+        if (!lbl) return;
+        lbl.textContent = cleanDefault;
+        if (lbl.dataset) lbl.dataset.fontName = cleanDefault;
+        clearFallbackTooltipDataset(lbl);
+        const triggerBtn = typeof lbl.closest === 'function'
+            ? lbl.closest(FONT_PICKER_TRIGGER_SELECTOR)
+            : lbl.parentElement;
+        if (triggerBtn) clearFallbackTooltipDataset(triggerBtn);
+    });
+    if (typeof hideOpFontFallbackTooltip === 'function') hideOpFontFallbackTooltip();
+};
+
 function createFontDropdownItem(list, font, isDocFont = false) {
     const item = document.createElement('div');
     item.className = 'font-item';
@@ -621,7 +638,7 @@ function createFontDropdownItem(list, font, isDocFont = false) {
     const isRich = !!(isVf && (visAxes.length >= 2 || hasCustomAxes));
     const isSystemFont = !isVf && !isCustomVf && !!(window._opDesktopSystemFontSet && window._opDesktopSystemFontSet.has(font.toLowerCase()));
     const fbStatus = isDocFont ? getSafeFontFallbackStatus(font) : null;
-    const isFallback = !!(fbStatus && fbStatus.isFallback);
+    const isFallback = !isSystemFont && !!(fbStatus && fbStatus.isFallback);
 
     item.dataset.vf = isVf ? '1' : '0';
     item.dataset.customVf = isCustomVf ? '1' : '0';
@@ -878,6 +895,9 @@ window._opSyncDesktopSystemFonts = function() {
     _opSyncingSystemFonts = true;
     try {
         const changed = mergeDesktopSystemFontsIntoList();
+        if (window.OpenPubImporter && typeof window.OpenPubImporter.clearLocalFontAvailabilityCache === 'function') {
+            window.OpenPubImporter.clearLocalFontAvailabilityCache();
+        }
         if (changed && _opFontPickersInitialized && typeof window.rebuildFontPickers === 'function') {
             window.rebuildFontPickers();
         }
@@ -2463,6 +2483,13 @@ function updateFloatToolbarValues() {
         if (alignL) alignL.classList.remove('active-tool');
         if (alignC) alignC.classList.remove('active-tool');
         if (alignR) alignR.classList.remove('active-tool');
+        const hasStaleFallback = ['ribbon-font-label', 'float-font-label', 'ctx-font-label-text', 'ctx-font-label-wa'].some(id => {
+            const lbl = document.getElementById(id);
+            return !!(lbl && lbl.dataset && lbl.dataset.isFallback === '1');
+        });
+        if (hasStaleFallback && typeof window.resetActiveFontPickerLabels === 'function') {
+            window.resetActiveFontPickerLabels('Segoe UI');
+        }
         return;
     }
 

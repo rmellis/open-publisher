@@ -3748,7 +3748,7 @@ window.decryptDocumentData = async function(encryptedObj, password) {
         }
 
         // Clear previous selection if clicking outside or left-clicking
-        if (window._tableSelectedCells.length > 0) {
+        if (window._tableSelectedCells.length > 0 || document.querySelector('.op-selected-cell')) {
             document.querySelectorAll('.op-selected-cell').forEach(c => c.classList.remove('op-selected-cell'));
             window._tableSelectedCells = [];
             window._tableSelectionStartCell = null;

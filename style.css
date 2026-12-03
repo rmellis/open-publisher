@@ -2002,6 +2002,25 @@ td, th {
     padding: 2px; 
 }
 
+table[data-borderless-table="true"],
+.pub-element[data-borderless-table="true"] table,
+.pub-element[data-borderless-table="true"] > .element-content,
+table[data-borderless-table="true"] td,
+table[data-borderless-table="true"] th,
+.pub-element[data-borderless-table="true"] td,
+.pub-element[data-borderless-table="true"] th {
+    border: none !important;
+    border-width: 0 !important;
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+.pub-element[data-borderless-table="true"].selected td,
+.pub-element[data-borderless-table="true"].selected th {
+    outline: 1px dashed rgba(148, 163, 184, 0.45) !important;
+    outline-offset: -1px;
+}
+
 .force-move-cursor, .force-move-cursor * {
     cursor: move !important;
 }
@@ -3861,11 +3880,11 @@ body.dark-mode .ruler-selection-marker-v.is-marquee {
 #tab-table-design .group:last-child { border-right: none; }
 
 /* Table Cell Selection Highlights */
-.op-selected-cell {
+.pub-element.selected .op-selected-cell {
     background-color: color-mix(in srgb, var(--ui-theme-color) 15%, transparent) !important;
     position: relative;
 }
-.op-selected-cell::after {
+.pub-element.selected .op-selected-cell::after {
     content: '';
     position: absolute;
     top: 0; left: 0; right: 0; bottom: 0;
@@ -13725,6 +13744,29 @@ body.dark-mode .opcb-foot .btn-secondary:hover {
 }
 
 @media print {
+    table[data-borderless-table="true"],
+    .pub-element[data-borderless-table="true"] table,
+    .pub-element[data-borderless-table="true"] > .element-content,
+    table[data-borderless-table="true"] td,
+    table[data-borderless-table="true"] th,
+    .pub-element[data-borderless-table="true"] td,
+    .pub-element[data-borderless-table="true"] th,
+    .pub-element[data-borderless-table="true"].selected td,
+    .pub-element[data-borderless-table="true"].selected th {
+        border: none !important;
+        border-width: 0 !important;
+        outline: none !important;
+        box-shadow: none !important;
+    }
+    .op-selected-cell,
+    .pub-element.selected .op-selected-cell {
+        background-color: transparent !important;
+    }
+    .op-selected-cell::after,
+    .pub-element.selected .op-selected-cell::after {
+        display: none !important;
+        border: none !important;
+    }
     .op-anim-frame-bar,
     #master-page-edit-bar,
     #op-hf-hover-pill,

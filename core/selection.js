@@ -27,6 +27,9 @@ function deselect() {
         const wa = state.selectedEl.querySelector('.wa-text');
         if(wa) { wa.classList.remove('editing'); wa.setAttribute('contenteditable', 'false'); if(typeof syncWordArt === 'function') syncWordArt(state.selectedEl); }
     }
+    document.querySelectorAll('.op-selected-cell').forEach(c => c.classList.remove('op-selected-cell'));
+    window._tableSelectedCells = [];
+    window._tableSelectionStartCell = null;
     state.selectedEl = null;
     if (typeof window.syncFormatButtonHighlights === 'function') window.syncFormatButtonHighlights(null);
     if (window._isTransitioningSelection) return;

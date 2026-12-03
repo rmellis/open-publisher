@@ -384,6 +384,19 @@ function renderPage(pageData) {
             <div class="rotate-handle"></div>
         `;
 
+        const hydratedSelectedCells = el.querySelectorAll('.op-selected-cell');
+        if (hydratedSelectedCells.length > 0) {
+            hydratedSelectedCells.forEach(c => c.classList.remove('op-selected-cell'));
+        }
+        const hydratedInnerTable = el.querySelector('table');
+        if (hydratedInnerTable) {
+            if (hydratedInnerTable.getAttribute('data-borderless-table') === 'true' && el.getAttribute('data-borderless-table') !== 'true') {
+                el.setAttribute('data-borderless-table', 'true');
+            } else if (el.getAttribute('data-borderless-table') === 'true' && hydratedInnerTable.getAttribute('data-borderless-table') !== 'true') {
+                hydratedInnerTable.setAttribute('data-borderless-table', 'true');
+            }
+        }
+
         if (data.imgSrc) {
             const effectiveRadius = (data.imgStyle && data.imgStyle.borderRadius) || data.borderRadius || (data.filterAttributes && data.filterAttributes['data-rounded-corners']);
             const effectiveClip = (data.imgStyle && data.imgStyle.clipPath) || data.clipPath;
