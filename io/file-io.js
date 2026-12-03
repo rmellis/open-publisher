@@ -2614,8 +2614,14 @@ window.OpenPubImporter = (function() {
         return 'Custom';
     }
 
-    function detectImportedMarginPreset(pageObj, pageWidthPx, pageHeightPx) {
-        if (!pageObj || typeof pageObj !== 'object') return 'normal';
+    function detectImportedMarginPreset(pageObjOrPages, pageWidthPx, pageHeightPx, fallbackPages) {
+        const pageList = Array.isArray(pageObjOrPages)
+            ? pageObjOrPages.filter(p => p && typeof p === 'object')
+            : (pageObjOrPages && typeof pageObjOrPages === 'object' ? [pageObjOrPages] : []);
+        const extraPages = Array.isArray(fallbackPages)
+            ? fallbackPages.filter(p => p && typeof p === 'object')
+            : [];
+        if (pageList.length === 0 && extraPages.length === 0) return 'normal';
 
         const snapMmToPreset = (mmVal) => {
             if (!Number.isFinite(mmVal) || mmVal < 4) return 'none';
@@ -2634,14 +2640,15 @@ window.OpenPubImporter = (function() {
         };
 
         // 1. Prefer explicit ODG page margins if present and positive
+        const primaryPage = pageList[0] || extraPages[0];
         const explicitMm = [];
         const addSideMm = (val, unitHint) => {
             const mm = toMm(val, unitHint);
             if (Number.isFinite(mm) && mm > 0) explicitMm.push(mm);
         };
-        if (pageObj.margins && typeof pageObj.margins === 'object') {
-            const m = pageObj.margins;
-            const unitHint = String(m.unit || pageObj.marginsUnit || '').toLowerCase();
+        if (primaryPage.margins && typeof primaryPage.margins === 'object') {
+            const m = primaryPage.margins;
+            const unitHint = String(m.unit || primaryPage.marginsUnit || '').toLowerCase();
             ['top', 'right', 'bottom', 'left'].forEach(side => {
                 const cap = side.charAt(0).toUpperCase() + side.slice(1);
                 if (m[`${side}Mm`] != null) addSideMm(m[`${side}Mm`], 'mm');
@@ -2649,41 +2656,97 @@ window.OpenPubImporter = (function() {
                 else if (m[`${side}Px`] != null) addSideMm(m[`${side}Px`], 'px');
                 else if (m[`${side}In`] != null) addSideMm(m[`${side}In`], 'in');
                 else if (m[side] != null) addSideMm(m[side], unitHint || 'mm');
-                if (pageObj[`margin${cap}Mm`] != null) addSideMm(pageObj[`margin${cap}Mm`], 'mm');
+                if (primaryPage[`margin${cap}Mm`] != null) addSideMm(primaryPage[`margin${cap}Mm`], 'mm');
             });
         } else {
             ['Top', 'Right', 'Bottom', 'Left'].forEach(cap => {
-                if (pageObj[`margin${cap}Mm`] != null) addSideMm(pageObj[`margin${cap}Mm`], 'mm');
-                else if (pageObj[`margin${cap}Pt`] != null) addSideMm(pageObj[`margin${cap}Pt`], 'pt');
-                else if (pageObj[`margin${cap}Px`] != null) addSideMm(pageObj[`margin${cap}Px`], 'px');
+                if (primaryPage[`margin${cap}Mm`] != null) addSideMm(primaryPage[`margin${cap}Mm`], 'mm');
+                else if (primaryPage[`margin${cap}Pt`] != null) addSideMm(primaryPage[`margin${cap}Pt`], 'pt');
+                else if (primaryPage[`margin${cap}Px`] != null) addSideMm(primaryPage[`margin${cap}Px`], 'px');
             });
         }
         if (explicitMm.length > 0) {
             return snapMmToPreset(Math.min.apply(null, explicitMm));
         }
 
-        // 2. Scan non-background Page 1 elements for smallest positive edge inset
-        const pw = Number(pageWidthPx) || parseFloat(pageObj.width) || (pageObj.widthMm ? pageObj.widthMm * ODG_MM_TO_PX : 0);
-        const ph = Number(pageHeightPx) || parseFloat(pageObj.height) || (pageObj.heightMm ? pageObj.heightMm * ODG_MM_TO_PX : 0);
-        if (!Number.isFinite(pw) || !Number.isFinite(ph) || pw <= 0 || ph <= 0) {
-            return 'normal';
-        }
+        const isFlattenedOrHybridPage = (pg, pw, ph) => {
+            if (!pg || typeof pg !== 'object') return true;
+            if (pg.isHybridFallback === true || pg.hasComplexVectors === true) return true;
 
-        const candidateRects = [];
-        const rawCollections = [pageObj.textBoxes, pageObj.shapes, pageObj.customShapes, pageObj.images, pageObj.tables];
-        rawCollections.forEach(arr => {
+            const hasOdgTextBoxes = Array.isArray(pg.textBoxes) && pg.textBoxes.length > 0;
+            if (hasOdgTextBoxes) return false;
+
+            const elems = Array.isArray(pg.elements) ? pg.elements : [];
+            const hasNativeElementText = elems.some(el => el && !el.imgSrc && (el.type === 'box' || el.type === 'text' || el.type === 'wordart'));
+            if (hasNativeElementText) return false;
+
+            const odgImages = Array.isArray(pg.images) ? pg.images : [];
+            if (odgImages.length === 1) {
+                const r = resolveOdgRectPx(odgImages[0]);
+                if (r && r.w >= pw * 0.90 && r.h >= ph * 0.90) return true;
+            }
+            if (elems.length === 1 && elems[0] && elems[0].imgSrc) {
+                const wStr = String(elems[0].width != null ? elems[0].width : '');
+                const hStr = String(elems[0].height != null ? elems[0].height : '');
+                if (wStr === '100%' && hStr === '100%') return true;
+                const rw = parseFloat(wStr);
+                const rh = parseFloat(hStr);
+                if (Number.isFinite(rw) && Number.isFinite(rh) && rw >= pw * 0.90 && rh >= ph * 0.90) return true;
+            }
+            return false;
+        };
+
+        const resolvePageDims = (pg) => {
+            const pw = Number(pageWidthPx) || parseFloat(pg.width) || (pg.widthMm ? pg.widthMm * ODG_MM_TO_PX : 0);
+            const ph = Number(pageHeightPx) || parseFloat(pg.height) || (pg.heightMm ? pg.heightMm * ODG_MM_TO_PX : 0);
+            return { pw, ph };
+        };
+
+        const allCandidatePages = pageList.concat(extraPages);
+        let targetPage = null;
+        let pw = 0;
+        let ph = 0;
+        for (let i = 0; i < allCandidatePages.length; i++) {
+            const candidate = allCandidatePages[i];
+            const dims = resolvePageDims(candidate);
+            if (!Number.isFinite(dims.pw) || !Number.isFinite(dims.ph) || dims.pw <= 0 || dims.ph <= 0) {
+                continue;
+            }
+            if (!isFlattenedOrHybridPage(candidate, dims.pw, dims.ph)) {
+                targetPage = candidate;
+                pw = dims.pw;
+                ph = dims.ph;
+                break;
+            }
+        }
+        if (!targetPage) return 'normal';
+
+        // 2. Prioritize non-background text boxes; ignore decorative corner accents and isolated edge outliers
+        const textBoxRects = [];
+        const otherRects = [];
+
+        if (Array.isArray(targetPage.textBoxes)) {
+            targetPage.textBoxes.forEach(item => {
+                if (!item || typeof item !== 'object') return;
+                const r = resolveOdgRectPx(item);
+                if (r && Number.isFinite(r.w) && Number.isFinite(r.h) && r.w > 0 && r.h > 0) {
+                    textBoxRects.push(r);
+                }
+            });
+        }
+        [targetPage.shapes, targetPage.customShapes, targetPage.images, targetPage.tables].forEach(arr => {
             if (!Array.isArray(arr)) return;
             arr.forEach(item => {
                 if (!item || typeof item !== 'object') return;
                 const r = resolveOdgRectPx(item);
                 if (r && Number.isFinite(r.w) && Number.isFinite(r.h) && r.w > 0 && r.h > 0) {
-                    candidateRects.push(r);
+                    otherRects.push(r);
                 }
             });
         });
 
-        if (Array.isArray(pageObj.elements)) {
-            pageObj.elements.forEach(el => {
+        if (Array.isArray(targetPage.elements)) {
+            targetPage.elements.forEach(el => {
                 if (!el || typeof el !== 'object') return;
                 if (el.filterAttributes && el.filterAttributes['data-is-backdrop'] === 'true') return;
                 const wStr = String(el.width != null ? el.width : '');
@@ -2694,27 +2757,63 @@ window.OpenPubImporter = (function() {
                 const rw = parseFloat(el.width != null ? el.width : el.w);
                 const rh = parseFloat(el.height != null ? el.height : el.h);
                 if (Number.isFinite(rx) && Number.isFinite(ry) && Number.isFinite(rw) && Number.isFinite(rh) && rw > 0 && rh > 0) {
-                    candidateRects.push({ x: rx, y: ry, w: rw, h: rh });
+                    const rect = { x: rx, y: ry, w: rw, h: rh };
+                    const isTextEl = !el.imgSrc && (el.type === 'box' || el.type === 'text' || el.type === 'wordart');
+                    if (isTextEl) textBoxRects.push(rect);
+                    else otherRects.push(rect);
                 }
             });
+        }
+
+        const isFullBleedPanel = (r) => r.w >= pw * 0.95 || r.h >= ph * 0.95;
+        const nonBgText = textBoxRects.filter(r => !isFullBleedPanel(r));
+        const nonBgOther = otherRects.filter(r => !isFullBleedPanel(r));
+        let working = nonBgText.length > 0 ? nonBgText : nonBgOther;
+        if (working.length === 0) return 'normal';
+
+        const isTinyCornerOutlier = (r) => {
+            if (r.w >= pw * 0.12 || r.h >= ph * 0.12) return false;
+            const nearHoriz = Math.min(Math.max(0, r.x), Math.max(0, pw - (r.x + r.w))) < pw * 0.15;
+            const nearVert = Math.min(Math.max(0, r.y), Math.max(0, ph - (r.y + r.h))) < ph * 0.15;
+            return nearHoriz || nearVert;
+        };
+        const nonTiny = working.filter(r => !isTinyCornerOutlier(r));
+        if (nonTiny.length > 0) {
+            working = nonTiny;
+        }
+
+        if (working.length >= 2) {
+            const calcRectMinInsetMm = (r) => {
+                const pxInset = Math.min(
+                    Math.max(0, r.x),
+                    Math.max(0, r.y),
+                    Math.max(0, pw - (r.x + r.w)),
+                    Math.max(0, ph - (r.y + r.h))
+                );
+                return pxInset / ODG_MM_TO_PX;
+            };
+            const sub4 = [];
+            const ge10 = [];
+            working.forEach(r => {
+                const mm = calcRectMinInsetMm(r);
+                if (mm < 4) sub4.push(r);
+                else if (mm >= 10) ge10.push(r);
+            });
+            if (sub4.length === 1 && ge10.length > 0 && ge10.length === working.length - 1) {
+                working = ge10;
+            }
         }
 
         let minLeft = Infinity;
         let minTop = Infinity;
         let maxRight = -Infinity;
         let maxBottom = -Infinity;
-        let contentCount = 0;
-
-        candidateRects.forEach(r => {
-            if (r.w >= pw * 0.95 || r.h >= ph * 0.95) return;
-            contentCount++;
+        working.forEach(r => {
             if (r.x < minLeft) minLeft = r.x;
             if (r.y < minTop) minTop = r.y;
             if (r.x + r.w > maxRight) maxRight = r.x + r.w;
             if (r.y + r.h > maxBottom) maxBottom = r.y + r.h;
         });
-
-        if (contentCount === 0) return 'normal';
 
         const positiveInsetsPx = [minLeft, minTop, pw - maxRight, ph - maxBottom].filter(v => Number.isFinite(v) && v > 0);
         const minInsetPx = positiveInsetsPx.length > 0 ? Math.min.apply(null, positiveInsetsPx) : 0;
@@ -2995,6 +3094,116 @@ window.OpenPubImporter = (function() {
         return runOrStyle.bold === true ? '700' : 'normal';
     }
 
+    const LOCAL_FONT_AVAILABILITY_CACHE = new Map();
+    let _fontProbeCtx = null;
+
+    function isLocalDesktopFontAvailable(fontName) {
+        const clean = String(fontName || '')
+            .trim()
+            .replace(/^["']+|["']+$/g, '')
+            .replace(/["';<>\\]/g, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+        if (!clean) return false;
+        const low = clean.toLowerCase();
+        if (LOCAL_FONT_AVAILABILITY_CACHE.has(low)) {
+            return LOCAL_FONT_AVAILABILITY_CACHE.get(low);
+        }
+        if (typeof document === 'undefined' || typeof document.createElement !== 'function') {
+            return true;
+        }
+        try {
+            if (!_fontProbeCtx) {
+                const canvas = document.createElement('canvas');
+                _fontProbeCtx = canvas && typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
+            }
+            if (!_fontProbeCtx || typeof _fontProbeCtx.measureText !== 'function') {
+                return true;
+            }
+            const sample = 'mmmmmmmmmmlliWWWM0123456789';
+            const baselines = ['monospace', 'sans-serif', 'serif'];
+            let available = false;
+            for (let i = 0; i < baselines.length; i++) {
+                const base = baselines[i];
+                _fontProbeCtx.font = `72px ${base}`;
+                const baseWidth = _fontProbeCtx.measureText(sample).width;
+                _fontProbeCtx.font = `72px "${clean}", ${base}`;
+                const probeWidth = _fontProbeCtx.measureText(sample).width;
+                if (Math.abs(probeWidth - baseWidth) > 0.5) {
+                    available = true;
+                    break;
+                }
+            }
+            LOCAL_FONT_AVAILABILITY_CACHE.set(low, available);
+            return available;
+        } catch (e) {
+            return true;
+        }
+    }
+
+    function resolveHeavySuffixedFontFallback(fontFamily, fontWeight, isInstalledOverride) {
+        const HEAVY_SUFFIX_RE = /\b(ultra\s*bold|extra\s*bold|black|heavy)\b/i;
+        const EXTRA_BOLD_RE = /\bextra\s*bold\b/i;
+        const GENERIC_FAMILIES = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui', 'ui-sans-serif', 'ui-serif', 'ui-monospace']);
+
+        const rawStack = String(fontFamily || '').trim();
+        const rawWeight = fontWeight != null && String(fontWeight).trim() !== '' ? String(fontWeight).trim() : 'normal';
+        if (!rawStack) {
+            return { fontFamily: rawStack, fontWeight: rawWeight };
+        }
+
+        const parts = rawStack.split(',').map(p => String(p || '').trim()).filter(Boolean);
+        if (parts.length === 0) {
+            return { fontFamily: rawStack, fontWeight: rawWeight };
+        }
+
+        const primaryClean = parts[0].replace(/^["']+|["']+$/g, '').replace(/\s+/g, ' ').trim();
+        if (!HEAVY_SUFFIX_RE.test(primaryClean)) {
+            return { fontFamily: rawStack, fontWeight: rawWeight };
+        }
+
+        const isInstalled = (typeof isInstalledOverride === 'boolean')
+            ? isInstalledOverride
+            : isLocalDesktopFontAvailable(primaryClean);
+
+        if (isInstalled) {
+            return { fontFamily: rawStack, fontWeight: rawWeight };
+        }
+
+        const newStack = [];
+        const seen = new Set();
+        const addToken = (tok) => {
+            const cleanTok = String(tok || '').trim().replace(/^["']+|["']+$/g, '').trim();
+            if (!cleanTok) return;
+            const low = cleanTok.toLowerCase();
+            if (seen.has(low)) return;
+            seen.add(low);
+            newStack.push(GENERIC_FAMILIES.has(low) ? low : `'${cleanTok}'`);
+        };
+
+        addToken(primaryClean);
+        addToken('Archivo Black');
+        addToken('Arial Black');
+        for (let i = 1; i < parts.length; i++) {
+            addToken(parts[i]);
+        }
+        if (!Array.from(GENERIC_FAMILIES).some(g => seen.has(g))) {
+            addToken('sans-serif');
+        }
+
+        let resolvedWeight = rawWeight;
+        const lowW = rawWeight.toLowerCase();
+        const numW = /^\d{3}$/.test(lowW) ? parseInt(lowW, 10) : NaN;
+        if (lowW === 'normal' || lowW === '400' || (Number.isFinite(numW) && numW <= 400)) {
+            resolvedWeight = EXTRA_BOLD_RE.test(primaryClean) ? '800' : '900';
+        }
+
+        return {
+            fontFamily: newStack.join(', '),
+            fontWeight: resolvedWeight
+        };
+    }
+
     function buildOdgParagraphsHtml(paragraphs, defaultAlign, opts) {
         const list = Array.isArray(paragraphs) ? paragraphs : [];
         const baseFontPx = (opts && opts.baseFontPx > 0) ? opts.baseFontPx : computeOdgBaseFontPx(list);
@@ -3048,13 +3257,22 @@ window.OpenPubImporter = (function() {
             pStyles.push(`font-size: ${paraFontPx.toFixed(2)}px`);
             pStyles.push(`line-height: ${lh}`);
             const rawParaFont = p.fontFamily || p.fontName;
-            if (rawParaFont) {
-                const paraStack = buildDesktopPreservingFontStack(rawParaFont, p.fontGeneric || p.genericFamily || p.fontGenericFamily);
-                if (paraStack) pStyles.push(`font-family: ${paraStack}`);
-            }
+            let paraStack = rawParaFont
+                ? buildDesktopPreservingFontStack(rawParaFont, p.fontGeneric || p.genericFamily || p.fontGenericFamily)
+                : '';
             const hasParaWeight = p.fontWeight != null && String(p.fontWeight).trim() !== '';
-            const paraWeight = resolveOdgFontWeight(p, rawParaFont);
-            if (hasParaWeight || paraWeight !== 'normal') {
+            let paraWeight = resolveOdgFontWeight(p, rawParaFont);
+            let emitParaWeight = hasParaWeight || paraWeight !== 'normal';
+            if (paraStack) {
+                const heavyPara = resolveHeavySuffixedFontFallback(paraStack, paraWeight);
+                paraStack = heavyPara.fontFamily;
+                if (heavyPara.fontWeight !== paraWeight) {
+                    paraWeight = heavyPara.fontWeight;
+                    emitParaWeight = true;
+                }
+                pStyles.push(`font-family: ${paraStack}`);
+            }
+            if (emitParaWeight) {
                 pStyles.push(`font-weight: ${paraWeight}`);
             }
 
@@ -3071,18 +3289,34 @@ window.OpenPubImporter = (function() {
 
                     const rStyles = [];
                     const rawRunFont = r.fontFamily || r.fontName;
-                    if (rawRunFont) {
-                        const fontStack = buildDesktopPreservingFontStack(rawRunFont, r.fontGeneric || r.genericFamily || r.fontGenericFamily || p.fontGeneric || p.genericFamily || p.fontGenericFamily);
-                        if (fontStack) rStyles.push(`font-family: ${fontStack}`);
+                    let fontStack = rawRunFont
+                        ? buildDesktopPreservingFontStack(rawRunFont, r.fontGeneric || r.genericFamily || r.fontGenericFamily || p.fontGeneric || p.genericFamily || p.fontGenericFamily)
+                        : '';
+                    const hasExplicitWeight = r.fontWeight != null && String(r.fontWeight).trim() !== '';
+                    let resolvedWeight = resolveOdgFontWeight(r, rawRunFont);
+                    let emitRunWeight = hasExplicitWeight || resolvedWeight !== 'normal';
+                    const effectiveRunFontStack = fontStack || paraStack;
+                    if (effectiveRunFontStack) {
+                        const heavyRun = resolveHeavySuffixedFontFallback(effectiveRunFontStack, resolvedWeight);
+                        if (fontStack) {
+                            fontStack = heavyRun.fontFamily;
+                        } else if (heavyRun.fontFamily !== effectiveRunFontStack) {
+                            fontStack = heavyRun.fontFamily;
+                        }
+                        if (heavyRun.fontWeight !== resolvedWeight) {
+                            resolvedWeight = heavyRun.fontWeight;
+                            emitRunWeight = true;
+                        }
+                    }
+                    if (fontStack) {
+                        rStyles.push(`font-family: ${fontStack}`);
                     }
                     if (typeof r.fontSizePt === 'number' && r.fontSizePt > 0) {
                         rStyles.push(`font-size: ${(r.fontSizePt * ODG_PT_TO_PX).toFixed(2)}px`);
                     } else if (typeof r.fontSizePx === 'number' && r.fontSizePx > 0) {
                         rStyles.push(`font-size: ${r.fontSizePx.toFixed(2)}px`);
                     }
-                    const hasExplicitWeight = r.fontWeight != null && String(r.fontWeight).trim() !== '';
-                    const resolvedWeight = resolveOdgFontWeight(r, rawRunFont);
-                    if (hasExplicitWeight || resolvedWeight !== 'normal') {
+                    if (emitRunWeight) {
                         rStyles.push(`font-weight: ${resolvedWeight}`);
                     }
                     if (r.italic) rStyles.push('font-style: italic');
@@ -3251,13 +3485,22 @@ window.OpenPubImporter = (function() {
 
         const plainStyles = [`font-size: ${baseFontPx.toFixed(2)}px`, `line-height: ${ODG_DEFAULT_LINE_HEIGHT}`];
         const rawTbFont = tb.fontFamily || tb.fontName;
-        if (rawTbFont) {
-            const tbStack = buildDesktopPreservingFontStack(rawTbFont, tb.fontGeneric || tb.genericFamily || tb.fontGenericFamily);
-            if (tbStack) plainStyles.push(`font-family: ${tbStack}`);
-        }
+        let tbStack = rawTbFont
+            ? buildDesktopPreservingFontStack(rawTbFont, tb.fontGeneric || tb.genericFamily || tb.fontGenericFamily)
+            : '';
         const hasTbWeight = tb.fontWeight != null && String(tb.fontWeight).trim() !== '';
-        const tbWeight = resolveOdgFontWeight(tb, rawTbFont);
-        if (hasTbWeight || tbWeight !== 'normal') {
+        let tbWeight = resolveOdgFontWeight(tb, rawTbFont);
+        let emitTbWeight = hasTbWeight || tbWeight !== 'normal';
+        if (tbStack) {
+            const heavyTb = resolveHeavySuffixedFontFallback(tbStack, tbWeight);
+            tbStack = heavyTb.fontFamily;
+            if (heavyTb.fontWeight !== tbWeight) {
+                tbWeight = heavyTb.fontWeight;
+                emitTbWeight = true;
+            }
+            plainStyles.push(`font-family: ${tbStack}`);
+        }
+        if (emitTbWeight) {
             plainStyles.push(`font-weight: ${tbWeight}`);
         }
         const plainP = plainStyles.join('; ');
@@ -4382,6 +4625,8 @@ window.OpenPubImporter = (function() {
         snapOdgPageDimensions,
         detectStandardPageSize,
         detectImportedMarginPreset,
+        isLocalDesktopFontAvailable,
+        resolveHeavySuffixedFontFallback,
         isDuplicateOdgStoryPage,
         applyAutoTextWrapMarks,
         refreshPageTextWrap,
@@ -4442,7 +4687,7 @@ function uploadAndConvertPub(file) {
             </style>
             <div style="text-align:center; padding: 10px;">
                 <div id="convert-doodle-wrap-pub">
-                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.26.14" alt="" />
+                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.26.15" alt="" />
                 </div>
                 <p id="convert-status-pub">Processing Publisher Document...</p>
                 <div style="display:flex; align-items:center; gap:10px; width:100%;">
@@ -4469,18 +4714,18 @@ function uploadAndConvertPub(file) {
         };
 
         const PUB_WAIT_STATUS_STEPS = [
-            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.26.14" },
-            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.26.14" },
-            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.26.14" },
-            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.26.14" },
-            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.26.14" },
-            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.26.14" },
-            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.26.14" },
-            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.26.14" },
-            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.26.14" },
-            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.26.14" },
-            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.26.14" },
-            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.26.14" }
+            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.26.15" },
+            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.26.15" },
+            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.26.15" },
+            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.26.15" },
+            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.26.15" },
+            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.26.15" },
+            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.26.15" },
+            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.26.15" },
+            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.26.15" },
+            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.26.15" },
+            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.26.15" },
+            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.26.15" }
         ];
 
         // Preload doodle webp frames so transitions swap cleanly without flash
@@ -4639,7 +4884,7 @@ function uploadAndConvertPub(file) {
                     const data = JSON.parse(xhr.responseText);
                     const hasOdgV2Payload = Boolean(data && Number(data.odgVersion) >= 2 && data.odgStatus === 'ok' && Array.isArray(data.structuredPages) && data.structuredPages.length > 0);
                     let opPages = [];
-                    let firstOdgPage = null;
+                    let keptOdgPages = [];
 
                     if (hasOdgV2Payload) {
                         const rawPages = data.structuredPages;
@@ -4657,7 +4902,7 @@ function uploadAndConvertPub(file) {
                             keptPages.push({ sp: rawPages[0], origIdx: firstIdx });
                         }
                         if (keptPages.length > 0) {
-                            firstOdgPage = keptPages[0].sp;
+                            keptOdgPages = keptPages.map(k => k.sp);
                         }
 
                         const needsPdfFallback = keptPages.some(({ sp }) => {
@@ -4775,7 +5020,7 @@ function uploadAndConvertPub(file) {
                         if (firstPage && !firstPage.format) firstPage.format = detectedFormat;
 
                         const detectedMarginPreset = (window.OpenPubImporter && typeof window.OpenPubImporter.detectImportedMarginPreset === 'function')
-                            ? window.OpenPubImporter.detectImportedMarginPreset(firstOdgPage || firstPage, p0W, p0H)
+                            ? window.OpenPubImporter.detectImportedMarginPreset(keptOdgPages.length > 0 ? keptOdgPages : opPages, p0W, p0H, opPages)
                             : 'normal';
                         const marginInchesMap = { none: 0, narrow: 0.25, normal: 0.5, wide: 1.0 };
                         const marginIn = marginInchesMap[detectedMarginPreset] != null ? marginInchesMap[detectedMarginPreset] : 0.5;
