@@ -3681,7 +3681,49 @@ window.OpenPubImporter = (function() {
         return parts.join(' ');
     }
 
-    function renderOdgShapeElement(shape, zValue) {
+    let _odgGradSeq = 0;
+
+    function buildOdgSvgGradientDef(fillGradient, gradId) {
+        if (!fillGradient || typeof fillGradient !== 'object') return null;
+        const safeId = String(gradId || '').replace(/[^a-zA-Z0-9_-]/g, '');
+        if (!safeId) return null;
+
+        const startColor = safeSvgColor(fillGradient.startColor);
+        const endColor = safeSvgColor(fillGradient.endColor);
+        if (startColor === 'none' || startColor === 'transparent' || endColor === 'none' || endColor === 'transparent') {
+            return null;
+        }
+
+        const style = String(fillGradient.style || 'linear').trim().toLowerCase();
+        if (style === 'radial' || style === 'ellipsoid') {
+            return `<defs><radialGradient id="${safeId}" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="${startColor}"/><stop offset="100%" stop-color="${endColor}"/></radialGradient></defs>`;
+        }
+
+        let angleDeg = 0;
+        if (typeof fillGradient.angleDeg === 'number' && Number.isFinite(fillGradient.angleDeg)) {
+            angleDeg = fillGradient.angleDeg;
+        } else if (fillGradient.angle != null) {
+            const parsedAngle = parseFloat(String(fillGradient.angle));
+            if (Number.isFinite(parsedAngle)) angleDeg = parsedAngle;
+        }
+
+        const rad = (angleDeg * Math.PI) / 180;
+        const dx = Math.sin(rad);
+        const dy = Math.cos(rad);
+        const fmtPct = (v) => (Math.abs(v - Math.round(v)) < 0.005 ? `${Math.round(v)}%` : `${v.toFixed(2)}%`);
+        const x1 = fmtPct(50 - 50 * dx);
+        const y1 = fmtPct(50 - 50 * dy);
+        const x2 = fmtPct(50 + 50 * dx);
+        const y2 = fmtPct(50 + 50 * dy);
+
+        if (style === 'axial') {
+            return `<defs><linearGradient id="${safeId}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"><stop offset="0%" stop-color="${endColor}"/><stop offset="50%" stop-color="${startColor}"/><stop offset="100%" stop-color="${endColor}"/></linearGradient></defs>`;
+        }
+
+        return `<defs><linearGradient id="${safeId}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"><stop offset="0%" stop-color="${startColor}"/><stop offset="100%" stop-color="${endColor}"/></linearGradient></defs>`;
+    }
+
+    function renderOdgShapeElement(shape, zValue, pageIdx, shapeIdx) {
         if (!shape) return null;
         const rect = resolveOdgRectPx(shape);
         const kind = String(shape.kind || shape.shapeType || shape.type || 'rect').toLowerCase();
@@ -3798,10 +3840,19 @@ window.OpenPubImporter = (function() {
 
             const rawFill = (shape.fillColor && shape.fillColor !== 'none')
                 ? shape.fillColor
-                : ((shape.fill && shape.fill !== 'none' && shape.fill !== 'solid')
+                : ((shape.fill && shape.fill !== 'none' && shape.fill !== 'solid' && shape.fill !== 'gradient')
                     ? shape.fill
                     : ((shape.backgroundColor && shape.backgroundColor !== 'none' && shape.fill !== 'none') ? shape.backgroundColor : 'none'));
-            const fill = safeSvgColor(rawFill);
+            let fill = safeSvgColor(rawFill);
+            let gradDefsHtml = '';
+            if (shape.fill !== 'none' && shape.fillGradient && typeof shape.fillGradient === 'object') {
+                const gradId = `op_odg_grad_${Number(pageIdx) || 0}_${Number(shapeIdx) || 0}_${++_odgGradSeq}`;
+                const defHtml = buildOdgSvgGradientDef(shape.fillGradient, gradId);
+                if (defHtml) {
+                    gradDefsHtml = defHtml;
+                    fill = `url(#${gradId})`;
+                }
+            }
             const rawStroke = (shape.stroke && shape.stroke !== 'none')
                 ? shape.stroke
                 : ((shape.strokeColor && shape.strokeColor !== 'none') ? shape.strokeColor : 'none');
@@ -3820,7 +3871,8 @@ window.OpenPubImporter = (function() {
                     if (!sp || typeof sp.d !== 'string') return;
                     const cleanD = safeSvgPath(sp.d);
                     if (!cleanD) return;
-                    const spFill = safeSvgColor(sp.fill != null ? sp.fill : fill);
+                    const useParentGrad = gradDefsHtml && (sp.fill == null || sp.fill === 'gradient');
+                    const spFill = useParentGrad ? fill : safeSvgColor(sp.fill != null ? sp.fill : fill);
                     const spStroke = safeSvgColor(sp.stroke != null ? sp.stroke : stroke);
                     const spStrokeW = sp.strokeWidth != null ? (Number(sp.strokeWidth) || 0) : strokeWidth;
                     const rawSpOp = sp.opacity != null ? Number(sp.opacity) : opacity;
@@ -3850,7 +3902,7 @@ window.OpenPubImporter = (function() {
             const svgBody = flipParts.length > 0 ? `<g transform="${flipParts.join(' ')}">${pathPieces.join('')}</g>` : pathPieces.join('');
 
             const rot = Number(shape.rotationDeg) || 0;
-            let inner = `<svg preserveAspectRatio="none" viewBox="${vbX} ${vbY} ${vbW} ${vbH}" style="width:100%; height:100%; overflow:visible; position:absolute; top:0; left:0; pointer-events:none;">${svgBody}</svg>`;
+            let inner = `<svg preserveAspectRatio="none" viewBox="${vbX} ${vbY} ${vbW} ${vbH}" style="width:100%; height:100%; overflow:visible; position:absolute; top:0; left:0; pointer-events:none;">${gradDefsHtml}${svgBody}</svg>`;
 
             if (hasEmbeddedParas) {
                 inner += `<div style="position:relative; width:100%; height:100%; display:table; table-layout:fixed; padding:4px; box-sizing:border-box; z-index:2;"><div style="display:table-cell; vertical-align:middle; text-align:center; outline:none; user-select:text; -webkit-user-select:text; cursor:text;" contenteditable="true" spellcheck="false">${buildOdgParagraphsHtml(shape.paragraphs, 'center')}</div></div>`;
@@ -3878,7 +3930,18 @@ window.OpenPubImporter = (function() {
         const fillColor = (shape.fill === 'none' || shape.fillColor === 'none' || !shape.fillColor) ? 'none' : shape.fillColor;
         const bgOrFill = (fillColor !== 'none') ? fillColor : ((shape.backgroundColor && shape.backgroundColor !== 'none' && shape.fill !== 'none') ? shape.backgroundColor : 'none');
 
-        if (bgOrFill === 'none' && !strokeColor && !shape.d && !shape.svgPath && !shape.text && !(Array.isArray(shape.paragraphs) && shape.paragraphs.length)) {
+        let gradDefsHtml = '';
+        let effectiveFill = bgOrFill;
+        if (kind !== 'line' && shape.fill !== 'none' && shape.fillGradient && typeof shape.fillGradient === 'object') {
+            const gradId = `op_odg_grad_${Number(pageIdx) || 0}_${Number(shapeIdx) || 0}_${++_odgGradSeq}`;
+            const defHtml = buildOdgSvgGradientDef(shape.fillGradient, gradId);
+            if (defHtml) {
+                gradDefsHtml = defHtml;
+                effectiveFill = `url(#${gradId})`;
+            }
+        }
+
+        if (effectiveFill === 'none' && !strokeColor && !shape.d && !shape.svgPath && !shape.text && !(Array.isArray(shape.paragraphs) && shape.paragraphs.length)) {
             return null;
         }
 
@@ -3956,7 +4019,7 @@ window.OpenPubImporter = (function() {
         const opStyle = (typeof shape.opacity === 'number' && shape.opacity < 1) ? `opacity: ${shape.opacity};` : '';
         const rot = Number(shape.rotationDeg) || 0;
 
-        let inner = `<svg preserveAspectRatio="none" viewBox="${escapeOdgHtml(svgViewBox)}" style="width:100%; height:100%; overflow:visible; position:absolute; top:0; left:0; ${opStyle}"><g class="shape-path" vector-effect="non-scaling-stroke" fill="${escapeOdgHtml(bgOrFill)}" stroke="${escapeOdgHtml(strokeColor || 'none')}" stroke-width="${strokeColor ? strokeWidthPx.toFixed(2) : 0}"${dashAttr}>${shapeGeo}</g></svg>`;
+        let inner = `<svg preserveAspectRatio="none" viewBox="${escapeOdgHtml(svgViewBox)}" style="width:100%; height:100%; overflow:visible; position:absolute; top:0; left:0; ${opStyle}">${gradDefsHtml}<g class="shape-path" vector-effect="non-scaling-stroke" fill="${escapeOdgHtml(effectiveFill)}" stroke="${escapeOdgHtml(strokeColor || 'none')}" stroke-width="${strokeColor ? strokeWidthPx.toFixed(2) : 0}"${dashAttr}>${shapeGeo}</g></svg>`;
 
         if (Array.isArray(shape.paragraphs) && shape.paragraphs.length > 0 && shape.paragraphs.some(p => p && !p.isEmpty)) {
             inner += `<div style="position:relative; width:100%; height:100%; display:table; table-layout:fixed; padding:4px; box-sizing:border-box;"><div style="display:table-cell; vertical-align:middle; text-align:center; outline:none;" contenteditable="true" spellcheck="false">${buildOdgParagraphsHtml(shape.paragraphs, 'center')}</div></div>`;
@@ -4579,7 +4642,7 @@ window.OpenPubImporter = (function() {
                 if (entry.kind === 'image') {
                     rendered = renderOdgImageElement(entry.item, dataImages, zOut).el;
                 } else if (entry.kind === 'shape') {
-                    rendered = renderOdgShapeElement(entry.item, zOut);
+                    rendered = renderOdgShapeElement(entry.item, zOut, origPageIndex, idx);
                 } else if (entry.kind === 'table') {
                     rendered = renderOdgTableElement(entry.item, zOut);
                 } else {
@@ -4625,6 +4688,7 @@ window.OpenPubImporter = (function() {
         snapOdgPageDimensions,
         detectStandardPageSize,
         detectImportedMarginPreset,
+        buildOdgSvgGradientDef,
         isLocalDesktopFontAvailable,
         resolveHeavySuffixedFontFallback,
         isDuplicateOdgStoryPage,
@@ -4687,7 +4751,7 @@ function uploadAndConvertPub(file) {
             </style>
             <div style="text-align:center; padding: 10px;">
                 <div id="convert-doodle-wrap-pub">
-                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.26.15" alt="" />
+                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.26.16" alt="" />
                 </div>
                 <p id="convert-status-pub">Processing Publisher Document...</p>
                 <div style="display:flex; align-items:center; gap:10px; width:100%;">
@@ -4714,18 +4778,18 @@ function uploadAndConvertPub(file) {
         };
 
         const PUB_WAIT_STATUS_STEPS = [
-            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.26.15" },
-            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.26.15" },
-            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.26.15" },
-            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.26.15" },
-            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.26.15" },
-            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.26.15" },
-            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.26.15" },
-            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.26.15" },
-            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.26.15" },
-            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.26.15" },
-            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.26.15" },
-            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.26.15" }
+            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.26.16" },
+            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.26.16" },
+            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.26.16" },
+            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.26.16" },
+            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.26.16" },
+            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.26.16" },
+            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.26.16" },
+            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.26.16" },
+            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.26.16" },
+            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.26.16" },
+            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.26.16" },
+            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.26.16" }
         ];
 
         // Preload doodle webp frames so transitions swap cleanly without flash
