@@ -322,6 +322,82 @@
                tag === 'H4' || tag === 'H5' || tag === 'H6' || tag === 'LI' || tag === 'BLOCKQUOTE' || tag === 'PRE';
     }
 
+    const WRAP_SPACER_SELECTOR = '.op-wrap-spacer, [data-op-wrap-spacer]';
+
+    function isWrapSpacerNode(node) {
+        return Boolean(
+            node &&
+            node.nodeType === Node.ELEMENT_NODE &&
+            ((node.classList && node.classList.contains('op-wrap-spacer')) || node.hasAttribute('data-op-wrap-spacer'))
+        );
+    }
+
+    function previousContentSibling(node) {
+        let prev = node ? node.previousSibling : null;
+        while (prev && isWrapSpacerNode(prev)) {
+            prev = prev.previousSibling;
+        }
+        return prev;
+    }
+
+    function detachWrapSpacers(contentEl) {
+        if (!contentEl || !contentEl.querySelectorAll) return [];
+        const spacers = Array.from(contentEl.querySelectorAll(WRAP_SPACER_SELECTOR));
+        spacers.forEach(sp => {
+            const p = sp.parentNode;
+            sp.remove();
+            if (p && p.normalize) p.normalize();
+        });
+        return spacers;
+    }
+
+    function prependWrapSpacers(targetEl, spacers) {
+        if (!targetEl || !Array.isArray(spacers) || spacers.length === 0) return;
+        const anchor = targetEl.firstChild || null;
+        for (let i = 0; i < spacers.length; i++) {
+            const sp = spacers[i];
+            if (!sp) continue;
+            targetEl.insertBefore(sp.cloneNode(true), anchor);
+        }
+    }
+
+    function hasRealNonSpacerText(root) {
+        if (!root) return false;
+        const clone = root.cloneNode(true);
+        if (clone.querySelectorAll) {
+            clone.querySelectorAll(WRAP_SPACER_SELECTOR).forEach(sp => sp.remove());
+        }
+        if (clone.textContent && clone.textContent.trim().length > 0) return true;
+        return Boolean(clone.querySelector && clone.querySelector('img, svg, hr, video, canvas, table'));
+    }
+
+    function didOnlySpacersOverflowProbe(probeClone) {
+        if (!probeClone || typeof document.createRange !== 'function' || typeof probeClone.getBoundingClientRect !== 'function') {
+            return false;
+        }
+        const cloneRect = probeClone.getBoundingClientRect();
+        if (!cloneRect || !(cloneRect.height > 0)) return false;
+        let firstNonSpacerIdx = -1;
+        for (let i = 0; i < probeClone.childNodes.length; i++) {
+            if (!isWrapSpacerNode(probeClone.childNodes[i])) {
+                firstNonSpacerIdx = i;
+                break;
+            }
+        }
+        if (firstNonSpacerIdx < 0) return true;
+        try {
+            const r = document.createRange();
+            if (typeof r.getBoundingClientRect !== 'function') return false;
+            r.setStart(probeClone, firstNonSpacerIdx);
+            r.setEnd(probeClone, probeClone.childNodes.length);
+            const contentRect = r.getBoundingClientRect();
+            if (!contentRect || !(contentRect.height > 0)) return false;
+            return contentRect.bottom <= cloneRect.bottom + 0.5 && contentRect.right <= cloneRect.right + 0.5;
+        } catch (err) {
+            return false;
+        }
+    }
+
     function countStoryUnitsInRoot(root, stopContainer, stopOffset) {
         let units = 0;
         let stopped = false;
@@ -351,7 +427,7 @@
             }
 
             if (node.nodeType !== Node.ELEMENT_NODE) return;
-            if (node.hasAttribute(FLOW_SENTINEL_ATTR)) return;
+            if (node.hasAttribute(FLOW_SENTINEL_ATTR) || isWrapSpacerNode(node)) return;
 
             if (node.tagName === 'BR') {
                 units += 1;
@@ -360,8 +436,7 @@
 
             // Count non-continuation block element transitions (other than the first sibling when box is flat)
             if (!isTopBoxContent && isBlockTag(node) && node.getAttribute(FLOW_CONT_ATTR) !== 'true') {
-                const prev = node.previousSibling;
-                if (prev !== null) {
+                if (previousContentSibling(node) !== null) {
                     units += 1;
                 }
             }
@@ -397,7 +472,7 @@
             }
 
             if (node.nodeType !== Node.ELEMENT_NODE) return null;
-            if (node.hasAttribute(FLOW_SENTINEL_ATTR)) return null;
+            if (node.hasAttribute(FLOW_SENTINEL_ATTR) || isWrapSpacerNode(node)) return null;
 
             if (node.tagName === 'BR') {
                 if (units + 1 >= targetUnits) {
@@ -413,8 +488,7 @@
             }
 
             if (!isTopBoxContent && isBlockTag(node) && node.getAttribute(FLOW_CONT_ATTR) !== 'true') {
-                const prev = node.previousSibling;
-                if (prev !== null) {
+                if (previousContentSibling(node) !== null) {
                     if (units + 1 >= targetUnits) {
                         // Target sits right at start of this block
                         if (node.firstChild && node.firstChild.nodeType === Node.TEXT_NODE) {
@@ -446,7 +520,11 @@
     function removeFlowArtifacts(node) {
         if (!node) return;
         if (node.querySelectorAll) {
-            node.querySelectorAll(`[${FLOW_SENTINEL_ATTR}]`).forEach(el => el.remove());
+            node.querySelectorAll(`[${FLOW_SENTINEL_ATTR}], ${WRAP_SPACER_SELECTOR}`).forEach(el => {
+                const p = el.parentNode;
+                el.remove();
+                if (p && p.normalize) p.normalize();
+            });
         }
     }
 
@@ -629,6 +707,9 @@
         const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, null, false);
         let node;
         while ((node = walker.nextNode())) {
+            if (isWrapSpacerNode(node) || (node.closest && node.closest(WRAP_SPACER_SELECTOR))) {
+                continue;
+            }
             if (node.nodeType === Node.TEXT_NODE) {
                 const text = node.nodeValue;
                 if (!text || text.length === 0) continue;
@@ -709,8 +790,13 @@
 
         const clone = probe.clone;
         const testClone = testProbe.clone;
+        const wrapSpacers = Array.isArray(boxObj && boxObj.wrapSpacers) ? boxObj.wrapSpacers : [];
 
-        // Place full remaining story into probe
+        // Keep each frame's own wrap-around float spacers at the start during fit measurement
+        prependWrapSpacers(clone, wrapSpacers);
+        const storyStartOffset = clone.childNodes.length;
+
+        // Place full remaining story into probe after wrap spacers
         Array.from(storyFrag.childNodes).forEach(n => clone.appendChild(n.cloneNode(true)));
 
         if (doesCloneFit(clone)) {
@@ -735,9 +821,10 @@
                 const mid = (low + high) >> 1;
                 const cand = candidates[mid];
                 const r = document.createRange();
-                r.setStart(clone, 0);
+                r.setStart(clone, storyStartOffset);
                 r.setEnd(cand.node, cand.offset);
                 testClone.innerHTML = '';
+                prependWrapSpacers(testClone, wrapSpacers);
                 testClone.appendChild(r.cloneContents());
 
                 if (doesCloneFit(testClone)) {
@@ -759,9 +846,10 @@
                 while (cLow <= cHigh) {
                     const cMid = (cLow + cHigh) >> 1;
                     const r = document.createRange();
-                    r.setStart(clone, 0);
+                    r.setStart(clone, storyStartOffset);
                     r.setEnd(firstNode, cMid);
                     testClone.innerHTML = '';
+                    prependWrapSpacers(testClone, wrapSpacers);
                     testClone.appendChild(r.cloneContents());
                     if (doesCloneFit(testClone)) {
                         bestChar = cMid;
@@ -788,7 +876,7 @@
         }
 
         const headRange = document.createRange();
-        headRange.setStart(clone, 0);
+        headRange.setStart(clone, storyStartOffset);
         headRange.setEnd(splitPoint.node, splitPoint.offset);
         const headFrag = headRange.cloneContents();
 
@@ -1047,10 +1135,15 @@
                 savedLastRangeEndUnits = capSaved.end;
             }
 
-            // 3. Gather entire chain into one continuous Story DOM
+            // 3. Gather entire chain into one continuous Story DOM (ignoring wrap-around float spacers)
             const storyDiv = gatherStory(chain);
             let remainderFrag = document.createDocumentFragment();
             while (storyDiv.firstChild) remainderFrag.appendChild(storyDiv.firstChild);
+
+            // Detach and preserve each box's own wrap-around float spacers before packing frames
+            chain.forEach(boxObj => {
+                boxObj.wrapSpacers = detachWrapSpacers(boxObj.content);
+            });
 
             // Sync head box root typography & Variable Font attributes across downstream boxes before measuring/packing
             syncChainRootTypography(chain);
@@ -1061,17 +1154,26 @@
                 applyLinkedBoxStyles(boxObj);
 
                 if (i === chain.length - 1) {
-                    // Last box keeps ALL remaining story text
+                    // Last box keeps ALL remaining story text, preceded by its own wrap spacers
                     boxObj.content.innerHTML = '';
+                    prependWrapSpacers(boxObj.content, boxObj.wrapSpacers);
                     boxObj.content.appendChild(remainderFrag);
                     boxObj.content.normalize();
 
-                    // Check if final box still overflows (to show overflow indicator badge)
-                    const probe = createMeasureProbe(boxObj);
-                    measureHost.appendChild(probe.outerEl);
-                    Array.from(boxObj.content.childNodes).forEach(n => probe.clone.appendChild(n.cloneNode(true)));
-                    const stillOverflows = !doesCloneFit(probe.clone);
-                    probe.outerEl.remove();
+                    // Check if final box still overflows (ignoring empty tail frames or spacer-only overflow)
+                    let stillOverflows = false;
+                    if (hasRealNonSpacerText(boxObj.content)) {
+                        const probe = createMeasureProbe(boxObj);
+                        measureHost.appendChild(probe.outerEl);
+                        Array.from(boxObj.content.childNodes).forEach(n => probe.clone.appendChild(n.cloneNode(true)));
+                        stillOverflows = !doesCloneFit(probe.clone);
+                        if (stillOverflows && Array.isArray(boxObj.wrapSpacers) && boxObj.wrapSpacers.length > 0) {
+                            if (didOnlySpacersOverflowProbe(probe.clone)) {
+                                stillOverflows = false;
+                            }
+                        }
+                        probe.outerEl.remove();
+                    }
 
                     if (stillOverflows) {
                         boxObj.box.setAttribute('data-text-overflow', 'true');
@@ -1087,11 +1189,13 @@
                 removeFlowAttr(boxObj.ref, 'data-text-overflow');
                 if (remainderFrag.childNodes.length === 0) {
                     boxObj.content.innerHTML = '';
+                    prependWrapSpacers(boxObj.content, boxObj.wrapSpacers);
                     continue;
                 }
 
                 const res = splitFragmentForBox(remainderFrag, boxObj, measureHost);
                 boxObj.content.innerHTML = '';
+                prependWrapSpacers(boxObj.content, boxObj.wrapSpacers);
                 boxObj.content.appendChild(res.headFrag);
                 boxObj.content.normalize();
                 remainderFrag = res.tailFrag;

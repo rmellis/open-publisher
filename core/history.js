@@ -255,6 +255,8 @@ function serializeCurrentPage() {
                 attr.name === 'data-rounded-corners' ||
                 attr.name === 'data-next-box' ||
                 attr.name === 'data-prev-box' ||
+                attr.name === 'data-odg-linked-chain' ||
+                attr.name === 'data-needs-initial-flow' ||
                 attr.name === 'data-text-overflow' ||
                 attr.name === 'data-wordsearch' ||
                 attr.name.startsWith('data-ws-') ||

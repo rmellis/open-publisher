@@ -802,6 +802,10 @@
             if (editable.classList.contains('wa-text') || editable.getAttribute('data-spellcheck') === 'false') {
                 return;
             }
+            // Keep native browser spellcheck disabled so only custom SpellCheckEngine highlights render
+            if (editable.getAttribute('spellcheck') !== 'false') {
+                editable.setAttribute('spellcheck', 'false');
+            }
 
             // 1. Direct text node token scanning for spelling errors
             // Walks DOM text nodes directly; attaches Range strictly to (textNode, match.index, match.index + len)

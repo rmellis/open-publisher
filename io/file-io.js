@@ -2868,6 +2868,7 @@ window.OpenPubImporter = (function() {
 
     // Single line spacing used by LibreOffice Draw for ODG text when no explicit spacing is given
     const ODG_DEFAULT_LINE_HEIGHT = 1.14;
+    let _odgImportChainTokenSeq = 0;
     // Fallback body size (11pt) when no run, paragraph, or box size is known
     const ODG_FALLBACK_FONT_PX = 11 * ODG_PT_TO_PX;
 
@@ -3906,6 +3907,7 @@ window.OpenPubImporter = (function() {
         const list = Array.isArray(paragraphs) ? paragraphs : [];
         const baseFontPx = (opts && opts.baseFontPx > 0) ? opts.baseFontPx : computeOdgBaseFontPx(list);
         const tb = (opts && opts.textBox) ? opts.textBox : null;
+        const isChainedBox = Boolean(opts && opts.isChainedBox);
         let lastFontPx = 0;
         let html = '';
         let openListTag = null;
@@ -3945,7 +3947,8 @@ window.OpenPubImporter = (function() {
             let paraFontPx = odgParagraphFontPx(p);
             if (!paraFontPx) paraFontPx = lastFontPx || baseFontPx || ODG_FALLBACK_FONT_PX;
             lastFontPx = paraFontPx;
-            const lh = normalizeOdgLineHeight(p.lineHeight) || (paraFontPx >= 24 ? '1.02' : String(ODG_DEFAULT_LINE_HEIGHT));
+            const explicitLh = p.lineHeight != null ? normalizeOdgLineHeight(p.lineHeight) : '';
+            const lh = explicitLh || (isChainedBox ? 'normal' : (paraFontPx >= 24 ? '1.02' : String(ODG_DEFAULT_LINE_HEIGHT)));
 
             pStyles.push(`margin-top: ${Math.max(0, mt).toFixed(2)}px`);
             pStyles.push(`margin-bottom: ${Math.max(0, mb).toFixed(2)}px`);
@@ -4067,7 +4070,7 @@ window.OpenPubImporter = (function() {
         return html;
     }
 
-    function renderOdgTextBoxElement(tb, pageWidth, pageHeight, zValue, siblingTextBoxes) {
+    function renderOdgTextBoxElement(tb, pageWidth, pageHeight, zValue, siblingTextBoxes, chainIdMap) {
         if (!tb) return null;
         const rect = resolveOdgRectPx(tb);
         const x = Math.max(0, rect.x);
@@ -4075,12 +4078,13 @@ window.OpenPubImporter = (function() {
         const rawW = Math.max(12, rect.w);
         const h = Math.max(14, rect.h);
 
+        const isChainedBox = Boolean(tb.chainGroupId || tb.nextTextBoxId || tb.prevTextBoxId || tb.deduplicatedContinuation);
         const paragraphs = Array.isArray(tb.paragraphs) ? tb.paragraphs : [];
         const hasText = paragraphs.some(p => p && !p.isEmpty && ((p.runs && p.runs.some(r => r && r.text)) || p.text));
         const hasBg = tb.fill !== 'none' && tb.backgroundColor && tb.backgroundColor !== 'transparent' && tb.backgroundColor !== 'none';
         const hasBorder = tb.borderColor && tb.borderColor !== 'none' && Number(tb.borderWidthPt) > 0;
 
-        if (!hasText && !hasBg && !hasBorder && !tb.text) {
+        if (!isChainedBox && !hasText && !hasBg && !hasBorder && !tb.text) {
             return null;
         }
 
@@ -4158,7 +4162,7 @@ window.OpenPubImporter = (function() {
         const w = Math.max(Math.min(rawW, Math.max(24, pageWidth - boxLeft)), rawW + actualLeftShift + actualRightGrow);
 
         const vAlignRaw = String(tb.verticalAlign || '').toLowerCase();
-        const isVerticalCell = vAlignRaw === 'middle' || vAlignRaw === 'center' || vAlignRaw === 'bottom';
+        const isVerticalCell = !isChainedBox && (vAlignRaw === 'middle' || vAlignRaw === 'center' || vAlignRaw === 'bottom');
         const vAlignCss = vAlignRaw === 'center' ? 'middle' : vAlignRaw;
 
         const contentStyles = [];
@@ -4173,6 +4177,7 @@ window.OpenPubImporter = (function() {
         }
 
         const baseFontPx = computeOdgBaseFontPx(paragraphs, tb.fontSizePt);
+        const boxDefaultLineHeight = isChainedBox ? 'normal' : String(ODG_DEFAULT_LINE_HEIGHT);
 
         const editStyles = [
             'outline: none',
@@ -4182,15 +4187,18 @@ window.OpenPubImporter = (function() {
             `padding: ${padT.toFixed(1)}px ${padR.toFixed(1)}px ${padB.toFixed(1)}px ${padL.toFixed(1)}px`,
             'width: 100%',
             `font-size: ${baseFontPx.toFixed(2)}px`,
-            `line-height: ${ODG_DEFAULT_LINE_HEIGHT}`
+            `line-height: ${boxDefaultLineHeight}`
         ];
         if (isVerticalCell) {
             editStyles.push(`display: table-cell; vertical-align: ${vAlignCss}; height: 100%`);
         } else {
             editStyles.push('display: block; height: 100%');
         }
+        if (isChainedBox) {
+            editStyles.push('overflow: hidden');
+        }
 
-        const plainStyles = [`font-size: ${baseFontPx.toFixed(2)}px`, `line-height: ${ODG_DEFAULT_LINE_HEIGHT}`];
+        const plainStyles = [`font-size: ${baseFontPx.toFixed(2)}px`, `line-height: ${boxDefaultLineHeight}`];
         const rawTbFont = tb.fontFamily || tb.fontName;
         let tbStack = rawTbFont
             ? buildDesktopPreservingFontStack(rawTbFont, tb.fontGeneric || tb.genericFamily || tb.fontGenericFamily)
@@ -4215,21 +4223,46 @@ window.OpenPubImporter = (function() {
             plainStyles.push(tbStrokeShadowCss);
         }
         const plainP = plainStyles.join('; ');
-        const bodyHtml = paragraphs.length > 0
-            ? buildOdgParagraphsHtml(paragraphs, tb.textAlign, { baseFontPx, textBox: tb })
-            : (tb.text ? `<p style="margin: 0; ${plainP};">${escapeOdgTextWithSpacing(String(tb.text))}</p>` : `<p style="margin: 0; ${plainP};"><br></p>`);
+        const bodyHtml = tb.deduplicatedContinuation === true
+            ? ''
+            : (paragraphs.length > 0
+                ? buildOdgParagraphsHtml(paragraphs, tb.textAlign, { baseFontPx, textBox: tb, isChainedBox })
+                : (tb.text ? `<p style="margin: 0; ${plainP};">${escapeOdgTextWithSpacing(String(tb.text))}</p>` : `<p style="margin: 0; ${plainP};"><br></p>`));
 
         const filterAttrs = {};
         if (tb.chainNextName) filterAttrs['data-odg-chain-next'] = String(tb.chainNextName);
 
-        return {
+        let mappedBoxId = '';
+        if (isChainedBox) {
+            filterAttrs['data-odg-linked-chain'] = 'true';
+            const rawTbId = (tb.id != null && String(tb.id).trim() !== '') ? String(tb.id).trim() : '';
+            if (rawTbId && chainIdMap && chainIdMap.has(rawTbId)) {
+                mappedBoxId = chainIdMap.get(rawTbId);
+            }
+            if (tb.nextTextBoxId != null && chainIdMap) {
+                const mappedNext = chainIdMap.get(String(tb.nextTextBoxId).trim());
+                if (mappedNext) filterAttrs['data-next-box'] = mappedNext;
+            }
+            if (tb.prevTextBoxId != null && chainIdMap) {
+                const mappedPrev = chainIdMap.get(String(tb.prevTextBoxId).trim());
+                if (mappedPrev) filterAttrs['data-prev-box'] = mappedPrev;
+            }
+            const isChainHead = (tb.chainOrder === 0 || (!tb.prevTextBoxId && Boolean(tb.nextTextBoxId))) && !tb.deduplicatedContinuation;
+            if (isChainHead && filterAttrs['data-next-box']) {
+                filterAttrs['data-needs-initial-flow'] = 'true';
+            }
+        }
+
+        const result = {
             left: `${boxLeft.toFixed(2)}px`,
             top: `${y.toFixed(2)}px`,
             width: `${w.toFixed(2)}px`,
             height: `${h.toFixed(2)}px`,
             transform: rot !== 0 ? `rotate(${rot}deg)` : 'none',
             zIndex: String(zValue),
-            type: 'box',
+            type: isChainedBox ? 'text' : 'box',
+            shrinkOverflow: false,
+            growFit: false,
             innerHTML: `<div style="${editStyles.join('; ')};" contenteditable="true" spellcheck="false" data-spellcheck="false" data-odg-textbox="true">${bodyHtml}</div>`,
             contentCssText: contentStyles.length ? (contentStyles.join('; ') + ';') : '',
             clipPath: '',
@@ -4237,6 +4270,10 @@ window.OpenPubImporter = (function() {
             cropMode: false,
             filterAttributes: Object.keys(filterAttrs).length ? filterAttrs : undefined
         };
+        if (mappedBoxId) {
+            result.id = mappedBoxId;
+        }
+        return result;
     }
 
     function renderOdgImageElement(img, imagesMap, zValue) {
@@ -5066,7 +5103,7 @@ window.OpenPubImporter = (function() {
                 const cellInner = Array.isArray(cell.paragraphs) && cell.paragraphs.length > 0
                     ? buildOdgParagraphsHtml(cell.paragraphs, cell.textAlign)
                     : (cell.text ? escapeOdgTextWithSpacing(cell.text) : '<br>');
-                rowsHtml += `<td${spanAttrs.join('')} contenteditable="true" style="${cs.join('; ')};">${cellInner}</td>`;
+                rowsHtml += `<td${spanAttrs.join('')} contenteditable="true" spellcheck="false" data-spellcheck="false" style="${cs.join('; ')};">${cellInner}</td>`;
             });
             rowsHtml += '</tr>';
         });
@@ -5103,6 +5140,10 @@ window.OpenPubImporter = (function() {
 
         const textBoxes = pageObj.elements.filter(el => {
             if (!el || (el.type !== 'box' && el.type !== 'text')) return false;
+            const fa = el.filterAttributes;
+            if (fa && (fa['data-odg-linked-chain'] === 'true' || fa['data-next-box'] || fa['data-prev-box'])) {
+                return true;
+            }
             const pCount = ((el.innerHTML || '').match(/<(p|li|div|br)\b/gi) || []).length;
             const plainLen = (el.innerHTML || '').replace(/<[^>]+>/g, '').trim().length;
             return pCount >= 2 || plainLen >= 60;
@@ -5139,13 +5180,19 @@ window.OpenPubImporter = (function() {
     }
 
     // Imported ODG text boxes hide proofing underlines until the user actually edits them.
-    // SpellCheckEngine skips editables marked data-spellcheck="false", so toggle both the native
-    // and engine attributes on focus/blur with one delegated listener (survives re-render and undo).
+    // SpellCheckEngine skips editables marked data-spellcheck="false", so toggle ONLY
+    // data-spellcheck on focus/blur while keeping native browser spellcheck="false" always.
     function setOdgTextBoxSpellcheck(editable, enabled) {
         if (!editable || !editable.setAttribute) return;
         const val = enabled ? 'true' : 'false';
-        if (editable.getAttribute('spellcheck') === val && editable.getAttribute('data-spellcheck') === val) return;
-        editable.setAttribute('spellcheck', val);
+        const ec = editable.closest ? editable.closest('.element-content') : null;
+        if (ec && ec.getAttribute('spellcheck') !== 'false') {
+            ec.setAttribute('spellcheck', 'false');
+        }
+        const needsNativeFix = editable.getAttribute('spellcheck') !== 'false';
+        const needsDataUpdate = editable.getAttribute('data-spellcheck') !== val;
+        if (!needsNativeFix && !needsDataUpdate) return;
+        editable.setAttribute('spellcheck', 'false');
         editable.setAttribute('data-spellcheck', val);
         if (window.SpellCheckEngine && typeof window.SpellCheckEngine.trigger === 'function') {
             window.SpellCheckEngine.trigger(50);
@@ -5183,15 +5230,22 @@ window.OpenPubImporter = (function() {
             if (p && p.normalize) p.normalize();
         });
 
+        const isLinkedTextElement = (el) => Boolean(
+            el && (
+                el.getAttribute('data-odg-linked-chain') === 'true' ||
+                el.getAttribute('data-next-box') ||
+                el.getAttribute('data-prev-box')
+            )
+        );
+
         const wrappedImgs = Array.from(root.querySelectorAll('.pub-element[data-wrap-around="true"]'));
-        if (wrappedImgs.length === 0) return;
+        const textEls = Array.from(root.querySelectorAll('.pub-element[data-type="box"], .pub-element[data-type="text"]'));
+        if (textEls.length === 0) return;
+        const hasLinkedTextEls = textEls.some(isLinkedTextElement);
 
         const pageW = parseFloat(root.style.width) || root.clientWidth || 794;
         const pageH = parseFloat(root.style.height) || root.clientHeight || 1123;
         const pageArea = pageW * pageH;
-
-        const textEls = Array.from(root.querySelectorAll('.pub-element[data-type="box"], .pub-element[data-type="text"]'));
-        if (textEls.length === 0) return;
 
         // Sort strictly top-to-bottom so upper floats reflow lines before lower images measure overlap
         const resolveDimPx = (styleVal, offsetVal, pageSpan) => {
@@ -5205,6 +5259,16 @@ window.OpenPubImporter = (function() {
             return (!isNaN(parsed) && parsed > 0) ? parsed : (offsetVal || 0);
         };
 
+        const toObstacleRect = (el, idx) => ({
+            el,
+            idx,
+            isImageObstacle: true,
+            x: String(el.style.left || '').trim().endsWith('%') ? (el.offsetLeft || 0) : (parseFloat(el.style.left) || el.offsetLeft || 0),
+            y: String(el.style.top || '').trim().endsWith('%') ? (el.offsetTop || 0) : (parseFloat(el.style.top) || el.offsetTop || 0),
+            w: resolveDimPx(el.style.width, el.offsetWidth, pageW),
+            h: resolveDimPx(el.style.height, el.offsetHeight, pageH)
+        });
+
         const sortedImgs = wrappedImgs
             .filter(el => {
                 if (!el) return false;
@@ -5212,14 +5276,7 @@ window.OpenPubImporter = (function() {
                 if (el.style && el.style.width === '100%' && el.style.height === '100%') return false;
                 return true;
             })
-            .map((el, idx) => ({
-                el,
-                idx,
-                x: String(el.style.left || '').trim().endsWith('%') ? (el.offsetLeft || 0) : (parseFloat(el.style.left) || el.offsetLeft || 0),
-                y: String(el.style.top || '').trim().endsWith('%') ? (el.offsetTop || 0) : (parseFloat(el.style.top) || el.offsetTop || 0),
-                w: resolveDimPx(el.style.width, el.offsetWidth, pageW),
-                h: resolveDimPx(el.style.height, el.offsetHeight, pageH)
-            }))
+            .map((el, idx) => toObstacleRect(el, idx))
             .filter(item => {
                 if (item.w <= 4 || item.h <= 4) return false;
                 if (item.w >= pageW * 0.85 && item.h >= pageH * 0.85) return false;
@@ -5227,129 +5284,316 @@ window.OpenPubImporter = (function() {
             })
             .sort((a, b) => (a.y !== b.y ? a.y - b.y : a.x - b.x));
 
-        sortedImgs.forEach(({ el: imgEl, idx: imgIdx, x: ix, y: iy, w: iw, h: ih }) => {
-            textEls.forEach(tbEl => {
-                const editable = tbEl.querySelector('[contenteditable="true"]');
-                if (!editable) return;
-                if (editable.textContent.trim().length < 25) return;
+        if (sortedImgs.length === 0 && !hasLinkedTextEls) return;
 
-                const bx = parseFloat(tbEl.style.left) || tbEl.offsetLeft || 0;
-                const by = parseFloat(tbEl.style.top) || tbEl.offsetTop || 0;
-                const bw = parseFloat(tbEl.style.width) || tbEl.offsetWidth || 0;
-                const nominalBh = parseFloat(tbEl.style.height) || tbEl.offsetHeight || 0;
-                const bh = Math.max(nominalBh, editable.scrollHeight || 0);
+        const getElementZIndex = (el) => {
+            if (!el) return 0;
+            const inlineZ = (el.style && el.style.zIndex !== '' && el.style.zIndex != null) ? parseFloat(el.style.zIndex) : NaN;
+            if (!isNaN(inlineZ)) return inlineZ;
+            const cs = window.getComputedStyle ? window.getComputedStyle(el) : null;
+            const compZ = cs && cs.zIndex && cs.zIndex !== 'auto' ? parseFloat(cs.zIndex) : NaN;
+            return !isNaN(compZ) ? compZ : 0;
+        };
 
-                const ox1 = Math.max(ix, bx);
-                const oy1 = Math.max(iy, by);
-                const ox2 = Math.min(ix + iw, bx + bw);
-                const oy2 = Math.min(iy + ih, by + bh);
-                if ((ox2 - ox1) <= 4 || (oy2 - oy1) <= 4) return;
+        const isTransparentPaint = (val) => {
+            const s = String(val || '').trim().toLowerCase();
+            if (!s || s === 'none' || s === 'transparent' || s === 'initial' || s === 'inherit') return true;
+            const rgba = s.match(/^rgba?\(\s*[\d.]+\s*[,\s]\s*[\d.]+\s*[,\s]\s*[\d.]+\s*(?:[,/]\s*([\d.]+%?)\s*)?\)$/);
+            if (rgba && rgba[1] !== undefined) {
+                const alpha = rgba[1].endsWith('%') ? parseFloat(rgba[1]) / 100 : parseFloat(rgba[1]);
+                if (!isNaN(alpha) && alpha <= 0.02) return true;
+            }
+            return false;
+        };
 
-                const cs = window.getComputedStyle ? window.getComputedStyle(editable) : null;
-                const padTop = cs ? (parseFloat(cs.paddingTop) || 0) : 0;
-                const padLeft = cs ? (parseFloat(cs.paddingLeft) || 0) : 0;
-                const padRight = cs ? (parseFloat(cs.paddingRight) || 0) : 0;
+        const isWhitePaperPaint = (val) => {
+            const s = String(val || '').trim().toLowerCase().replace(/\s+/g, '');
+            return s === '#fff' || s === '#ffffff' || s === 'white' || s === 'rgb(255,255,255)';
+        };
 
-                const relLeft = ox1 - bx;
-                const relRight = ox2 - bx;
-                const distFromLeft = Math.max(0, relLeft);
-                const distFromRight = Math.max(0, bw - relRight);
-                const side = distFromLeft <= distFromRight ? 'left' : 'right';
-
-                const wrapGap = 8;
-                let spacerW = side === 'left'
-                    ? (relRight - padLeft + wrapGap)
-                    : ((bw - relLeft) - padRight + wrapGap);
-                spacerW = Math.max(16, Math.min(Math.max(24, bw - 32), Math.ceil(spacerW)));
-
-                const relTop = Math.max(0, oy1 - by - padTop);
-                const relBottom = Math.max(relTop + 16, oy2 - by - padTop + 4);
-
-                const editRect = editable.getBoundingClientRect();
-                const scaleY = (editable.offsetHeight > 0 && editRect.height > 0)
-                    ? (editRect.height / editable.offsetHeight)
-                    : 1;
-                const getBlockBounds = (b) => {
-                    if (editRect && editRect.height > 0 && b.getBoundingClientRect) {
-                        const br = b.getBoundingClientRect();
-                        return {
-                            top: (br.top - editRect.top) / scaleY - padTop,
-                            bottom: (br.bottom - editRect.top) / scaleY - padTop
-                        };
-                    }
-                    return { top: b.offsetTop || 0, bottom: (b.offsetTop || 0) + (b.offsetHeight || 0) };
-                };
-
-                const blocks = Array.from(editable.querySelectorAll('p, div, li, h1, h2, h3, h4, h5, h6'));
-                let targetBlock = null;
-                let targetBounds = null;
-                if (relTop > 8) {
-                    for (let bi = 0; bi < blocks.length; bi++) {
-                        const bounds = getBlockBounds(blocks[bi]);
-                        if (bounds.bottom > relTop + 2 && bounds.top < relBottom) {
-                            targetBlock = blocks[bi];
-                            targetBounds = bounds;
-                            break;
-                        }
-                    }
-                    // No live block currently reaches this lower image band; do not misplace a float at box top
-                    if (!targetBlock) return;
+        const isOpaqueForegroundElement = (el) => {
+            if (!el) return false;
+            const ec = el.querySelector ? el.querySelector('.element-content') : null;
+            const nodesToCheck = ec ? [el, ec] : [el];
+            for (let i = 0; i < nodesToCheck.length; i++) {
+                const node = nodesToCheck[i];
+                if (node.style && (!isTransparentPaint(node.style.backgroundColor) || !isTransparentPaint(node.style.background))) {
+                    return true;
                 }
+                const cs = window.getComputedStyle ? window.getComputedStyle(node) : null;
+                if (cs && !isTransparentPaint(cs.backgroundColor)) return true;
+            }
+            if (el.querySelectorAll) {
+                const isPlainShape = el.getAttribute && el.getAttribute('data-type') === 'shape' && (!el.textContent || !el.textContent.trim());
+                const svgShapes = el.querySelectorAll('svg g, svg path, svg rect, svg polygon, svg circle, svg ellipse');
+                for (let i = 0; i < svgShapes.length; i++) {
+                    const shape = svgShapes[i];
+                    const fillAttr = shape.getAttribute ? shape.getAttribute('fill') : '';
+                    const fillStyle = shape.style ? shape.style.fill : '';
+                    const validAttr = fillAttr && !isTransparentPaint(fillAttr) && !(isPlainShape && isWhitePaperPaint(fillAttr));
+                    const validStyle = fillStyle && !isTransparentPaint(fillStyle) && !(isPlainShape && isWhitePaperPaint(fillStyle));
+                    if (validAttr || validStyle) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        };
 
-                const spacer = document.createElement('span');
-                spacer.className = 'op-wrap-spacer';
-                spacer.setAttribute('contenteditable', 'false');
-                spacer.setAttribute('aria-hidden', 'true');
-                spacer.setAttribute('data-op-wrap-spacer', String(imgEl.id || imgIdx));
+        const isAdjacentWrappedImgCaption = (cand) => {
+            if (!cand || !cand.el || sortedImgs.length === 0) return false;
+            const elType = cand.el.getAttribute ? cand.el.getAttribute('data-type') : '';
+            if (elType !== 'box' && elType !== 'text') return false;
+            if (cand.h > Math.max(96, pageH * 0.14) || cand.w > pageW * 0.65) return false;
+            const txtLen = cand.el.textContent ? cand.el.textContent.trim().length : 0;
+            if (txtLen === 0 || txtLen > 260) return false;
+            return sortedImgs.some(img => {
+                const gapX = Math.max(0, img.x - (cand.x + cand.w), cand.x - (img.x + img.w));
+                const gapY = Math.max(0, img.y - (cand.y + cand.h), cand.y - (img.y + img.h));
+                const hOverlap = Math.min(img.x + img.w, cand.x + cand.w) - Math.max(img.x, cand.x);
+                const vOverlap = Math.min(img.y + img.h, cand.y + cand.h) - Math.max(img.y, cand.y);
+                return (gapY <= 12 && hOverlap > 4) || (gapX <= 12 && vOverlap > 4);
+            });
+        };
 
-                let insertedAtLine = false;
-                let insertedLineTop = 0;
-                if (targetBlock) {
-                    const bTop = targetBounds ? targetBounds.top : (targetBlock.offsetTop || 0);
-                    insertedLineTop = bTop;
-                    if (relTop - bTop > 8 && typeof document.createRange === 'function') {
-                        const walker = document.createTreeWalker(targetBlock, NodeFilter.SHOW_TEXT, null);
-                        const targetViewportY = editRect.top + ((padTop + relTop) * scaleY);
-                        let node;
-                        while ((node = walker.nextNode()) && !insertedAtLine) {
-                            const txt = node.nodeValue || '';
-                            const len = txt.length;
-                            if (!len) continue;
-                            const range = document.createRange();
-                            for (let idx = 0; idx < len; idx++) {
-                                if (idx > 0 && !/\s/.test(txt[idx - 1])) continue;
-                                range.setStart(node, idx);
-                                range.setEnd(node, Math.min(len, idx + 1));
-                                const rect = range.getBoundingClientRect();
-                                // Trigger on the first word of the first visual line whose bottom enters image top - 4px
-                                if (rect && rect.height > 0 && rect.bottom > targetViewportY - 4) {
-                                    const rest = node.splitText(idx);
-                                    node.parentNode.insertBefore(spacer, rest);
-                                    insertedLineTop = (rect.top - editRect.top) / scaleY - padTop;
-                                    insertedAtLine = true;
-                                    break;
-                                }
+        const wrapImgElSet = new Set(sortedImgs.map(item => item.el));
+        const foregroundNonImgCandidates = hasLinkedTextEls
+            ? Array.from(root.querySelectorAll('.pub-element'))
+                .filter(el => {
+                    if (!el || wrapImgElSet.has(el) || isLinkedTextElement(el)) return false;
+                    if (el.dataset && (el.dataset.isBackdrop === 'true' || el.dataset.wrapAround === 'false')) return false;
+                    if (el.getAttribute('data-is-theme') === 'true') return false;
+                    if (el.style && el.style.width === '100%' && el.style.height === '100%') return false;
+                    return true;
+                })
+                .map((el, idx) => {
+                    const rect = toObstacleRect(el, sortedImgs.length + idx);
+                    rect.isImageObstacle = false;
+                    rect.zIndex = getElementZIndex(el);
+                    return rect;
+                })
+                .filter(item => {
+                    if (item.w <= 4 || item.h <= 4) return false;
+                    if (item.w >= pageW * 0.85 && item.h >= pageH * 0.85) return false;
+                    if ((item.w * item.h) >= 0.85 * pageArea) return false;
+                    return isOpaqueForegroundElement(item.el) || isAdjacentWrappedImgCaption(item);
+                })
+            : [];
+
+        const linkedWrapState = new Map();
+        const appendLinkedSpacer = (st, editable, imgEl, imgIdx, cssText) => {
+            const spacer = document.createElement('span');
+            spacer.className = 'op-wrap-spacer';
+            spacer.setAttribute('contenteditable', 'false');
+            spacer.setAttribute('aria-hidden', 'true');
+            spacer.setAttribute('data-op-wrap-spacer', String(imgEl.id || imgIdx));
+            spacer.style.cssText = cssText;
+
+            // Keep linked spacers ordered top-to-bottom at editable start so flowTextBoxes preserves float stacking
+            if (st.lastSpacer && st.lastSpacer.parentNode === editable) {
+                editable.insertBefore(spacer, st.lastSpacer.nextSibling);
+            } else {
+                editable.insertBefore(spacer, editable.firstChild);
+            }
+            st.lastSpacer = spacer;
+        };
+
+        const insertLinkedWrapSpacer = (editable, imgEl, imgIdx, side, spacerW, relTop, relBottom, overlapW, colWidth, usableColH) => {
+            let st = linkedWrapState.get(editable);
+            if (!st) {
+                st = { leftBottom: 0, rightBottom: 0, lastSpacer: null };
+                linkedWrapState.set(editable, st);
+            }
+
+            const maxBottomPx = Math.max(4, Math.floor((usableColH || relBottom) - 4));
+            const spansFullColumn = colWidth > 0 && overlapW >= colWidth * 0.82;
+            const fullAnchorTop = Math.max(st.leftBottom, st.rightBottom);
+            const fullTopGap = Math.max(0, Math.floor(relTop - fullAnchorTop));
+
+            if (spansFullColumn && fullTopGap <= 16) {
+                const clampedFullBottom = Math.min(relBottom, maxBottomPx);
+                const remainingFullH = maxBottomPx - fullAnchorTop;
+                if (remainingFullH < 8 || clampedFullBottom <= fullAnchorTop + 2) return;
+                const fullSpacerH = Math.min(Math.max(8, Math.ceil(clampedFullBottom - fullAnchorTop)), remainingFullH);
+                appendLinkedSpacer(
+                    st,
+                    editable,
+                    imgEl,
+                    imgIdx,
+                    `display:block; float:left; clear:both; width:100%; height:${fullSpacerH}px; pointer-events:none; user-select:none;`
+                );
+                st.leftBottom = fullAnchorTop + fullSpacerH;
+                st.rightBottom = fullAnchorTop + fullSpacerH;
+                return;
+            }
+
+            const anchorTop = side === 'left' ? st.leftBottom : st.rightBottom;
+            // Clamp partial-width floats inside usableColH - 4 so stacked floats (e.g., image + caption) never exceed clientHeight
+            const clampedBottom = Math.min(relBottom, maxBottomPx);
+            const remainingH = maxBottomPx - anchorTop;
+            if (remainingH < 8 || clampedBottom <= anchorTop + 2) return;
+            const topGap = Math.max(0, Math.floor(relTop - anchorTop));
+            const spacerH = Math.min(Math.max(8, Math.ceil(clampedBottom - anchorTop)), remainingH);
+            const shapeRule = topGap > 4 ? ` shape-outside:inset(${topGap}px 0 0 0);` : '';
+            appendLinkedSpacer(
+                st,
+                editable,
+                imgEl,
+                imgIdx,
+                `display:block; float:${side}; clear:${side}; width:${spacerW}px; height:${spacerH}px;${shapeRule} pointer-events:none; user-select:none;`
+            );
+            if (side === 'left') st.leftBottom = anchorTop + spacerH;
+            else st.rightBottom = anchorTop + spacerH;
+        };
+
+        const computeAndInsertSpacerForPair = (obstacle, tbEl, isLinkedBox) => {
+            const editable = tbEl.querySelector('[contenteditable="true"]');
+            if (!editable) return;
+            if (!isLinkedBox && editable.textContent.trim().length < 25) return;
+
+            const { el: imgEl, idx: imgIdx, x: ix, y: iy, w: iw, h: ih, isImageObstacle } = obstacle;
+            const bx = parseFloat(tbEl.style.left) || tbEl.offsetLeft || 0;
+            const by = parseFloat(tbEl.style.top) || tbEl.offsetTop || 0;
+            const bw = parseFloat(tbEl.style.width) || tbEl.offsetWidth || 0;
+            const nominalBh = parseFloat(tbEl.style.height) || tbEl.offsetHeight || 0;
+            const bh = isLinkedBox ? nominalBh : Math.max(nominalBh, editable.scrollHeight || 0);
+
+            const ox1 = Math.max(ix, bx);
+            const oy1 = Math.max(iy, by);
+            const ox2 = Math.min(ix + iw, bx + bw);
+            const oy2 = Math.min(iy + ih, by + bh);
+            const overlapW = ox2 - ox1;
+            const overlapH = oy2 - oy1;
+            if (isImageObstacle) {
+                if (overlapW <= 4 || overlapH <= 4) return;
+            } else {
+                if (overlapW < 12 || overlapH < 8) return;
+            }
+
+            const cs = window.getComputedStyle ? window.getComputedStyle(editable) : null;
+            const padTop = cs ? (parseFloat(cs.paddingTop) || 0) : 0;
+            const padBottom = cs ? (parseFloat(cs.paddingBottom) || 0) : 0;
+            const padLeft = cs ? (parseFloat(cs.paddingLeft) || 0) : 0;
+            const padRight = cs ? (parseFloat(cs.paddingRight) || 0) : 0;
+            const usableColH = Math.max(24, nominalBh - padTop - padBottom);
+
+            const relLeft = ox1 - bx;
+            const relRight = ox2 - bx;
+            const distFromLeft = Math.max(0, relLeft);
+            const distFromRight = Math.max(0, bw - relRight);
+            const side = distFromLeft <= distFromRight ? 'left' : 'right';
+
+            const wrapGap = 8;
+            let spacerW = side === 'left'
+                ? (relRight - padLeft + wrapGap)
+                : ((bw - relLeft) - padRight + wrapGap);
+            spacerW = Math.max(16, Math.min(Math.max(24, bw - 32), Math.ceil(spacerW)));
+
+            const relTop = Math.max(0, oy1 - by - padTop);
+            const relBottom = Math.max(relTop + 16, oy2 - by - padTop + 4);
+
+            if (isLinkedBox) {
+                insertLinkedWrapSpacer(editable, imgEl, imgIdx, side, spacerW, relTop, relBottom, overlapW, bw, usableColH);
+                return;
+            }
+
+            const editRect = editable.getBoundingClientRect();
+            const scaleY = (editable.offsetHeight > 0 && editRect.height > 0)
+                ? (editRect.height / editable.offsetHeight)
+                : 1;
+            const getBlockBounds = (b) => {
+                if (editRect && editRect.height > 0 && b.getBoundingClientRect) {
+                    const br = b.getBoundingClientRect();
+                    return {
+                        top: (br.top - editRect.top) / scaleY - padTop,
+                        bottom: (br.bottom - editRect.top) / scaleY - padTop
+                    };
+                }
+                return { top: b.offsetTop || 0, bottom: (b.offsetTop || 0) + (b.offsetHeight || 0) };
+            };
+
+            const blocks = Array.from(editable.querySelectorAll('p, div, li, h1, h2, h3, h4, h5, h6'));
+            let targetBlock = null;
+            let targetBounds = null;
+            if (relTop > 8) {
+                for (let bi = 0; bi < blocks.length; bi++) {
+                    const bounds = getBlockBounds(blocks[bi]);
+                    if (bounds.bottom > relTop + 2 && bounds.top < relBottom) {
+                        targetBlock = blocks[bi];
+                        targetBounds = bounds;
+                        break;
+                    }
+                }
+                // No live block currently reaches this lower image band; do not misplace a float at box top
+                if (!targetBlock) return;
+            }
+
+            const spacer = document.createElement('span');
+            spacer.className = 'op-wrap-spacer';
+            spacer.setAttribute('contenteditable', 'false');
+            spacer.setAttribute('aria-hidden', 'true');
+            spacer.setAttribute('data-op-wrap-spacer', String(imgEl.id || imgIdx));
+
+            let insertedAtLine = false;
+            let insertedLineTop = 0;
+            if (targetBlock) {
+                const bTop = targetBounds ? targetBounds.top : (targetBlock.offsetTop || 0);
+                insertedLineTop = bTop;
+                if (relTop - bTop > 8 && typeof document.createRange === 'function') {
+                    const walker = document.createTreeWalker(targetBlock, NodeFilter.SHOW_TEXT, null);
+                    const targetViewportY = editRect.top + ((padTop + relTop) * scaleY);
+                    let node;
+                    while ((node = walker.nextNode()) && !insertedAtLine) {
+                        const txt = node.nodeValue || '';
+                        const len = txt.length;
+                        if (!len) continue;
+                        const range = document.createRange();
+                        for (let idx = 0; idx < len; idx++) {
+                            if (idx > 0 && !/\s/.test(txt[idx - 1])) continue;
+                            range.setStart(node, idx);
+                            range.setEnd(node, Math.min(len, idx + 1));
+                            const rect = range.getBoundingClientRect();
+                            // Trigger on the first word of the first visual line whose bottom enters image top - 4px
+                            if (rect && rect.height > 0 && rect.bottom > targetViewportY - 4) {
+                                const rest = node.splitText(idx);
+                                node.parentNode.insertBefore(spacer, rest);
+                                insertedLineTop = (rect.top - editRect.top) / scaleY - padTop;
+                                insertedAtLine = true;
+                                break;
                             }
                         }
                     }
-                    if (!insertedAtLine) {
-                        targetBlock.insertBefore(spacer, targetBlock.firstChild);
-                    }
-                } else {
-                    editable.insertBefore(spacer, editable.firstChild);
                 }
+                if (!insertedAtLine) {
+                    targetBlock.insertBefore(spacer, targetBlock.firstChild);
+                }
+            } else {
+                editable.insertBefore(spacer, editable.firstChild);
+            }
 
-                // Height must cover from the actual DOM insertion Y down to relBottom so the float reaches the bottom edge
-                const anchorTop = insertedAtLine
-                    ? Math.min(relTop, insertedLineTop)
-                    : (targetBlock && targetBounds ? targetBounds.top : 0);
-                const spacerH = Math.max(16, Math.ceil(relBottom - anchorTop));
-                spacer.style.cssText = `display:block; float:${side}; width:${spacerW}px; height:${spacerH}px; pointer-events:none; user-select:none;`;
-            });
+            // Height must cover from the actual DOM insertion Y down to relBottom so the float reaches the bottom edge
+            const anchorTop = insertedAtLine
+                ? Math.min(relTop, insertedLineTop)
+                : (targetBlock && targetBounds ? targetBounds.top : 0);
+            const spacerH = Math.max(16, Math.ceil(relBottom - anchorTop));
+            spacer.style.cssText = `display:block; float:${side}; width:${spacerW}px; height:${spacerH}px; pointer-events:none; user-select:none;`;
+        };
+
+        textEls.forEach(tbEl => {
+            if (isLinkedTextElement(tbEl)) {
+                const tbZ = getElementZIndex(tbEl);
+                const obstaclesForTb = sortedImgs
+                    .concat(foregroundNonImgCandidates.filter(cand => cand.el !== tbEl && cand.zIndex > tbZ))
+                    .sort((a, b) => (a.y !== b.y ? a.y - b.y : a.x - b.x));
+                obstaclesForTb.forEach(obs => computeAndInsertSpacerForPair(obs, tbEl, true));
+            } else {
+                sortedImgs.forEach(obs => computeAndInsertSpacerForPair(obs, tbEl, false));
+            }
         });
 
         // Prevent ODG imported boxes from clipping final wrapped lines if cascading floats pushed text slightly taller
         textEls.forEach(tbEl => {
+            if (tbEl.getAttribute('data-odg-linked-chain') === 'true' || tbEl.getAttribute('data-next-box') || tbEl.getAttribute('data-prev-box')) return;
             const editable = tbEl.querySelector('[contenteditable="true"][data-odg-textbox="true"]');
             if (!editable) return;
             const curH = parseFloat(tbEl.style.height) || tbEl.offsetHeight || 0;
@@ -5404,8 +5648,9 @@ window.OpenPubImporter = (function() {
                 domMap.forEach(({ idx, elDiv, content }) => {
                     const targetData = page.elements[idx];
                     if (targetData && (targetData.type === 'box' || targetData.type === 'text')) {
+                        const isLinked = !!(targetData.filterAttributes && (targetData.filterAttributes['data-odg-linked-chain'] === 'true' || targetData.filterAttributes['data-next-box'] || targetData.filterAttributes['data-prev-box']));
                         targetData.innerHTML = content.innerHTML;
-                        if (elDiv.style.height) targetData.height = elDiv.style.height;
+                        if (!isLinked && elDiv.style.height) targetData.height = elDiv.style.height;
                     }
                 });
             });
@@ -5414,10 +5659,28 @@ window.OpenPubImporter = (function() {
         }
     }
 
+    function buildOdgChainIdMap(textBoxes, origPageIndex, importToken) {
+        const map = new Map();
+        if (!Array.isArray(textBoxes) || textBoxes.length === 0) return map;
+        const pageIdxTag = Number.isFinite(Number(origPageIndex)) ? Number(origPageIndex) : 0;
+        textBoxes.forEach((tb, idx) => {
+            if (!tb) return;
+            const isChained = Boolean(tb.chainGroupId || tb.nextTextBoxId || tb.prevTextBoxId || tb.deduplicatedContinuation);
+            if (!isChained) return;
+            const rawId = (tb.id != null && String(tb.id).trim() !== '') ? String(tb.id).trim() : `idx_${idx}`;
+            const safeId = rawId.replace(/[^a-zA-Z0-9_-]/g, '_');
+            map.set(rawId, `pub-odg-${importToken}-p${pageIdxTag}-${safeId}`);
+        });
+        return map;
+    }
+
     async function buildOdgV2PageData(sp, dataImages, pdfDoc, origPageIndex) {
         const dims = snapOdgPageDimensions(sp);
         const pageWidth = dims.width;
         const pageHeight = dims.height;
+        const pageTextBoxes = Array.isArray(sp.textBoxes) ? sp.textBoxes : [];
+        const chainImportToken = (sp && sp._importToken) ? String(sp._importToken) : `c${++_odgImportChainTokenSeq}`;
+        const chainIdMap = buildOdgChainIdMap(pageTextBoxes, origPageIndex, chainImportToken);
 
         let needsHybridFallback = sp.hasComplexVectors === true;
         const imagesPlacement = Array.isArray(sp.images) ? sp.images : [];
@@ -5477,7 +5740,7 @@ window.OpenPubImporter = (function() {
             });
 
             const overlayItems = [];
-            (Array.isArray(sp.textBoxes) ? sp.textBoxes : []).forEach((tb, idx) => {
+            pageTextBoxes.forEach((tb, idx) => {
                 overlayItems.push({ kind: 'textBox', item: tb, z: Number(tb && tb.zIndex) || (idx + 2) });
             });
             (Array.isArray(sp.tables) ? sp.tables : []).forEach((tbl, idx) => {
@@ -5489,7 +5752,7 @@ window.OpenPubImporter = (function() {
                 const zOut = Math.max(2, idx + 2);
                 const rendered = entry.kind === 'table'
                     ? renderOdgTableElement(entry.item, zOut)
-                    : renderOdgTextBoxElement(entry.item, pageWidth, pageHeight, zOut, sp.textBoxes);
+                    : renderOdgTextBoxElement(entry.item, pageWidth, pageHeight, zOut, pageTextBoxes, chainIdMap);
                 if (rendered) elements.push(rendered);
             });
         } else {
@@ -5506,7 +5769,7 @@ window.OpenPubImporter = (function() {
             (Array.isArray(sp.tables) ? sp.tables : []).forEach((tbl, i) => {
                 rawItems.push({ kind: 'table', item: tbl, z: Number(tbl && tbl.zIndex), order: rawItems.length + i });
             });
-            (Array.isArray(sp.textBoxes) ? sp.textBoxes : []).forEach((tb, i) => {
+            pageTextBoxes.forEach((tb, i) => {
                 rawItems.push({ kind: 'textBox', item: tb, z: Number(tb && tb.zIndex), order: rawItems.length + i });
             });
 
@@ -5526,7 +5789,7 @@ window.OpenPubImporter = (function() {
                 } else if (entry.kind === 'table') {
                     rendered = renderOdgTableElement(entry.item, zOut);
                 } else {
-                    rendered = renderOdgTextBoxElement(entry.item, pageWidth, pageHeight, zOut, sp.textBoxes);
+                    rendered = renderOdgTextBoxElement(entry.item, pageWidth, pageHeight, zOut, pageTextBoxes, chainIdMap);
                 }
                 if (rendered) elements.push(rendered);
             });
@@ -5661,7 +5924,7 @@ function uploadAndConvertPub(file) {
             </style>
             <div style="text-align:center; padding: 10px;">
                 <div id="convert-doodle-wrap-pub">
-                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.26.20" alt="" />
+                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.26.21" alt="" />
                 </div>
                 <p id="convert-status-pub">Processing Publisher Document...</p>
                 <div style="display:flex; align-items:center; gap:10px; width:100%;">
@@ -5688,18 +5951,18 @@ function uploadAndConvertPub(file) {
         };
 
         const PUB_WAIT_STATUS_STEPS = [
-            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.26.20" },
-            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.26.20" },
-            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.26.20" },
-            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.26.20" },
-            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.26.20" },
-            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.26.20" },
-            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.26.20" },
-            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.26.20" },
-            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.26.20" },
-            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.26.20" },
-            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.26.20" },
-            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.26.20" }
+            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.26.21" },
+            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.26.21" },
+            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.26.21" },
+            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.26.21" },
+            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.26.21" },
+            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.26.21" },
+            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.26.21" },
+            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.26.21" },
+            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.26.21" },
+            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.26.21" },
+            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.26.21" },
+            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.26.21" }
         ];
 
         // Preload doodle webp frames so transitions swap cleanly without flash

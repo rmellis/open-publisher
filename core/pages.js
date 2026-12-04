@@ -440,9 +440,14 @@ function renderPage(pageData) {
             }
         }
 
+        const isLinkedFlowEl = !!(
+            el.getAttribute('data-odg-linked-chain') === 'true' ||
+            el.getAttribute('data-next-box') ||
+            el.getAttribute('data-prev-box')
+        );
         if (data.cropMode) el.classList.add('cropping');
-        if (data.shrinkOverflow) applyShrinkOverflow(el);
-        if (data.growFit) applyGrowFit(el);
+        if (data.shrinkOverflow && !isLinkedFlowEl) applyShrinkOverflow(el);
+        if (data.growFit && !isLinkedFlowEl) applyGrowFit(el);
         if (data.type === 'emoji') applyEmojiStretch(el.querySelector('.element-content'));
         if (data.type === 'smart-arrow' && typeof window.refreshSmartArrow === 'function') window.refreshSmartArrow(el);
         if (data.pictureFrame || (data.filterAttributes && data.filterAttributes['data-picture-frame'])) {
@@ -489,6 +494,39 @@ function renderPage(pageData) {
     if (typeof window.initTextFlowLinks === 'function') window.initTextFlowLinks(paper);
     if (window.OpenPubImporter && typeof window.OpenPubImporter.refreshPageTextWrap === 'function') {
         window.OpenPubImporter.refreshPageTextWrap(paper);
+    }
+    if (paper && paper.querySelector && paper.querySelector('.pub-element[data-needs-initial-flow="true"]')) {
+        const triggerInitialLinkedFlow = () => {
+            if (typeof window.runInitialOdgLinkedFlow === 'function') {
+                window.runInitialOdgLinkedFlow(paper, pageData);
+            }
+        };
+        if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(triggerInitialLinkedFlow);
+        } else if (typeof setTimeout === 'function') {
+            setTimeout(triggerInitialLinkedFlow, 0);
+        } else {
+            triggerInitialLinkedFlow();
+        }
+        if (typeof document !== 'undefined' && document.fonts && document.fonts.ready && document.fonts.status !== 'loaded' && typeof document.fonts.ready.then === 'function') {
+            const chainHeadIds = Array.from(paper.querySelectorAll('.pub-element[data-needs-initial-flow="true"]'))
+                .map(el => el && el.id)
+                .filter(Boolean);
+            document.fonts.ready.then(() => {
+                if (typeof paper.contains !== 'function' || typeof window.flowTextBoxes !== 'function') return;
+                let reflowed = false;
+                chainHeadIds.forEach(hid => {
+                    const hEl = Array.from(paper.querySelectorAll('.pub-element')).find(n => n.id === hid);
+                    if (hEl && paper.contains(hEl)) {
+                        window.flowTextBoxes(hEl);
+                        reflowed = true;
+                    }
+                });
+                if (reflowed && typeof window.commitInitialOdgFlowState === 'function') {
+                    window.commitInitialOdgFlowState(paper, pageData);
+                }
+            }).catch(() => {});
+        }
     }
     
     toggleHeaderFooter(state.headersVisible, true);
@@ -538,6 +576,67 @@ function renderPage(pageData) {
             .catch(() => {});
     }
 }
+
+window.commitInitialOdgFlowState = function(targetPaper, targetPageData) {
+    if (!targetPaper) return;
+    const currIdx = (typeof state !== 'undefined' && typeof state.currentPageIndex === 'number') ? state.currentPageIndex : 0;
+    const activePageObj = (typeof state !== 'undefined' && Array.isArray(state.pages) && state.pages[currIdx])
+        ? state.pages[currIdx]
+        : targetPageData;
+
+    if (typeof serializeCurrentPage === 'function' && typeof state !== 'undefined' && Array.isArray(state.pages) && state.pages[currIdx]) {
+        try {
+            state.pages[currIdx] = serializeCurrentPage();
+        } catch (e) {}
+    } else if (activePageObj && Array.isArray(activePageObj.elements)) {
+        const domEls = Array.from(targetPaper.querySelectorAll('.pub-element'));
+        domEls.forEach(domEl => {
+            if (!domEl.id) return;
+            const match = activePageObj.elements.find(item => item && item.id === domEl.id);
+            if (!match) return;
+            const ec = domEl.querySelector('.element-content');
+            if (ec) {
+                match.innerHTML = ec.innerHTML;
+                match.contentCssText = ec.style ? ec.style.cssText : match.contentCssText;
+            }
+            if (match.filterAttributes) delete match.filterAttributes['data-needs-initial-flow'];
+        });
+    }
+
+    if (typeof updateSidebar === 'function') {
+        try { updateSidebar(); } catch (e) {}
+    }
+    if (typeof window.updateThumbnails === 'function') {
+        try { window.updateThumbnails(); } catch (e) {}
+    }
+};
+
+window.runInitialOdgLinkedFlow = function(targetPaper, targetPageData) {
+    if (!targetPaper || typeof window === 'undefined') return false;
+    const heads = Array.from(targetPaper.querySelectorAll('.pub-element[data-needs-initial-flow="true"]'));
+    if (heads.length === 0) return false;
+    const currIdx = (typeof state !== 'undefined' && typeof state.currentPageIndex === 'number') ? state.currentPageIndex : 0;
+    const activePageObj = (typeof state !== 'undefined' && Array.isArray(state.pages) && state.pages[currIdx])
+        ? state.pages[currIdx]
+        : targetPageData;
+
+    heads.forEach(headEl => {
+        if (typeof targetPaper.contains === 'function' && !targetPaper.contains(headEl)) return;
+        headEl.removeAttribute('data-needs-initial-flow');
+        if (activePageObj && Array.isArray(activePageObj.elements) && headEl.id) {
+            const match = activePageObj.elements.find(item => item && item.id === headEl.id);
+            if (match && match.filterAttributes) {
+                delete match.filterAttributes['data-needs-initial-flow'];
+            }
+        }
+        if (typeof window.flowTextBoxes === 'function') {
+            try { window.flowTextBoxes(headEl); } catch (e) {}
+        }
+    });
+
+    window.commitInitialOdgFlowState(targetPaper, targetPageData);
+    return true;
+};
 
 // --- HISTORY MANAGEMENT ---
 
