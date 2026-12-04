@@ -5582,6 +5582,7 @@ window.TextBoxStylesSystem = {
         let target = this.getVisualBoxTarget(el) || content;
 
         const hasSideOnly = !target.style.border && (target.style.borderLeft || target.style.borderTop || target.style.borderRight || target.style.borderBottom);
+        target.style.boxSizing = 'border-box';
         if (hasSideOnly) {
             if (target.style.borderLeft) target.style.borderLeftColor = color;
             if (target.style.borderTop) target.style.borderTopColor = color;
@@ -5619,6 +5620,7 @@ window.TextBoxStylesSystem = {
         } else {
             let currentC = target.style.borderColor || target.style.borderTopColor || target.style.borderLeftColor || '#000000';
             let currentS = target.style.borderStyle || 'solid';
+            target.style.boxSizing = 'border-box';
             target.style.border = `${px}px ${currentS} ${currentC}`;
         }
 
@@ -5640,6 +5642,7 @@ window.TextBoxStylesSystem = {
         let currentW = parseInt(target.style.borderWidth || target.style.borderTopWidth || target.style.borderLeftWidth) || 0;
         if (currentW <= 0) currentW = 1;
         let currentC = target.style.borderColor || target.style.borderTopColor || target.style.borderLeftColor || '#000000';
+        target.style.boxSizing = 'border-box';
         target.style.border = `${currentW}px ${style} ${currentC}`;
 
         this.updateRibbonIndicators(el);

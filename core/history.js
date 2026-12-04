@@ -324,7 +324,7 @@ function serializeCurrentPage() {
             data.altText = (img && img.alt) || (data.type === 'emoji' ? 'emoji' : '');
             const targetEl = img || svg;
             const imgClipPath = (targetEl && (targetEl.style.clipPath || targetEl.style.webkitClipPath)) || '';
-            const imgBorderRadius = (targetEl && targetEl.style.borderRadius) || el.getAttribute('data-rounded-corners') || '';
+            const imgBorderRadius = (targetEl && targetEl.style.borderRadius) || (content && content.style.borderRadius) || el.getAttribute('data-rounded-corners') || '';
             const imgOpacity = (targetEl && targetEl.style.opacity !== undefined && targetEl.style.opacity !== '') ? targetEl.style.opacity : '';
             
             // Extract filter from both img/svg and .element-content wrapper (Picture Tools shadow/glow applies to .element-content)

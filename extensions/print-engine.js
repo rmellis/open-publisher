@@ -1,4 +1,71 @@
 ﻿// OpenPublisher Print Engine (v5.23.0)
+function sanitizeImageContentCssLocal(cssText, stripTransform) {
+    if (typeof window !== 'undefined' && typeof window.sanitizeImageContentCssForPrint === 'function') {
+        return window.sanitizeImageContentCssForPrint(cssText, stripTransform);
+    }
+    let cleaned = String(cssText || '');
+    cleaned = cleaned.replace(/(?:^|;)\s*filter\s*:[^;]*/gi, '');
+    cleaned = cleaned.replace(/(?:^|;)\s*(?:-webkit-)?clip-path\s*:[^;]*/gi, '');
+    if (stripTransform) {
+        cleaned = cleaned.replace(/(?:^|;)\s*transform\s*:[^;]*/gi, '');
+    }
+    return cleaned.replace(/^[\s;]+|[\s;]+$/g, '');
+}
+
+function ensurePrintImageContentBox(el, elDiv, img, opts) {
+    if (typeof window !== 'undefined' && typeof window.createPrintImageContentBox === 'function') {
+        return window.createPrintImageContentBox(el, elDiv, img, opts);
+    }
+    const o = opts || {};
+    const contentDiv = document.createElement('div');
+    contentDiv.className = 'element-content';
+    const cleanedCss = sanitizeImageContentCssLocal(el && el.contentCssText, Boolean(o.hasScaleTransform));
+    if (cleanedCss) {
+        contentDiv.style.cssText = cleanedCss;
+    }
+    contentDiv.style.width = '100%';
+    contentDiv.style.height = '100%';
+    contentDiv.style.position = 'relative';
+    contentDiv.style.boxSizing = 'border-box';
+    if (contentDiv.style.setProperty) {
+        contentDiv.style.setProperty('-webkit-print-color-adjust', 'exact', 'important');
+        contentDiv.style.setProperty('print-color-adjust', 'exact', 'important');
+    }
+
+    const fa = (el && el.filterAttributes) || {};
+    const effectiveRadius =
+        (el && el.imgStyle && el.imgStyle.borderRadius) ||
+        (el && el.borderRadius) ||
+        contentDiv.style.borderRadius ||
+        fa['data-rounded-corners'] ||
+        '';
+    const effectiveClip = o.clipPath || (el && el.imgStyle && el.imgStyle.clipPath) || (el && el.clipPath) || '';
+    const filterStr = String(o.filterStr || '');
+    const hasShadow = Boolean((contentDiv.style.boxShadow && contentDiv.style.boxShadow !== 'none') || filterStr.includes('drop-shadow'));
+
+    if (effectiveRadius && effectiveRadius !== 'none' && effectiveRadius !== '0px') {
+        contentDiv.style.borderRadius = effectiveRadius;
+        if (elDiv) elDiv.style.borderRadius = effectiveRadius;
+        if (!effectiveClip || effectiveClip === 'none') {
+            if (img) img.style.borderRadius = effectiveRadius;
+            if (o.childContainer) o.childContainer.style.borderRadius = effectiveRadius;
+            if (!hasShadow) {
+                contentDiv.style.overflow = 'hidden';
+            }
+        }
+    }
+
+    if (o.childContainer) {
+        contentDiv.appendChild(o.childContainer);
+    } else if (img) {
+        contentDiv.appendChild(img);
+    }
+    if (o.frameDiv) {
+        contentDiv.appendChild(o.frameDiv);
+    }
+    return contentDiv;
+}
+
 (function installNativePrintHooks() {
 
     function shouldApplyCors(url) {
@@ -285,8 +352,8 @@
                             img.style.transform = `scale(${sX}, ${sY})`;
                             img.style.transformOrigin = 'center center';
                         }
-                        elDiv.appendChild(img);
 
+                        let frameDiv = null;
                         const frameAttr = el.pictureFrame || (el.filterAttributes && el.filterAttributes['data-picture-frame']) || (el.innerHTML && el.innerHTML.includes('data-picture-frame') ? (el.innerHTML.match(/data-picture-frame="([^"]+)"/) || [])[1] : null);
                         if (frameAttr && window.PictureFrameEngine) {
                             const frameParts = frameAttr.split(':');
@@ -307,12 +374,19 @@
                                 img.style.position = 'absolute';
                             }
 
-                            const frameDiv = document.createElement('div');
+                            frameDiv = document.createElement('div');
                             frameDiv.className = 'element-picture-frame';
                             frameDiv.style.cssText = 'position: absolute; inset: 0; pointer-events: none; z-index: 10; overflow: visible; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important;';
                             frameDiv.innerHTML = window.PictureFrameEngine.generateFrameSVG(fId, numW, numH, fWidth, mId, mWidth, fShadow);
-                            elDiv.appendChild(frameDiv);
                         }
+
+                        const contentDiv = ensurePrintImageContentBox(el, elDiv, img, {
+                            filterStr: fStr,
+                            clipPath: effectiveClip,
+                            frameDiv,
+                            hasScaleTransform: (sX !== "1" || sY !== "1")
+                        });
+                        elDiv.appendChild(contentDiv);
                     } else {
                         const livePaper = (typeof document !== 'undefined') ? document.getElementById('paper') : null;
                         const shadowInfo = window.extractElementShadowForPrint ? window.extractElementShadowForPrint(el, page, livePaper) : { boxShadow: '', filter: '' };
@@ -3209,8 +3283,8 @@
                         }
                         
                         cropDiv.appendChild(img);
-                        elDiv.appendChild(cropDiv);
 
+                        let frameDiv = null;
                         const frameAttr = el.pictureFrame || (el.filterAttributes && el.filterAttributes['data-picture-frame']) || (typeof activeEl !== 'undefined' && activeEl && activeEl.getAttribute && activeEl.getAttribute('data-picture-frame')) || (el.innerHTML && el.innerHTML.includes('data-picture-frame') ? (el.innerHTML.match(/data-picture-frame="([^"]+)"/) || [])[1] : null);
                         if (frameAttr && window.PictureFrameEngine) {
                             const frameParts = frameAttr.split(':');
@@ -3231,17 +3305,32 @@
                                 img.style.position = 'absolute';
                             }
 
-                            const frameDiv = document.createElement('div');
+                            frameDiv = document.createElement('div');
                             frameDiv.className = 'element-picture-frame';
                             frameDiv.style.cssText = 'position: absolute; inset: 0; pointer-events: none; z-index: 10; overflow: visible; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important;';
                             frameDiv.innerHTML = window.PictureFrameEngine.generateFrameSVG(fId, numW, numH, fWidth, mId, mWidth, fShadow);
-                            elDiv.appendChild(frameDiv);
                         }
+
+                        const contentDiv = ensurePrintImageContentBox(el, elDiv, img, {
+                            childContainer: cropDiv,
+                            frameDiv,
+                            filterStr: currentFilter,
+                            clipPath: shapeClipPath,
+                            hasScaleTransform: true
+                        });
+                        elDiv.appendChild(contentDiv);
                         
                     } else if (el.clipPath) {
                         const sX = el.scaleX || "1";
                         const sY = el.scaleY || "1";
-                        elDiv.innerHTML = `<div style="width:100%; height:100%; background:${el.bg}; clip-path:${el.clipPath}; -webkit-clip-path:${el.clipPath}; transform: scale(${sX}, ${sY}); transform-origin: center center;"></div>`;
+                        const shapeInnerDiv = document.createElement('div');
+                        shapeInnerDiv.style.cssText = `width:100%; height:100%; background:${el.bg}; clip-path:${el.clipPath}; -webkit-clip-path:${el.clipPath}; transform: scale(${sX}, ${sY}); transform-origin: center center;`;
+                        const contentDiv = ensurePrintImageContentBox(el, elDiv, null, {
+                            childContainer: shapeInnerDiv,
+                            clipPath: el.clipPath,
+                            hasScaleTransform: (sX !== "1" || sY !== "1")
+                        });
+                        elDiv.appendChild(contentDiv);
                     } else {
                         const shadowInfo = window.extractElementShadowForPrint ? window.extractElementShadowForPrint(el, page, livePaper) : { boxShadow: '', filter: '' };
                         const brPx = window.extractBorderRadiusForPrint ? window.extractBorderRadiusForPrint(el, el.contentCssText, livePaper) : 0;

@@ -129,6 +129,72 @@ window.printFullDocument = async function(isBooklet = false) {
     return window.printFullDocumentDirect(isBooklet || window._isMultiUpPrinting);
 };
 
+function sanitizeImageContentCssForPrint(cssText, stripTransform) {
+    let cleaned = String(cssText || '');
+    cleaned = cleaned.replace(/(?:^|;)\s*filter\s*:[^;]*/gi, '');
+    cleaned = cleaned.replace(/(?:^|;)\s*(?:-webkit-)?clip-path\s*:[^;]*/gi, '');
+    if (stripTransform) {
+        cleaned = cleaned.replace(/(?:^|;)\s*transform\s*:[^;]*/gi, '');
+    }
+    return cleaned.replace(/^[\s;]+|[\s;]+$/g, '');
+}
+
+function createPrintImageContentBox(el, elDiv, img, opts) {
+    const o = opts || {};
+    const contentDiv = document.createElement('div');
+    contentDiv.className = 'element-content';
+    const cleanedCss = sanitizeImageContentCssForPrint(el && el.contentCssText, Boolean(o.hasScaleTransform));
+    if (cleanedCss) {
+        contentDiv.style.cssText = cleanedCss;
+    }
+    contentDiv.style.width = '100%';
+    contentDiv.style.height = '100%';
+    contentDiv.style.position = 'relative';
+    contentDiv.style.boxSizing = 'border-box';
+    if (contentDiv.style.setProperty) {
+        contentDiv.style.setProperty('-webkit-print-color-adjust', 'exact', 'important');
+        contentDiv.style.setProperty('print-color-adjust', 'exact', 'important');
+    }
+
+    const fa = (el && el.filterAttributes) || {};
+    const effectiveRadius =
+        (el && el.imgStyle && el.imgStyle.borderRadius) ||
+        (el && el.borderRadius) ||
+        contentDiv.style.borderRadius ||
+        fa['data-rounded-corners'] ||
+        '';
+    const effectiveClip = o.clipPath || (el && el.imgStyle && el.imgStyle.clipPath) || (el && el.clipPath) || '';
+    const filterStr = String(o.filterStr || '');
+    const hasShadow = Boolean((contentDiv.style.boxShadow && contentDiv.style.boxShadow !== 'none') || filterStr.includes('drop-shadow'));
+
+    if (effectiveRadius && effectiveRadius !== 'none' && effectiveRadius !== '0px') {
+        contentDiv.style.borderRadius = effectiveRadius;
+        if (elDiv) elDiv.style.borderRadius = effectiveRadius;
+        if (!effectiveClip || effectiveClip === 'none') {
+            if (img) img.style.borderRadius = effectiveRadius;
+            if (o.childContainer) o.childContainer.style.borderRadius = effectiveRadius;
+            if (!hasShadow) {
+                contentDiv.style.overflow = 'hidden';
+            }
+        }
+    }
+
+    if (o.childContainer) {
+        contentDiv.appendChild(o.childContainer);
+    } else if (img) {
+        contentDiv.appendChild(img);
+    }
+    if (o.frameDiv) {
+        contentDiv.appendChild(o.frameDiv);
+    }
+    return contentDiv;
+}
+
+if (typeof window !== 'undefined') {
+    window.sanitizeImageContentCssForPrint = sanitizeImageContentCssForPrint;
+    window.createPrintImageContentBox = createPrintImageContentBox;
+}
+
 window.printFullDocumentDirect = async function(isImposed = false) {
     if (!isImposed && !window._isBookletPrinting && !window._isMultiUpPrinting && typeof serializeCurrentPage === 'function') {
         state.pages[state.currentPageIndex] = serializeCurrentPage();
@@ -171,9 +237,17 @@ window.printFullDocumentDirect = async function(isImposed = false) {
         if (page.ignoreBackground) {
             elementsToRender = elementsToRender.filter(el => !(el.innerHTML && (el.innerHTML.includes('op-theme-container') || el.innerHTML.includes('op-theme-bg'))));
         }
-        
+
         elementsToRender.forEach(el => {
             let elDiv = document.createElement('div');
+            elDiv.className = 'pub-element';
+            if (el.id) elDiv.id = el.id;
+            if (el.type) elDiv.setAttribute('data-type', el.type);
+            if (el.filterAttributes) {
+                for (const [attrName, attrVal] of Object.entries(el.filterAttributes)) {
+                    elDiv.setAttribute(attrName, attrVal);
+                }
+            }
             elDiv.style.position = 'absolute';
             elDiv.style.left = el.left;
             elDiv.style.top = el.top;
@@ -195,6 +269,8 @@ window.printFullDocumentDirect = async function(isImposed = false) {
                      Object.assign(img.style, el.imgStyle);
                  }
                  img.style.display = 'block';
+                 if (!img.style.width) img.style.width = '100%';
+                 if (!img.style.height) img.style.height = '100%';
                  let fStr = (el.imgStyle && el.imgStyle.filter) ? el.imgStyle.filter : (el.filter || '');
                  if (!fStr && el.contentCssText) {
                      const m = el.contentCssText.match(/filter:\s*([^;]+)/i);
@@ -222,8 +298,8 @@ window.printFullDocumentDirect = async function(isImposed = false) {
                  if (effectiveRadius && effectiveRadius !== 'none') {
                      img.style.borderRadius = effectiveRadius;
                  }
-                  elDiv.appendChild(img);
 
+                  let frameDiv = null;
                   const frameAttr = el.pictureFrame || (el.filterAttributes && el.filterAttributes['data-picture-frame']) || (el.innerHTML && el.innerHTML.includes('data-picture-frame') ? (el.innerHTML.match(/data-picture-frame="([^"]+)"/) || [])[1] : null);
                   if (frameAttr && window.PictureFrameEngine) {
                       const frameParts = frameAttr.split(':');
@@ -244,15 +320,26 @@ window.printFullDocumentDirect = async function(isImposed = false) {
                           img.style.position = 'absolute';
                       }
 
-                      const frameDiv = document.createElement('div');
+                      frameDiv = document.createElement('div');
                       frameDiv.className = 'element-picture-frame';
                       frameDiv.style.cssText = 'position: absolute; inset: 0; pointer-events: none; z-index: 10; overflow: visible; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important;';
                       frameDiv.innerHTML = window.PictureFrameEngine.generateFrameSVG(fId, numW, numH, fWidth, mId, mWidth, fShadow);
-                      elDiv.appendChild(frameDiv);
                   }
+                  const contentDiv = createPrintImageContentBox(el, elDiv, img, {
+                      filterStr: fStr,
+                      clipPath: effectiveClip,
+                      frameDiv
+                  });
+                  elDiv.appendChild(contentDiv);
             } else {
-                 // Otherwise, it's text. Just dump the exact HTML inside!
-                 elDiv.innerHTML = el.innerHTML;
+                 const sX = el.scaleX || '1';
+                 const sY = el.scaleY || '1';
+                 const css = el.contentCssText || `transform: scale(${sX}, ${sY}); width:100%; height:100%; transform-origin: center center; outline: none; border: none;`;
+                 const safeCss = String(css).replace(/"/g, '&quot;');
+                 const rawInner = el.clipPath && !el.innerHTML
+                     ? `<div style="width:100%; height:100%; background:${el.bg}; clip-path:${el.clipPath}; -webkit-clip-path:${el.clipPath};"></div>`
+                     : String(el.innerHTML || '').replace(/contenteditable="true"/g, 'contenteditable="false"');
+                 elDiv.innerHTML = `<div class="element-content" style="${safeCss}; width:100%; height:100%; position:relative; box-sizing:border-box;">${rawInner}</div>`;
                  elDiv.querySelectorAll('.no-print, .op-toc-update-badge, .pb-drag-handle, #pb-float-toolbar').forEach(node => node.remove());
             }
             pageWrapper.appendChild(elDiv);
@@ -5924,7 +6011,7 @@ function uploadAndConvertPub(file) {
             </style>
             <div style="text-align:center; padding: 10px;">
                 <div id="convert-doodle-wrap-pub">
-                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.26.21" alt="" />
+                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.26.22" alt="" />
                 </div>
                 <p id="convert-status-pub">Processing Publisher Document...</p>
                 <div style="display:flex; align-items:center; gap:10px; width:100%;">
@@ -5951,18 +6038,18 @@ function uploadAndConvertPub(file) {
         };
 
         const PUB_WAIT_STATUS_STEPS = [
-            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.26.21" },
-            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.26.21" },
-            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.26.21" },
-            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.26.21" },
-            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.26.21" },
-            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.26.21" },
-            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.26.21" },
-            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.26.21" },
-            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.26.21" },
-            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.26.21" },
-            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.26.21" },
-            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.26.21" }
+            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.26.22" },
+            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.26.22" },
+            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.26.22" },
+            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.26.22" },
+            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.26.22" },
+            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.26.22" },
+            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.26.22" },
+            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.26.22" },
+            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.26.22" },
+            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.26.22" },
+            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.26.22" },
+            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.26.22" }
         ];
 
         // Preload doodle webp frames so transitions swap cleanly without flash
