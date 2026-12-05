@@ -781,7 +781,7 @@ function uploadAndConvertDoc(file) {
         const xhr = new XMLHttpRequest();
         const docEndpoint = window.OPENPUB_SERVER_URL
             ? `${window.OPENPUB_SERVER_URL.replace(/\/$/, '')}/api/convert-doc`
-            : 'https://invitation-contrary-accessed-pottery.trycloudflare.com/api/convert-doc';
+            : 'https://tank-til-wisdom-helicopter.trycloudflare.com/api/convert-doc';
         xhr.open('POST', docEndpoint, true); 
 
         xhr.upload.onprogress = function(e) {
@@ -6011,7 +6011,7 @@ function uploadAndConvertPub(file) {
             </style>
             <div style="text-align:center; padding: 10px;">
                 <div id="convert-doodle-wrap-pub">
-                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.26.22" alt="" />
+                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.26.23" alt="" />
                 </div>
                 <p id="convert-status-pub">Processing Publisher Document...</p>
                 <div style="display:flex; align-items:center; gap:10px; width:100%;">
@@ -6038,18 +6038,18 @@ function uploadAndConvertPub(file) {
         };
 
         const PUB_WAIT_STATUS_STEPS = [
-            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.26.22" },
-            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.26.22" },
-            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.26.22" },
-            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.26.22" },
-            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.26.22" },
-            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.26.22" },
-            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.26.22" },
-            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.26.22" },
-            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.26.22" },
-            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.26.22" },
-            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.26.22" },
-            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.26.22" }
+            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.26.23" },
+            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.26.23" },
+            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.26.23" },
+            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.26.23" },
+            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.26.23" },
+            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.26.23" },
+            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.26.23" },
+            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.26.23" },
+            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.26.23" },
+            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.26.23" },
+            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.26.23" },
+            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.26.23" }
         ];
 
         // Preload doodle webp frames so transitions swap cleanly without flash
@@ -6175,7 +6175,7 @@ function uploadAndConvertPub(file) {
         const xhr = new XMLHttpRequest();
         const pubEndpoint = window.OPENPUB_SERVER_URL
             ? `${window.OPENPUB_SERVER_URL.replace(/\/$/, '')}/api/convert-pub`
-            : 'https://invitation-contrary-accessed-pottery.trycloudflare.com/api/convert-pub';
+            : 'https://tank-til-wisdom-helicopter.trycloudflare.com/api/convert-pub';
         xhr.open('POST', pubEndpoint, true); 
 
         xhr.upload.onprogress = function(e) {
