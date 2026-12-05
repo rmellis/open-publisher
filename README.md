@@ -1,31 +1,14 @@
 <p align="center">
-<br>&nbsp;<br>
   <img src="https://github.com/user-attachments/assets/bbedf7fb-a92a-4628-b117-25d729f62f66" alt="Open Publisher Logo" width="500"/>
 </p>
+
 <p align="center">
-<strong>Open Publisher</strong>, Free, professional-grade desktop publishing<br> Available for Windows, macOS, Linux, and FreeBSD.
-  <br/>
+  <strong>Open Publisher</strong>, Free, professional-grade desktop publishing<br>
+  Available for Windows, macOS, Linux, and FreeBSD.<br>
   No ads. No subscriptions. No compromises.
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Release-v5+-teal?style=flat-square"/>
-  <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20FreeBSD%20%7C%20Web-teal?style=flat-square"/>
-  <img src="https://img.shields.io/badge/License-GNU%20GPL%20v2-teal?style=flat-square"/>
-  <img src="https://img.shields.io/badge/Format-.opub-teal?style=flat-square"/>
-  <img src="https://img.shields.io/badge/Export-PDF%20%7C%20Image%20%7C%20HTML%20%7C%20XPS-teal?style=flat-square"/>
-  <a href="https://kb.openpublisher.app"><img src="https://img.shields.io/badge/Documentation-Knowledge Base-teal?style=flat-square&logo=adobeacrobatreader&logoColor=white"/></a>
-  <a href="https://openpublisher.app/documentation.pdf"><img src="https://img.shields.io/badge/Documentation (old)-PDF-teal?style=flat-square&logo=adobeacrobatreader&logoColor=white"/></a>
-  <a href="https://stats.openpublisher.app"><img src="https://img.shields.io/badge/System%20Status-Live-teal?style=flat-square&logo=statuspage&logoColor=white"/></a>
-</p>
-
-<p align="center">
-  <a href="https://patreon.com/OpenPublisher"><img src="https://openpublisher.app/ui/icons/patreon.png?v=5.24.8" alt="Support on Patreon" height="28"/></a>
-  &nbsp;
-  <a href="https://www.facebook.com/people/OpenPublisher-Free-Desktop-Publishing/61595980781121/"><img src="https://openpublisher.app/ui/icons/facebook.png?v=5.24.8" alt="Facebook Page" height="28"/></a>
-</p>
-
-<p align="center"><a href="https://www.patreon.com/OpenPublisher/posts/5-16-11-5-26-14-176994492"><img width="500" alt="P_Button" src="https://github.com/user-attachments/assets/e6329491-22e3-420a-936d-2134d4601bf7" /><br>
   <a href="#download"><strong>Download</strong></a> &nbsp;·&nbsp;
   <a href="#features-at-a-glance">Features</a> &nbsp;·&nbsp;
   <a href="#quick-start">Quick Start</a> &nbsp;·&nbsp;
@@ -36,10 +19,36 @@
   <a href="#help-community-and-license">Help &amp; Community</a>
 </p>
 
+<p align="center">
+  <img src="https://img.shields.io/badge/Release-v5+-teal?style=flat-square"/>
+  <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20FreeBSD%20%7C%20Web-teal?style=flat-square"/>
+  <img src="https://img.shields.io/badge/License-GNU%20GPL%20v2-teal?style=flat-square"/>
+  <img src="https://img.shields.io/badge/Format-.opub-teal?style=flat-square"/>
+  <img src="https://img.shields.io/badge/Export-PDF%20%7C%20Image%20%7C%20HTML%20%7C%20XPS-teal?style=flat-square"/>
+  <a href="https://kb.openpublisher.app"><img src="https://img.shields.io/badge/Documentation-Knowledge%20Base-teal?style=flat-square&logo=adobeacrobatreader&logoColor=white"/></a>
+  <a href="https://openpublisher.app/documentation.pdf"><img src="https://img.shields.io/badge/Documentation%20(old)-PDF-teal?style=flat-square&logo=adobeacrobatreader&logoColor=white"/></a>
+  <a href="https://stats.openpublisher.app"><img src="https://img.shields.io/badge/System%20Status-Live-teal?style=flat-square&logo=statuspage&logoColor=white"/></a>
+</p>
+
+<p align="center">
+  <a href="https://patreon.com/OpenPublisher"><img src="https://openpublisher.app/ui/icons/patreon.png?v=5.24.8" alt="Support on Patreon" height="28"/></a>
+  &nbsp;
+  <a href="https://www.facebook.com/people/OpenPublisher-Free-Desktop-Publishing/61595980781121/"><img src="https://openpublisher.app/ui/icons/facebook.png?v=5.24.8" alt="Facebook Page" height="28"/></a>
+</p>
+
+---
+
+<p align="center">
+  <a href="https://patreon.com/OpenPublisher"><img src="https://github.com/user-attachments/assets/6af26c16-c57a-4712-a52c-3558ace84dd9" alt=".pub WIP" height="70"/></a>
+</p>
+
+<p align="center">
+  <a href="https://www.patreon.com/OpenPublisher/posts/5-16-11-5-26-14-176994492"><img src="https://github.com/user-attachments/assets/e6329491-22e3-420a-936d-2134d4601bf7" alt="P_Button" width="550"/></a>
+</p>
+
 ---
 
 ## Overview
-
 Open Publisher is a WYSIWYG (What You See Is What You Get) desktop publishing application built as a free alternative to tools like Microsoft Publisher. Whether you are creating newsletters, flyers, business cards, posters, booklets, or marketing materials - Open Publisher gives you precision layout tools, rich typography, image manipulation, and comprehensive export capabilities, entirely free.
 <p align="center">
   <img src="https://github.com/user-attachments/assets/f0b61b5b-26d5-40d6-8cd9-c17092d52471" alt="Open Publisher running on Windows, macOS, Linux and FreeBSD" width="700"/>
