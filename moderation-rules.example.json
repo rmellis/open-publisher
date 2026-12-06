@@ -1,0 +1,27 @@
+{
+  "_instructions": "Copy this file to 'moderation-rules.json' (gitignored) or point MODERATION_RULES_PATH to an external JSON file. Changes hot-reload automatically without restarting the server. Set each category's 'action' to 'delete' (recommended default: immediately deletes the upload and writes only a metadata audit record) or 'quarantine' (optional: holds the file in blocked/ for manual review).",
+  "contactEmail": "security@openpublisher.app",
+  "allowlist": [
+    "example-safe-document.pub",
+    "annual-report-2026"
+  ],
+  "categories": [
+    {
+      "id": "example_reject_and_delete",
+      "label": "Example Policy Category (Reject & Delete)",
+      "action": "delete",
+      "keywords": [
+        "replace_with_blocked_keyword",
+        "replace with blocked phrase"
+      ]
+    },
+    {
+      "id": "example_manual_quarantine",
+      "label": "Example Review Category (Optional Quarantine)",
+      "action": "quarantine",
+      "keywords": [
+        "replace_with_review_keyword"
+      ]
+    }
+  ]
+}
