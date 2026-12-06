@@ -158,6 +158,7 @@ const ContextMenuSystem = {
             html += this.buildDivider();
             
             html += this.buildItem('Toggle Spreads', 'fa-book-open', 'if(window.toggleSpreadMode) window.toggleSpreadMode()');
+            html += this.buildItem('Cover Page Alone', 'fa-file-alt', 'if(window.toggleCoverPageAlone) window.toggleCoverPageAlone()');
             html += this.buildItem('Collapse Sidebar', 'fa-compress-arrows-alt', "if(window.toggleSidebar) window.toggleSidebar(true)");
             
             html += this.buildDivider();
@@ -187,6 +188,7 @@ const ContextMenuSystem = {
             html += this.buildDivider();
             html += this.buildItem('Page Orientation', 'fa-sync-alt', 'if(window.toggleOrientation) window.toggleOrientation()');
             html += this.buildItem('Toggle Spreads', 'fa-book-open', 'if(window.toggleSpreadMode) window.toggleSpreadMode()');
+            html += this.buildItem('Cover Page Alone', 'fa-file-alt', 'if(window.toggleCoverPageAlone) window.toggleCoverPageAlone()');
             html += this.buildItem('Multi-Page Overview', 'fa-th-large', 'if(window.toggleMultiPageView) window.toggleMultiPageView()');
             html += this.buildItem('Run Design Checker', 'fa-stethoscope', 'if(window.showInfoModal) { window.showInfoModal(); setTimeout(window.runDesignChecker, 300); }');
         }

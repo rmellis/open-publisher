@@ -19,6 +19,22 @@ window.handleMouseDown = function(e) {
         }
     }
 
+    // Track active half in paired Spreads Mode on pointer click inside #paper
+    if (typeof window.isPaperPairedSpread === 'function' && window.isPaperPairedSpread(paper) && typeof window.setActiveSpreadHalf === 'function') {
+        if (e.target === paper || (paper.contains && paper.contains(e.target))) {
+            const pRect = paper.getBoundingClientRect();
+            const z = (typeof state !== 'undefined' && state.zoom) ? state.zoom : 1;
+            const paperX = (e.clientX - pRect.left) / (z || 1);
+            const splitX = parseFloat(paper.dataset.spreadSplitX) || (paper.offsetWidth / 2);
+            const leftIdx = parseInt(paper.dataset.spreadLeftIndex, 10);
+            const rightIdx = parseInt(paper.dataset.spreadRightIndex, 10);
+            const targetIdx = (paperX >= splitX) ? rightIdx : leftIdx;
+            if (!Number.isNaN(targetIdx) && state.currentPageIndex !== targetIdx) {
+                window.setActiveSpreadHalf(targetIdx);
+            }
+        }
+    }
+
     if(e.target === paper || e.target.classList.contains('margin-guides') || e.target.id === 'viewport' || e.target.classList.contains('viewport')) {
         window.deselect();
         state.dragMode = 'marquee';

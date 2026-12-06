@@ -1366,11 +1366,21 @@ function addTextBox() {
     const spellAttrs = ` spellcheck="false" lang="${userLang}"`;
     state.lastRange = null;
 
-    // Capture any currently selected text box on the current page before createWrapper switches selection
+    // Capture any currently selected text box on the current active page/half before createWrapper switches selection
     const paperEl = document.getElementById('paper');
-    const prevSel = (typeof state !== 'undefined' && state.selectedEl && paperEl && paperEl.contains(state.selectedEl))
+    let prevSel = (typeof state !== 'undefined' && state.selectedEl && paperEl && paperEl.contains(state.selectedEl))
         ? state.selectedEl
         : null;
+    if (prevSel && typeof window.isPaperPairedSpread === 'function' && window.isPaperPairedSpread(paperEl)) {
+        const splitX = parseFloat(paperEl.dataset.spreadSplitX) || (paperEl.offsetWidth / 2);
+        const rightIdx = parseInt(paperEl.dataset.spreadRightIndex, 10);
+        const prevCenterX = (parseFloat(prevSel.style.left) || prevSel.offsetLeft || 0) + ((parseFloat(prevSel.style.width) || prevSel.offsetWidth || 0) / 2);
+        const prevIsRight = prevCenterX >= splitX;
+        const activeIsRight = state.currentPageIndex === rightIdx;
+        if (prevIsRight !== activeIsRight) {
+            prevSel = null;
+        }
+    }
     const isPrevTextBox = !!(prevSel && (prevSel.getAttribute('data-type') === 'text' || prevSel.querySelector('[contenteditable="true"]') !== null));
     const prevLeft = isPrevTextBox ? (parseFloat(prevSel.style.left) || prevSel.offsetLeft || 50) : null;
     const prevTop = isPrevTextBox ? (parseFloat(prevSel.style.top) || prevSel.offsetTop || 50) : null;

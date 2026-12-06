@@ -338,14 +338,15 @@ function createSingleRegionBorderNode(borderStyle, w, h, leftOffset) {
     applyPageBorderStylesToElement(bDiv, borderStyle);
     return bDiv;
 }
+window.createSingleRegionBorderNode = createSingleRegionBorderNode;
 
 function createPrintPageBorderNodes(pageData, pageIndex, pagesList, pageW, pageH) {
     const nodes = [];
     const pW = parseFloat(pageW || (pageData && pageData.width)) || 794;
     const pH = parseFloat(pageH || (pageData && pageData.height)) || 1123;
 
-    if (pageData && pageData._bookletHalves) {
-        const halves = pageData._bookletHalves;
+    if (pageData && (pageData._bookletHalves || pageData._spreadExportHalves)) {
+        const halves = pageData._bookletHalves || pageData._spreadExportHalves;
         const halfW = parseFloat(halves.singleW) || (pW / 2);
         const defs = [
             { side: 'left', left: 0, meta: halves.left },

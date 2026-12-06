@@ -187,6 +187,7 @@
         state.dpi = opubData.dpi || (opubData.pages[0] && opubData.pages[0].dpi) || 96;
         state.format = opubData.format || (opubData.pages[0] && opubData.pages[0].format) || null;
         state.isSpreadMode = !!opubData.isSpreadMode;
+        state.coverPageAlone = (typeof opubData.coverPageAlone === 'boolean') ? opubData.coverPageAlone : true;
 
         const spreadBtn = document.getElementById('spread-mode-btn');
         if (spreadBtn) spreadBtn.classList.toggle('active', state.isSpreadMode);
@@ -204,6 +205,10 @@
 
         state.pages = JSON.parse(JSON.stringify(opubData.pages));
         state.hasMasterPage = !!opubData.hasMasterPage;
+        if (typeof window.normalizeLegacySpreadPagesOnLoad === 'function') {
+            state.pages = window.normalizeLegacySpreadPagesOnLoad(state.pages, state.isSpreadMode, !!state.hasMasterPage, opubData.spreadModelVersion);
+        }
+        if (typeof window.syncSpreadRibbonUI === 'function') window.syncSpreadRibbonUI();
         state.headersVisible = (typeof opubData.headersVisible === 'boolean')
             ? opubData.headersVisible
             : !!state.hasMasterPage;

@@ -28,12 +28,38 @@ function setPageSize(format) {
         }
     }
     
-    if (typeof state !== 'undefined' && state.isSpreadMode) {
-        w = (parseInt(w) * 2) + 'px';
+    const singleW = w;
+    const singleH = h;
+    let displayW = singleW;
+    if (typeof state !== 'undefined' && state.pages && state.pages.length > 0 && state.pages[state.currentPageIndex]) {
+        const isLand = parseFloat(singleW) >= parseFloat(singleH);
+        const targetUpdateIndices = [state.currentPageIndex];
+        if (typeof window.isPaperPairedSpread === 'function' && window.isPaperPairedSpread(paper)) {
+            const leftIdx = parseInt(paper.dataset.spreadLeftIndex, 10);
+            const rightIdx = parseInt(paper.dataset.spreadRightIndex, 10);
+            if (!Number.isNaN(leftIdx) && !Number.isNaN(rightIdx) && state.pages[leftIdx] && state.pages[rightIdx]) {
+                if (!targetUpdateIndices.includes(leftIdx)) targetUpdateIndices.push(leftIdx);
+                if (!targetUpdateIndices.includes(rightIdx)) targetUpdateIndices.push(rightIdx);
+                displayW = (parseInt(singleW, 10) * 2) + 'px';
+            }
+        }
+        targetUpdateIndices.forEach(pIdx => {
+            const pg = state.pages[pIdx];
+            if (!pg) return;
+            pg.width = singleW;
+            pg.height = singleH;
+            pg.dpi = dpi;
+            pg.format = format;
+            pg.orientation = isLand ? 'landscape' : 'portrait';
+            if (!window._orientedPagesRegistry) window._orientedPagesRegistry = new Set();
+            window._orientedPagesRegistry.add(pg.id);
+        });
+    } else if (typeof window.isPaperPairedSpread === 'function' && window.isPaperPairedSpread(paper)) {
+        displayW = (parseInt(singleW, 10) * 2) + 'px';
     }
     
-    paper.style.width = w;
-    paper.style.height = h;
+    paper.style.width = displayW;
+    paper.style.height = singleH;
     
     // Auto-update the UI format icon immediately
     if (typeof state !== 'undefined') state.format = format;
@@ -96,14 +122,8 @@ function setPageSize(format) {
     }
     
     if (typeof state !== 'undefined' && state.pages && state.pages.length > 0 && state.pages[state.currentPageIndex]) {
-        const isLand = parseFloat(w) >= parseFloat(h);
-        state.pages[state.currentPageIndex].width = w;
-        state.pages[state.currentPageIndex].height = h;
-        state.pages[state.currentPageIndex].dpi = dpi;
-        state.pages[state.currentPageIndex].format = format;
-        state.pages[state.currentPageIndex].orientation = isLand ? 'landscape' : 'portrait';
-        if (!window._orientedPagesRegistry) window._orientedPagesRegistry = new Set();
-        window._orientedPagesRegistry.add(state.pages[state.currentPageIndex].id);
+        if (typeof renderPage === 'function') renderPage(state.pages[state.currentPageIndex]);
+        if (typeof updateSidebar === 'function') updateSidebar();
         pushHistory();
     }
     if (typeof window.syncRulers === 'function') window.syncRulers();
@@ -547,14 +567,16 @@ function changeSize() {
             const finalH = window.UnitConversionService.toPixels(newH, u, d);
 
             // Compute scaling ratios relative to the current single-page base dimensions
-            const baseOldW = (typeof state !== 'undefined' && state.isSpreadMode) ? (currentW / 2) : currentW;
+            const isPairedResize = (typeof window.isPaperPairedSpread === 'function' && window.isPaperPairedSpread(paper));
+            const baseOldW = isPairedResize ? (parseFloat(paper.dataset.spreadSplitX) || (currentW / 2)) : currentW;
             const oldH = currentH;
             const sx = (baseOldW > 0) ? (finalW / baseOldW) : 1;
             const sy = (oldH > 0) ? (finalH / oldH) : 1;
             const s = (sx + sy) / 2;
 
-            let targetW = finalW + 'px';
-            if (typeof state !== 'undefined' && state.isSpreadMode) {
+            const singleTargetW = finalW + 'px';
+            let targetW = singleTargetW;
+            if (isPairedResize) {
                 targetW = (finalW * 2) + 'px';
             }
             paper.style.width = targetW;
@@ -621,14 +643,16 @@ function changeSize() {
                     if (pFooter) window.scaleContainerText(pFooter, s);
                 }
 
-                // 4. Update serialized state for all other pages in state.pages
+                // 4. Update serialized state for all other pages in state.pages (always single-page dimensions)
                 if (typeof state !== 'undefined' && state.pages && Array.isArray(state.pages)) {
+                    const activeLeftIdx = isPairedResize ? parseInt(paper.dataset.spreadLeftIndex, 10) : state.currentPageIndex;
+                    const activeRightIdx = isPairedResize ? parseInt(paper.dataset.spreadRightIndex, 10) : state.currentPageIndex;
                     state.pages.forEach((pg, idx) => {
-                        if (idx !== state.currentPageIndex && pg) {
-                            pg.width = targetW;
+                        if (idx !== activeLeftIdx && idx !== activeRightIdx && pg) {
+                            pg.width = singleTargetW;
                             pg.height = finalH + 'px';
                             pg.dpi = d;
-                            pg.orientation = (parseFloat(targetW) >= parseFloat(finalH)) ? 'landscape' : 'portrait';
+                            pg.orientation = (parseFloat(singleTargetW) >= parseFloat(finalH)) ? 'landscape' : 'portrait';
                             if (pg.elements && Array.isArray(pg.elements)) {
                                 pg.elements.forEach(elData => {
                                     if (typeof window.scaleElementContentData === 'function') {
@@ -660,12 +684,14 @@ function changeSize() {
             } else {
                 // If not scaling content, still update dimensions & dpi across other pages
                 if (typeof state !== 'undefined' && state.pages && Array.isArray(state.pages)) {
+                    const activeLeftIdx = isPairedResize ? parseInt(paper.dataset.spreadLeftIndex, 10) : state.currentPageIndex;
+                    const activeRightIdx = isPairedResize ? parseInt(paper.dataset.spreadRightIndex, 10) : state.currentPageIndex;
                     state.pages.forEach((pg, idx) => {
-                        if (idx !== state.currentPageIndex && pg) {
-                            pg.width = targetW;
+                        if (idx !== activeLeftIdx && idx !== activeRightIdx && pg) {
+                            pg.width = singleTargetW;
                             pg.height = finalH + 'px';
                             pg.dpi = d;
-                            pg.orientation = (parseFloat(targetW) >= parseFloat(finalH)) ? 'landscape' : 'portrait';
+                            pg.orientation = (parseFloat(singleTargetW) >= parseFloat(finalH)) ? 'landscape' : 'portrait';
                         }
                     });
                 }
@@ -678,15 +704,24 @@ function changeSize() {
             if (typeof state !== 'undefined') state.format = finalFormat;
             
             if (state.pages && state.pages[state.currentPageIndex]) {
-                const curP = state.pages[state.currentPageIndex];
-                curP.width = targetW;
-                curP.height = finalH + 'px';
-                curP.dpi = d;
-                curP.format = finalFormat;
-                const isLand = parseFloat(targetW) >= parseFloat(finalH);
-                curP.orientation = isLand ? 'landscape' : 'portrait';
-                if (!window._orientedPagesRegistry) window._orientedPagesRegistry = new Set();
-                window._orientedPagesRegistry.add(curP.id);
+                if (typeof serializeCurrentPage === 'function') {
+                    state.pages[state.currentPageIndex] = serializeCurrentPage();
+                }
+                const updateIds = isPairedResize
+                    ? [parseInt(paper.dataset.spreadLeftIndex, 10), parseInt(paper.dataset.spreadRightIndex, 10)]
+                    : [state.currentPageIndex];
+                updateIds.forEach(uIdx => {
+                    const curP = state.pages[uIdx];
+                    if (!curP) return;
+                    curP.width = singleTargetW;
+                    curP.height = finalH + 'px';
+                    curP.dpi = d;
+                    curP.format = finalFormat;
+                    curP.orientation = (parseFloat(singleTargetW) >= parseFloat(finalH)) ? 'landscape' : 'portrait';
+                    if (!window._orientedPagesRegistry) window._orientedPagesRegistry = new Set();
+                    window._orientedPagesRegistry.add(curP.id);
+                });
+                if (typeof renderPage === 'function') renderPage(state.pages[state.currentPageIndex]);
             }
             if (typeof state !== 'undefined' && state.pages && Array.isArray(state.pages)) {
                 state.pages.forEach(pg => {
@@ -933,140 +968,50 @@ function buildSinglePageFromSpreadMeta(meta, fallbackSpread, singleW, isRightSid
     return out;
 }
 
-function toggleSpreadMode() {
-    if (typeof serializeCurrentPage === 'function' && state.pages[state.currentPageIndex]) {
-        state.pages[state.currentPageIndex] = serializeCurrentPage();
+window.syncSpreadRibbonUI = function() {
+    if (typeof state === 'undefined') return;
+    const isSpread = !!state.isSpreadMode;
+    const isSoloCover = state.coverPageAlone !== false;
+    const spreadBtn = document.getElementById('spread-mode-btn');
+    if (spreadBtn) {
+        spreadBtn.classList.toggle('active', isSpread);
+        spreadBtn.classList.toggle('active-tool', isSpread);
     }
-
-    const hasMaster = !!(typeof state !== 'undefined' && state.hasMasterPage && state.pages.length > 0);
-    state.isSpreadMode = !state.isSpreadMode;
-    const btn = document.getElementById('spread-mode-btn');
-    if (btn) btn.classList.toggle('active', state.isSpreadMode);
-
-    if (state.isSpreadMode) {
-        const newPages = [];
-        let startIndex = 0;
-
-        if (hasMaster) {
-            const masterOrig = state.pages[0];
-            const masterSingleW = parseFloat(masterOrig.width) || 794;
-            const masterSpread = JSON.parse(JSON.stringify(masterOrig));
-            masterSpread._singleOrientation = masterOrig.orientation || (masterSingleW >= parseFloat(masterOrig.height || '1123') ? 'landscape' : 'portrait');
-            masterSpread.width = (masterSingleW * 2) + 'px';
-            masterSpread.orientation = 'landscape';
-            masterSpread.elements = Array.isArray(masterOrig.elements) ? JSON.parse(JSON.stringify(masterOrig.elements)) : [];
-            newPages.push(masterSpread);
-            startIndex = 1;
-        }
-
-        for (let i = startIndex; i < state.pages.length; i += 2) {
-            const p1 = state.pages[i];
-            const p2 = state.pages[i + 1];
-            const singleW = parseFloat(p1.width) || 794;
-            const spread = {
-                id: p1.id || (Date.now() + Math.random()),
-                orientation: 'landscape',
-                ignoreMasterPage: !!p1.ignoreMasterPage,
-                ignoreBackground: !!p1.ignoreBackground,
-                watermark: p1.watermark ? JSON.parse(JSON.stringify(p1.watermark)) : null,
-                width: (singleW * 2) + 'px',
-                height: p1.height || '1123px',
-                dpi: p1.dpi || (typeof state !== 'undefined' && state.dpi ? state.dpi : 96),
-                format: p1.format || (typeof state !== 'undefined' && state.format ? state.format : 'A4'),
-                background: p1.background || '#ffffff',
-                header: p1.header || '',
-                footer: p1.footer || '',
-                borderStyle: p1.borderStyle || 'none',
-                elements: Array.isArray(p1.elements) ? JSON.parse(JSON.stringify(p1.elements)) : [],
-                _spreadLeftPageMeta: extractSpreadPageMeta(p1, singleW),
-                _spreadRightPageMeta: p2 ? extractSpreadPageMeta(p2, parseFloat(p2.width) || singleW) : null
-            };
-            if (p1.note) spread.note = p1.note;
-            if (p1.themeSettings) spread.themeSettings = JSON.parse(JSON.stringify(p1.themeSettings));
-
-            if (p2 && Array.isArray(p2.elements)) {
-                p2.elements.forEach(el => {
-                    const newEl = JSON.parse(JSON.stringify(el));
-                    newEl.left = ((parseFloat(newEl.left) || 0) + singleW) + 'px';
-                    spread.elements.push(newEl);
-                });
-            }
-            newPages.push(spread);
-        }
-
-        state.pages = newPages;
-        if (hasMaster) {
-            state.currentPageIndex = (state.currentPageIndex === 0)
-                ? 0
-                : (1 + Math.floor(Math.max(0, state.currentPageIndex - 1) / 2));
-        } else {
-            state.currentPageIndex = Math.floor(state.currentPageIndex / 2);
-        }
-    } else {
-        const newPages = [];
-        let startIndex = 0;
-
-        if (hasMaster) {
-            const masterSpread = state.pages[0];
-            const singleW = (parseFloat(masterSpread.width) || 1588) / 2;
-            const singleH = masterSpread.height || '1123px';
-            const restoredOrient = masterSpread._singleOrientation || (singleW >= parseFloat(singleH) ? 'landscape' : 'portrait');
-            const masterSingle = JSON.parse(JSON.stringify(masterSpread));
-            delete masterSingle._singleOrientation;
-            delete masterSingle._spreadLeftPageMeta;
-            delete masterSingle._spreadRightPageMeta;
-            masterSingle.width = singleW + 'px';
-            masterSingle.orientation = restoredOrient;
-            masterSingle.elements = (masterSpread.elements || [])
-                .filter(el => !(el.innerHTML && el.innerHTML.includes('spread-fold-line')))
-                .map(el => JSON.parse(JSON.stringify(el)));
-            newPages.push(masterSingle);
-            startIndex = 1;
-        }
-
-        for (let i = startIndex; i < state.pages.length; i++) {
-            const spread = state.pages[i];
-            const singleW = (parseFloat(spread.width) || 1588) / 2;
-            const p1 = buildSinglePageFromSpreadMeta(spread._spreadLeftPageMeta, spread, singleW, false);
-            const p2 = buildSinglePageFromSpreadMeta(spread._spreadRightPageMeta, spread, singleW, true);
-
-            (spread.elements || []).forEach(el => {
-                if (el.innerHTML && el.innerHTML.includes('spread-fold-line')) return;
-                const leftVal = parseFloat(el.left) || 0;
-                if (leftVal < singleW) {
-                    p1.elements.push(JSON.parse(JSON.stringify(el)));
-                } else {
-                    const newEl = JSON.parse(JSON.stringify(el));
-                    newEl.left = (leftVal - singleW) + 'px';
-                    p2.elements.push(newEl);
-                }
-            });
-            newPages.push(p1);
-            if (p2.elements.length > 0 || spread._spreadRightPageMeta) {
-                newPages.push(p2);
-            }
-        }
-
-        state.pages = newPages;
-        if (hasMaster) {
-            state.currentPageIndex = (state.currentPageIndex === 0)
-                ? 0
-                : (1 + (state.currentPageIndex - 1) * 2);
-        } else {
-            state.currentPageIndex = state.currentPageIndex * 2;
+    const coverBtn = document.getElementById('cover-page-alone-btn');
+    if (coverBtn) {
+        coverBtn.classList.toggle('active', isSoloCover);
+        coverBtn.classList.toggle('active-tool', isSoloCover);
+        coverBtn.style.opacity = isSpread ? '1' : '0.68';
+        const icon = coverBtn.querySelector('i');
+        if (icon) {
+            icon.className = isSoloCover ? 'fas fa-check-square' : 'far fa-square';
         }
     }
+};
 
+function applySpreadViewChange() {
     if (state.pages.length === 0) {
         state.currentPageIndex = 0;
     } else {
         state.currentPageIndex = Math.max(0, Math.min(state.pages.length - 1, state.currentPageIndex));
     }
 
-    if (state.pages[state.currentPageIndex]) {
+    const preservedZoom = (typeof state.zoom === 'number' && state.zoom > 0) ? state.zoom : 1.0;
+
+    if (!window._multiPageActive && state.viewMode !== 'multipage' && state.pages[state.currentPageIndex]) {
         renderPage(state.pages[state.currentPageIndex]);
+        if (typeof setZoom === 'function') {
+            setZoom(preservedZoom);
+        } else {
+            state.zoom = preservedZoom;
+        }
+        if (typeof window.returnToPage === 'function') {
+            window.returnToPage(true);
+        }
     }
+
     updateSidebar();
+    window.syncSpreadRibbonUI();
     if (window.MasterHeaderFooterEngine && typeof window.MasterHeaderFooterEngine.syncMasterPageVisualMode === 'function') {
         window.MasterHeaderFooterEngine.syncMasterPageVisualMode(!!(state.hasMasterPage && state.currentPageIndex === 0));
     }
@@ -1075,6 +1020,293 @@ function toggleSpreadMode() {
     if (typeof updateThumbnails === 'function') updateThumbnails();
     if (typeof pushHistory === 'function') pushHistory();
 }
+
+const SPREADS_INFO_STORAGE_KEY = 'op_hide_spreads_info_modal';
+
+window.showSpreadsModeInfoModal = function(forceShow = false) {
+    if (!forceShow) {
+        try {
+            if (localStorage.getItem(SPREADS_INFO_STORAGE_KEY) === 'true') {
+                return;
+            }
+        } catch (e) {}
+    }
+
+    if (document.getElementById('op-spreads-info-overlay')) {
+        return;
+    }
+
+    const overlay = document.createElement('div');
+    overlay.id = 'op-spreads-info-overlay';
+    overlay.className = 'custom-dialog-overlay';
+    overlay.style.display = 'flex';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-labelledby', 'op-spreads-info-title');
+
+    overlay.innerHTML = `
+        <div class="custom-dialog op-spreads-info-dialog" id="op-spreads-info-dialog" style="transform: translate(0px, 0px);">
+            <div class="custom-dialog-header" id="op-spreads-info-header">
+                <span class="op-spreads-info-title" id="op-spreads-info-title">
+                    <i class="fas fa-book-open" aria-hidden="true"></i>
+                    <span>How Spreads Mode Works</span>
+                </span>
+                <span role="button" tabindex="0" class="custom-dialog-close" id="op-spreads-info-close" title="Close" aria-label="Close">
+                    <i class="fas fa-times" aria-hidden="true"></i>
+                </span>
+            </div>
+            <div class="custom-dialog-body op-spreads-info-body">
+                <p class="op-spreads-info-lead">
+                    Spreads Mode arranges your publication in true booklet reading order, just like an open printed book or magazine.
+                </p>
+                <div class="op-spreads-diagram" aria-hidden="true">
+                    <div class="op-spreads-diagram-unit">
+                        <div class="op-spreads-diagram-page">1</div>
+                        <div class="op-spreads-diagram-caption">Front</div>
+                    </div>
+                    <i class="fas fa-chevron-right op-spreads-diagram-arrow"></i>
+                    <div class="op-spreads-diagram-unit">
+                        <div class="op-spreads-diagram-pair"><span>2</span><span>3</span></div>
+                        <div class="op-spreads-diagram-caption">Pages 2-3</div>
+                    </div>
+                    <i class="fas fa-chevron-right op-spreads-diagram-arrow"></i>
+                    <div class="op-spreads-diagram-unit">
+                        <div class="op-spreads-diagram-pair"><span>4</span><span>5</span></div>
+                        <div class="op-spreads-diagram-caption">Pages 4-5</div>
+                    </div>
+                    <i class="fas fa-chevron-right op-spreads-diagram-arrow"></i>
+                    <div class="op-spreads-diagram-unit">
+                        <div class="op-spreads-diagram-page">6</div>
+                        <div class="op-spreads-diagram-caption">Back</div>
+                    </div>
+                </div>
+                <ul class="op-spreads-info-list">
+                    <li><strong>Covers Sit Alone:</strong> Your Front Cover (Page 1) and Back Cover (last page) sit on their own because they face outward, while interior pages pair up side by side (2-3, 4-5).</li>
+                    <li><strong>Need Page 1 &amp; 2 Side-by-Side?</strong> Toggle <strong>Cover Solo</strong> off in the View ribbon for folded flyers, brochures, or custom layouts.</li>
+                    <li><strong>Booklet Printing:</strong> When printing as a booklet, OpenPublisher automatically pairs your Back and Front covers together on the outside sheet.</li>
+                </ul>
+            </div>
+            <div class="custom-dialog-footer op-spreads-info-footer">
+                <label class="op-spreads-info-checkbox-label">
+                    <input type="checkbox" id="op-spreads-info-dont-show" checked />
+                    <span>Don't show this again</span>
+                </label>
+                <button type="button" class="btn-primary" id="op-spreads-info-got-it">Got It</button>
+            </div>
+        </div>
+    `;
+
+    document.body.appendChild(overlay);
+
+    const dialogBox = document.getElementById('op-spreads-info-dialog');
+    const dialogHeader = document.getElementById('op-spreads-info-header');
+    if (dialogBox && dialogHeader && window.DialogSystem && typeof window.DialogSystem.makeDraggable === 'function') {
+        window.DialogSystem.makeDraggable(dialogBox, dialogHeader);
+    }
+
+    const checkbox = document.getElementById('op-spreads-info-dont-show');
+    const closeBtn = document.getElementById('op-spreads-info-close');
+    const gotItBtn = document.getElementById('op-spreads-info-got-it');
+
+    function persistAndClose() {
+        try {
+            if (checkbox && checkbox.checked) {
+                localStorage.setItem(SPREADS_INFO_STORAGE_KEY, 'true');
+            } else {
+                localStorage.removeItem(SPREADS_INFO_STORAGE_KEY);
+            }
+        } catch (e) {}
+        document.removeEventListener('keydown', onKeyDown);
+        if (overlay.parentNode) {
+            overlay.parentNode.removeChild(overlay);
+        }
+    }
+
+    function onKeyDown(e) {
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            persistAndClose();
+        }
+    }
+
+    document.addEventListener('keydown', onKeyDown);
+    if (closeBtn) {
+        closeBtn.addEventListener('click', persistAndClose);
+        closeBtn.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                persistAndClose();
+            }
+        });
+    }
+    if (gotItBtn) gotItBtn.addEventListener('click', persistAndClose);
+    overlay.addEventListener('mousedown', (e) => {
+        if (e.target === overlay) {
+            persistAndClose();
+        }
+    });
+};
+
+window.maybeShowSpreadsModeInfoModal = function() {
+    window.showSpreadsModeInfoModal(false);
+};
+
+window.showBookletPrintInfoModal = function() {
+    if (document.getElementById('op-booklet-info-overlay')) {
+        return;
+    }
+
+    const isSpreadOn = !!(typeof state !== 'undefined' && state && state.isSpreadMode);
+
+    const overlay = document.createElement('div');
+    overlay.id = 'op-booklet-info-overlay';
+    overlay.className = 'custom-dialog-overlay';
+    overlay.style.display = 'flex';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-labelledby', 'op-booklet-info-title');
+
+    const statusHtml = isSpreadOn
+        ? `<div class="op-booklet-status-callout op-booklet-status-on">
+                <i class="fas fa-check-circle" aria-hidden="true"></i>
+                <span><strong>Spreads Mode is currently ON:</strong> your document is ready for booklet printing via <strong>File &rarr; Print</strong>.</span>
+           </div>`
+        : `<div class="op-booklet-status-callout op-booklet-status-off">
+                <i class="fas fa-info-circle" aria-hidden="true"></i>
+                <span><strong>Spreads Mode is currently OFF:</strong> enable Spreads Mode to make your print output booklet-ready.</span>
+           </div>`;
+
+    const primaryLabel = isSpreadOn ? 'Open Print' : 'Enable Spreads Mode';
+    const secondaryLabel = isSpreadOn ? 'Got It' : 'Close';
+
+    overlay.innerHTML = `
+        <div class="custom-dialog op-booklet-info-dialog" id="op-booklet-info-dialog" style="transform: translate(0px, 0px);">
+            <div class="custom-dialog-header" id="op-booklet-info-header">
+                <span class="op-spreads-info-title" id="op-booklet-info-title">
+                    <i class="fas fa-book-open" aria-hidden="true"></i>
+                    <span>Booklet Printing &amp; Spreads Mode</span>
+                </span>
+                <span role="button" tabindex="0" class="custom-dialog-close" id="op-booklet-info-close" title="Close" aria-label="Close">
+                    <i class="fas fa-times" aria-hidden="true"></i>
+                </span>
+            </div>
+            <div class="custom-dialog-body op-booklet-info-body">
+                <p class="op-spreads-info-lead">
+                    Booklet printing is now unified with the standard <strong>Print</strong> button.
+                </p>
+                <ul class="op-spreads-info-list">
+                    <li><strong>Automatic Booklet Spreads:</strong> When <strong>Spreads Mode</strong> is enabled (via <strong>View &rarr; Spreads</strong>), clicking <strong>File &rarr; Print</strong> automatically prepares your publication in booklet-ready spread format, keeping your Front and Back covers solo and pairing facing interior pages side by side.</li>
+                    <li><strong>2-Page Folded Flyers:</strong> If you want Page 1 and Page 2 paired side by side instead, toggle <strong>Cover Solo</strong> off next to <strong>Spreads</strong> on the View ribbon.</li>
+                </ul>
+                ${statusHtml}
+            </div>
+            <div class="custom-dialog-footer op-booklet-info-footer">
+                <span role="button" tabindex="0" class="op-booklet-saddle-link" id="op-booklet-info-saddle" title="Print physical 8|1, 2|7 folded sheets">Print Folded Sheets (Saddle-Stitch)</span>
+                <div class="op-booklet-footer-actions">
+                    <button type="button" class="btn-secondary" id="op-booklet-info-secondary">${secondaryLabel}</button>
+                    <button type="button" class="btn-primary" id="op-booklet-info-primary">${primaryLabel}</button>
+                </div>
+            </div>
+        </div>
+    `;
+
+    document.body.appendChild(overlay);
+
+    const dialogBox = document.getElementById('op-booklet-info-dialog');
+    const dialogHeader = document.getElementById('op-booklet-info-header');
+    if (dialogBox && dialogHeader && window.DialogSystem && typeof window.DialogSystem.makeDraggable === 'function') {
+        window.DialogSystem.makeDraggable(dialogBox, dialogHeader);
+    }
+
+    const closeBtn = document.getElementById('op-booklet-info-close');
+    const secondaryBtn = document.getElementById('op-booklet-info-secondary');
+    const primaryBtn = document.getElementById('op-booklet-info-primary');
+    const saddleLink = document.getElementById('op-booklet-info-saddle');
+
+    function closeModal() {
+        document.removeEventListener('keydown', onKeyDown);
+        if (overlay.parentNode) {
+            overlay.parentNode.removeChild(overlay);
+        }
+    }
+
+    function onKeyDown(e) {
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            closeModal();
+        }
+    }
+
+    document.addEventListener('keydown', onKeyDown);
+    if (closeBtn) {
+        closeBtn.addEventListener('click', closeModal);
+        closeBtn.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                closeModal();
+            }
+        });
+    }
+    if (secondaryBtn) secondaryBtn.addEventListener('click', closeModal);
+    if (primaryBtn) {
+        primaryBtn.addEventListener('click', () => {
+            closeModal();
+            if (isSpreadOn) {
+                if (typeof printFullDocument === 'function') {
+                    printFullDocument();
+                }
+            } else if (typeof state === 'undefined' || !state.isSpreadMode) {
+                toggleSpreadMode();
+            }
+        });
+    }
+    if (saddleLink) {
+        const triggerSaddleStitch = () => {
+            closeModal();
+            if (typeof printBooklet === 'function') {
+                printBooklet();
+            }
+        };
+        saddleLink.addEventListener('click', triggerSaddleStitch);
+        saddleLink.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                triggerSaddleStitch();
+            }
+        });
+    }
+    overlay.addEventListener('mousedown', (e) => {
+        if (e.target === overlay) {
+            closeModal();
+        }
+    });
+};
+
+function toggleSpreadMode() {
+    if (typeof serializeCurrentPage === 'function' && state.pages[state.currentPageIndex]) {
+        state.pages[state.currentPageIndex] = serializeCurrentPage();
+    }
+    if (typeof state.coverPageAlone !== 'boolean') {
+        state.coverPageAlone = true;
+    }
+    const wasSpreadMode = !!state.isSpreadMode;
+    state.isSpreadMode = !wasSpreadMode;
+    applySpreadViewChange();
+    if (!wasSpreadMode && state.isSpreadMode && typeof window.maybeShowSpreadsModeInfoModal === 'function') {
+        window.maybeShowSpreadsModeInfoModal();
+    }
+}
+
+function toggleCoverPageAlone(forceValue) {
+    if (typeof serializeCurrentPage === 'function' && state.pages[state.currentPageIndex]) {
+        state.pages[state.currentPageIndex] = serializeCurrentPage();
+    }
+    state.coverPageAlone = (typeof forceValue === 'boolean')
+        ? forceValue
+        : !(state.coverPageAlone !== false);
+    applySpreadViewChange();
+}
+window.toggleCoverPageAlone = toggleCoverPageAlone;
 
 
 function toggleMargins() {

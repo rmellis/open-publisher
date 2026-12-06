@@ -544,6 +544,16 @@ function selectElement(el) {
         if(state.selectedEl && state.selectedEl !== el) deselect();
         state.selectedEl = el;
         el.classList.add('selected');
+        if (typeof window.isPaperPairedSpread === 'function' && window.isPaperPairedSpread(paper) && typeof window.setActiveSpreadHalf === 'function') {
+            const splitX = parseFloat(paper.dataset.spreadSplitX) || (paper.offsetWidth / 2);
+            const centerX = (parseFloat(el.style.left) || 0) + ((parseFloat(el.style.width) || el.offsetWidth || 0) / 2);
+            const leftIdx = parseInt(paper.dataset.spreadLeftIndex, 10);
+            const rightIdx = parseInt(paper.dataset.spreadRightIndex, 10);
+            const targetIdx = (centerX >= splitX) ? rightIdx : leftIdx;
+            if (!Number.isNaN(targetIdx) && state.currentPageIndex !== targetIdx) {
+                window.setActiveSpreadHalf(targetIdx);
+            }
+        }
         if (window.healUncroppedImage) window.healUncroppedImage(el);
         document.getElementById('status-msg').innerText = "Element Selected";
         

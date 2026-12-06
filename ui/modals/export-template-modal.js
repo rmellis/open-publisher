@@ -1170,6 +1170,8 @@
                         pages: clonedPages,
                         hasMasterPage: state.hasMasterPage || false,
                         isSpreadMode: state.isSpreadMode || false,
+                        coverPageAlone: state.coverPageAlone !== false,
+                        spreadModelVersion: 2,
                         rulerOriginX: state.rulerOriginX || 0,
                         rulerOriginY: state.rulerOriginY || 0,
                         margins: state.margins || {top: 48, right: 48, bottom: 48, left: 48},

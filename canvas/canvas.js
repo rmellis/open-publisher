@@ -1203,6 +1203,11 @@ window.zoomStepIn = function() {
     ov.style.cssText = 'position:fixed; pointer-events:none; z-index:1001; box-sizing:border-box; display:none;';
     document.body.appendChild(ov);
 
+    const ovRight = document.createElement('div');
+    ovRight.id = 'margin-guide-overlay-right';
+    ovRight.style.cssText = 'position:fixed; pointer-events:none; z-index:1001; box-sizing:border-box; display:none;';
+    document.body.appendChild(ovRight);
+
     const gridOv = document.createElement('div');
     gridOv.id = 'grid-guide-overlay';
     gridOv.style.cssText = 'position:fixed; pointer-events:none; z-index:999; box-sizing:border-box; display:none;';
@@ -1225,16 +1230,19 @@ window.syncMarginGuideOverlay = function() {
     const paper  = document.getElementById('paper');
     const guide  = document.getElementById('margin-guides');
     const ov     = document.getElementById('margin-guide-overlay');
+    const ovRight = document.getElementById('margin-guide-overlay-right');
     if (!ov || !paper || !guide) return;
 
     if (window._multiPageActive || (typeof state !== 'undefined' && state.viewMode === 'multipage') || paper.style.display === 'none') {
         ov.style.display = 'none';
+        if (ovRight) ovRight.style.display = 'none';
         return;
     }
 
     // Mirror visibility of the real margin-guides div
     if (guide.style.display === 'none') {
         ov.style.display = 'none';
+        if (ovRight) ovRight.style.display = 'none';
         return;
     }
 
@@ -1249,13 +1257,41 @@ window.syncMarginGuideOverlay = function() {
     const defaultM = Math.round((isCard ? 0.125 : 0.5) * curDpi);
     const m = (typeof state !== 'undefined' && state.margins) ? state.margins : { top: defaultM, right: defaultM, bottom: defaultM, left: defaultM };
 
+    // Match the dot colour to the active UI theme (--ui-theme-color), falling back to teal
+    const themeColor = getComputedStyle(document.documentElement).getPropertyValue('--ui-theme-color').trim() || '#008080';
+
+    if (typeof window.isPaperPairedSpread === 'function' && window.isPaperPairedSpread(paper)) {
+        const totalUnscaledW = parseFloat(paper.style.width) || (pr.width / (z || 1));
+        const splitX = parseFloat(paper.dataset.spreadSplitX) || (totalUnscaledW / 2);
+        const rightHalfW = Math.max(0, totalUnscaledW - splitX);
+
+        ov.style.left   = (pr.left + m.left * z) + 'px';
+        ov.style.top    = (pr.top + m.top * z) + 'px';
+        ov.style.width  = Math.max(0, (splitX - (m.left + m.right)) * z) + 'px';
+        ov.style.height = Math.max(0, pr.height - (m.top + m.bottom) * z) + 'px';
+        ov.style.border = '1px dotted ' + themeColor;
+        ov.style.display = 'block';
+        window._clipGuideOverlayToViewport(ov);
+
+        if (ovRight && rightHalfW > 0) {
+            ovRight.style.left   = (pr.left + (splitX + m.left) * z) + 'px';
+            ovRight.style.top    = (pr.top + m.top * z) + 'px';
+            ovRight.style.width  = Math.max(0, (rightHalfW - (m.left + m.right)) * z) + 'px';
+            ovRight.style.height = Math.max(0, pr.height - (m.top + m.bottom) * z) + 'px';
+            ovRight.style.border = '1px dotted ' + themeColor;
+            ovRight.style.display = 'block';
+            window._clipGuideOverlayToViewport(ovRight);
+        } else if (ovRight) {
+            ovRight.style.display = 'none';
+        }
+        return;
+    }
+
+    if (ovRight) ovRight.style.display = 'none';
     ov.style.left   = (pr.left   + m.left   * z) + 'px';
     ov.style.top    = (pr.top    + m.top    * z) + 'px';
     ov.style.width  = (pr.width  - (m.left + m.right)  * z) + 'px';
     ov.style.height = (pr.height - (m.top  + m.bottom) * z) + 'px';
-
-    // Match the dot colour to the active UI theme (--ui-theme-color), falling back to teal
-    const themeColor = getComputedStyle(document.documentElement).getPropertyValue('--ui-theme-color').trim() || '#008080';
     ov.style.border = '1px dotted ' + themeColor;
 
     ov.style.display = 'block';
@@ -1515,6 +1551,8 @@ function enterMultiPageView(z) {
     // Hide fixed margin guide overlay while in multi-page mode
     const ov = document.getElementById('margin-guide-overlay');
     if (ov) ov.style.display = 'none';
+    const ovR = document.getElementById('margin-guide-overlay-right');
+    if (ovR) ovR.style.display = 'none';
     const gridOv = document.getElementById('grid-guide-overlay');
     if (gridOv) gridOv.style.display = 'none';
 
@@ -1556,11 +1594,19 @@ function enterMultiPageView(z) {
 
         slot.onclick = (e) => {
             e.stopPropagation();
-            window.selectMultiPageSlot(i);
+            if (wrapper._multiClickTimer) clearTimeout(wrapper._multiClickTimer);
+            wrapper._multiClickTimer = setTimeout(() => {
+                wrapper._multiClickTimer = null;
+                window.selectMultiPageSlot(i);
+            }, 190);
         };
 
         slot.ondblclick = (e) => {
             e.stopPropagation();
+            if (wrapper._multiClickTimer) {
+                clearTimeout(wrapper._multiClickTimer);
+                wrapper._multiClickTimer = null;
+            }
             window.openPageInSingleMode(i);
         };
 

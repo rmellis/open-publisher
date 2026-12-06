@@ -348,12 +348,23 @@
         } else {
             state.isSpreadMode = false;
         }
+        state.coverPageAlone = (typeof data.coverPageAlone === 'boolean') ? data.coverPageAlone : true;
+        if (typeof window.normalizeLegacySpreadPagesOnLoad === 'function' && Array.isArray(state.pages)) {
+            state.pages = window.normalizeLegacySpreadPagesOnLoad(state.pages, state.isSpreadMode, !!state.hasMasterPage, data.spreadModelVersion);
+        }
         
         const btn = document.getElementById('spread-mode-btn');
         if (btn) btn.classList.toggle('active', state.isSpreadMode);
+        if (typeof window.syncSpreadRibbonUI === 'function') window.syncSpreadRibbonUI();
 
         const paperEl = document.getElementById('paper');
         if (paperEl) {
+            delete paperEl.dataset.spreadPaired;
+            delete paperEl.dataset.spreadLeftIndex;
+            delete paperEl.dataset.spreadRightIndex;
+            delete paperEl.dataset.spreadSplitX;
+            delete paperEl.dataset.activeSpreadSide;
+            paperEl.classList.remove('is-spread');
             if (data.colorModel === 'CMYK') {
                 paperEl.classList.add('cmyk-mode');
             } else {
@@ -368,7 +379,7 @@
                 if (!p.id) p.id = Date.now() + Math.random();
                 if (!p.dpi) p.dpi = state.dpi;
                 if (!p.format && state.format) p.format = state.format;
-                if (!p.orientation && data.orientation) {
+                if (!p.orientation && data.orientation && !state.isSpreadMode) {
                     p.orientation = data.orientation;
                 }
                 if (p.orientation) {

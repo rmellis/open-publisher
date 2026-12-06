@@ -86,9 +86,9 @@ function contextDuplicatePage(fromPasteboard = false) {
     const pageToCopy = state.pages[index];
     if (!pageToCopy) return;
     
-    // If it's the current page, serialize it first to ensure we get latest changes
-    if (index === state.currentPageIndex) {
-        state.pages[index] = serializeCurrentPage();
+    // Serialize current page/spread first so either half has latest edits committed
+    if (typeof serializeCurrentPage === 'function' && state.pages[state.currentPageIndex]) {
+        state.pages[state.currentPageIndex] = serializeCurrentPage();
     }
     
     // Deep clone the page
@@ -113,9 +113,12 @@ function contextDuplicatePage(fromPasteboard = false) {
 
 function contextMoveUp() {
     const index = state.contextMenuTargetIndex;
-    if(index > 0) {
+    const minIdx = (typeof state !== 'undefined' && state.hasMasterPage) ? 1 : 0;
+    if (index > minIdx) {
         // 1. Permanently save current canvas BEFORE modifying the array!
-        state.pages[state.currentPageIndex] = serializeCurrentPage();
+        if (typeof serializeCurrentPage === 'function' && state.pages[state.currentPageIndex]) {
+            state.pages[state.currentPageIndex] = serializeCurrentPage();
+        }
 
         // 2. Perform the mathematical swap
         const item = state.pages.splice(index, 1)[0];
@@ -136,16 +139,19 @@ function contextMoveUp() {
         
         // 5. Update sidebar immediately
         updateSidebar();
-        const correctThumb = document.querySelectorAll('.page-thumb')[targetIndex];
+        const correctThumb = document.getElementById('thumb-' + targetIndex);
         if (correctThumb) correctThumb.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
     }
 }
 
 function contextMoveDown() {
     const index = state.contextMenuTargetIndex;
-    if(index < state.pages.length - 1) {
+    if (typeof state !== 'undefined' && state.hasMasterPage && index === 0) return;
+    if (index < state.pages.length - 1) {
         // 1. Permanently save current canvas BEFORE modifying the array!
-        state.pages[state.currentPageIndex] = serializeCurrentPage();
+        if (typeof serializeCurrentPage === 'function' && state.pages[state.currentPageIndex]) {
+            state.pages[state.currentPageIndex] = serializeCurrentPage();
+        }
 
         // 2. Perform the mathematical swap
         const item = state.pages.splice(index, 1)[0];
@@ -166,7 +172,7 @@ function contextMoveDown() {
 
         // 5. Update sidebar immediately
         updateSidebar();
-        const correctThumb = document.querySelectorAll('.page-thumb')[targetIndex];
+        const correctThumb = document.getElementById('thumb-' + targetIndex);
         if (correctThumb) correctThumb.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
     }
 }
@@ -336,7 +342,14 @@ function toggleGuidesMenu(btn) {
 function createWrapper(htmlContent) {
     const el = document.createElement('div');
     el.className = 'pub-element';
-    el.style.left = '50px';
+    let defaultLeft = 50;
+    if (typeof window.isPaperPairedSpread === 'function' && window.isPaperPairedSpread(paper)) {
+        const rightIdx = parseInt(paper.dataset.spreadRightIndex, 10);
+        if (typeof state !== 'undefined' && state.currentPageIndex === rightIdx) {
+            defaultLeft = (parseFloat(paper.dataset.spreadSplitX) || 794) + 50;
+        }
+    }
+    el.style.left = defaultLeft + 'px';
     el.style.top = '50px';
     el.style.width = '200px';
     el.style.height = '100px';

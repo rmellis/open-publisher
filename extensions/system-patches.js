@@ -2004,6 +2004,8 @@ window.decryptDocumentData = async function(encryptedObj, password) {
             pageNumberFormat: state.pageNumberFormat || 'page-n-of-total',
             fontScheme: state.fontScheme ? JSON.parse(JSON.stringify(state.fontScheme)) : null,
             isSpreadMode: state.isSpreadMode || false,
+            coverPageAlone: state.coverPageAlone !== false,
+            spreadModelVersion: 2,
             rulerOriginX: state.rulerOriginX || 0,
             rulerOriginY: state.rulerOriginY || 0,
             margins: state.margins || {top: 48, right: 48, bottom: 48, left: 48},

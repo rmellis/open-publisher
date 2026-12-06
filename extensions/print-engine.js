@@ -120,6 +120,9 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
         if (pagesToPrint && pagesToPrint.length > 0) {
             if (!window._isBookletPrinting && !window._isMultiUpPrinting && typeof serializeCurrentPage === 'function') {
                 pagesToPrint[state.currentPageIndex] = serializeCurrentPage();
+                if (state && state.isSpreadMode && typeof window.buildSpreadExportPages === 'function') {
+                    pagesToPrint = window.buildSpreadExportPages(state.pages, !!state.hasMasterPage, state.coverPageAlone !== false);
+                }
             }
         }
 
@@ -2714,7 +2717,12 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
 
         if (pagesToPrint && pagesToPrint.length > 0) {
             if (state && state.cropMode && typeof window.toggleCrop === 'function') window.toggleCrop();
-            if (!window._isBookletPrinting && !window._isMultiUpPrinting && typeof serializeCurrentPage === 'function') pagesToPrint[state.currentPageIndex] = serializeCurrentPage();
+            if (!window._isBookletPrinting && !window._isMultiUpPrinting && typeof serializeCurrentPage === 'function') {
+                pagesToPrint[state.currentPageIndex] = serializeCurrentPage();
+                if (state && state.isSpreadMode && typeof window.buildSpreadExportPages === 'function') {
+                    pagesToPrint = window.buildSpreadExportPages(state.pages, !!state.hasMasterPage, state.coverPageAlone !== false);
+                }
+            }
             pagesToPrint.forEach((page) => {
                 page.elements.forEach((el) => {
                     if (el.innerHTML) el.innerHTML = fixWordArtSpacesInHtml(el.innerHTML);
@@ -3931,31 +3939,39 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
 
                 const imgData = canvas.toDataURL('image/jpeg', 0.95);
                 const isPortrait = pW <= pH;
-
-                // ✨ AUTO-ROTATION NORMALIZATION ✨
-                // If this page's orientation doesn't match Page 1's orientation, we rotate it dynamically.
-                // This ensures the legacy Chromium printer receives a document where ALL pages are the exact same shape.
-                let imgStyle = '';
-                if (isPortrait !== masterIsPortrait) {
-                    // Rotate the image 90 degrees and apply the 1.004 scale for micro-bleed
-                    imgStyle = `position: absolute; top: 50%; left: 50%; width: ${heightInches}in !important; height: ${widthInches}in !important; transform: translate(-50%, -50%) rotate(90deg) scale(1.004); object-fit: fill; display: block; border: none; outline: none; margin: 0; padding: 0; max-width: none !important;`;
-                } else {
-                    // Normal orientation with -0.2% micro-bleed
-                    imgStyle = `position: absolute; top: -0.2%; left: -0.2%; width: 100.4% !important; height: 100.4% !important; object-fit: fill; display: block; border: none; outline: none; margin: 0; padding: 0; max-width: none !important;`;
-                }
-                
                 const isLastPage = (i === totalPages - 1);
                 const pageBreakCss = isLastPage 
                     ? 'page-break-after: avoid; break-after: avoid;' 
                     : 'page-break-after: always; break-after: page;';
 
-                // Collect the rendered page into the HTML string, locked exactly to the master layout size.
-                // Using height: calc(${heightInches}in - 1px) eliminates sub-pixel rounding overflow into blank sheets.
-                iframeHTMLString += `
+                if (page && page._isSpreadExportSheet) {
+                    const sheetWIn = (pW / pageDpi).toFixed(3);
+                    const sheetHIn = (pH / pageDpi).toFixed(3);
+                    const sheetRuleName = page._isSpreadSoloSheet ? 'op_spread_solo' : 'op_spread_pair';
+                    if (!window._spreadNamedPageCss) window._spreadNamedPageCss = {};
+                    window._spreadNamedPageCss[sheetRuleName] = `@page ${sheetRuleName} { size: ${sheetWIn}in ${sheetHIn}in !important; margin: 0 !important; }`;
+                    const spreadImgStyle = `position: absolute; top: -0.2%; left: -0.2%; width: 100.4% !important; height: 100.4% !important; object-fit: fill; display: block; border: none; outline: none; margin: 0; padding: 0; max-width: none !important;`;
+                    iframeHTMLString += `
+                    <div class="page" style="page: ${sheetRuleName}; width: ${sheetWIn}in; height: calc(${sheetHIn}in - 1px); position: relative; overflow: hidden; ${pageBreakCss} background: white; margin: 0 auto; padding: 0; box-sizing: border-box; page-break-inside: avoid; break-inside: avoid; font-size: 0; line-height: 0;">
+                        <img src="${imgData}" style="${spreadImgStyle}">
+                    </div>
+                `;
+                } else {
+                    // AUTO-ROTATION NORMALIZATION
+                    // If this page's orientation doesn't match Page 1's orientation, rotate it dynamically.
+                    let imgStyle = '';
+                    if (isPortrait !== masterIsPortrait) {
+                        imgStyle = `position: absolute; top: 50%; left: 50%; width: ${heightInches}in !important; height: ${widthInches}in !important; transform: translate(-50%, -50%) rotate(90deg) scale(1.004); object-fit: fill; display: block; border: none; outline: none; margin: 0; padding: 0; max-width: none !important;`;
+                    } else {
+                        imgStyle = `position: absolute; top: -0.2%; left: -0.2%; width: 100.4% !important; height: 100.4% !important; object-fit: fill; display: block; border: none; outline: none; margin: 0; padding: 0; max-width: none !important;`;
+                    }
+
+                    iframeHTMLString += `
                     <div class="page" style="width: ${widthInches}in; height: calc(${heightInches}in - 1px); position: relative; overflow: hidden; ${pageBreakCss} background: white; margin: 0; padding: 0; box-sizing: border-box; page-break-inside: avoid; break-inside: avoid; font-size: 0; line-height: 0;">
                         <img src="${imgData}" style="${imgStyle}">
                     </div>
                 `;
+                }
 
                 stagingArea.innerHTML = ''; 
             }
@@ -3981,6 +3997,9 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
             `;
             document.body.appendChild(printIframe);
 
+            const spreadNamedRules = (window._spreadNamedPageCss ? Object.values(window._spreadNamedPageCss).join('\n                        ') : '');
+            window._spreadNamedPageCss = null;
+            const hasSpreadSheets = pagesToPrint.some(p => p && p._isSpreadExportSheet);
             const iframeDoc = printIframe.contentWindow.document;
             iframeDoc.open();
             iframeDoc.write(`
@@ -3989,20 +4008,19 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
                 <head>
                     <title>Print Document</title>
                     <style>
-                        /* ✨ THE UNIFIED MASTER LAYOUT ✨ */
+                        /* THE UNIFIED MASTER LAYOUT */
                         @page { 
                             size: ${widthInches}in ${heightInches}in !important; 
                             margin: 0 !important; 
                         }
+                        ${spreadNamedRules}
                         html, body { 
                             margin: 0 !important; 
                             padding: 0 !important; 
                             background: white !important; 
                             -webkit-print-color-adjust: exact !important; 
                             print-color-adjust: exact !important;
-                            width: ${widthInches}in !important;
-                            max-width: ${widthInches}in !important;
-                            min-width: ${widthInches}in !important;
+                            ${hasSpreadSheets ? 'width: 100% !important;' : `width: ${widthInches}in !important; max-width: ${widthInches}in !important; min-width: ${widthInches}in !important;`}
                             height: auto !important;
                             overflow: visible !important;
                         }

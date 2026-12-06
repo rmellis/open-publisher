@@ -1,39 +1,91 @@
 // --- SERIALIZER & RENDER (v5.7.0) ---
 function renderPage(pageData) {
+    let resolvedPageIdx = (typeof state !== 'undefined' && typeof state.currentPageIndex === 'number') ? state.currentPageIndex : 0;
     if (typeof pageData === 'number' && typeof state !== 'undefined' && state.pages && state.pages[pageData]) {
+        resolvedPageIdx = pageData;
         pageData = state.pages[pageData];
-    } else if (!pageData && typeof state !== 'undefined' && state.pages && state.pages[state.currentPageIndex || 0]) {
-        pageData = state.pages[state.currentPageIndex || 0];
+    } else if (!pageData && typeof state !== 'undefined' && state.pages && state.pages[resolvedPageIdx]) {
+        pageData = state.pages[resolvedPageIdx];
+    } else if (pageData && typeof state !== 'undefined' && Array.isArray(state.pages)) {
+        const foundIdx = state.pages.indexOf(pageData);
+        if (foundIdx >= 0) resolvedPageIdx = foundIdx;
     }
     if (!pageData) return;
     deselect();
     const pageDpi = (pageData && pageData.dpi) || (typeof state !== 'undefined' && state.dpi) || 96;
     if (typeof state !== 'undefined') state.dpi = pageDpi;
     if (typeof window.updateDpiDisplay === 'function') window.updateDpiDisplay(pageDpi);
-    
-    // Normalize and enforce explicit orientation if present
-    if (pageData.orientation) {
-        let curW = parseFloat(pageData.width) || 794;
-        let curH = parseFloat(pageData.height) || 1123;
-        if (pageData.orientation === 'landscape' && curW < curH) {
-            pageData.width = Math.max(curW, curH) + 'px';
-            pageData.height = Math.min(curW, curH) + 'px';
-        } else if (pageData.orientation === 'portrait' && curW > curH) {
-            pageData.width = Math.min(curW, curH) + 'px';
-            pageData.height = Math.max(curW, curH) + 'px';
+
+    const normalizePageOrientationDims = (pg) => {
+        if (!pg) return;
+        if (pg.orientation) {
+            let curW = parseFloat(pg.width) || 794;
+            let curH = parseFloat(pg.height) || 1123;
+            if (pg.orientation === 'landscape' && curW < curH) {
+                pg.width = Math.max(curW, curH) + 'px';
+                pg.height = Math.min(curW, curH) + 'px';
+            } else if (pg.orientation === 'portrait' && curW > curH) {
+                pg.width = Math.min(curW, curH) + 'px';
+                pg.height = Math.max(curW, curH) + 'px';
+            }
+        } else {
+            pg.orientation = (parseFloat(pg.width) >= parseFloat(pg.height || '1123')) ? 'landscape' : 'portrait';
         }
+        if (pg.id) {
+            if (!window._orientedPagesRegistry) window._orientedPagesRegistry = new Set();
+            window._orientedPagesRegistry.add(pg.id);
+        }
+    };
+
+    const spreadGroup = (typeof state !== 'undefined' && state.isSpreadMode && typeof window.getDocumentSpreadForPageIndex === 'function')
+        ? window.getDocumentSpreadForPageIndex(resolvedPageIdx, state.pages, !!state.hasMasterPage, state.coverPageAlone !== false)
+        : null;
+    const isPaired = !!(spreadGroup && !spreadGroup.isMaster && !spreadGroup.isSolo &&
+        spreadGroup.leftIndex !== null && spreadGroup.rightIndex !== null &&
+        state.pages[spreadGroup.leftIndex] && state.pages[spreadGroup.rightIndex]);
+
+    let leftIdx = resolvedPageIdx;
+    let rightIdx = null;
+    let leftPage = pageData;
+    let rightPage = null;
+    let leftW = parseFloat(pageData.width) || 794;
+    let leftH = parseFloat(pageData.height || '1123') || 1123;
+    let rightW = 0;
+    let rightH = 0;
+
+    if (isPaired) {
+        leftIdx = spreadGroup.leftIndex;
+        rightIdx = spreadGroup.rightIndex;
+        leftPage = state.pages[leftIdx];
+        rightPage = state.pages[rightIdx];
+        normalizePageOrientationDims(leftPage);
+        normalizePageOrientationDims(rightPage);
+        leftW = parseFloat(leftPage.width) || 794;
+        leftH = parseFloat(leftPage.height || '1123') || 1123;
+        rightW = parseFloat(rightPage.width) || leftW;
+        rightH = parseFloat(rightPage.height || '1123') || leftH;
+
+        paper.style.width = (leftW + rightW) + 'px';
+        paper.style.height = Math.max(leftH, rightH) + 'px';
+        paper.dataset.spreadPaired = 'true';
+        paper.dataset.spreadLeftIndex = String(leftIdx);
+        paper.dataset.spreadRightIndex = String(rightIdx);
+        paper.dataset.spreadSplitX = String(leftW);
+        paper.dataset.activeSpreadSide = (resolvedPageIdx === rightIdx ? 'right' : 'left');
     } else {
-        pageData.orientation = (parseFloat(pageData.width) >= parseFloat(pageData.height || '1123')) ? 'landscape' : 'portrait';
+        normalizePageOrientationDims(pageData);
+        leftW = parseFloat(pageData.width) || 794;
+        leftH = parseFloat(pageData.height || '1123') || 1123;
+        paper.style.width = pageData.width;
+        paper.style.height = pageData.height;
+        delete paper.dataset.spreadPaired;
+        delete paper.dataset.spreadLeftIndex;
+        delete paper.dataset.spreadRightIndex;
+        delete paper.dataset.spreadSplitX;
+        delete paper.dataset.activeSpreadSide;
     }
 
-    if (pageData.id) {
-        if (!window._orientedPagesRegistry) window._orientedPagesRegistry = new Set();
-        window._orientedPagesRegistry.add(pageData.id);
-    }
-    
-    paper.style.width = pageData.width;
-    paper.style.height = pageData.height;
-    if (pageData.ignoreBackground) {
+    if (isPaired || pageData.ignoreBackground) {
         paper.style.background = '#ffffff';
         paper.removeAttribute('data-theme-saved');
         ['id', 'name', 'type', 'c1', 'c2', 'url', 'sat', 'bri', 'con', 'hue', 'tex', 'size'].forEach(attr => {
@@ -41,11 +93,14 @@ function renderPage(pageData) {
         });
         const existingTheme = paper.querySelector('[data-is-theme="true"]');
         if (existingTheme) existingTheme.remove();
-        if (typeof window.resetThemeStudioUI === 'function') {
+        if (typeof window.resetThemeStudioUI === 'function' && !isPaired) {
             window.resetThemeStudioUI();
         }
-    } else {
-        paper.style.background = pageData.background || '#ffffff';
+    }
+    if (!pageData.ignoreBackground) {
+        if (!isPaired) {
+            paper.style.background = pageData.background || '#ffffff';
+        }
         if (pageData.themeSettings && pageData.themeSettings.saved) {
             const ts = pageData.themeSettings;
             paper.setAttribute('data-theme-saved', 'true');
@@ -61,7 +116,7 @@ function renderPage(pageData) {
             if (ts.hue !== undefined) paper.setAttribute('data-theme-hue', ts.hue);
             if (ts.tex !== undefined) paper.setAttribute('data-theme-tex', ts.tex);
             if (ts.size !== undefined) paper.setAttribute('data-theme-size', ts.size);
-        } else {
+        } else if (!isPaired) {
             paper.removeAttribute('data-theme-saved');
             ['id', 'name', 'type', 'c1', 'c2', 'url', 'sat', 'bri', 'con', 'hue', 'tex', 'size'].forEach(attr => {
                 paper.removeAttribute(`data-theme-${attr}`);
@@ -74,9 +129,8 @@ function renderPage(pageData) {
         }
     }
     if (typeof window.setPageFormatIcon === 'function') {
-        let w = parseFloat(pageData.width);
-        let h = parseFloat(pageData.height || '1123');
-        if (typeof state !== 'undefined' && state.isSpreadMode) w = w / 2;
+        let w = parseFloat(pageData.width) || 794;
+        let h = parseFloat(pageData.height || '1123') || 1123;
         
         let fmt = pageData.format || (typeof state !== 'undefined' && state.format);
         if (!fmt || fmt === 'Custom') {
@@ -105,36 +159,102 @@ function renderPage(pageData) {
         window.updateCardSheetRibbonVisibility();
     }
     
-    if (typeof state !== 'undefined' && state.isSpreadMode) {
+    if (isPaired) {
         paper.classList.add('is-spread');
     } else {
         paper.classList.remove('is-spread');
     }
     const borderEl = paper.querySelector('.page-border-container');
-    const resolvedBorder = (typeof window.resolveEffectivePageBorderStyle === 'function')
-        ? window.resolveEffectivePageBorderStyle(pageData, state.currentPageIndex, state.pages)
-        : { style: pageData.borderStyle || 'none', isMasterInherited: false };
-    if (borderEl) {
-        borderEl.setAttribute('data-style', resolvedBorder.style);
-    }
-    setPageBorder(resolvedBorder.style, false);
-    if (borderEl) {
-        if (resolvedBorder.isMasterInherited) {
-            borderEl.setAttribute('data-master-inherited', 'true');
-        } else {
+    if (isPaired) {
+        if (borderEl) {
+            borderEl.setAttribute('data-style', 'none');
             borderEl.removeAttribute('data-master-inherited');
+        }
+        setPageBorder('none', false);
+    } else {
+        const resolvedBorder = (typeof window.resolveEffectivePageBorderStyle === 'function')
+            ? window.resolveEffectivePageBorderStyle(pageData, resolvedPageIdx, state.pages)
+            : { style: pageData.borderStyle || 'none', isMasterInherited: false };
+        if (borderEl) {
+            borderEl.setAttribute('data-style', resolvedBorder.style);
+        }
+        setPageBorder(resolvedBorder.style, false);
+        if (borderEl) {
+            if (resolvedBorder.isMasterInherited) {
+                borderEl.setAttribute('data-master-inherited', 'true');
+            } else {
+                borderEl.removeAttribute('data-master-inherited');
+            }
         }
     }
 
     const structural = paper.querySelectorAll('.margin-guides, .page-border-container, .page-header, .page-footer');
     paper.innerHTML = '';
     structural.forEach(el => paper.appendChild(el));
-    if (pageData.borderWrapperHtml) {
+
+    if (isPaired) {
+        const appendSpreadHalfBackdropLayer = (pg, idx, side, offsetX, halfW, halfH) => {
+            const halfLayer = document.createElement('div');
+            halfLayer.className = `spread-half-layer spread-half-${side} ${idx === resolvedPageIdx ? 'active-spread-half-outline' : ''}`;
+            halfLayer.setAttribute('data-spread-chrome', 'true');
+            halfLayer.setAttribute('data-page-index', String(idx));
+            const bgColor = pg.ignoreBackground ? '#ffffff' : (pg.background || '#ffffff');
+            halfLayer.style.cssText = `position:absolute; left:${offsetX}px; top:0px; width:${halfW}px; height:${halfH}px; background:${bgColor}; pointer-events:none; z-index:0; overflow:hidden; box-sizing:border-box;`;
+
+            if (!pg.ignoreBackground && pg.themeSettings && pg.themeSettings.saved) {
+                const ts = pg.themeSettings;
+                const themeContainer = document.createElement('div');
+                themeContainer.className = 'op-theme-container';
+                themeContainer.setAttribute('data-spread-chrome', 'true');
+                themeContainer.style.cssText = 'position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:0;';
+                const bgDiv = document.createElement('div');
+                bgDiv.className = 'op-theme-bg';
+                bgDiv.style.cssText = 'position:absolute; inset:0; width:100%; height:100%;';
+                if (ts.type === 'gradient' && ts.c1 && ts.c2) {
+                    bgDiv.style.background = `linear-gradient(135deg, ${ts.c1}, ${ts.c2})`;
+                } else if (ts.c1) {
+                    bgDiv.style.backgroundColor = ts.c1;
+                }
+                themeContainer.appendChild(bgDiv);
+                if (ts.type === 'texture' && ts.url) {
+                    const texDiv = document.createElement('div');
+                    texDiv.className = 'op-theme-tex';
+                    texDiv.style.cssText = `position:absolute; inset:0; width:100%; height:100%; background-repeat:repeat; opacity:${(parseFloat(ts.tex) || 100) / 100};`;
+                    texDiv.style.backgroundImage = `url('${ts.url}')`;
+                    themeContainer.appendChild(texDiv);
+                }
+                const sat = ts.sat !== undefined ? ts.sat : 100;
+                const bri = ts.bri !== undefined ? ts.bri : 100;
+                const con = ts.con !== undefined ? ts.con : 100;
+                const hue = ts.hue !== undefined ? ts.hue : 0;
+                themeContainer.style.filter = `saturate(${sat}%) brightness(${bri}%) contrast(${con}%) hue-rotate(${hue}deg)`;
+                halfLayer.appendChild(themeContainer);
+            }
+
+            if (typeof window.resolveEffectivePageBorderStyle === 'function' && typeof window.createSingleRegionBorderNode === 'function') {
+                const resBorder = window.resolveEffectivePageBorderStyle(pg, idx, state.pages);
+                if (resBorder && resBorder.style && resBorder.style !== 'none') {
+                    const bNode = window.createSingleRegionBorderNode(resBorder.style, halfW, halfH, 0);
+                    if (bNode) {
+                        bNode.setAttribute('data-spread-chrome', 'true');
+                        bNode.style.zIndex = '1';
+                        halfLayer.appendChild(bNode);
+                    }
+                }
+            }
+            if (pg.borderWrapperHtml) {
+                halfLayer.insertAdjacentHTML('beforeend', pg.borderWrapperHtml);
+            }
+            paper.appendChild(halfLayer);
+        };
+        appendSpreadHalfBackdropLayer(leftPage, leftIdx, 'left', 0, leftW, leftH);
+        appendSpreadHalfBackdropLayer(rightPage, rightIdx, 'right', leftW, rightW, rightH);
+    } else if (pageData.borderWrapperHtml) {
         paper.insertAdjacentHTML('beforeend', pageData.borderWrapperHtml);
     }
 
     if (window.MasterHeaderFooterEngine && typeof window.MasterHeaderFooterEngine.renderHeaderFooterOnPaper === 'function') {
-        window.MasterHeaderFooterEngine.renderHeaderFooterOnPaper(paper, pageData, state.currentPageIndex);
+        window.MasterHeaderFooterEngine.renderHeaderFooterOnPaper(paper, pageData, resolvedPageIdx);
     } else {
         let renderHeader = pageData.header;
         let renderFooter = pageData.footer;
@@ -193,10 +313,33 @@ function renderPage(pageData) {
     }
 
     let elementsToRender = [];
-    if (state.hasMasterPage && state.currentPageIndex !== 0 && state.pages[0] && !pageData.ignoreMasterPage) {
-        elementsToRender = state.pages[0].elements.map(e => Object.assign({}, e, { _isMaster: true }));
+    if (isPaired) {
+        if (state.hasMasterPage && state.pages[0] && Array.isArray(state.pages[0].elements)) {
+            if (!leftPage.ignoreMasterPage) {
+                elementsToRender = elementsToRender.concat(
+                    state.pages[0].elements.map(e => Object.assign({}, e, { _isMaster: true, _spreadOffsetX: 0 }))
+                );
+            }
+            if (!rightPage.ignoreMasterPage) {
+                elementsToRender = elementsToRender.concat(
+                    state.pages[0].elements.map(e => Object.assign({}, e, { _isMaster: true, _spreadOffsetX: leftW }))
+                );
+            }
+        }
+        elementsToRender = elementsToRender.concat(
+            (leftPage.elements || []).map(e => Object.assign({}, e, { _isMaster: false, _spreadPageIndex: leftIdx, _spreadOffsetX: 0 }))
+        );
+        elementsToRender = elementsToRender.concat(
+            (rightPage.elements || []).map(e => Object.assign({}, e, { _isMaster: false, _spreadPageIndex: rightIdx, _spreadOffsetX: leftW }))
+        );
+    } else {
+        if (state.hasMasterPage && resolvedPageIdx !== 0 && state.pages[0] && !pageData.ignoreMasterPage) {
+            elementsToRender = state.pages[0].elements.map(e => Object.assign({}, e, { _isMaster: true, _spreadOffsetX: 0 }));
+        }
+        elementsToRender = elementsToRender.concat(
+            (pageData.elements || []).map(e => Object.assign({}, e, { _isMaster: false, _spreadOffsetX: 0 }))
+        );
     }
-    elementsToRender = elementsToRender.concat(pageData.elements.map(e => Object.assign({}, e, { _isMaster: false })));
 
     // Filter out legacy orphaned theme containers or empty ghost boxes
     elementsToRender = elementsToRender.filter(data => {
@@ -229,7 +372,13 @@ function renderPage(pageData) {
             el.classList.add('ignore-selection');
             el.style.pointerEvents = 'none';
         }
-        el.style.left = data.left;
+        if (typeof data._spreadPageIndex === 'number') {
+            el.setAttribute('data-spread-page-index', String(data._spreadPageIndex));
+        }
+        const renderLeft = (data._spreadOffsetX)
+            ? (((parseFloat(data.left) || 0) + data._spreadOffsetX) + 'px')
+            : data.left;
+        el.style.left = renderLeft;
         el.style.top = data.top;
         el.style.width = data.width;
         el.style.height = data.height;
@@ -547,7 +696,7 @@ function renderPage(pageData) {
     if (typeof window.syncHandleScaling === 'function') window.syncHandleScaling(state.zoom);
     if (typeof window.upgradeAllCanvasWordArt === 'function') window.upgradeAllCanvasWordArt(paper);
     if (typeof window.updateIgnoreThemeButtonUI === 'function') window.updateIgnoreThemeButtonUI();
-    if (pageData.themeSettings && pageData.themeSettings.saved && !pageData.ignoreBackground) {
+    if (!isPaired && pageData.themeSettings && pageData.themeSettings.saved && !pageData.ignoreBackground) {
         if (typeof window.restoreThemeFromSave === 'function') {
             window.restoreThemeFromSave();
         }
@@ -562,7 +711,8 @@ function renderPage(pageData) {
         paper.classList.remove('paper-pouring');
     }
     if (window.VariableFontsEngine && typeof window.VariableFontsEngine.ensureDocumentFontsLoaded === 'function') {
-        Promise.resolve(window.VariableFontsEngine.ensureDocumentFontsLoaded([pageData]))
+        const fontPages = isPaired ? [leftPage, rightPage] : [pageData];
+        Promise.resolve(window.VariableFontsEngine.ensureDocumentFontsLoaded(fontPages))
             .then((loadedAny) => {
                 if (!loadedAny) return;
                 if (typeof window.forceRepaint === 'function') window.forceRepaint();
@@ -654,11 +804,6 @@ function addNewPage() {
     if (state.pages.length > 0) {
         defaultW = state.pages[state.currentPageIndex].width || defaultW;
         defaultH = state.pages[state.currentPageIndex].height || defaultH;
-        
-        // Convert to single page width if we're in spread mode so logic below can handle doubling correctly
-        if (state.isSpreadMode) {
-            defaultW = (parseInt(defaultW) / 2) + 'px';
-        }
     } else {
         // Automatically detect optimal default page size based on user's region
         try {
@@ -685,18 +830,17 @@ function addNewPage() {
         if (paperElem && paperElem.style.width && paperElem.style.height) {
             defaultW = paperElem.style.width;
             defaultH = paperElem.style.height;
-            if (state.isSpreadMode) {
-                defaultW = (parseInt(defaultW) / 2) + 'px';
+            if (typeof window.isPaperPairedSpread === 'function' && window.isPaperPairedSpread(paperElem)) {
+                const splitX = parseFloat(paperElem.dataset.spreadSplitX);
+                defaultW = (splitX > 0 ? splitX : (parseInt(defaultW, 10) / 2)) + 'px';
             }
         }
     }
 
     let pageW = defaultW;
     let initialElements = [];
-    if (typeof state !== 'undefined' && state.isSpreadMode) {
-        pageW = (parseInt(defaultW) * 2) + 'px';
-    }
 
+    const prevPaperW = parseFloat(paper.style.width) || 0;
     const isLand = parseFloat(pageW) >= parseFloat(defaultH);
     const newPage = {
         id: Date.now(),
@@ -715,6 +859,10 @@ function addNewPage() {
     state.currentPageIndex = state.pages.length - 1;
     renderPage(newPage);
     updateSidebar();
+    const nextPaperW = parseFloat(paper.style.width) || 0;
+    if (Math.abs(nextPaperW - prevPaperW) > 10 && typeof window.returnToPage === 'function') {
+        window.returnToPage(true);
+    }
     
     setTimeout(() => {
         updateThumbnails();
@@ -755,16 +903,14 @@ function addMasterPage() {
     if (refPage && refPage.width && refPage.height) {
         defaultW = refPage.width;
         defaultH = refPage.height;
-        if (state.isSpreadMode) {
-            defaultW = (parseInt(defaultW) / 2) + 'px';
-        }
     } else {
         const paperElem = document.getElementById('paper');
         if (paperElem && paperElem.style.width && paperElem.style.height) {
             defaultW = paperElem.style.width;
             defaultH = paperElem.style.height;
-            if (state.isSpreadMode) {
-                defaultW = (parseInt(defaultW) / 2) + 'px';
+            if (typeof window.isPaperPairedSpread === 'function' && window.isPaperPairedSpread(paperElem)) {
+                const splitX = parseFloat(paperElem.dataset.spreadSplitX);
+                defaultW = (splitX > 0 ? splitX : (parseInt(defaultW, 10) / 2)) + 'px';
             }
         }
     }
@@ -837,9 +983,6 @@ function addMasterPage() {
     }
 
     let pageW = defaultW;
-    if (typeof state !== 'undefined' && state.isSpreadMode) {
-        pageW = (parseInt(defaultW) * 2) + 'px';
-    }
 
     const isMasterLand = targetOrientation === 'landscape' || (parseFloat(pageW) >= parseFloat(defaultH));
     const newPage = {
@@ -926,14 +1069,67 @@ function removeMasterPage(skipConfirm = false) {
 }
 window.removeMasterPage = removeMasterPage;
 
+window.setActiveSpreadHalf = function(targetPageIndex) {
+    if (typeof state === 'undefined' || !Array.isArray(state.pages)) return;
+    if (!window.isPaperPairedSpread || !window.isPaperPairedSpread(paper)) {
+        state.currentPageIndex = targetPageIndex;
+        return;
+    }
+    const leftIdx = parseInt(paper.dataset.spreadLeftIndex, 10);
+    const rightIdx = parseInt(paper.dataset.spreadRightIndex, 10);
+    if (targetPageIndex !== leftIdx && targetPageIndex !== rightIdx) return;
+
+    if (state.currentPageIndex !== targetPageIndex && !window._preservingTextLinkOnPageSwitch && typeof deselect === 'function') {
+        deselect();
+    }
+    state.currentPageIndex = targetPageIndex;
+    paper.dataset.activeSpreadSide = (targetPageIndex === rightIdx ? 'right' : 'left');
+
+    paper.querySelectorAll('.spread-half-layer').forEach(layer => {
+        const layerIdx = parseInt(layer.getAttribute('data-page-index'), 10);
+        layer.classList.toggle('active-spread-half-outline', layerIdx === targetPageIndex);
+    });
+
+    const sb = document.getElementById('sidebar');
+    if (sb) {
+        sb.querySelectorAll('.spread-thumb-half').forEach(h => {
+            const hIdx = parseInt(h.getAttribute('data-page-index'), 10);
+            h.classList.toggle('active-half', hIdx === targetPageIndex);
+        });
+    }
+
+    const activePg = state.pages[targetPageIndex];
+    if (activePg) {
+        if (activePg.dpi) state.dpi = activePg.dpi;
+        if (activePg.format) state.format = activePg.format;
+        if (typeof window.setPageFormatIcon === 'function' && state.format) window.setPageFormatIcon(state.format);
+        if (typeof window.updateDpiDisplay === 'function' && state.dpi) window.updateDpiDisplay(state.dpi);
+    }
+    if (window.MasterHeaderFooterEngine && typeof window.MasterHeaderFooterEngine.updateAllPageNumbers === 'function') {
+        window.MasterHeaderFooterEngine.updateAllPageNumbers();
+    }
+};
+
 function switchPage(newIndex) {
+    if (newIndex < 0 || !state.pages || newIndex >= state.pages.length) return;
     if (newIndex === state.currentPageIndex) return;
     const preserveTextLink = !!(window.isLinkingTextBox && (window.linkingSourceBox || window.linkingSourceId));
     if (preserveTextLink && window.linkingSourceBox && typeof window.ensureFlowBoxId === 'function') {
         window.linkingSourceId = window.ensureFlowBoxId(window.linkingSourceBox);
     }
-    // Save current page state
+    // Save current page or spread halves
     state.pages[state.currentPageIndex] = serializeCurrentPage();
+
+    if (typeof state !== 'undefined' && state.isSpreadMode && typeof window.isPaperPairedSpread === 'function' && window.isPaperPairedSpread(paper)) {
+        const leftIdx = parseInt(paper.dataset.spreadLeftIndex, 10);
+        const rightIdx = parseInt(paper.dataset.spreadRightIndex, 10);
+        if (newIndex === leftIdx || newIndex === rightIdx) {
+            window.setActiveSpreadHalf(newIndex);
+            return;
+        }
+    }
+
+    const prevPaperW = parseFloat(paper.style.width) || 0;
     state.currentPageIndex = newIndex;
     
     if (state.pages[newIndex]._needsRender) {
@@ -946,6 +1142,11 @@ function switchPage(newIndex) {
         updateSidebar();
     } finally {
         window._preservingTextLinkOnPageSwitch = false;
+    }
+
+    const nextPaperW = parseFloat(paper.style.width) || 0;
+    if (Math.abs(nextPaperW - prevPaperW) > 10 && typeof window.returnToPage === 'function') {
+        window.returnToPage(true);
     }
 
     if (preserveTextLink && typeof window.syncTextBoxLinkingUI === 'function') {
@@ -964,15 +1165,26 @@ function deletePage(index, event) {
     }
     
     DialogSystem.show('Delete Page', '<p>Are you sure you want to permanently delete this page?</p>', () => {
+        if (typeof serializeCurrentPage === 'function' && state.pages[state.currentPageIndex]) {
+            state.pages[state.currentPageIndex] = serializeCurrentPage();
+        }
+        const prevPaperW = parseFloat(paper.style.width) || 0;
         state.pages.splice(index, 1);
         if(state.pages.length === 0) {
             addNewPage();
         } else {
+            if (state.currentPageIndex > index) {
+                state.currentPageIndex -= 1;
+            }
             if(state.currentPageIndex >= state.pages.length) {
                 state.currentPageIndex = state.pages.length - 1;
             }
             renderPage(state.pages[state.currentPageIndex]);
             updateSidebar();
+            const nextPaperW = parseFloat(paper.style.width) || 0;
+            if (Math.abs(nextPaperW - prevPaperW) > 10 && typeof window.returnToPage === 'function') {
+                window.returnToPage(true);
+            }
             if (typeof window.originalPushHistory === 'function') window.originalPushHistory();
             else pushHistory();
         }
@@ -1109,7 +1321,6 @@ function handleNewDocument() {
 
             let pageW = finalW + 'px';
             let pageH = finalH + 'px';
-            if (state.isSpreadMode) pageW = (finalW * 2) + 'px';
             paper.style.width = pageW;
             paper.style.height = pageH;
 
@@ -1296,11 +1507,12 @@ function handleNewDocument() {
     }, 0);
 }
 
-function renderThumbnailHTML(pageData, pageIndex) {
+function renderThumbnailHTML(pageData, pageIndex, targetThumbWidth = 100) {
     if (!pageData) return document.createElement('div');
     const pW = parseFloat(pageData.width) || 794;
     const pH = parseFloat(pageData.height) || 1123;
-    const scale = 100 / pW;
+    const thumbW = Number(targetThumbWidth) > 0 ? Number(targetThumbWidth) : 100;
+    const scale = thumbW / pW;
 
     const outerWrapper = document.createElement('div');
     outerWrapper.style.cssText = `transform: scale(${scale}); transform-origin: top left; width: ${pW}px; height: ${pH}px; pointer-events: none;`;
@@ -1492,7 +1704,7 @@ function updateSidebar() {
          sb.appendChild(sb.querySelector('.sidebar-collapse-btn'));
     }
 
-    state.pages.forEach((p, i) => {
+    const buildSingleSidebarContainer = (p, i, labelText, delTitle) => {
         const div = document.createElement('div');
         div.className = `page-thumb-container ${i === state.currentPageIndex ? 'active' : ''}`;
         div.onclick = () => {
@@ -1520,45 +1732,167 @@ function updateSidebar() {
             e.stopPropagation();
             showMinimapContextMenu(e, i);
         };
-        
+
         const pW = parseFloat(p.width) || 794;
         const pH = parseFloat(p.height) || 1123;
         const thumbHeight = pH * (100 / pW);
-        
-        let labelText = state.isSpreadMode ? `Page ${(i*2)+1} - ${(i*2)+2}` : `Page ${i+1}`;
-        let delTitle = 'Delete Page';
-        if (state.hasMasterPage) {
-            if (i === 0) {
-                labelText = 'Master Page';
-                delTitle = 'Remove Master Page';
-            } else {
-                labelText = state.isSpreadMode ? `Page ${((i-1)*2)+1} - ${((i-1)*2)+2}` : `Page ${i}`;
-            }
-        }
         const pDpi = parseFloat(p.dpi) || (typeof state !== 'undefined' && parseFloat(state.dpi)) || 96;
         const pW_Inches = (pW / pDpi).toFixed(1);
         const pH_Inches = (pH / pDpi).toFixed(1);
-        let sizeText = `<span style="position: absolute; top: 2px; right: 2px; background: rgba(0,0,0,0.5); color: white; padding: 2px 4px; border-radius: 3px; font-size: 8px;">${pW_Inches} x ${pH_Inches} in</span>`;
-        
+        const sizeText = `<span style="position: absolute; top: 2px; right: 2px; background: rgba(0,0,0,0.5); color: white; padding: 2px 4px; border-radius: 3px; font-size: 8px;">${pW_Inches} x ${pH_Inches} in</span>`;
+
         div.innerHTML = `
             <div class="page-del-btn" onclick="deletePage(${i}, event)" title="${delTitle}"><i class="fas fa-times"></i></div>
-            <div class="page-thumb" id="thumb-${i}" style="height: ${thumbHeight}px;">
+            <div class="page-thumb" id="thumb-${i}" data-thumb-width="100" style="height: ${thumbHeight}px;">
                 ${sizeText}
             </div>
             <small>${labelText}</small>
             ${p.note ? `<div style="font-size: 10px; color: var(--ui-theme-color); text-align: center; word-break: break-word; line-height: 1.1; margin-top: 2px; font-weight: bold;">${p.note.replace(/</g, '&lt;')}</div>` : ''}
         `;
-        
+
         const thumbContainer = div.querySelector('.page-thumb');
         if (p._needsRender) {
             thumbContainer.innerHTML = `<div style="display:flex; justify-content:center; align-items:center; height:100%; color:var(--ui-theme-color); font-size: 24px;"><i class="fas fa-circle-notch fa-spin"></i></div>`;
         } else {
-            const thumbNode = renderThumbnailHTML(p, i);
+            const thumbNode = renderThumbnailHTML(p, i, 100);
             thumbContainer.appendChild(thumbNode);
         }
+        return div;
+    };
 
-        sb.appendChild(div);
-    });
+    const buildSpreadHalfSlot = (pageIdx, side, isSolo) => {
+        if (pageIdx === null || !state.pages[pageIdx]) return null;
+        const p = state.pages[pageIdx];
+        const pW = parseFloat(p.width) || 794;
+        const pH = parseFloat(p.height) || 1123;
+        const halfW = isSolo ? 84 : 74;
+        const thumbHeight = pH * (halfW / pW);
+        const pDpi = parseFloat(p.dpi) || (typeof state !== 'undefined' && parseFloat(state.dpi)) || 96;
+        const pW_Inches = (pW / pDpi).toFixed(1);
+        const pH_Inches = (pH / pDpi).toFixed(1);
+        const isActiveHalf = pageIdx === state.currentPageIndex;
+
+        const half = document.createElement('div');
+        const sideCls = isSolo ? 'spread-half-solo is-solo-half' : `spread-half-${side} is-paired-half`;
+        half.className = `spread-thumb-half ${sideCls} ${isActiveHalf ? 'active-half' : ''}`;
+        half.setAttribute('data-page-index', String(pageIdx));
+        half.title = `Page ${state.hasMasterPage ? pageIdx : pageIdx + 1} (${pW_Inches} x ${pH_Inches} in)`;
+        half.onclick = (e) => {
+            e.stopPropagation();
+            if (typeof state !== 'undefined' && state.viewMode === 'multipage') {
+                if (typeof window.selectMultiPageSlot === 'function') {
+                    window.selectMultiPageSlot(pageIdx);
+                } else {
+                    state.currentPageIndex = pageIdx;
+                    updateSidebar();
+                }
+            } else {
+                switchPage(pageIdx);
+            }
+        };
+        half.ondblclick = (e) => {
+            e.stopPropagation();
+            if (typeof window.openPageInSingleMode === 'function') {
+                window.openPageInSingleMode(pageIdx);
+            } else {
+                switchPage(pageIdx);
+                if (typeof fitToPage === 'function') fitToPage();
+            }
+        };
+        half.oncontextmenu = (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            showMinimapContextMenu(e, pageIdx);
+        };
+
+        half.innerHTML = `
+            <div class="page-del-btn spread-del-btn" onclick="deletePage(${pageIdx}, event)" title="Delete Page"><i class="fas fa-times"></i></div>
+            <div class="page-thumb" id="thumb-${pageIdx}" data-thumb-width="${halfW}" style="width: ${halfW}px; height: ${thumbHeight}px;"></div>
+        `;
+
+        const thumbContainer = half.querySelector('.page-thumb');
+        if (p._needsRender) {
+            thumbContainer.innerHTML = `<div style="display:flex; justify-content:center; align-items:center; height:100%; color:var(--ui-theme-color); font-size: 18px;"><i class="fas fa-circle-notch fa-spin"></i></div>`;
+        } else {
+            const thumbNode = renderThumbnailHTML(p, pageIdx, halfW);
+            thumbContainer.appendChild(thumbNode);
+        }
+        return half;
+    };
+
+    if (typeof state !== 'undefined' && state.isSpreadMode && typeof window.getDocumentSpreadGroups === 'function') {
+        const groups = window.getDocumentSpreadGroups(state.pages, !!state.hasMasterPage, state.coverPageAlone !== false);
+        groups.forEach(g => {
+            if (g.isMaster && state.pages[0]) {
+                sb.appendChild(buildSingleSidebarContainer(state.pages[0], 0, 'Master Page', 'Remove Master Page'));
+                return;
+            }
+            const container = document.createElement('div');
+            const isGroupActive = (g.leftIndex === state.currentPageIndex || g.rightIndex === state.currentPageIndex);
+            container.className = `page-thumb-container spread-thumb-container ${isGroupActive ? 'active' : ''}`;
+            const defaultTargetIdx = (isGroupActive ? state.currentPageIndex : (g.rightIndex !== null ? g.rightIndex : g.leftIndex));
+            container.onclick = () => {
+                if (defaultTargetIdx === null || defaultTargetIdx === undefined) return;
+                if (state.viewMode === 'multipage') {
+                    if (typeof window.selectMultiPageSlot === 'function') window.selectMultiPageSlot(defaultTargetIdx);
+                } else {
+                    switchPage(defaultTargetIdx);
+                }
+            };
+
+            const row = document.createElement('div');
+            if (g.isSolo) {
+                const soloIdx = g.rightIndex !== null ? g.rightIndex : g.leftIndex;
+                row.className = 'spread-thumb-row spread-solo';
+                const soloSlot = buildSpreadHalfSlot(soloIdx, g.rightIndex !== null ? 'right' : 'left', true);
+                if (soloSlot) row.appendChild(soloSlot);
+            } else {
+                row.className = 'spread-thumb-row spread-paired';
+                const leftSlot = buildSpreadHalfSlot(g.leftIndex, 'left', false);
+                const rightSlot = buildSpreadHalfSlot(g.rightIndex, 'right', false);
+                if (leftSlot) row.appendChild(leftSlot);
+                const spine = document.createElement('div');
+                spine.className = 'spread-thumb-spine';
+                row.appendChild(spine);
+                if (rightSlot) row.appendChild(rightSlot);
+            }
+            container.appendChild(row);
+
+            const lbl = document.createElement('small');
+            lbl.textContent = g.label;
+            container.appendChild(lbl);
+
+            const notes = [];
+            if (g.leftIndex !== null && state.pages[g.leftIndex] && state.pages[g.leftIndex].note) {
+                notes.push(state.pages[g.leftIndex].note);
+            }
+            if (g.rightIndex !== null && state.pages[g.rightIndex] && state.pages[g.rightIndex].note) {
+                notes.push(state.pages[g.rightIndex].note);
+            }
+            if (notes.length > 0) {
+                const noteDiv = document.createElement('div');
+                noteDiv.style.cssText = 'font-size: 10px; color: var(--ui-theme-color); text-align: center; word-break: break-word; line-height: 1.1; margin-top: 2px; font-weight: bold;';
+                noteDiv.textContent = notes.join(' | ');
+                container.appendChild(noteDiv);
+            }
+
+            sb.appendChild(container);
+        });
+    } else {
+        state.pages.forEach((p, i) => {
+            let labelText = `Page ${i + 1}`;
+            let delTitle = 'Delete Page';
+            if (state.hasMasterPage) {
+                if (i === 0) {
+                    labelText = 'Master Page';
+                    delTitle = 'Remove Master Page';
+                } else {
+                    labelText = `Page ${i}`;
+                }
+            }
+            sb.appendChild(buildSingleSidebarContainer(p, i, labelText, delTitle));
+        });
+    }
 
     const wrapper = document.createElement('div');
     wrapper.className = 'add-page-btns-wrapper';
@@ -1575,9 +1909,17 @@ function updateSidebar() {
 }
 
 function updateThumbnails() {
-    // Keep it fast: serialize the current page and update its thumbnail HTML directly
+    // Keep it fast: serialize the current page/spread and update affected thumbnails directly
     if (typeof serializeCurrentPage === 'function' && state.pages && state.pages[state.currentPageIndex]) {
         state.pages[state.currentPageIndex] = serializeCurrentPage();
+    }
+    const paperEl = (typeof document !== 'undefined') ? document.getElementById('paper') : null;
+    if (typeof window.isPaperPairedSpread === 'function' && window.isPaperPairedSpread(paperEl)) {
+        const leftIdx = parseInt(paperEl.dataset.spreadLeftIndex, 10);
+        const rightIdx = parseInt(paperEl.dataset.spreadRightIndex, 10);
+        if (!Number.isNaN(leftIdx)) generateThumbnail(leftIdx);
+        if (!Number.isNaN(rightIdx) && rightIdx !== leftIdx) generateThumbnail(rightIdx);
+        return;
     }
     generateThumbnail(state.currentPageIndex);
 }
@@ -1587,8 +1929,9 @@ function generateThumbnail(index) {
     if (!pageData) return;
     const thumbEl = document.getElementById(`thumb-${index}`);
     if (thumbEl) {
+        const thumbW = parseFloat(thumbEl.getAttribute('data-thumb-width')) || 100;
         thumbEl.innerHTML = '';
-        thumbEl.appendChild(renderThumbnailHTML(pageData, index));
+        thumbEl.appendChild(renderThumbnailHTML(pageData, index, thumbW));
     }
 }
 

@@ -532,7 +532,7 @@
         return !!(typeof state !== 'undefined' && state && state.hasMasterPage && state.currentPageIndex === 0);
     }
 
-    function spreadHasRightHalf(spreadPage, spreadIndex, totalSpreads) {
+    function spreadHasRightHalf(spreadPage) {
         if (!spreadPage) return false;
         const singleW = (parseFloat(spreadPage.width) || 1588) / 2;
         const hasRightEls = Array.isArray(spreadPage.elements) && spreadPage.elements.some(el => {
@@ -543,7 +543,7 @@
         if (spreadPage._spreadRightPageMeta !== undefined) {
             return spreadPage._spreadRightPageMeta !== null;
         }
-        return true;
+        return false;
     }
 
     function getSpreadHalfMetrics(pageIndex, pagesArr, hasMasterOverride) {
@@ -551,21 +551,30 @@
         const hasMaster = (typeof hasMasterOverride === 'boolean')
             ? hasMasterOverride
             : !!(typeof state !== 'undefined' && state && state.hasMasterPage);
-        const startIdx = hasMaster ? 1 : 0;
-        let totalSinglePages = 0;
-        for (let i = startIdx; i < pages.length; i++) {
-            totalSinglePages += spreadHasRightHalf(pages[i], i, pages.length) ? 2 : 1;
-        }
-        totalSinglePages = Math.max(1, totalSinglePages);
+        const totalSinglePages = hasMaster ? Math.max(1, pages.length - 1) : Math.max(1, pages.length);
         const idx = (typeof pageIndex === 'number') ? pageIndex : ((typeof state !== 'undefined' && typeof state.currentPageIndex === 'number') ? state.currentPageIndex : 0);
+
         if (hasMaster && idx === 0) {
-            return { isMaster: true, leftDocPageNum: 1, rightDocPageNum: Math.min(2, totalSinglePages), totalSinglePages, hasRightPage: true };
+            return { isMaster: true, isPaired: false, leftDocPageNum: 1, rightDocPageNum: 1, totalSinglePages, hasRightPage: false, leftIndex: 0, rightIndex: null };
         }
-        const cIdx = Math.max(0, hasMaster ? (idx - 1) : idx);
-        const leftDocPageNum = cIdx * 2 + 1;
-        const hasRightPage = spreadHasRightHalf(pages[idx], idx, pages.length);
-        const rightDocPageNum = leftDocPageNum + 1;
-        return { isMaster: false, leftDocPageNum, rightDocPageNum, totalSinglePages, hasRightPage };
+
+        const coverAlone = (typeof state !== 'undefined' && typeof state.coverPageAlone === 'boolean') ? state.coverPageAlone : true;
+        if (typeof window.getDocumentSpreadForPageIndex === 'function') {
+            const g = window.getDocumentSpreadForPageIndex(idx, pages, hasMaster, coverAlone);
+            if (g && !g.isMaster) {
+                if (g.isSolo) {
+                    const soloIdx = (g.leftIndex !== null) ? g.leftIndex : g.rightIndex;
+                    const docNum = hasMaster ? Math.max(1, soloIdx) : (soloIdx + 1);
+                    return { isMaster: false, isPaired: false, leftDocPageNum: docNum, rightDocPageNum: docNum, totalSinglePages, hasRightPage: false, leftIndex: g.leftIndex, rightIndex: g.rightIndex };
+                }
+                const leftNum = hasMaster ? Math.max(1, g.leftIndex) : (g.leftIndex + 1);
+                const rightNum = hasMaster ? Math.max(1, g.rightIndex) : (g.rightIndex + 1);
+                return { isMaster: false, isPaired: true, leftDocPageNum: leftNum, rightDocPageNum: rightNum, totalSinglePages, hasRightPage: true, leftIndex: g.leftIndex, rightIndex: g.rightIndex };
+            }
+        }
+
+        const docNum = hasMaster ? Math.max(1, idx) : (idx + 1);
+        return { isMaster: false, isPaired: false, leftDocPageNum: docNum, rightDocPageNum: docNum, totalSinglePages, hasRightPage: false, leftIndex: idx, rightIndex: null };
     }
 
     function getDocumentPageMetrics(pageIndex, pagesArr, hasMasterOverride) {
@@ -652,7 +661,14 @@
         if (state.isSpreadMode) {
             const sm = getSpreadHalfMetrics(state.currentPageIndex);
             paperEl.querySelectorAll('.op-hf-box, .pub-element[data-type="page-number"]').forEach(node => {
-                resolvePageNumberTokensInContainer(node, sm.leftDocPageNum, sm.totalSinglePages);
+                if (sm.isPaired) {
+                    const splitX = parseFloat(paperEl.dataset.spreadSplitX) || ((parseFloat(paperEl.style.width) || 1588) / 2);
+                    const nLeft = parseFloat(node.style.left) || 0;
+                    const docNum = (nLeft >= splitX) ? sm.rightDocPageNum : sm.leftDocPageNum;
+                    resolvePageNumberTokensInContainer(node, docNum, sm.totalSinglePages);
+                } else {
+                    resolvePageNumberTokensInContainer(node, sm.leftDocPageNum, sm.totalSinglePages);
+                }
             });
             paperEl.querySelectorAll('.op-hf-spread-mirror').forEach(node => {
                 resolvePageNumberTokensInContainer(node, sm.rightDocPageNum, sm.totalSinglePages);
@@ -669,7 +685,7 @@
                 statusEl.innerText = `Master Page (${metrics.totalDocPages} ${metrics.totalDocPages === 1 ? 'page' : 'pages'})`;
             } else if (state.isSpreadMode) {
                 const sm = getSpreadHalfMetrics(state.currentPageIndex);
-                statusEl.innerText = sm.hasRightPage
+                statusEl.innerText = (sm.isPaired && sm.hasRightPage)
                     ? `Pages ${sm.leftDocPageNum}-${sm.rightDocPageNum} of ${sm.totalSinglePages}`
                     : `Page ${sm.leftDocPageNum} of ${sm.totalSinglePages}`;
             } else {
@@ -755,8 +771,10 @@
         if (!targetPaper) return;
         const pageW = parseFloat(targetPaper.style.width) || targetPaper.offsetWidth || 794;
         const pageH = parseFloat(targetPaper.style.height) || targetPaper.offsetHeight || 1123;
-        const isSpread = !!(typeof state !== 'undefined' && state && state.isSpreadMode);
-        const slotW = isSpread ? (pageW / 2) : pageW;
+        const isSpread = (typeof window.isPaperPairedSpread === 'function')
+            ? window.isPaperPairedSpread(targetPaper)
+            : false;
+        const slotW = isSpread ? (parseFloat(targetPaper.dataset.spreadSplitX) || (pageW / 2)) : pageW;
         const geom = computeHeaderFooterGeometry(slotW, pageH, typeof state !== 'undefined' ? state.margins : null);
 
         const hdr = targetPaper.querySelector('.page-header');
@@ -997,7 +1015,7 @@
         if (isEditingMasterPage() && state.pages[0]) {
             if (hdrContent) state.pages[0].header = hdrContent.innerHTML;
             if (ftrContent) state.pages[0].footer = ftrContent.innerHTML;
-            if (state.isSpreadMode) {
+            if (typeof window.isPaperPairedSpread === 'function' && window.isPaperPairedSpread(paperEl)) {
                 const sm = getSpreadHalfMetrics(0);
                 const mHdrContent = paperEl.querySelector('.op-hf-spread-header-mirror > .op-hf-content');
                 const mFtrContent = paperEl.querySelector('.op-hf-spread-footer-mirror > .op-hf-content');
@@ -1038,10 +1056,14 @@
 
         const isSpread = !!(typeof state !== 'undefined' && state && state.isSpreadMode);
         const spreadMetrics = isSpread ? getSpreadHalfMetrics(pageIndex) : null;
+        const isPairedSpread = !!(isSpread && spreadMetrics && spreadMetrics.isPaired && spreadMetrics.hasRightPage);
         const metrics = getDocumentPageMetrics(pageIndex);
         const onMaster = metrics.isMaster;
-        const useMasterSource = !!(typeof state !== 'undefined' && state.hasMasterPage && !onMaster && state.pages[0] && !(pageData && pageData.ignoreMasterPage));
-        const sourcePage = useMasterSource ? state.pages[0] : (pageData || {});
+        const leftPageObj = isPairedSpread && typeof spreadMetrics.leftIndex === 'number' ? state.pages[spreadMetrics.leftIndex] : pageData;
+        const rightPageObj = isPairedSpread && typeof spreadMetrics.rightIndex === 'number' ? state.pages[spreadMetrics.rightIndex] : null;
+        const activeLeftPg = isPairedSpread ? leftPageObj : pageData;
+        const useMasterSource = !!(typeof state !== 'undefined' && state.hasMasterPage && !onMaster && state.pages[0] && !(activeLeftPg && activeLeftPg.ignoreMasterPage));
+        const sourcePage = useMasterSource ? state.pages[0] : (activeLeftPg || {});
 
         const rawHeader = sourcePage.header != null ? sourcePage.header : '';
         const rawFooter = sourcePage.footer != null ? sourcePage.footer : '';
@@ -1074,7 +1096,7 @@
         resolvePageNumberTokensInContainer(footerContent, leftDocNum, leftTotal);
 
         const leftSuppress = isSpread
-            ? (onMaster ? !state.headersVisible : (!!(pageData && pageData.ignoreMasterPage) || !state.headersVisible || (state.showHeaderFooterOnFirstPage === false && leftDocNum === 1)))
+            ? (onMaster ? !state.headersVisible : (!!(activeLeftPg && activeLeftPg.ignoreMasterPage) || !state.headersVisible || (state.showHeaderFooterOnFirstPage === false && leftDocNum === 1)))
             : shouldSuppressHeaderFooterOnPage(pageData, pageIndex);
         const showLeftBoxes = onMaster || (!leftSuppress && !!(typeof state !== 'undefined' && state.headersVisible));
 
@@ -1086,16 +1108,21 @@
         header.classList.toggle('hf-readonly', !onMaster);
         footer.classList.toggle('hf-readonly', !onMaster);
 
-        if (isSpread && spreadMetrics && spreadMetrics.hasRightPage) {
-            const rightSuppress = !onMaster && (!!(pageData && pageData.ignoreMasterPage) || !state.headersVisible || (state.showHeaderFooterOnFirstPage === false && spreadMetrics.rightDocPageNum === 1));
+        if (isPairedSpread && rightPageObj) {
+            const rightSuppress = !onMaster && (!!(rightPageObj && rightPageObj.ignoreMasterPage) || !state.headersVisible || (state.showHeaderFooterOnFirstPage === false && spreadMetrics.rightDocPageNum === 1));
             const showRightBoxes = onMaster ? !!(typeof state !== 'undefined' && state.headersVisible) : (!rightSuppress && !!(typeof state !== 'undefined' && state.headersVisible));
             const rightDocNum = spreadMetrics.rightDocPageNum;
             const rightTotal = spreadMetrics.totalSinglePages;
+            const rightSrcPage = (state.hasMasterPage && state.pages[0] && !rightPageObj.ignoreMasterPage) ? state.pages[0] : rightPageObj;
+            const mHdrHtml = migrateLegacyHeaderFooterHtml(rightSrcPage.header || '', 'header');
+            const mFtrHtml = migrateLegacyHeaderFooterHtml(rightSrcPage.footer || '', 'footer');
 
-            const mHdr = buildSpreadMirrorElement('header', headerContent.innerHTML, rightDocNum, rightTotal);
-            const mFtr = buildSpreadMirrorElement('footer', footerContent.innerHTML, rightDocNum, rightTotal);
-            mHdr.classList.toggle('visible', showRightBoxes && headerHasContent);
-            mFtr.classList.toggle('visible', showRightBoxes && footerHasContent);
+            const mHdr = buildSpreadMirrorElement('header', mHdrHtml, rightDocNum, rightTotal);
+            const mFtr = buildSpreadMirrorElement('footer', mFtrHtml, rightDocNum, rightTotal);
+            const rightHeaderHasContent = onMaster || hasMeaningfulHfContent(mHdr);
+            const rightFooterHasContent = onMaster || hasMeaningfulHfContent(mFtr);
+            mHdr.classList.toggle('visible', showRightBoxes && rightHeaderHasContent);
+            mFtr.classList.toggle('visible', showRightBoxes && rightFooterHasContent);
             targetPaper.appendChild(mHdr);
             targetPaper.appendChild(mFtr);
         }
@@ -1884,9 +1911,9 @@
             return buildOne('header', srcPage.header) + buildOne('footer', srcPage.footer);
         };
 
-        // Case 1: Booklet imposed sheet with independent left/right half metadata
-        if (page && page._bookletHalves) {
-            const halves = page._bookletHalves;
+        // Case 1: Booklet imposed sheet OR Spread Export paired sheet with independent left/right half metadata
+        if (page && (page._bookletHalves || page._spreadExportHalves)) {
+            const halves = page._bookletHalves || page._spreadExportHalves;
             const slotW = parseFloat(halves.singleW) || (pW / 2);
             const total = halves.totalDocPages || totalDocPages;
             const leftHalf = halves.left || {};
@@ -1901,28 +1928,40 @@
             );
         }
 
-        // Case 2: Spread mode page (print/export/sidebar thumbnail)
+        // Case 1B: Spread Export solo cover sheet
+        if (page && page._isSpreadSoloSheet) {
+            if (page.ignoreMasterPage) return '';
+            const soloNum = page._soloDocPageNum || docPageNum;
+            const soloTotal = page._totalDocPages || totalDocPages;
+            if (state.showHeaderFooterOnFirstPage === false && soloNum === 1) return '';
+            const srcPage = masterPage || page;
+            return renderSingleSlotHtml(srcPage, pW, 0, soloNum, soloTotal, false);
+        }
+
+        // Case 2: Spread mode page (legacy merged spread OR single-page sidebar thumbnail)
         if (state.isSpreadMode && !window._isMultiUpPrinting) {
-            const slotW = pW / 2;
-            const isMasterThumb = !!(state.hasMasterPage && pageIndex === 0);
-            const srcPage = (masterPage && pageIndex !== 0) ? masterPage : (page || {});
-            const ignorePage = !!(page && page.ignoreMasterPage);
-            if (isMasterThumb) {
-                const sm = getSpreadHalfMetrics(0);
+            const isLegacyMerged = !!(page && (page._spreadLeftPageMeta || page._spreadRightPageMeta !== undefined));
+            if (isLegacyMerged) {
+                const slotW = pW / 2;
+                const ignorePage = !!(page && page.ignoreMasterPage);
+                const srcPage = (masterPage && pageIndex !== 0) ? masterPage : (page || {});
+                const sm = (typeof pageIndex === 'number' && pageIndex >= 0)
+                    ? getSpreadHalfMetrics(pageIndex)
+                    : { leftDocPageNum: docPageNum, rightDocPageNum: docPageNum + 1, totalSinglePages: totalDocPages, hasRightPage: true };
+                const leftSuppress = ignorePage || (state.showHeaderFooterOnFirstPage === false && sm.leftDocPageNum === 1);
+                const rightSuppress = !sm.hasRightPage || ignorePage || (state.showHeaderFooterOnFirstPage === false && sm.rightDocPageNum === 1);
                 return (
-                    renderSingleSlotHtml(srcPage, slotW, 0, sm.leftDocPageNum, sm.totalSinglePages, ignorePage) +
-                    renderSingleSlotHtml(srcPage, slotW, slotW, sm.rightDocPageNum, sm.totalSinglePages, ignorePage)
+                    renderSingleSlotHtml(srcPage, slotW, 0, sm.leftDocPageNum, sm.totalSinglePages, leftSuppress) +
+                    renderSingleSlotHtml(srcPage, slotW, slotW, sm.rightDocPageNum, sm.totalSinglePages, rightSuppress)
                 );
             }
-            const sm = (typeof pageIndex === 'number' && pageIndex >= 0)
-                ? getSpreadHalfMetrics(pageIndex)
-                : { leftDocPageNum: docPageNum, rightDocPageNum: docPageNum + 1, totalSinglePages: totalDocPages, hasRightPage: true };
-            const leftSuppress = ignorePage || (state.showHeaderFooterOnFirstPage === false && sm.leftDocPageNum === 1);
-            const rightSuppress = !sm.hasRightPage || ignorePage || (state.showHeaderFooterOnFirstPage === false && sm.rightDocPageNum === 1);
-            return (
-                renderSingleSlotHtml(srcPage, slotW, 0, sm.leftDocPageNum, sm.totalSinglePages, leftSuppress) +
-                renderSingleSlotHtml(srcPage, slotW, slotW, sm.rightDocPageNum, sm.totalSinglePages, rightSuppress)
-            );
+            if (page && page.ignoreMasterPage) return '';
+            const isMasterThumb = !!(state.hasMasterPage && pageIndex === 0);
+            const soloDocNum = isMasterThumb ? 1 : (state.hasMasterPage ? Math.max(1, pageIndex) : (pageIndex + 1));
+            const soloTotal = state.hasMasterPage ? Math.max(1, (state.pages ? state.pages.length : 1) - 1) : Math.max(1, state.pages ? state.pages.length : 1);
+            if (!isMasterThumb && state.showHeaderFooterOnFirstPage === false && soloDocNum === 1) return '';
+            const srcPage = (masterPage && pageIndex !== 0) ? masterPage : (page || {});
+            return renderSingleSlotHtml(srcPage, pW, 0, soloDocNum, soloTotal, false);
         }
 
         // Case 3: Single-page mode

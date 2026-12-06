@@ -36,6 +36,8 @@ window.saveDocument = function() {
         pageNumberFormat: state.pageNumberFormat || 'page-n-of-total',
         fontScheme: state.fontScheme ? JSON.parse(JSON.stringify(state.fontScheme)) : null,
         isSpreadMode: state.isSpreadMode || false,
+        coverPageAlone: state.coverPageAlone !== false,
+        spreadModelVersion: 2,
         rulerOriginX: state.rulerOriginX || 0,
         rulerOriginY: state.rulerOriginY || 0,
         margins: state.margins || {top: 48, right: 48, bottom: 48, left: 48},
@@ -211,9 +213,12 @@ window.printFullDocumentDirect = async function(isImposed = false) {
     printSpooler.innerHTML = ''; 
 
     // 2. Loop through every page saved in the state memory or imposed spreads
-    const pagesToRender = (window._imposedSpreads && (isImposed || window._isBookletPrinting || window._isMultiUpPrinting)) 
+    let pagesToRender = (window._imposedSpreads && (isImposed || window._isBookletPrinting || window._isMultiUpPrinting)) 
         ? window._imposedSpreads 
         : state.pages;
+    if (!isImposed && !window._isBookletPrinting && !window._isMultiUpPrinting && typeof state !== 'undefined' && state.isSpreadMode && typeof window.buildSpreadExportPages === 'function') {
+        pagesToRender = window.buildSpreadExportPages(state.pages, !!state.hasMasterPage, state.coverPageAlone !== false);
+    }
 
     pagesToRender.forEach((page, pageIndex) => {
         if (!isImposed && !window._isBookletPrinting && !window._isMultiUpPrinting && state.hasMasterPage && pagesToRender === state.pages && pagesToRender.length > 1 && pageIndex === 0) {
@@ -229,7 +234,7 @@ window.printFullDocumentDirect = async function(isImposed = false) {
 
         // 3. Reconstruct every element on this specific page
         let elementsToRender = page.elements || [];
-        if (!isImposed && !window._isBookletPrinting && !window._isMultiUpPrinting && state.hasMasterPage && pageIndex > 0 && state.pages[0] && state.pages[0].elements && !page.ignoreMasterPage) {
+        if (!isImposed && !window._isBookletPrinting && !window._isMultiUpPrinting && state.hasMasterPage && pagesToRender === state.pages && pageIndex > 0 && state.pages[0] && state.pages[0].elements && !page.ignoreMasterPage) {
              elementsToRender = state.pages[0].elements.concat(elementsToRender);
         }
         
@@ -385,9 +390,10 @@ function printBooklet() {
             state.pages[state.currentPageIndex] = serializeCurrentPage();
         }
         
-        // 1. Temporarily split spreads back to single pages in memory if needed
+        // 1. Temporarily split legacy merged spreads back to single pages in memory if needed
         let singlePages = [];
-        if (state.isSpreadMode) {
+        const hasLegacySpreads = state.isSpreadMode && typeof window.isLegacyMergedSpreadList === 'function' && window.isLegacyMergedSpreadList(state.pages, !!state.hasMasterPage);
+        if (hasLegacySpreads) {
             state.pages.forEach((spread, spreadIndex) => {
                 if (state.hasMasterPage && spreadIndex === 0) return;
                 const singleW = parseInt(spread.width) / 2;
@@ -6011,7 +6017,7 @@ function uploadAndConvertPub(file) {
             </style>
             <div style="text-align:center; padding: 10px;">
                 <div id="convert-doodle-wrap-pub">
-                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.26.23" alt="" />
+                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.26.24" alt="" />
                 </div>
                 <p id="convert-status-pub">Processing Publisher Document...</p>
                 <div style="display:flex; align-items:center; gap:10px; width:100%;">
@@ -6038,18 +6044,18 @@ function uploadAndConvertPub(file) {
         };
 
         const PUB_WAIT_STATUS_STEPS = [
-            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.26.23" },
-            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.26.23" },
-            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.26.23" },
-            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.26.23" },
-            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.26.23" },
-            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.26.23" },
-            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.26.23" },
-            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.26.23" },
-            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.26.23" },
-            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.26.23" },
-            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.26.23" },
-            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.26.23" }
+            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.26.24" },
+            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.26.24" },
+            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.26.24" },
+            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.26.24" },
+            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.26.24" },
+            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.26.24" },
+            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.26.24" },
+            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.26.24" },
+            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.26.24" },
+            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.26.24" },
+            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.26.24" },
+            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.26.24" }
         ];
 
         // Preload doodle webp frames so transitions swap cleanly without flash

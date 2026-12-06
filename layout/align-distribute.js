@@ -148,9 +148,12 @@
         }
 
         const m = getMarginsConfig();
-        const isSpread = (typeof state !== 'undefined' && state && !!state.isSpreadMode);
+        const isSpread = (typeof window.isPaperPairedSpread === 'function')
+            ? window.isPaperPairedSpread(document.getElementById('paper'))
+            : false;
         if (isSpread) {
-            const halfW = paperW / 2;
+            const paperEl = document.getElementById('paper');
+            const halfW = (paperEl && parseFloat(paperEl.dataset.spreadSplitX)) || (paperW / 2);
             const selBox = items.length > 0 ? getSelectionBounds(items) : { left: 0, right: 0 };
             const selCenterX = (selBox.left + selBox.right) / 2;
             if (selCenterX >= halfW) {
