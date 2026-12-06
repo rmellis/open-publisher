@@ -1,1 +1,2062 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenPublisher Conversion Monitor</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #041010;
+      --bg-2: #081817;
+      --card: linear-gradient(180deg, rgba(18, 38, 38, 0.82), rgba(9, 24, 24, 0.84));
+      --glass: rgba(12, 28, 28, 0.72);
+      --line: rgba(244, 246, 245, 0.08);
+      --line-2: rgba(244, 246, 245, 0.16);
+      --paper: #f4f6f5;
+      --text: #eef5f4;
+      --text-2: #a8c0be;
+      --muted: #6d8987;
 
+      --brand: #1e9495;
+      --brand-hi: #3bc4c3;
+      --brand-glow: #6fe3e0;
+      --brand-lo: #0f5f60;
+      --brand-deep: #0a3c3d;
+
+      --ok: #3bc4c3;
+      --warn: #f2b83b;
+      --err: #ff4f62;
+      --blocked: #fb7185;
+      --info: #62aaff;
+
+      --font-display: "Bricolage Grotesque", "Inter", system-ui, sans-serif;
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.55;
+      color: var(--text);
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(900px 540px at 88% -8%, rgba(30, 148, 149, 0.28), transparent 65%),
+        radial-gradient(780px 500px at 8% 2%, rgba(15, 95, 96, 0.30), transparent 65%),
+        radial-gradient(900px 520px at 50% 112%, rgba(30, 148, 149, 0.12), transparent 65%);
+      background-attachment: fixed;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background-image:
+        linear-gradient(to right, rgba(244, 246, 245, 0.035) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(244, 246, 245, 0.035) 1px, transparent 1px);
+      background-size: 48px 48px;
+      -webkit-mask-image: radial-gradient(ellipse 85% 65% at 50% 8%, #000 30%, transparent 100%);
+      mask-image: radial-gradient(ellipse 85% 65% at 50% 8%, #000 30%, transparent 100%);
+    }
+    code { font-family: var(--font-mono); font-size: 0.92em; }
+
+    /* ---------- Real brand asset helpers ---------- */
+    .mask-icon {
+      display: inline-block;
+      background-color: currentColor;
+      -webkit-mask: url("/assets/inappv5.svg") center / contain no-repeat;
+      mask: url("/assets/inappv5.svg") center / contain no-repeat;
+    }
+
+    /* ---------- Alert banners ---------- */
+    .alert-banner {
+      position: relative;
+      z-index: 40;
+      display: none;
+      padding: 11px 28px;
+      font-size: 13px;
+      font-weight: 600;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .alert-banner.visible { display: flex; }
+    .alert-banner.critical {
+      background: linear-gradient(90deg, #7f1230, #9b1239);
+      color: #fff1f2;
+      animation: bannerPulse 2.4s ease-in-out infinite;
+    }
+    .alert-banner.warning { background: #6b3410; color: #fef3c7; }
+    @keyframes bannerPulse { 0%,100% { filter: brightness(1); } 50% { filter: brightness(1.16); } }
+    .banner-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .banner-left strong { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; }
+
+    /* ---------- Topbar ---------- */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      height: 66px;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      background: rgba(4, 16, 16, 0.72);
+      -webkit-backdrop-filter: blur(16px) saturate(140%);
+      backdrop-filter: blur(16px) saturate(140%);
+      border-bottom: 1px solid var(--line);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .brand-logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      flex-shrink: 0;
+      filter: drop-shadow(0 0 14px rgba(59, 196, 195, 0.40));
+    }
+    .brand-name {
+      font-family: var(--font-display);
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: #fff;
+    }
+    .tag-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 600;
+      letter-spacing: 0.055em;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 999px;
+      color: var(--brand-glow);
+      background: rgba(30, 148, 149, 0.14);
+      border: 1px solid rgba(111, 227, 224, 0.35);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+    .tag-pill svg { width: 11px; height: 11px; flex-shrink: 0; opacity: 0.9; }
+    .nav { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; justify-content: flex-end; flex-shrink: 0; }
+    .nav a {
+      color: var(--text-2);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 6px 9px;
+      border-radius: 999px;
+      transition: color .15s, background .15s;
+    }
+    .nav a:hover { color: #fff; background: rgba(255, 255, 255, 0.05); }
+
+    button { font-family: var(--font-sans); }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 13px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+      background: rgba(18, 38, 38, 0.7);
+      border: 1px solid var(--line-2);
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all .18s ease;
+      white-space: nowrap;
+    }
+    .btn:hover { background: rgba(30, 148, 149, 0.2); border-color: rgba(111, 227, 224, 0.5); }
+    .btn.on { color: var(--brand-glow); background: rgba(59, 196, 195, 0.16); border-color: rgba(111, 227, 224, 0.5); }
+    .btn.outline { color: var(--brand-glow); border-color: rgba(111, 227, 224, 0.4); background: rgba(30, 148, 149, 0.1); }
+    .btn.cta {
+      color: #04201f;
+      font-weight: 700;
+      border-color: transparent;
+      background: linear-gradient(180deg, var(--brand-glow), var(--brand-hi));
+      box-shadow: 0 6px 22px rgba(59, 196, 195, 0.32), inset 0 1px 0 rgba(255,255,255,.4);
+    }
+    .btn.cta:hover { filter: brightness(1.07); transform: translateY(-1px); }
+    .btn.sm { padding: 5px 11px; font-size: 11.5px; }
+
+    .conn-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 13px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      border: 1px solid transparent;
+    }
+    .conn-pill.online { color: var(--brand-glow); background: rgba(59, 196, 195, 0.12); border-color: rgba(111, 227, 224, 0.34); }
+    .conn-pill.connecting { color: var(--warn); background: rgba(242, 184, 59, 0.12); border-color: rgba(242, 184, 59, 0.36); }
+    .conn-pill.offline { color: var(--err); background: rgba(255, 79, 98, 0.14); border-color: rgba(255, 79, 98, 0.42); }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 9px currentColor; flex-shrink: 0; }
+
+    /* ---------- Layout ---------- */
+    .container {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 26px 28px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 34px;
+      flex: 1;
+    }
+
+    /* ---------- Hero ---------- */
+    .hero {
+      --tone: #3bc4c3;
+      --tone-glow: #6fe3e0;
+      --tone-rgb: 59, 196, 195;
+      position: relative;
+      border-radius: 28px;
+      border: 1px solid var(--line-2);
+      background: linear-gradient(155deg, rgba(30, 148, 149, 0.22) 0%, rgba(10, 36, 36, 0.78) 48%, rgba(5, 18, 18, 0.92) 100%);
+      box-shadow: 0 40px 80px -40px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+      padding: 56px 44px 34px;
+      overflow: hidden;
+      transition: background .4s;
+    }
+    .hero[data-tone="warn"] { --tone: #f2b83b; --tone-glow: #ffd36b; --tone-rgb: 242, 184, 59; }
+    .hero[data-tone="err"]  { --tone: #ff4f62; --tone-glow: #ff8a98; --tone-rgb: 255, 79, 98; }
+    .hero[data-tone="info"] { --tone: #62aaff; --tone-glow: #9cc8ff; --tone-rgb: 98, 170, 255; }
+    .hero[data-tone="warn"], .hero[data-tone="err"] {
+      background: linear-gradient(155deg, rgba(var(--tone-rgb), 0.16) 0%, rgba(10, 30, 30, 0.8) 48%, rgba(5, 18, 18, 0.92) 100%);
+    }
+
+    .ruler {
+      position: absolute; top: 0; left: 0; right: 0; height: 26px;
+      border-bottom: 1px solid rgba(111, 227, 224, 0.14);
+      background:
+        repeating-linear-gradient(90deg, rgba(111, 227, 224, 0.26) 0 1px, transparent 1px 22px) bottom / 100% 5px no-repeat,
+        rgba(4, 16, 16, 0.42);
+      padding: 0 44px;
+      pointer-events: none;
+    }
+    .ruler-labels {
+      display: flex; justify-content: space-between;
+      font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.04em;
+      color: rgba(168, 192, 190, 0.6);
+      line-height: 17px;
+    }
+    .guide { position: absolute; pointer-events: none; border: 0 dashed rgba(111, 227, 224, 0.2); }
+    .guide.v1 { top: 26px; bottom: 0; left: 26px; border-left-width: 1px; }
+    .guide.v2 { top: 26px; bottom: 0; right: 26px; border-left-width: 1px; }
+    .guide.h1 { left: 0; right: 0; bottom: 24px; border-top-width: 1px; }
+
+    .watermark {
+      position: absolute;
+      right: -70px;
+      bottom: -90px;
+      width: 520px;
+      height: 490px;
+      pointer-events: none;
+      background: linear-gradient(150deg, rgba(111, 227, 224, 0.17), rgba(30, 148, 149, 0.04) 70%);
+      -webkit-mask: url("/assets/inappv5.svg") center / contain no-repeat;
+      mask: url("/assets/inappv5.svg") center / contain no-repeat;
+    }
+
+    .hero-grid {
+      position: relative; z-index: 2;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 40px;
+      align-items: center;
+    }
+    .hero-main { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+
+    .eyebrow-live {
+      display: flex; align-items: center; gap: 9px; width: fit-content;
+      padding: 6px 15px;
+      border-radius: 999px;
+      font-family: var(--font-mono); font-size: 11.5px; font-weight: 700;
+      letter-spacing: 0.12em; text-transform: uppercase;
+      color: var(--tone-glow);
+      background: rgba(var(--tone-rgb), 0.12);
+      border: 1px solid rgba(var(--tone-rgb), 0.4);
+      box-shadow: 0 0 24px -6px rgba(var(--tone-rgb), 0.5);
+    }
+    .beacon {
+      width: 9px; height: 9px; border-radius: 50%;
+      background: var(--tone-glow);
+      box-shadow: 0 0 0 3px rgba(var(--tone-rgb), 0.25), 0 0 12px var(--tone-glow);
+      animation: beacon 2.4s ease-in-out infinite;
+    }
+    @keyframes beacon { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.8); opacity: .65; } }
+
+    /* DTP selection box around the headline */
+    .selection { position: relative; display: block; width: fit-content; max-width: 100%; margin: 52px 0 22px 14px; }
+    .sel-style {
+      position: absolute; top: -40px; left: -4px;
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 5px 13px 5px 10px;
+      border-radius: 999px;
+      font-size: 12px; font-weight: 500; color: var(--text-2);
+      background: rgba(8, 24, 24, 0.9);
+      border: 1px solid rgba(244, 246, 245, 0.14);
+      transform: rotate(-1.8deg);
+      box-shadow: 0 8px 20px -8px rgba(0,0,0,.7);
+    }
+    .sel-style i { width: 10px; height: 10px; border-radius: 50%; background: var(--tone); box-shadow: 0 0 8px var(--tone-glow); }
+    .sel-tools {
+      position: absolute; top: -40px; right: 6px;
+      display: inline-flex; align-items: center; gap: 2px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      color: var(--text-2);
+      background: rgba(8, 24, 24, 0.9);
+      border: 1px solid rgba(244, 246, 245, 0.14);
+      transform: rotate(-1.8deg);
+      box-shadow: 0 8px 20px -8px rgba(0,0,0,.7);
+    }
+    .sel-tools svg { width: 15px; height: 15px; margin: 0 5px; opacity: .8; }
+    .sel-box {
+      position: relative;
+      padding: 14px 30px 16px 26px;
+      border: 1px dashed rgba(var(--tone-rgb), 0.55);
+      transform: rotate(-1.8deg);
+      transform-origin: 20% 50%;
+    }
+    .sel-box::before {
+      content: ""; position: absolute; top: -30px; left: 50%; width: 1px; height: 30px;
+      background: rgba(var(--tone-rgb), 0.6);
+    }
+    .sel-box::after {
+      content: ""; position: absolute; top: -40px; left: calc(50% - 5px);
+      width: 11px; height: 11px; border-radius: 50%;
+      background: var(--tone);
+      border: 2px solid var(--bg);
+      box-shadow: 0 0 10px var(--tone-glow);
+    }
+    .h { position: absolute; width: 8px; height: 8px; background: var(--bg-2); border: 1.5px solid var(--tone-glow); }
+    .h.tl { top: -5px; left: -5px; } .h.tc { top: -5px; left: calc(50% - 4px); } .h.tr { top: -5px; right: -5px; }
+    .h.ml { top: calc(50% - 4px); left: -5px; } .h.mr { top: calc(50% - 4px); right: -5px; }
+    .h.bl { bottom: -5px; left: -5px; } .h.bc { bottom: -5px; left: calc(50% - 4px); } .h.br { bottom: -5px; right: -5px; }
+
+    .hero-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: clamp(34px, 4.8vw, 60px);
+      line-height: 1.03;
+      letter-spacing: -0.035em;
+      max-width: 9.5em;
+      background: linear-gradient(180deg, #ffffff 30%, var(--tone-glow) 140%);
+      -webkit-background-clip: text; background-clip: text;
+      color: transparent;
+      -webkit-text-fill-color: transparent;
+    }
+    .hero-sub { margin: 0 0 26px; max-width: 560px; color: var(--text-2); font-size: 15.5px; }
+
+    .hero-tiles { display: grid; grid-template-columns: 0.85fr 1.2fr 0.9fr; gap: 14px; width: 100%; max-width: 680px; }
+    .tile {
+      padding: 14px 17px 15px;
+      border-radius: 16px;
+      background: rgba(4, 16, 16, 0.52);
+      border: 1px solid var(--line);
+      min-width: 0;
+    }
+    .tile-label {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-family: var(--font-mono); font-size: 10px; font-weight: 600;
+      letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted);
+    }
+    .tile-value {
+      margin-top: 8px;
+      font-family: var(--font-display); font-size: 25px; font-weight: 700;
+      letter-spacing: -0.02em; color: #fff;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .tile-value.mono { font-family: var(--font-mono); font-size: 13px; letter-spacing: 0; font-weight: 600; margin-top: 9px; line-height: 1.4; white-space: normal; overflow: visible; }
+    .tile-value.mono small { display: block; font-size: 12px; font-weight: 500; color: var(--text-2); }
+    .tz-pill {
+      font-family: var(--font-mono); font-size: 9.5px; font-weight: 700; letter-spacing: 0.05em;
+      padding: 2px 9px; border-radius: 999px; cursor: pointer;
+      color: var(--brand-glow); background: rgba(30, 148, 149, 0.16);
+      border: 1px solid rgba(111, 227, 224, 0.4);
+      text-transform: none;
+    }
+    .bar { height: 3px; margin-top: 11px; border-radius: 999px; background: rgba(244, 246, 245, 0.08); overflow: hidden; }
+    .bar > i { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, var(--brand), var(--brand-glow)); transition: width .6s linear; }
+
+    /* Gauge */
+    .gauge { position: relative; width: 240px; height: 240px; flex-shrink: 0; }
+    .gauge-svg { width: 240px; height: 240px; display: block; transform: rotate(-90deg); overflow: visible; }
+    .g-dots { fill: none; stroke: rgba(var(--tone-rgb), 0.38); stroke-width: 2; stroke-dasharray: 0.1 7; stroke-linecap: round; }
+    .g-bg { fill: rgba(4, 16, 16, 0.78); stroke: rgba(244, 246, 245, 0.07); stroke-width: 13; }
+    .g-fg {
+      fill: none; stroke: var(--tone); stroke-width: 13; stroke-linecap: round;
+      stroke-dasharray: 552.92; stroke-dashoffset: 0;
+      filter: drop-shadow(0 0 11px rgba(var(--tone-rgb), 0.65));
+      transition: stroke-dashoffset .8s ease, stroke .4s ease;
+    }
+    .gauge-core {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 38px;
+    }
+    .gauge-logo { width: 32px; height: 30px; object-fit: contain; margin-bottom: 6px; filter: drop-shadow(0 0 10px rgba(var(--tone-rgb), 0.55)); }
+    .gauge-value {
+      font-family: var(--font-display); font-weight: 700; font-size: 40px;
+      letter-spacing: -0.04em; line-height: 1; color: #fff;
+    }
+    .gauge-value.small { font-size: 25px; letter-spacing: -0.02em; }
+    .gauge-label {
+      margin-top: 9px;
+      font-family: var(--font-mono); font-size: 9.5px; font-weight: 600;
+      letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted);
+    }
+
+    /* ---------- Section headings ---------- */
+    .section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; flex-wrap: wrap; margin-bottom: 18px; }
+    .eyebrow {
+      display: flex; align-items: center; gap: 12px;
+      font-family: var(--font-mono); font-size: 11px; font-weight: 600;
+      letter-spacing: 0.16em; text-transform: uppercase; color: var(--brand-hi);
+      margin-bottom: 8px;
+    }
+    .eyebrow::before { content: ""; width: 28px; height: 1px; background: var(--brand-hi); opacity: .8; }
+    .section-title {
+      margin: 0;
+      font-family: var(--font-display); font-weight: 700; font-size: 30px;
+      letter-spacing: -0.03em; color: #fff; line-height: 1.1;
+    }
+    .section-sub { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+
+    .seg {
+      display: inline-flex; padding: 4px; gap: 4px;
+      border-radius: 999px;
+      background: rgba(8, 22, 22, 0.85);
+      border: 1px solid var(--line-2);
+    }
+    .seg button {
+      border: 0; cursor: pointer;
+      padding: 8px 18px; border-radius: 999px;
+      font-size: 13px; font-weight: 600;
+      color: var(--text-2); background: transparent;
+      transition: all .18s;
+    }
+    .seg button:hover { color: #fff; }
+    .seg button.active {
+      color: #04201f; font-weight: 700;
+      background: linear-gradient(180deg, var(--brand-glow), var(--brand-hi));
+      box-shadow: 0 4px 16px rgba(59, 196, 195, 0.32);
+    }
+
+    /* ---------- Stat / service cards ---------- */
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .card {
+      position: relative;
+      border-radius: 20px;
+      border: 1px solid var(--line);
+      background: var(--card);
+      padding: 20px 22px;
+      overflow: hidden;
+      transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
+    }
+    .card::before {
+      content: ""; position: absolute; top: 0; left: 18px; right: 18px; height: 2px;
+      border-radius: 0 0 4px 4px;
+      background: linear-gradient(90deg, transparent, var(--accent, var(--brand-hi)), transparent);
+      opacity: .85;
+    }
+    .card:hover { transform: translateY(-3px); border-color: rgba(111, 227, 224, 0.4); box-shadow: 0 18px 40px -22px rgba(30, 148, 149, 0.6); }
+    .card.accent-warn { --accent: var(--warn); }
+    .card.accent-err { --accent: var(--err); }
+    .card.accent-blocked { --accent: var(--blocked); }
+    .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .ico {
+      width: 42px; height: 42px; border-radius: 12px; flex-shrink: 0;
+      display: grid; place-items: center;
+      color: var(--brand-glow);
+      background: rgba(30, 148, 149, 0.14);
+      border: 1px solid rgba(111, 227, 224, 0.26);
+    }
+    .ico svg { width: 20px; height: 20px; }
+    .card-title { font-family: var(--font-display); font-size: 17px; font-weight: 600; color: #fff; letter-spacing: -0.01em; }
+    .card-desc { margin-top: 3px; font-size: 13px; color: var(--text-2); }
+    .card-value {
+      margin-top: 18px;
+      font-family: var(--font-display); font-size: 36px; font-weight: 700;
+      letter-spacing: -0.035em; color: #fff; line-height: 1;
+    }
+    .card-value.mono { font-family: var(--font-mono); font-size: 30px; letter-spacing: -0.02em; font-weight: 600; }
+    .card-foot { margin-top: 10px; font-size: 12.5px; color: var(--muted); font-family: var(--font-mono); overflow-wrap: anywhere; line-height: 1.45; }
+
+    .service { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+    .service-l { display: flex; align-items: center; gap: 15px; min-width: 0; }
+    .service .card-desc { font-family: var(--font-mono); font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 420px; }
+
+    /* Status badges */
+    .badge {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 5px 12px; border-radius: 999px;
+      font-family: var(--font-mono); font-size: 11px; font-weight: 600;
+      letter-spacing: 0.02em; white-space: nowrap;
+      border: 1px solid transparent;
+    }
+    .badge .dot { width: 6px; height: 6px; }
+    .badge.ok { color: var(--brand-glow); background: rgba(59, 196, 195, 0.12); border-color: rgba(59, 196, 195, 0.32); }
+    .badge.warn { color: var(--warn); background: rgba(242, 184, 59, 0.12); border-color: rgba(242, 184, 59, 0.34); }
+    .badge.err { color: var(--err); background: rgba(255, 79, 98, 0.13); border-color: rgba(255, 79, 98, 0.36); }
+    .badge.blocked { color: #fda4af; background: rgba(251, 113, 133, 0.14); border-color: rgba(251, 113, 133, 0.38); }
+    .badge.info { color: var(--info); background: rgba(98, 170, 255, 0.13); border-color: rgba(98, 170, 255, 0.36); }
+    .badge.neutral { color: var(--text-2); background: rgba(244, 246, 245, 0.06); border-color: var(--line-2); }
+    .badge.pub { color: #d8b4fe; background: rgba(192, 132, 252, 0.13); border-color: rgba(192, 132, 252, 0.32); }
+    .badge.doc { color: #93c5fd; background: rgba(98, 170, 255, 0.12); border-color: rgba(98, 170, 255, 0.3); }
+    .badge.sm { padding: 2px 9px; font-size: 10.5px; }
+
+    /* Last-30 bars (mirrors the 30-day uptime bars) */
+    .bars-card { padding: 22px 24px 20px; }
+    .bars-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .bars { display: grid; grid-template-columns: repeat(30, minmax(0, 1fr)); gap: 4px; height: 44px; margin-top: 18px; }
+    .bars i {
+      display: block; border-radius: 4px; cursor: default;
+      background: rgba(244, 246, 245, 0.07);
+      transition: transform .15s, filter .15s;
+    }
+    .bars i:hover { transform: scaleY(1.12); filter: brightness(1.25); }
+    .bars i.s-success { background: linear-gradient(180deg, #6fe3e0, #1e9495); }
+    .bars i.s-warning { background: linear-gradient(180deg, #ffd36b, #d99a1a); }
+    .bars i.s-error { background: linear-gradient(180deg, #ff8a98, #d63049); }
+    .bars i.s-blocked { background: linear-gradient(180deg, #fda4af, #e11d48); }
+    .bars i.s-converting, .bars i.s-queued { background: linear-gradient(180deg, #9cc8ff, #3b82f6); animation: barPulse 1.2s ease-in-out infinite; }
+    @keyframes barPulse { 50% { opacity: .45; } }
+    .bars-foot { display: flex; justify-content: space-between; gap: 10px; margin-top: 12px; font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); }
+    .bars-foot b { color: var(--brand-glow); font-weight: 600; }
+    .legend { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 14px; font-size: 12px; color: var(--text-2); }
+    .legend span { display: inline-flex; align-items: center; gap: 7px; }
+    .legend i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+    /* ---------- Workspace ---------- */
+    .workspace { display: grid; grid-template-columns: minmax(0, 1fr) 410px; gap: 16px; }
+    .panel {
+      position: relative;
+      display: flex; flex-direction: column;
+      height: 660px;
+      border-radius: 20px;
+      border: 1px solid var(--line);
+      background: rgba(12, 28, 28, 0.72);
+      -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+      overflow: hidden;
+    }
+    .panel::before {
+      content: ""; position: absolute; top: 0; left: 18px; right: 18px; height: 2px; z-index: 2;
+      background: linear-gradient(90deg, transparent, var(--brand-hi), transparent); opacity: .7;
+    }
+    .panel-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(4, 16, 16, 0.42);
+    }
+    .panel-title { font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-2); }
+    .panel-title.display { font-family: var(--font-display); font-size: 16px; letter-spacing: -0.01em; text-transform: none; color: #fff; font-weight: 600; }
+    .panel-body { flex: 1; overflow-y: auto; padding: 14px 16px; min-height: 0; }
+    .panel-body::-webkit-scrollbar, .console-box::-webkit-scrollbar { width: 8px; }
+    .panel-body::-webkit-scrollbar-thumb, .console-box::-webkit-scrollbar-thumb { background: rgba(111, 227, 224, 0.2); border-radius: 8px; }
+
+    .filters { display: flex; gap: 6px; flex-wrap: wrap; }
+    .chip {
+      cursor: pointer; padding: 5px 12px; border-radius: 999px;
+      font-size: 11.5px; font-weight: 600; color: var(--text-2);
+      background: rgba(4, 16, 16, 0.5); border: 1px solid var(--line-2);
+      transition: all .15s;
+    }
+    .chip:hover { color: #fff; border-color: rgba(111, 227, 224, 0.4); }
+    .chip.active { color: #04201f; background: linear-gradient(180deg, var(--brand-glow), var(--brand-hi)); border-color: transparent; }
+
+    .jobs { display: flex; flex-direction: column; gap: 9px; }
+    .job {
+      position: relative;
+      display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center;
+      padding: 13px 15px 13px 18px;
+      border-radius: 14px;
+      background: rgba(4, 16, 16, 0.5);
+      border: 1px solid var(--line);
+      overflow: hidden;
+      transition: border-color .15s, background .15s;
+    }
+    .job::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--ok); }
+    .job:hover { border-color: rgba(111, 227, 224, 0.28); }
+    .job.converting, .job.queued { background: rgba(98, 170, 255, 0.07); border-color: rgba(98, 170, 255, 0.4); }
+    .job.converting::before, .job.queued::before { background: var(--info); }
+    .job.warning::before { background: var(--warn); }
+    .job.warning { border-color: rgba(242, 184, 59, 0.3); }
+    .job.error::before { background: var(--err); }
+    .job.error { background: rgba(255, 79, 98, 0.06); border-color: rgba(255, 79, 98, 0.36); }
+    .job.blocked::before { background: var(--blocked); }
+    .job.blocked { background: rgba(251, 113, 133, 0.07); border-color: rgba(251, 113, 133, 0.4); }
+    .job-name { display: flex; align-items: center; gap: 9px; font-weight: 600; font-size: 14.5px; color: #fff; margin-bottom: 4px; min-width: 0; }
+    .job-name span.t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .job-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+    .job-note { margin-top: 6px; font-size: 12px; color: #fda4af; word-break: break-word; }
+    .job.warning .job-note { color: var(--warn); }
+    .job-time { font-family: var(--font-mono); font-size: 12.5px; font-weight: 600; color: var(--text); text-align: right; }
+    .spin { width: 10px; height: 10px; border-radius: 50%; border: 2px solid rgba(98, 170, 255, 0.3); border-top-color: var(--info); animation: spin .75s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .empty { display: grid; place-items: center; gap: 12px; padding: 70px 20px; text-align: center; color: var(--muted); font-size: 13.5px; }
+    .empty img { width: 56px; opacity: .3; }
+    .empty .tick {
+      width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center;
+      color: var(--brand-glow); background: rgba(59, 196, 195, 0.1); border: 1px solid rgba(111, 227, 224, 0.28);
+    }
+
+    /* Console */
+    .console { display: none; flex-direction: column; height: 100%; }
+    .console.active { display: flex; }
+    .jobs-wrap { display: none; }
+    .jobs-wrap.active { display: block; }
+    .console-bar { display: flex; gap: 8px; align-items: center; margin-bottom: 11px; flex-wrap: wrap; }
+    .search {
+      flex: 1; min-width: 160px; outline: none;
+      padding: 8px 15px; border-radius: 999px;
+      font-family: var(--font-mono); font-size: 12px; color: var(--text);
+      background: rgba(4, 16, 16, 0.8); border: 1px solid var(--line-2);
+    }
+    .search:focus { border-color: var(--brand-hi); }
+    .console-box {
+      flex: 1; min-height: 0; overflow-y: auto;
+      padding: 12px; border-radius: 14px;
+      font-family: var(--font-mono); font-size: 12px; line-height: 1.6;
+      background: rgba(3, 11, 11, 0.92); border: 1px solid var(--line);
+    }
+    .log { display: flex; gap: 10px; padding: 2px 7px; border-radius: 5px; white-space: pre-wrap; word-break: break-word; }
+    .log:hover { background: rgba(255, 255, 255, 0.04); }
+    .log .ts { color: var(--muted); flex-shrink: 0; }
+    .log .lv { width: 46px; flex-shrink: 0; font-weight: 700; color: var(--brand-hi); }
+    .log.warn .lv { color: var(--warn); } .log.warn { background: rgba(242, 184, 59, 0.06); }
+    .log.error .lv { color: var(--err); } .log.error { background: rgba(255, 79, 98, 0.07); }
+
+    /* Incident sidebar */
+    .counts { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .issues { display: flex; flex-direction: column; gap: 11px; }
+    .issue {
+      display: flex; flex-direction: column; gap: 7px;
+      padding: 13px 15px 13px 17px;
+      border-radius: 14px;
+      background: rgba(4, 16, 16, 0.55);
+      border: 1px solid var(--line);
+      border-left: 4px solid var(--warn);
+    }
+    .issue.error, .issue.alert { border-left-color: var(--err); background: rgba(255, 79, 98, 0.07); }
+    .issue.blocked { border-left-color: var(--blocked); border-color: rgba(251, 113, 133, 0.3); background: rgba(251, 113, 133, 0.08); }
+    .issue-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .issue-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 600; font-size: 13.5px; color: #fff; min-width: 0; }
+    .x { cursor: pointer; border: 0; background: transparent; color: var(--muted); font-size: 17px; line-height: 1; padding: 2px 8px; border-radius: 8px; }
+    .x:hover { color: #fff; background: rgba(255, 255, 255, 0.08); }
+    .issue-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+    .issue-meta .badge { max-width: 100%; overflow: hidden; text-overflow: ellipsis; display: inline-block; }
+    .issue-msg { font-size: 13px; color: var(--text-2); word-break: break-word; line-height: 1.5; }
+    .qpath {
+      display: block; padding: 7px 10px; border-radius: 9px;
+      font-family: var(--font-mono); font-size: 11px; line-height: 1.55; color: #fda4af; overflow-wrap: anywhere;
+      background: rgba(4, 16, 16, 0.85); border: 1px solid rgba(251, 113, 133, 0.35);
+    }
+    .qpath b { color: var(--muted); font-weight: 500; }
+    details summary { cursor: pointer; user-select: none; font-family: var(--font-mono); font-size: 11.5px; font-weight: 600; color: var(--brand-glow); }
+    details pre {
+      margin: 8px 0 0; padding: 10px; max-height: 220px; overflow: auto;
+      white-space: pre-wrap; word-break: break-word;
+      font-family: var(--font-mono); font-size: 11px; color: var(--text-2);
+      background: rgba(3, 11, 11, 0.92); border: 1px solid var(--line); border-radius: 10px;
+    }
+
+    /* ---------- Footer ---------- */
+    .foot {
+      position: relative; z-index: 1;
+      max-width: 1320px; width: 100%; margin: 0 auto;
+      padding: 8px 28px 32px;
+      display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+      font-family: var(--font-mono); font-size: 11.5px; color: var(--muted);
+    }
+    .foot .b { display: flex; align-items: center; gap: 10px; }
+    .foot img { width: 22px; height: 22px; border-radius: 6px; }
+
+    /* =====================================================================
+       DISPLAY MODE (wall / kiosk). Everything on one screen, no scrolling.
+       JS scales a ~1700x980 virtual canvas to the real screen so the whole UI
+       is always fully visible (1080p, 1440p, 4K, laptops).
+       ===================================================================== */
+    .wall-clock { display: none; flex-direction: column; align-items: flex-end; line-height: 1.15; margin-right: 8px; }
+    .wall-clock b { font-family: var(--font-mono); font-size: 20px; font-weight: 600; color: #fff; letter-spacing: -0.02em; }
+    .wall-clock span { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+    body.wall { position: fixed; top: 0; left: 0; overflow: hidden; transform-origin: 0 0; min-height: 0; }
+    body.wall.idle, body.wall.idle * { cursor: none !important; }
+    body.wall .wall-clock { display: flex; }
+    body.wall .foot, body.wall .section-head, body.wall .nav a, body.wall #refreshBtn { display: none; }
+    body.wall #fsBtn { display: inline-flex; }
+    #fsBtn { display: none; }
+
+    body.wall .topbar { position: relative; flex-shrink: 0; height: 52px; padding: 0 20px; }
+    body.wall .brand-logo { width: 32px; height: 32px; }
+    body.wall .brand-name { font-size: 17px; }
+    body.wall .alert-banner { flex-shrink: 0; padding: 7px 20px; font-size: 12px; }
+
+    body.wall .container {
+      flex: 1; min-height: 0; width: 100%; max-width: none; margin: 0;
+      padding: 12px 16px 14px; gap: 12px;
+      display: grid;
+      grid-template-columns: 31% minmax(0, 1fr) 28%;
+      grid-template-rows: auto auto auto minmax(0, 1fr);
+    }
+    body.wall .container > section:not(.hero), body.wall .workspace { display: contents; }
+
+    /* Column 1: hero, stats, last-30 bars, services */
+    body.wall .hero { grid-column: 1; grid-row: 1; padding: 36px 20px 16px; border-radius: 22px; align-self: start; }
+    body.wall .ruler { height: 18px; padding: 0 20px; }
+    body.wall .ruler-labels { font-size: 8px; line-height: 12px; }
+    body.wall .guide.v1 { top: 18px; left: 14px; }
+    body.wall .guide.v2 { top: 18px; right: 14px; }
+    body.wall .guide.h1 { bottom: 12px; }
+    body.wall .watermark { width: 300px; height: 283px; right: -50px; bottom: -70px; }
+    body.wall .hero-grid { display: block; position: relative; }
+    body.wall .gauge { position: absolute; top: 2px; right: 0; width: 136px; height: 136px; }
+    body.wall .gauge-svg { width: 136px; height: 136px; }
+    body.wall .gauge-core { padding: 24px; }
+    body.wall .gauge-logo { width: 18px; height: 17px; margin-bottom: 3px; }
+    body.wall .gauge-value { font-size: 23px; }
+    body.wall .gauge-value.small { font-size: 14px; }
+    body.wall .gauge-label { font-size: 7px; margin-top: 4px; letter-spacing: 0.1em; }
+    body.wall .eyebrow-live { font-size: 10px; padding: 4px 11px; }
+    body.wall .selection { margin: 14px 0 22px 8px; max-width: calc(100% - 156px); }
+    body.wall .sel-style, body.wall .sel-tools, body.wall .sel-box::before, body.wall .sel-box::after { display: none; }
+    body.wall .sel-box { padding: 8px 18px 10px 16px; }
+    body.wall .hero-title { font-size: 27px; max-width: none; }
+    body.wall .hero-sub {
+      align-self: stretch; margin: 0 0 12px; font-size: 12px; line-height: 1.45; max-width: none;
+      display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    body.wall .hero-tiles { max-width: none; grid-template-columns: 0.8fr 1.25fr 0.9fr; gap: 8px; }
+    body.wall .tile { padding: 9px 11px 10px; border-radius: 12px; }
+    body.wall .tile-label { font-size: 8.5px; }
+    body.wall .tile-value { font-size: 19px; margin-top: 5px; }
+    body.wall .tile-value.mono { font-size: 11px; margin-top: 5px; }
+    body.wall .tile-value.mono small { font-size: 10.5px; }
+    body.wall .bar { margin-top: 7px; }
+
+    body.wall .grid-4 { grid-column: 1; grid-row: 2; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    body.wall .card { padding: 11px 14px; border-radius: 16px; }
+    body.wall .card:hover { transform: none; box-shadow: none; border-color: var(--line); }
+    body.wall .grid-4 .card-desc, body.wall .bars-card .card-desc { display: none; }
+    body.wall .card-title { font-size: 14px; }
+    body.wall .ico { width: 30px; height: 30px; border-radius: 9px; }
+    body.wall .ico svg { width: 15px; height: 15px; }
+    body.wall .card-value { font-size: 27px; margin-top: 8px; }
+    body.wall .card-value.mono { font-size: 24px; }
+    body.wall .card-foot { font-size: 10.5px; margin-top: 5px !important; }
+
+    body.wall .bars-card { grid-column: 1; grid-row: 3; margin: 0 !important; padding: 12px 16px; }
+    body.wall .bars { height: 32px; margin-top: 10px; gap: 3px; }
+    body.wall .bars-foot { margin-top: 7px; font-size: 10px; }
+    body.wall .legend { margin-top: 8px; gap: 12px; font-size: 10.5px; }
+
+    body.wall .grid-2 { grid-column: 1; grid-row: 4; grid-template-columns: 1fr; gap: 10px; margin: 0 !important; align-content: start; }
+    body.wall .service { padding: 10px 14px; }
+    body.wall .service-l { gap: 11px; }
+    body.wall .service .card-desc { max-width: 260px; font-size: 10.5px; }
+
+    /* Column 2: live conversions + console (both visible at once) */
+    body.wall .panel { height: auto; min-height: 0; border-radius: 18px; }
+    body.wall .panel-feed { grid-column: 2; grid-row: 1 / -1; }
+    body.wall aside.panel { grid-column: 3; grid-row: 1 / -1; }
+    body.wall .panel-head { padding: 11px 14px; }
+    body.wall #jobFilters { display: none !important; }
+    body.wall .panel-body { display: flex; flex-direction: column; gap: 10px; overflow: hidden; padding: 12px 14px; }
+    body.wall .jobs-wrap {
+      display: block !important; flex: 1 1 58%; min-height: 0; overflow: hidden;
+      -webkit-mask-image: linear-gradient(#000 calc(100% - 26px), transparent);
+      mask-image: linear-gradient(#000 calc(100% - 26px), transparent);
+    }
+    body.wall .console { display: flex !important; flex: 1 1 42%; height: auto; min-height: 0; }
+    body.wall .console::before {
+      content: "Live terminal stream"; margin-bottom: 7px;
+      font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted);
+    }
+    body.wall .console-bar { display: none; }
+    body.wall .console-box { overflow: hidden; font-size: 11px; line-height: 1.5; padding: 10px; }
+
+    body.wall .jobs { gap: 6px; }
+    body.wall .job { padding: 8px 12px 8px 15px; gap: 11px; border-radius: 11px; }
+    body.wall .job-name { font-size: 13px; margin-bottom: 2px; }
+    body.wall .job-meta { font-size: 10px; }
+    body.wall .job-note { font-size: 10.5px; margin-top: 3px; }
+    body.wall .job-time { font-size: 11px; }
+    body.wall .badge { font-size: 10px; padding: 3px 9px; }
+    body.wall .empty { padding: 28px 10px; gap: 8px; }
+    body.wall .empty img { width: 40px; }
+
+    /* Column 3: incidents */
+    body.wall aside.panel .panel-body {
+      -webkit-mask-image: linear-gradient(#000 calc(100% - 26px), transparent);
+      mask-image: linear-gradient(#000 calc(100% - 26px), transparent);
+    }
+    body.wall .issues { gap: 8px; }
+    body.wall .issue { padding: 9px 12px 9px 13px; gap: 5px; border-radius: 11px; }
+    body.wall .issue-title { font-size: 12px; }
+    body.wall .issue-meta { font-size: 10px; }
+    body.wall .issue-msg { font-size: 11.5px; line-height: 1.4; }
+    body.wall .qpath { font-size: 10px; padding: 5px 8px; }
+    body.wall details pre { max-height: 70px; font-size: 10px; padding: 7px; }
+
+    /* =====================================================================
+       POP-OUT BUTTONS & SINGLE-ELEMENT FOCUS MODE (phones / tablets / popups)
+       ===================================================================== */
+    .pop-btn {
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      color: var(--muted);
+      background: rgba(4, 16, 16, 0.55);
+      border: 1px solid var(--line);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: color .15s, border-color .15s, background .15s, transform .15s;
+    }
+    .pop-btn:hover {
+      color: var(--brand-glow);
+      border-color: rgba(111, 227, 224, 0.48);
+      background: rgba(30, 148, 149, 0.22);
+      transform: translateY(-1px);
+    }
+    .pop-btn svg { width: 13px; height: 13px; }
+    .hero-pop { position: absolute; top: 38px; right: 20px; z-index: 6; }
+    .card-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .panel-title-group { display: flex; align-items: center; gap: 10px; min-width: 0; }
+
+    .focus-controls { display: none; align-items: center; gap: 8px; min-width: 0; }
+    .focus-select {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--brand-glow);
+      background: rgba(12, 28, 28, 0.9);
+      border: 1px solid rgba(111, 227, 224, 0.38);
+      border-radius: 999px;
+      padding: 0 12px;
+      height: 30px;
+      line-height: 30px;
+      white-space: nowrap;
+      outline: none;
+      cursor: pointer;
+      max-width: 220px;
+    }
+    .focus-select option { background: #081817; color: var(--text); }
+
+    body.wall .pop-btn, body.wall .hero-pop { display: none !important; }
+
+    body.focus-mode .topbar { height: 56px; padding: 0 16px; }
+    body.focus-mode .tag-pill,
+    body.focus-mode .nav a,
+    body.focus-mode #wallBtn,
+    body.focus-mode #fsBtn,
+    body.focus-mode .section-head,
+    body.focus-mode .foot,
+    body.focus-mode .pop-btn,
+    body.focus-mode .hero-pop { display: none !important; }
+    body.focus-mode .focus-controls { display: flex; }
+
+    body.focus-mode .container {
+      padding: 14px 16px 20px;
+      gap: 0;
+      max-width: 1060px;
+      flex: 1;
+    }
+    body.focus-mode .container > section,
+    body.focus-mode .grid-4,
+    body.focus-mode .grid-2,
+    body.focus-mode .workspace { display: contents; }
+    body.focus-mode [data-widget] { display: none !important; }
+
+    body.focus-mode .hero.focused-widget { display: block !important; margin: auto 0; }
+    body.focus-mode .card.focused-widget { display: block !important; width: 100%; padding: 26px 24px; }
+    body.focus-mode .card.focused-widget:hover { transform: none; }
+    body.focus-mode .service.focused-widget { display: flex !important; width: 100%; padding: 22px 24px; }
+    body.focus-mode .card.focused-widget .card-value { font-size: 46px; }
+    body.focus-mode .card.focused-widget .card-value.mono { font-size: 38px; }
+    body.focus-mode .service.focused-widget .card-desc { max-width: none; white-space: normal; }
+
+    body.focus-mode.focus-panel { height: 100vh; overflow: hidden; }
+    body.focus-mode.focus-panel .container {
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    body.focus-mode .panel.focused-widget {
+      display: flex !important;
+      flex: 1;
+      height: auto;
+      min-height: 0;
+      max-height: none;
+      width: 100%;
+    }
+    body.focus-mode.focus-console #jobFilters { display: none !important; }
+    body.focus-mode.focus-console .jobs-wrap { display: none !important; }
+    body.focus-mode.focus-console .console { display: flex !important; height: 100%; }
+
+    .hide-nav-btn {
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 999px;
+      color: var(--brand-glow);
+      background: rgba(30, 148, 149, 0.12);
+      border: 1px solid rgba(111, 227, 224, 0.35);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all .15s;
+    }
+    .hide-nav-btn:hover { background: rgba(30, 148, 149, 0.28); border-color: rgba(111, 227, 224, 0.65); }
+    .hide-nav-btn svg { width: 13px; height: 13px; }
+
+    .show-nav-fab {
+      display: none;
+      position: fixed;
+      bottom: 12px;
+      right: 14px;
+      z-index: 45;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--brand-glow);
+      background: rgba(4, 16, 16, 0.88);
+      border: 1px solid rgba(111, 227, 224, 0.38);
+      backdrop-filter: blur(10px);
+      cursor: pointer;
+      opacity: 0.45;
+      transition: opacity .2s, background .15s, border-color .15s;
+    }
+    .show-nav-fab:hover, .show-nav-fab:focus-visible { opacity: 1; background: rgba(12, 34, 34, 0.96); border-color: var(--brand-glow); }
+
+    body.focus-mode.hide-nav .topbar { display: none !important; }
+    body.focus-mode.hide-nav .container {
+      padding: 0;
+      margin: 0;
+      max-width: none;
+      width: 100%;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    body.focus-mode.hide-nav.focus-panel .container { min-height: 0; }
+    body.focus-mode.hide-nav .focused-widget {
+      border-radius: 0 !important;
+      border: 0 !important;
+      box-shadow: none !important;
+      margin: 0 !important;
+      flex: 1;
+    }
+    body.focus-mode.hide-nav .focused-widget::before { left: 0; right: 0; border-radius: 0; }
+    body.focus-mode.hide-nav .show-nav-fab { display: inline-flex; }
+
+    @media (max-width: 860px) {
+      body.focus-mode .brand-name { display: none; }
+      body.focus-mode .brand-logo { width: 32px; height: 32px; }
+    }
+    @media (max-width: 740px) {
+      body.focus-mode #refreshBtn { display: none; }
+    }
+    @media (max-width: 640px) {
+      body.focus-mode .topbar { padding: 0 10px; gap: 6px; }
+      body.focus-mode .brand { gap: 6px; }
+      body.focus-mode .focus-controls { gap: 5px; }
+      body.focus-mode .conn-pill { padding: 5px 8px; font-size: 10px; }
+      body.focus-mode #alertsToggleBtn { padding: 5px 9px; font-size: 11px; }
+      body.focus-mode #focusControls .btn { padding: 5px 9px; font-size: 11px; }
+      body.focus-mode .focus-select { max-width: 148px; padding: 0 9px; font-size: 10.5px; }
+    }
+    @media (max-width: 560px) {
+      body.focus-mode #alertsToggleBtn { display: none; }
+    }
+
+    @media (max-width: 1350px) {
+      body:not(.wall) .nav a { display: none; }
+    }
+    @media (max-width: 1020px) {
+      body:not(.wall) .tag-pill { display: none; }
+    }
+    @media (max-width: 1180px) {
+      .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .workspace { grid-template-columns: 1fr; }
+      .panel { height: 560px; }
+    }
+    @media (max-width: 980px) {
+      .hero-grid { grid-template-columns: 1fr; }
+      .gauge { margin: 0 auto; }
+      .watermark { opacity: .6; }
+    }
+    @media (max-width: 760px) {
+      .topbar, .container, .foot { padding-left: 16px; padding-right: 16px; }
+      .nav a { display: none; }
+      .hero { padding: 54px 20px 26px; }
+      .hero-tiles, .grid-4, .grid-2 { grid-template-columns: 1fr; }
+      .sel-tools { display: none; }
+      .tag-pill { display: none; }
+      .service { flex-wrap: wrap; }
+    }
+  </style>
+</head>
+<body>
+  <div id="offlineBanner" class="alert-banner critical">
+    <div class="banner-left"><strong>OFFLINE ALERT</strong><span id="offlineBannerText">Lost connection to the conversion server.</span></div>
+    <button class="btn sm" onclick="manualReconnect()">Retry Now</button>
+  </div>
+  <div id="inactivityBanner" class="alert-banner critical">
+    <div class="banner-left"><strong>2-HOUR INACTIVITY ALERT</strong><span id="inactivityBannerText">No documents received for over 2 hours.</span></div>
+    <button class="btn sm" onclick="acknowledgeWatchdog()">Acknowledge / Reset Timer</button>
+  </div>
+  <div id="healthBanner" class="alert-banner warning">
+    <div class="banner-left"><strong>SYSTEM WARNING</strong><span id="healthBannerText"></span></div>
+  </div>
+
+  <header class="topbar">
+    <div class="brand">
+      <img class="brand-logo" src="/assets/favicon.svg" alt="OpenPublisher" />
+      <span class="brand-name">OpenPublisher</span>
+      <span class="tag-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Confidential · Internal Conversion, Interception &amp; Delivery</span>
+      <div id="focusControls" class="focus-controls">
+        <select id="focusSelect" class="focus-select" aria-label="Switch focused panel" onchange="setFocusWidget(this.value)">
+          <option value="incidents">Incidents &amp; Quarantine</option>
+          <option value="conversions">Recent Documents</option>
+          <option value="console">Live Console</option>
+          <option value="hero">System Status Hero</option>
+          <option value="watchdog">Inactivity Watchdog</option>
+          <option value="documents">Documents Counter</option>
+          <option value="speed">Conversion Speed</option>
+          <option value="quarantine">Quarantine Counter</option>
+          <option value="bars">Last 30 Documents</option>
+          <option value="libreoffice">LibreOffice Engine</option>
+          <option value="tunnel">Cloudflare Quick Tunnel</option>
+        </select>
+        <button class="btn sm outline" onclick="exitFocusMode()" title="Return to full dashboard">Full view</button>
+        <button id="hideNavBtn" class="hide-nav-btn" onclick="toggleFocusNav(true)" title="Hide top bar for full screen (H)" aria-label="Hide top bar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="nav">
+      <a href="https://openpublisher.app" target="_blank" rel="noopener">Web App</a>
+      <a href="https://stats.openpublisher.app" target="_blank" rel="noopener">Public Status</a>
+      <a href="https://kb.openpublisher.app" target="_blank" rel="noopener">Knowledge Base</a>
+      <div class="wall-clock" aria-live="off"><b id="wallClock">--:--:--</b><span id="wallDate">---</span></div>
+      <span id="connPill" class="conn-pill connecting"><span class="dot"></span><span id="connLabel">CONNECTING</span></span>
+      <button id="alertsToggleBtn" class="btn outline" onclick="toggleAlerts()">Enable Alerts</button>
+      <button id="wallBtn" class="btn outline" onclick="toggleWallMode()" title="Fit entire dashboard on one screen (D)">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+        Display mode
+      </button>
+      <button id="fsBtn" class="btn outline" onclick="toggleFullscreen()" title="Toggle browser fullscreen">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+      </button>
+      <button id="refreshBtn" class="btn cta" onclick="manualReconnect()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        Refresh
+      </button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ================= HERO ================= -->
+    <section id="hero" class="hero" data-tone="info" data-widget="hero">
+      <button class="pop-btn hero-pop" onclick="popOutWidget('hero')" title="Pop out System Status into a single window" aria-label="Pop out System Status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></button>
+      <div class="ruler" aria-hidden="true">
+        <div class="ruler-labels"><span>0</span><span>100</span><span>200</span><span>300</span><span>400</span><span>500</span><span>600</span><span>700</span><span>800</span><span>900</span><span>1000</span></div>
+      </div>
+      <div class="guide v1" aria-hidden="true"></div>
+      <div class="guide v2" aria-hidden="true"></div>
+      <div class="guide h1" aria-hidden="true"></div>
+      <div class="watermark" aria-hidden="true"></div>
+
+      <div class="hero-grid">
+        <div class="hero-main">
+          <div class="eyebrow-live"><span class="beacon"></span><span id="heroEyebrow">Connecting</span></div>
+
+          <div class="selection">
+            <span class="sel-style"><i></i>Colors &amp; Style</span>
+            <span class="sel-tools" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+            </span>
+            <div class="sel-box">
+              <i class="h tl"></i><i class="h tc"></i><i class="h tr"></i><i class="h ml"></i><i class="h mr"></i><i class="h bl"></i><i class="h bc"></i><i class="h br"></i>
+              <h1 id="heroHeadline" class="hero-title">Connecting to server</h1>
+            </div>
+          </div>
+
+          <p id="heroSub" class="hero-sub">Waiting for the first live update from the local conversion server.</p>
+
+          <div class="hero-tiles">
+            <div class="tile">
+              <div class="tile-label"><span>Services online</span></div>
+              <div id="tileServices" class="tile-value">-- / --</div>
+            </div>
+            <div class="tile">
+              <div class="tile-label"><span>Last checked</span><button id="tzPill" class="tz-pill" onclick="toggleTz()">Local</button></div>
+              <div id="tileChecked" class="tile-value mono">--</div>
+            </div>
+            <div class="tile">
+              <div class="tile-label"><span>Next check</span></div>
+              <div id="tileNext" class="tile-value">--</div>
+              <div class="bar"><i id="tileNextBar"></i></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="gauge" aria-label="Pipeline health">
+          <svg class="gauge-svg" viewBox="0 0 240 240">
+            <circle class="g-dots" cx="120" cy="120" r="112"></circle>
+            <circle class="g-bg" cx="120" cy="120" r="88"></circle>
+            <circle id="gaugeFg" class="g-fg" cx="120" cy="120" r="88"></circle>
+          </svg>
+          <div class="gauge-core">
+            <img class="gauge-logo" src="/assets/inappv5.svg" alt="" />
+            <div id="gaugeValue" class="gauge-value">--</div>
+            <div id="gaugeLabel" class="gauge-label">Pipeline health</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= PIPELINE ================= -->
+    <section>
+      <div class="section-head">
+        <div>
+          <div class="eyebrow">Pipeline</div>
+          <h2 class="section-title">Everything keeping documents flowing</h2>
+          <p class="section-sub">Live health of the conversion pipeline and the last 30 documents processed.</p>
+        </div>
+      </div>
+
+      <div class="grid-4">
+        <div class="card" id="cardWatchdog" data-widget="watchdog">
+          <div class="card-top">
+            <div><div class="card-title">Inactivity Watchdog</div><div class="card-desc">Alerts after 2 hours of silence</div></div>
+            <div class="card-actions">
+              <button class="pop-btn" onclick="popOutWidget('watchdog')" title="Pop out Inactivity Watchdog" aria-label="Pop out Inactivity Watchdog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></button>
+              <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
+            </div>
+          </div>
+          <div id="watchdogTimer" class="card-value mono">00:00:00</div>
+          <div class="bar"><i id="watchdogBar"></i></div>
+          <div id="lastFileSub" class="card-foot">Waiting for first document...</div>
+        </div>
+
+        <div class="card" data-widget="documents">
+          <div class="card-top">
+            <div><div class="card-title">Documents</div><div class="card-desc">Received since startup</div></div>
+            <div class="card-actions">
+              <button class="pop-btn" onclick="popOutWidget('documents')" title="Pop out Documents counter" aria-label="Pop out Documents counter"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></button>
+              <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></div>
+            </div>
+          </div>
+          <div id="totalConverted" class="card-value">0</div>
+          <div id="conversionBreakdown" class="card-foot" style="margin-top:14px;">0 ok · 0 warn · 0 failed</div>
+          <div style="margin-top:9px;"><span id="activeBadge" class="badge neutral sm">Idle</span></div>
+        </div>
+
+        <div class="card" data-widget="speed">
+          <div class="card-top">
+            <div><div class="card-title">Conversion Speed</div><div class="card-desc">Average time per document</div></div>
+            <div class="card-actions">
+              <button class="pop-btn" onclick="popOutWidget('speed')" title="Pop out Conversion Speed" aria-label="Pop out Conversion Speed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></button>
+              <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></div>
+            </div>
+          </div>
+          <div id="avgDuration" class="card-value">--</div>
+          <div id="uptimeSub" class="card-foot" style="margin-top:14px;">Server uptime: --</div>
+        </div>
+
+        <div class="card accent-blocked" id="cardQuarantine" data-widget="quarantine">
+          <div class="card-top">
+            <div><div class="card-title">Quarantine</div><div class="card-desc">Held for manual review</div></div>
+            <div class="card-actions">
+              <button class="pop-btn" onclick="popOutWidget('quarantine')" title="Pop out Quarantine counter" aria-label="Pop out Quarantine counter"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></button>
+              <div class="ico" style="color:#fda4af;background:rgba(251,113,133,.12);border-color:rgba(251,113,133,.3);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
+            </div>
+          </div>
+          <div id="quarantineCount" class="card-value">0</div>
+          <div id="quarantineSub" class="card-foot" style="margin-top:14px;">0 files in blocked/</div>
+        </div>
+      </div>
+
+      <div class="card bars-card" style="margin-top:16px;" data-widget="bars">
+        <div class="bars-head">
+          <div><div class="card-title">Last 30 documents</div><div class="card-desc">Each bar is one document, oldest on the left</div></div>
+          <div class="card-actions">
+            <span id="barsBadge" class="badge neutral">No data yet</span>
+            <button class="pop-btn" onclick="popOutWidget('bars')" title="Pop out Last 30 documents chart" aria-label="Pop out Last 30 documents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></button>
+          </div>
+        </div>
+        <div id="bars" class="bars"></div>
+        <div class="bars-foot"><span>30 docs ago</span><span id="barsPct"><b>--</b> success</span><span>Latest</span></div>
+        <div class="legend">
+          <span><i style="background:#3bc4c3"></i>Success</span>
+          <span><i style="background:#f2b83b"></i>Warning</span>
+          <span><i style="background:#ff4f62"></i>Failed</span>
+          <span><i style="background:#fb7185"></i>Quarantined</span>
+          <span><i style="background:#62aaff"></i>In progress</span>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-top:16px;">
+        <div class="card service" data-widget="libreoffice">
+          <div class="service-l">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg></div>
+            <div style="min-width:0;"><div class="card-title">LibreOffice Engine</div><div id="loDetail" class="card-desc">Checking soffice binary...</div></div>
+          </div>
+          <div class="card-actions">
+            <span id="loBadge" class="badge neutral">Checking</span>
+            <button class="pop-btn" onclick="popOutWidget('libreoffice')" title="Pop out LibreOffice Engine status" aria-label="Pop out LibreOffice Engine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></button>
+          </div>
+        </div>
+        <div class="card service" data-widget="tunnel">
+          <div class="service-l">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg></div>
+            <div style="min-width:0;"><div class="card-title">Cloudflare Quick Tunnel</div><div id="cfDetail" class="card-desc">Checking cloudflared process...</div></div>
+          </div>
+          <div class="card-actions">
+            <span id="cfBadge" class="badge neutral">Checking</span>
+            <button class="pop-btn" onclick="popOutWidget('tunnel')" title="Pop out Cloudflare Quick Tunnel status" aria-label="Pop out Cloudflare Quick Tunnel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= LIVE FEED ================= -->
+    <section>
+      <div class="section-head">
+        <div>
+          <div class="eyebrow">Telemetry &amp; moderation</div>
+          <h2 class="section-title">Live feed and incident log</h2>
+          <p class="section-sub">Conversions, raw console output, and every error, warning and quarantined file.</p>
+        </div>
+        <div class="seg">
+          <button id="tabJobsBtn" class="active" onclick="switchTab('jobs')">Conversions</button>
+          <button id="tabConsoleBtn" onclick="switchTab('console')">Console</button>
+        </div>
+      </div>
+
+      <div class="workspace">
+        <div class="panel panel-feed" data-widget="feed">
+          <div class="panel-head">
+            <div class="panel-title-group">
+              <span id="panelLabel" class="panel-title">Recent documents</span>
+              <button class="pop-btn" onclick="popOutWidget(appState.activeTab === 'console' ? 'console' : 'conversions')" title="Pop out active feed into a single window" aria-label="Pop out feed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></button>
+            </div>
+            <div id="jobFilters" class="filters">
+              <button class="chip active" data-filter="all" onclick="setJobFilter('all')">All</button>
+              <button class="chip" data-filter="pub" onclick="setJobFilter('pub')">.pub / .pubx</button>
+              <button class="chip" data-filter="doc" onclick="setJobFilter('doc')">.doc / .docx</button>
+              <button class="chip" data-filter="blocked" onclick="setJobFilter('blocked')">Quarantined</button>
+              <button class="chip" data-filter="issues" onclick="setJobFilter('issues')">Errors &amp; Warnings</button>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div id="jobsWrap" class="jobs-wrap active"><div id="jobList" class="jobs"></div></div>
+            <div id="consoleWrap" class="console">
+              <div class="console-bar">
+                <input id="consoleSearch" class="search" type="text" placeholder="Filter console output..." oninput="renderLogs()" />
+                <button id="autoScrollBtn" class="btn sm on" onclick="toggleAutoScroll()">Auto-scroll: ON</button>
+                <button class="btn sm" onclick="clearServerLogs()">Clear</button>
+              </div>
+              <div id="consoleBox" class="console-box"></div>
+            </div>
+          </div>
+        </div>
+
+        <aside class="panel" data-widget="incidents">
+          <div class="panel-head">
+            <div class="counts">
+              <span class="panel-title display">Incidents &amp; Quarantine</span>
+              <span id="errCountBadge" class="badge err sm" title="Errors and alerts">0</span>
+              <span id="warnCountBadge" class="badge warn sm" title="Warnings">0</span>
+              <span id="blockedCountBadge" class="badge blocked sm" title="Quarantined">0</span>
+            </div>
+            <div class="card-actions">
+              <button class="btn sm" onclick="dismissAllIssues()">Clear all</button>
+              <button class="pop-btn" onclick="popOutWidget('incidents')" title="Pop out Incidents &amp; Quarantine into a single window" aria-label="Pop out Incidents &amp; Quarantine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></button>
+            </div>
+          </div>
+          <div class="panel-body"><div id="issueList" class="issues"></div></div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <button id="showNavBtn" class="show-nav-fab" onclick="toggleFocusNav(false)" title="Show top bar (H / Esc)">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+    Show bar
+  </button>
+
+  <footer class="foot">
+    <div class="b"><img src="/assets/favicon.svg" alt="" /><span>OpenPublisher local conversion server</span></div>
+    <span>Live over SSE · 2h inactivity watchdog · quarantined files held in <code>blocked/</code></span>
+  </footer>
+
+  <script>
+    const GAUGE_C = 2 * Math.PI * 88;
+    const HEALTH_INTERVAL_S = 30;
+    const WALL_W = 1720;
+    const WALL_H = 980;
+    const urlParams = new URLSearchParams(window.location.search);
+
+    const FOCUS_META = {
+      incidents:   { selector: '[data-widget="incidents"]', label: 'Incidents & Quarantine', panel: true },
+      conversions: { selector: '[data-widget="feed"]', label: 'Recent Documents', panel: true },
+      console:     { selector: '[data-widget="feed"]', label: 'Live Console', panel: true, console: true },
+      hero:        { selector: '[data-widget="hero"]', label: 'System Status' },
+      watchdog:    { selector: '[data-widget="watchdog"]', label: 'Inactivity Watchdog' },
+      documents:   { selector: '[data-widget="documents"]', label: 'Documents' },
+      speed:       { selector: '[data-widget="speed"]', label: 'Conversion Speed' },
+      quarantine:  { selector: '[data-widget="quarantine"]', label: 'Quarantine' },
+      bars:        { selector: '[data-widget="bars"]', label: 'Last 30 Documents' },
+      libreoffice: { selector: '[data-widget="libreoffice"]', label: 'LibreOffice Engine' },
+      tunnel:      { selector: '[data-widget="tunnel"]', label: 'Cloudflare Quick Tunnel' }
+    };
+    const rawFocus = (urlParams.get('focus') || '').toLowerCase();
+
+    const appState = {
+      connected: false, offlineSince: null, clientOffsetMs: 0,
+      serverState: null, jobs: [], logs: [], issues: [], clientOutageIssues: [],
+      activeTab: 'jobs', jobFilter: 'all', autoScroll: true, utc: false,
+      alertsEnabled: localStorage.getItem('op_alerts_enabled') === '1',
+      focusWidget: FOCUS_META[rawFocus] ? rawFocus : null,
+      hideFocusNav: urlParams.get('nonav') === '1' || urlParams.get('hidebar') === '1' || localStorage.getItem('op_focus_nonav') === '1',
+      wallMode: !FOCUS_META[rawFocus] && (urlParams.get('display') === '1' || urlParams.get('wall') === '1' || localStorage.getItem('op_wall_mode') === '1'),
+      lastNotifiedInactivity: false
+    };
+    let evtSource = null;
+    let audioCtx = null;
+    let idleTimer = null;
+
+    const $ = (id) => document.getElementById(id);
+    const escapeHtml = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    const nowEst = () => Date.now() + appState.clientOffsetMs;
+
+    function formatClock(ms) {
+      const t = Math.max(0, Math.floor(ms / 1000));
+      const p = (n) => String(n).padStart(2, '0');
+      return `${p(Math.floor(t / 3600))}:${p(Math.floor((t % 3600) / 60))}:${p(t % 60)}`;
+    }
+    function formatDuration(ms) {
+      if (ms == null) return '--';
+      if (ms < 1000) return `${ms}ms`;
+      if (ms < 60000) return `${(ms / 1000).toFixed(2)}s`;
+      const m = Math.floor(ms / 60000), s = Math.floor((ms % 60000) / 1000);
+      if (m < 60) return `${m}m ${s}s`;
+      return `${Math.floor(m / 60)}h ${m % 60}m`;
+    }
+    function formatBytes(b) {
+      const n = Number(b) || 0;
+      if (n < 1024) return `${n} B`;
+      if (n < 1048576) return `${(n / 1024).toFixed(1)} KB`;
+      return `${(n / 1048576).toFixed(2)} MB`;
+    }
+    function formatTime(ts) {
+      return ts ? new Date(ts).toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '--';
+    }
+    function formatStamp(ts) {
+      if (!ts) return '--';
+      const o = { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false };
+      if (appState.utc) o.timeZone = 'UTC';
+      return new Date(ts).toLocaleString('en-GB', o);
+    }
+    function formatRelative(ts) {
+      if (!ts) return '';
+      const d = Math.max(0, Date.now() - ts);
+      if (d < 5000) return 'just now';
+      if (d < 60000) return `${Math.floor(d / 1000)}s ago`;
+      if (d < 3600000) return `${Math.floor(d / 60000)}m ago`;
+      return `${(d / 3600000).toFixed(1)}h ago`;
+    }
+
+    /* ---------- Alerts ---------- */
+    function playAlertSound(kind = 'error') {
+      if (!appState.alertsEnabled) return;
+      try {
+        if (!audioCtx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; audioCtx = new C(); }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const t0 = audioCtx.currentTime;
+        (kind === 'offline' ? [520, 380, 520, 380] : [440, 350]).forEach((f, i) => {
+          const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+          o.type = 'sine'; o.frequency.value = f;
+          g.gain.setValueAtTime(0.08, t0 + i * 0.16);
+          g.gain.exponentialRampToValueAtTime(0.001, t0 + i * 0.16 + 0.14);
+          o.connect(g); g.connect(audioCtx.destination);
+          o.start(t0 + i * 0.16); o.stop(t0 + i * 0.16 + 0.15);
+        });
+      } catch {}
+    }
+    function notifyDesktop(title, body) {
+      if (!appState.alertsEnabled || !('Notification' in window) || Notification.permission !== 'granted') return;
+      try { new Notification(title, { body }); } catch {}
+    }
+    function updateAlertsButton() {
+      const b = $('alertsToggleBtn');
+      b.classList.toggle('on', appState.alertsEnabled);
+      b.textContent = appState.alertsEnabled ? 'Alerts: ON' : 'Enable Alerts';
+    }
+    async function toggleAlerts() {
+      appState.alertsEnabled = !appState.alertsEnabled;
+      localStorage.setItem('op_alerts_enabled', appState.alertsEnabled ? '1' : '0');
+      if (appState.alertsEnabled) {
+        try {
+          const C = window.AudioContext || window.webkitAudioContext;
+          if (C) { audioCtx = audioCtx || new C(); if (audioCtx.state === 'suspended') await audioCtx.resume(); }
+        } catch {}
+        if ('Notification' in window && Notification.permission === 'default') { try { await Notification.requestPermission(); } catch {} }
+        playAlertSound('warn');
+      }
+      updateAlertsButton();
+    }
+
+    /* ---------- UI controls ---------- */
+    function switchTab(tab) {
+      appState.activeTab = tab;
+      $('tabJobsBtn').classList.toggle('active', tab === 'jobs');
+      $('tabConsoleBtn').classList.toggle('active', tab === 'console');
+      $('jobsWrap').classList.toggle('active', tab === 'jobs');
+      $('consoleWrap').classList.toggle('active', tab === 'console');
+      $('jobFilters').style.display = tab === 'jobs' ? 'flex' : 'none';
+      $('panelLabel').textContent = tab === 'jobs' ? 'Recent documents' : 'Live terminal stream';
+      if (tab === 'console') renderLogs();
+    }
+    function setJobFilter(f) {
+      appState.jobFilter = f;
+      document.querySelectorAll('#jobFilters .chip').forEach((b) => b.classList.toggle('active', b.dataset.filter === f));
+      renderJobs();
+    }
+    function toggleAutoScroll() {
+      appState.autoScroll = !appState.autoScroll;
+      const b = $('autoScrollBtn');
+      b.classList.toggle('on', appState.autoScroll);
+      b.textContent = `Auto-scroll: ${appState.autoScroll ? 'ON' : 'OFF'}`;
+    }
+    function toggleTz() {
+      appState.utc = !appState.utc;
+      $('tzPill').textContent = appState.utc ? 'UTC' : 'Local';
+      renderMetrics();
+    }
+
+    /* ---------- Hero state machine ---------- */
+    function computeHeroState() {
+      const s = appState.serverState;
+      if (!appState.connected && appState.offlineSince) {
+        return { tone: 'err', eyebrow: 'Connection lost', headline: 'Server connection offline',
+          sub: 'The browser lost contact with the conversion server. Retrying automatically, and the page will recover on its own when it returns.',
+          ringVal: 'OFFLINE', ringLabel: 'Reconnecting', pct: 100, small: true };
+      }
+      if (!s) {
+        return { tone: 'info', eyebrow: 'Connecting', headline: 'Connecting to server',
+          sub: 'Waiting for the first live update from the local conversion server.',
+          ringVal: '--', ringLabel: 'Pipeline health', pct: 0, small: false };
+      }
+      const lo = (s.health && s.health.libreOffice) || {};
+      const cf = (s.health && s.health.cloudflared) || {};
+      const st = s.stats || {};
+      if (lo.ok === false) {
+        return { tone: 'err', eyebrow: 'Engine unavailable', headline: 'LibreOffice not found',
+          sub: 'Conversions will fail until LibreOffice is installed or LIBREOFFICE_PATH is set. Quarantine screening still works.',
+          ringVal: 'ENGINE', ringLabel: 'Not found', pct: 100, small: true };
+      }
+      if (s.inactivityAlertActive) {
+        return { tone: 'warn', eyebrow: '2-hour inactivity alert', headline: 'No documents in 2+ hours',
+          sub: 'Documents normally arrive almost constantly. Check that the Cloudflare quick tunnel is running and OpenPublisher points at its current URL.',
+          ringVal: 'IDLE', ringLabel: 'Check the tunnel', pct: 100, small: true };
+      }
+      if (cf.running === false) {
+        return { tone: 'warn', eyebrow: 'Tunnel not detected', headline: 'Quick tunnel not running',
+          sub: 'cloudflared.exe was not found on this machine, so uploads from openpublisher.app cannot reach the server. Start start-cloudflare.bat.',
+          ringVal: 'TUNNEL', ringLabel: 'Not detected', pct: 100, small: true };
+      }
+      const ok = st.succeeded || 0, bad = st.failed || 0, den = ok + bad;
+      const pct = den > 0 ? Math.round((ok / den) * 1000) / 10 : 100;
+      const sub = `Documents are flowing through headless LibreOffice and the Cloudflare quick tunnel on ${s.hostname || 'this machine'}.`;
+      return { tone: pct >= 90 ? 'ok' : pct >= 70 ? 'warn' : 'err',
+        eyebrow: 'Live system status', headline: 'Conversion server operational', sub,
+        ringVal: den > 0 ? `${pct}%` : '100%', ringLabel: den > 0 ? 'Success rate' : 'Pipeline ready',
+        pct: den > 0 ? pct : 100, small: false };
+    }
+    function applyHero() {
+      const h = computeHeroState();
+      $('hero').dataset.tone = h.tone;
+      $('heroEyebrow').textContent = h.eyebrow;
+      $('heroHeadline').textContent = h.headline;
+      $('heroSub').textContent = h.sub;
+      const v = $('gaugeValue');
+      v.textContent = h.ringVal;
+      v.classList.toggle('small', h.small);
+      $('gaugeLabel').textContent = h.ringLabel;
+      $('gaugeFg').style.strokeDashoffset = String((GAUGE_C * (1 - Math.max(0, Math.min(100, h.pct)) / 100)).toFixed(2));
+    }
+
+    function renderConnectionState() {
+      const pill = $('connPill'), label = $('connLabel'), banner = $('offlineBanner');
+      if (appState.connected) {
+        pill.className = 'conn-pill online'; label.textContent = 'ONLINE'; banner.classList.remove('visible');
+      } else if (appState.offlineSince) {
+        pill.className = 'conn-pill offline'; label.textContent = 'OFFLINE'; banner.classList.add('visible');
+        $('offlineBannerText').textContent = `Lost connection at ${formatTime(appState.offlineSince)} (${formatRelative(appState.offlineSince)}). Retrying automatically...`;
+      } else {
+        pill.className = 'conn-pill connecting'; label.textContent = 'CONNECTING';
+      }
+      const inact = appState.serverState && appState.serverState.inactivityAlertActive;
+      const baseTitle = appState.focusWidget && FOCUS_META[appState.focusWidget]
+        ? `${FOCUS_META[appState.focusWidget].label} · OpenPublisher`
+        : 'OpenPublisher Monitor';
+      document.title = (!appState.connected && appState.offlineSince) ? `[OFFLINE] ${baseTitle}`
+        : inact ? `[2H ALERT] ${baseTitle}` : baseTitle;
+      applyHero();
+    }
+
+    /* ---------- Metrics ---------- */
+    function renderMetrics() {
+      const s = appState.serverState;
+      if (!s) return;
+      const now = nowEst();
+      const st = s.stats || {};
+      const lo = (s.health && s.health.libreOffice) || {};
+      const cf = (s.health && s.health.cloudflared) || {};
+
+      // Hero tiles
+      const counted = [lo.ok === true || lo.ok === false ? lo.ok : null, cf.running].filter((x) => x !== null && x !== undefined);
+      $('tileServices').textContent = counted.length ? `${counted.filter(Boolean).length} / ${counted.length}` : '-- / --';
+      const checkedAt = lo.checkedAt || cf.checkedAt;
+      const stamp = formatStamp(checkedAt);
+      const cut = stamp.lastIndexOf(', ');
+      $('tileChecked').innerHTML = cut > 0
+        ? `${escapeHtml(stamp.slice(0, cut))}<small>${escapeHtml(stamp.slice(cut + 2))}</small>` : escapeHtml(stamp);
+      if (checkedAt) {
+        const el = Math.max(0, (now - checkedAt) / 1000);
+        const rem = Math.max(0, Math.ceil(HEALTH_INTERVAL_S - el));
+        $('tileNext').textContent = rem > 0 ? `${rem}s` : 'now';
+        $('tileNextBar').style.width = `${Math.min(100, (el / HEALTH_INTERVAL_S) * 100)}%`;
+      }
+
+      // Watchdog
+      const baseline = s.lastDocumentAt || s.serverStartedAt;
+      const elapsed = Math.max(0, now - baseline);
+      const threshold = s.inactivityThresholdMs || 7200000;
+      const pct = Math.min(100, Math.round((elapsed / threshold) * 100));
+      $('watchdogTimer').textContent = formatClock(elapsed);
+      const wb = $('watchdogBar');
+      wb.style.width = `${pct}%`;
+      wb.style.background = pct >= 100 ? 'linear-gradient(90deg,#ff4f62,#fb7185)' : pct >= 75 ? 'linear-gradient(90deg,#f2b83b,#ffd36b)' : 'linear-gradient(90deg,var(--brand),var(--brand-glow))';
+      $('cardWatchdog').classList.toggle('accent-warn', pct >= 75 && pct < 100);
+      $('cardWatchdog').classList.toggle('accent-err', pct >= 100);
+      $('lastFileSub').textContent = s.lastDocumentAt
+        ? `Last: ${s.lastFileName || 'Document'} at ${formatTime(s.lastDocumentAt)}`
+        : `No documents yet (booted ${formatTime(s.serverStartedAt)})`;
+
+      const banner = $('inactivityBanner');
+      if (s.inactivityAlertActive) {
+        banner.classList.add('visible');
+        $('inactivityBannerText').textContent = `No documents received for ${formatDuration(elapsed)}. The Cloudflare quick tunnel or upstream may be offline.`;
+        if (!appState.lastNotifiedInactivity) {
+          appState.lastNotifiedInactivity = true;
+          playAlertSound('offline');
+          notifyDesktop('OpenPublisher: 2-Hour Inactivity Alert', 'No documents have arrived for over 2 hours. Check your tunnel or server.');
+        }
+      } else {
+        banner.classList.remove('visible');
+        appState.lastNotifiedInactivity = false;
+      }
+
+      // Documents / speed / quarantine
+      $('totalConverted').textContent = st.totalReceived ?? 0;
+      $('conversionBreakdown').textContent = `${st.succeeded ?? 0} ok · ${st.warnings ?? 0} warn · ${st.failed ?? 0} failed`;
+      const ab = $('activeBadge'), active = (st.activeCount || 0), queued = (st.queuedCount || 0);
+      const workers = s.workerCount || st.workerCount || 1;
+      ab.title = `Worker pool: ${active}/${workers} active${queued ? `, ${queued} queued` : ''}`;
+      if (active > 0) {
+        ab.className = 'badge info sm';
+        ab.textContent = `${active} converting${queued ? ` · ${queued} queued` : ''}`;
+      } else if (queued > 0) {
+        ab.className = 'badge info sm';
+        ab.textContent = `${queued} queued`;
+      } else {
+        ab.className = 'badge neutral sm';
+        ab.textContent = workers > 1 ? `Idle · ${workers} workers` : 'Idle';
+      }
+      $('avgDuration').textContent = st.completedWithDuration > 0 ? formatDuration(s.avgDurationMs) : '--';
+      $('uptimeSub').textContent = `Server uptime: ${formatDuration(Math.max(0, now - s.serverStartedAt))}`;
+      $('quarantineCount').textContent = st.quarantined ?? 0;
+      $('quarantineSub').textContent = `${s.blockedFolderCount ?? 0} file${(s.blockedFolderCount ?? 0) === 1 ? '' : 's'} in blocked/`;
+
+      // Services
+      const loB = $('loBadge');
+      const poolPrefix = workers > 1 ? `${workers} workers (${active} active) · ` : '';
+      if (lo.ok === true) { loB.className = 'badge ok'; loB.innerHTML = '<span class="dot"></span>Operational'; $('loDetail').textContent = `${poolPrefix}${lo.path || lo.detail || 'Executable ready'}`; }
+      else if (lo.ok === false) { loB.className = 'badge err'; loB.innerHTML = '<span class="dot"></span>Missing'; $('loDetail').textContent = lo.detail || 'LibreOffice executable not found'; }
+      else { loB.className = 'badge neutral'; loB.textContent = 'Checking'; }
+      const cfB = $('cfBadge');
+      if (cf.running === true) { cfB.className = 'badge ok'; cfB.innerHTML = '<span class="dot"></span>Operational'; $('cfDetail').textContent = cf.detail || 'cloudflared.exe active locally'; }
+      else if (cf.running === false) { cfB.className = 'badge warn'; cfB.innerHTML = '<span class="dot"></span>Not detected'; $('cfDetail').textContent = cf.detail || 'cloudflared.exe not running locally'; }
+      else { cfB.className = 'badge neutral'; cfB.textContent = 'N/A'; $('cfDetail').textContent = cf.detail || 'Process check unavailable'; }
+
+      const hb = $('healthBanner');
+      if (lo.ok === false) { hb.classList.add('visible'); $('healthBannerText').textContent = lo.detail || 'LibreOffice executable was not found.'; }
+      else hb.classList.remove('visible');
+
+      applyHero();
+    }
+
+    /* ---------- Last 30 bars ---------- */
+    function renderBars() {
+      const recent = appState.jobs.slice(0, 30).reverse();
+      const cells = [];
+      for (let i = 0; i < 30 - recent.length; i++) cells.push('<i></i>');
+      recent.forEach((j) => {
+        const tip = `${j.originalName} · ${j.status}${j.durationMs != null ? ' · ' + formatDuration(j.durationMs) : ''}`;
+        cells.push(`<i class="s-${escapeHtml(j.status)}" title="${escapeHtml(tip)}"></i>`);
+      });
+      $('bars').innerHTML = cells.join('');
+
+      const done = recent.filter((j) => j.status === 'success' || j.status === 'warning' || j.status === 'error');
+      const good = done.filter((j) => j.status !== 'error').length;
+      const q = recent.filter((j) => j.status === 'blocked').length;
+      $('barsPct').innerHTML = done.length ? `<b>${(good / done.length * 100).toFixed(2)}%</b> success` : '<b>--</b> success';
+      const badge = $('barsBadge');
+      if (!recent.length) { badge.className = 'badge neutral'; badge.textContent = 'No data yet'; }
+      else if (done.some((j) => j.status === 'error')) { badge.className = 'badge warn'; badge.textContent = `${done.length - good} failed in window`; }
+      else if (q) { badge.className = 'badge blocked'; badge.textContent = `${q} quarantined in window`; }
+      else { badge.className = 'badge ok'; badge.innerHTML = '<span class="dot"></span>All healthy'; }
+    }
+
+    /* ---------- Jobs ---------- */
+    function renderJobs() {
+      const box = $('jobList');
+      renderBars();
+      const list = appState.jobs.filter((j) => {
+        if (appState.jobFilter === 'pub') return j.kind === 'pub';
+        if (appState.jobFilter === 'doc') return j.kind === 'doc';
+        if (appState.jobFilter === 'blocked') return j.status === 'blocked';
+        if (appState.jobFilter === 'issues') return ['error', 'warning', 'blocked'].includes(j.status);
+        return true;
+      }).sort((a, b) => {
+        const rank = (s) => s === 'converting' ? 0 : s === 'queued' ? 1 : 2;
+        const ra = rank(a.status), rb = rank(b.status);
+        if (ra !== rb) return ra - rb;
+        if (ra === 0) return (a.workerId ?? 99) - (b.workerId ?? 99) || (a.startedAt || a.createdAt) - (b.startedAt || b.createdAt);
+        if (ra === 1) return (a.createdAt || 0) - (b.createdAt || 0);
+        return (b.createdAt || 0) - (a.createdAt || 0);
+      });
+      if (!list.length) {
+        box.innerHTML = `<div class="empty"><img src="/assets/inappv5.svg" alt="" /><span>${appState.jobs.length ? 'No conversions match this filter.' : 'Waiting for incoming .pub, .pubx, .doc, or .docx files...'}</span></div>`;
+        return;
+      }
+      const now = nowEst();
+      box.innerHTML = list.map((j) => {
+        const hasWorker = Number.isInteger(j.workerId);
+        const wTag = hasWorker ? ` · W${j.workerId}` : '';
+        const isDeletedJob = j.status === 'blocked' && (Boolean(j.fileDeleted) || j.action === 'delete');
+        const status = {
+          converting: `<span class="badge info"><span class="spin"></span>Converting${wTag}</span>`,
+          queued: '<span class="badge info">Queued</span>',
+          blocked: `<span class="badge blocked">${isDeletedJob ? 'Rejected' : 'Quarantined'}</span>`,
+          cancelled: '<span class="badge neutral">Cancelled</span>',
+          success: '<span class="badge ok"><span class="dot"></span>Success</span>',
+          warning: '<span class="badge warn"><span class="dot"></span>Warning</span>',
+          error: '<span class="badge err"><span class="dot"></span>Failed</span>'
+        }[j.status] || '';
+        const elapsed = (j.status === 'converting' || j.status === 'queued')
+          ? formatDuration(Math.max(0, now - (j.startedAt || j.createdAt))) : formatDuration(j.durationMs);
+        const pdf = j.pdfSizeBytes ? ` → ${j.status === 'blocked' ? 'Notice PDF' : 'PDF'} ${formatBytes(j.pdfSizeBytes)}` : '';
+        const odg = j.odgPages != null ? ` · ${j.odgPages} ODG pages` : '';
+        const workerMeta = hasWorker && j.status !== 'converting' ? `<span>worker-${j.workerId}</span>` : '';
+        const note = j.status === 'blocked'
+          ? (isDeletedJob
+            ? `<div class="job-note">Rejected &amp; deleted (${escapeHtml(j.quarantineCategory || 'Policy Violation')})</div>`
+            : `<div class="job-note">Quarantined (${escapeHtml(j.quarantineCategory || 'Policy Violation')}) · <code>${escapeHtml(j.relativePath || 'blocked/')}</code></div>`)
+          : j.status === 'cancelled'
+          ? `<div class="job-note" style="color:var(--text-muted);">${escapeHtml(j.cancelReason || 'Cancelled')}</div>`
+          : j.error ? `<div class="job-note">Error: ${escapeHtml(j.error)}</div>`
+          : j.warning ? `<div class="job-note">Warning: ${escapeHtml(j.warning)}</div>` : '';
+        return `<div class="job ${escapeHtml(j.status)}">
+          <div>${status}</div>
+          <div style="min-width:0;">
+            <div class="job-name"><span class="badge sm ${j.kind === 'pub' ? 'pub' : 'doc'}">${escapeHtml(j.ext)}</span><span class="t" title="${escapeHtml(j.originalName)}">${escapeHtml(j.originalName)}</span></div>
+            <div class="job-meta"><span>${formatTime(j.createdAt)}</span><span>${formatBytes(j.sizeBytes)}${pdf}</span><span>${escapeHtml(j.endpoint)}${odg}</span>${workerMeta}</div>
+            ${note}
+          </div>
+          <div class="job-time">${escapeHtml(elapsed)}</div>
+        </div>`;
+      }).join('');
+    }
+
+    /* ---------- Console ---------- */
+    function renderLogs() {
+      const box = $('consoleBox');
+      const q = ($('consoleSearch').value || '').trim().toLowerCase();
+      const rows = [...appState.logs].reverse().filter((e) => !q || e.message.toLowerCase().includes(q) || e.level.includes(q));
+      if (!rows.length) { box.innerHTML = '<div style="color:var(--muted);">No console output yet...</div>'; return; }
+      box.innerHTML = rows.map((e) => {
+        const lv = e.level === 'error' ? 'ERR' : e.level === 'warn' ? 'WARN' : 'LOG';
+        return `<div class="log ${escapeHtml(e.level)}"><span class="ts">${formatTime(e.timestamp)}</span><span class="lv">[${lv}]</span><span>${escapeHtml(e.message)}</span></div>`;
+      }).join('');
+      if (appState.autoScroll || appState.wallMode) box.scrollTop = box.scrollHeight;
+    }
+
+    /* ---------- Incidents ---------- */
+    function renderIssues() {
+      const all = [...appState.clientOutageIssues, ...appState.issues].sort((a, b) => b.timestamp - a.timestamp);
+      $('errCountBadge').textContent = all.filter((i) => i.level === 'error' || i.level === 'alert').length;
+      $('warnCountBadge').textContent = all.filter((i) => i.level === 'warn').length;
+      $('blockedCountBadge').textContent = all.filter((i) => i.level === 'blocked').length;
+      const list = $('issueList');
+      if (!all.length) {
+        list.innerHTML = '<div class="empty"><div class="tick"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></div><span>No errors, warnings, or quarantined files.</span></div>';
+        return;
+      }
+      list.innerHTML = all.map((i, idx) => {
+        const cls = i.level === 'alert' ? 'alert' : i.level === 'error' ? 'error' : i.level === 'blocked' ? 'blocked' : 'warn';
+        const badgeCls = cls === 'alert' || cls === 'error' ? 'err' : cls === 'blocked' ? 'blocked' : 'warn';
+        const isDeletedIssue = i.level === 'blocked' && (Boolean(i.fileDeleted) || i.action === 'delete');
+        const label = { alert: 'Offline / alert', error: 'Error', blocked: isDeletedIssue ? 'Rejected' : 'Quarantined', warn: 'Warning' }[cls];
+        const details = i.details
+          ? `<details ${idx === 0 ? 'open' : ''}><summary>${i.level === 'blocked' ? (isDeletedIssue ? 'Rejection details' : 'Quarantine details') : 'Error details'}</summary><pre>${escapeHtml(i.details)}</pre></details>` : '';
+        const file = i.fileName ? `<span class="badge neutral sm" title="${escapeHtml(i.fileName)}">${escapeHtml(i.fileName)}</span>` : '';
+        const q = i.level === 'blocked'
+          ? (i.relativePath
+            ? `<span class="qpath"><b>Folder</b> ${escapeHtml(i.relativePath)}${i.quarantineId ? `<br><b>ID</b> ${escapeHtml(i.quarantineId)}` : ''}</span>`
+            : `<span class="qpath"><b>Action</b> Deleted immediately (metadata only)${i.quarantineId ? `<br><b>ID</b> ${escapeHtml(i.quarantineId)}` : ''}</span>`)
+          : '';
+        return `<div class="issue ${cls}">
+          <div class="issue-top"><div class="issue-title"><span class="badge sm ${badgeCls}">${label}</span><span>${escapeHtml(i.title)}</span></div>
+          <button class="x" title="Dismiss" onclick="dismissIssue('${escapeHtml(i.id)}', ${Boolean(i.isClient)})">×</button></div>
+          <div class="issue-meta"><span>${formatTime(i.timestamp)} · ${formatRelative(i.timestamp)}</span>${file}</div>
+          <div class="issue-msg">${escapeHtml(i.message)}</div>${q}${details}</div>`;
+      }).join('');
+    }
+
+    async function postJson(url, body) {
+      try { return await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }); } catch { return null; }
+    }
+    async function dismissIssue(id, isClient) {
+      if (isClient) appState.clientOutageIssues = appState.clientOutageIssues.filter((i) => i.id !== id);
+      else { appState.issues = appState.issues.filter((i) => i.id !== id); await postJson('/api/issues/dismiss', { id }); }
+      renderIssues();
+    }
+    async function dismissAllIssues() {
+      appState.clientOutageIssues = []; appState.issues = []; renderIssues();
+      await postJson('/api/issues/dismiss', { all: true });
+    }
+    async function clearServerLogs() { appState.logs = []; renderLogs(); await postJson('/api/logs/clear'); }
+    async function acknowledgeWatchdog() {
+      const res = await postJson('/api/watchdog/acknowledge');
+      if (!res) return;
+      try {
+        const d = await res.json();
+        if (d && d.state) { appState.serverState = d.state; renderMetrics(); renderConnectionState(); }
+      } catch {}
+    }
+
+    /* ---------- Connectivity ---------- */
+    function markDisconnected() {
+      if (!appState.connected && appState.offlineSince) return;
+      const was = appState.connected;
+      appState.connected = false;
+      if (!appState.offlineSince) appState.offlineSince = Date.now();
+      if (was) {
+        appState.clientOutageIssues.unshift({
+          id: `client_off_${Date.now()}`, timestamp: appState.offlineSince, level: 'alert',
+          title: 'Server Disconnected', message: 'Browser lost connection to server.js (SSE and status check failed).',
+          details: `Disconnected at ${new Date(appState.offlineSince).toLocaleString()}. Checking for recovery automatically...`, isClient: true
+        });
+        playAlertSound('offline');
+        notifyDesktop('OpenPublisher Server Offline', 'Lost connection to the document conversion server.');
+        renderIssues();
+      }
+      renderConnectionState();
+    }
+    function markConnected(serverNow) {
+      if (serverNow) appState.clientOffsetMs = serverNow - Date.now();
+      if (!appState.connected && appState.offlineSince) {
+        const down = Date.now() - appState.offlineSince;
+        if (down >= 3000) {
+          appState.clientOutageIssues.unshift({
+            id: `client_rec_${Date.now()}`, timestamp: Date.now(), level: 'warn',
+            title: 'Server Reconnected', message: `Connection restored after ${formatDuration(down)} offline.`, isClient: true
+          });
+          renderIssues();
+        }
+      }
+      appState.connected = true;
+      appState.offlineSince = null;
+      renderConnectionState();
+    }
+    function connectSSE() {
+      if (evtSource) { try { evtSource.close(); } catch {} }
+      evtSource = new EventSource('/api/events');
+      evtSource.addEventListener('init', (ev) => {
+        const d = JSON.parse(ev.data);
+        appState.serverState = d.state; appState.jobs = d.jobs || []; appState.logs = d.logs || []; appState.issues = d.issues || [];
+        markConnected(d.state && d.state.now);
+        renderMetrics(); renderJobs(); renderLogs(); renderIssues();
+      });
+      evtSource.addEventListener('ping', (ev) => {
+        const d = JSON.parse(ev.data);
+        if (d.state) appState.serverState = d.state;
+        markConnected(d.now); renderMetrics();
+      });
+      evtSource.addEventListener('state', (ev) => {
+        const s = JSON.parse(ev.data);
+        appState.serverState = s; markConnected(s.now); renderMetrics();
+      });
+      evtSource.addEventListener('job', (ev) => {
+        const j = JSON.parse(ev.data);
+        const i = appState.jobs.findIndex((x) => x.id === j.id);
+        if (i >= 0) appState.jobs[i] = j;
+        else { appState.jobs.unshift(j); if (appState.jobs.length > 200) appState.jobs.length = 200; }
+        renderJobs();
+      });
+      evtSource.addEventListener('log', (ev) => {
+        appState.logs.unshift(JSON.parse(ev.data));
+        if (appState.logs.length > 400) appState.logs.length = 400;
+        if (appState.activeTab === 'console' || appState.wallMode || appState.focusWidget === 'console') renderLogs();
+      });
+      evtSource.addEventListener('issue', (ev) => {
+        const i = JSON.parse(ev.data);
+        appState.issues.unshift(i);
+        if (appState.issues.length > 100) appState.issues.length = 100;
+        renderIssues();
+        if (['error', 'alert', 'blocked'].includes(i.level)) playAlertSound('error');
+        if (i.level === 'blocked') notifyDesktop('OpenPublisher: Document Quarantined', i.fileName || i.message);
+      });
+      evtSource.addEventListener('issues_sync', (ev) => { appState.issues = JSON.parse(ev.data) || []; renderIssues(); });
+      evtSource.addEventListener('logs_cleared', () => { appState.logs = []; renderLogs(); });
+      evtSource.onerror = () => verifyOfflineOrReconnect();
+    }
+    async function verifyOfflineOrReconnect() {
+      try {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 3500);
+        const res = await fetch('/api/status', { signal: ctrl.signal, cache: 'no-store' });
+        clearTimeout(t);
+        if (!res.ok) throw new Error('Bad status');
+        const d = await res.json();
+        const wasOffline = !appState.connected;
+        if (d && d.state) { appState.serverState = d.state; markConnected(d.state.now); renderMetrics(); }
+        if (wasOffline || !evtSource || evtSource.readyState === EventSource.CLOSED) connectSSE();
+      } catch { markDisconnected(); }
+    }
+    function manualReconnect() { verifyOfflineOrReconnect(); connectSSE(); }
+
+    /* ---------- Display / wall mode ---------- */
+    function renderWallClock() {
+      const d = new Date(nowEst());
+      const tzOpt = appState.utc ? { timeZone: 'UTC' } : {};
+      $('wallClock').textContent = d.toLocaleTimeString('en-GB', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit', ...tzOpt });
+      $('wallDate').textContent = d.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', ...tzOpt }) + (appState.utc ? ' · UTC' : '');
+    }
+
+    function resetIdleCursor() {
+      document.body.classList.remove('idle');
+      clearTimeout(idleTimer);
+      if (appState.wallMode) {
+        idleTimer = setTimeout(() => {
+          if (appState.wallMode) document.body.classList.add('idle');
+        }, 3000);
+      }
+    }
+
+    function layoutWall() {
+      const b = document.body;
+      const btn = $('wallBtn');
+      if (!appState.wallMode || appState.focusWidget) {
+        b.classList.remove('wall', 'idle');
+        b.style.width = '';
+        b.style.height = '';
+        b.style.transform = '';
+        btn.classList.remove('on');
+        btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg> Display mode`;
+        clearTimeout(idleTimer);
+        return;
+      }
+
+      b.classList.add('wall');
+      btn.classList.add('on');
+      btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/></svg> Exit display`;
+
+      const vw = Math.max(320, window.innerWidth);
+      const vh = Math.max(240, window.innerHeight);
+      const scale = Math.min(vw / WALL_W, vh / WALL_H);
+      b.style.width = `${(vw / scale).toFixed(2)}px`;
+      b.style.height = `${(vh / scale).toFixed(2)}px`;
+      b.style.transform = `scale(${scale.toFixed(5)})`;
+
+      renderWallClock();
+      renderLogs();
+      resetIdleCursor();
+    }
+
+    function toggleWallMode(force) {
+      appState.wallMode = typeof force === 'boolean' ? force : !appState.wallMode;
+      localStorage.setItem('op_wall_mode', appState.wallMode ? '1' : '0');
+      layoutWall();
+    }
+
+    async function toggleFullscreen() {
+      try {
+        if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+        else await document.exitFullscreen();
+      } catch {}
+    }
+
+    /* ---------- Pop-out / Single-element focus mode ---------- */
+    function popOutWidget(widget) {
+      if (!FOCUS_META[widget]) return;
+      const url = new URL(window.location.href);
+      url.search = `?focus=${encodeURIComponent(widget)}`;
+      const isCompact = ['watchdog', 'documents', 'speed', 'quarantine', 'libreoffice', 'tunnel'].includes(widget);
+      const w = isCompact ? 520 : widget === 'hero' ? 920 : 680;
+      const h = isCompact ? 420 : widget === 'hero' ? 620 : 860;
+      const features = `width=${w},height=${h},resizable=yes,scrollbars=yes`;
+      const win = window.open(url.toString(), `op_pop_${widget}`, features);
+      if (win) {
+        try { win.focus(); } catch {}
+      } else {
+        window.location.href = url.toString();
+      }
+    }
+
+    function applyFocusMode() {
+      const b = document.body;
+      document.querySelectorAll('.focused-widget').forEach((el) => el.classList.remove('focused-widget'));
+      b.classList.remove('focus-mode', 'focus-panel', 'focus-console', 'hide-nav');
+
+      if (!appState.focusWidget || !FOCUS_META[appState.focusWidget]) return;
+      const meta = FOCUS_META[appState.focusWidget];
+      const el = document.querySelector(meta.selector);
+      if (!el) return;
+
+      b.classList.add('focus-mode');
+      if (meta.panel) b.classList.add('focus-panel');
+      if (meta.console) b.classList.add('focus-console');
+      if (appState.hideFocusNav) b.classList.add('hide-nav');
+      el.classList.add('focused-widget');
+
+      const sel = $('focusSelect');
+      if (sel) sel.value = appState.focusWidget;
+      if (meta.console) {
+        $('panelLabel').textContent = 'Live terminal stream';
+        renderLogs();
+      } else if (appState.focusWidget === 'conversions') {
+        $('panelLabel').textContent = 'Recent documents';
+      }
+      renderConnectionState();
+    }
+
+    function toggleFocusNav(force) {
+      if (!appState.focusWidget) return;
+      appState.hideFocusNav = typeof force === 'boolean' ? force : !appState.hideFocusNav;
+      localStorage.setItem('op_focus_nonav', appState.hideFocusNav ? '1' : '0');
+      const url = new URL(window.location.href);
+      if (appState.hideFocusNav) url.searchParams.set('nonav', '1');
+      else { url.searchParams.delete('nonav'); url.searchParams.delete('hidebar'); }
+      history.replaceState(null, '', url.toString());
+      applyFocusMode();
+    }
+
+    function setFocusWidget(widget) {
+      if (!FOCUS_META[widget]) return;
+      appState.focusWidget = widget;
+      const url = new URL(window.location.href);
+      url.searchParams.set('focus', widget);
+      url.searchParams.delete('display');
+      url.searchParams.delete('wall');
+      history.replaceState(null, '', url.toString());
+      layoutWall();
+      applyFocusMode();
+    }
+
+    function exitFocusMode() {
+      appState.focusWidget = null;
+      const url = new URL(window.location.href);
+      url.searchParams.delete('focus');
+      url.searchParams.delete('nonav');
+      url.searchParams.delete('hidebar');
+      history.replaceState(null, '', url.toString());
+      applyFocusMode();
+      appState.wallMode = localStorage.getItem('op_wall_mode') === '1';
+      layoutWall();
+      renderConnectionState();
+    }
+
+    window.addEventListener('resize', () => { if (appState.wallMode) layoutWall(); });
+    ['mousemove', 'mousedown', 'keydown', 'touchstart'].forEach((ev) => {
+      window.addEventListener(ev, () => { if (appState.wallMode) resetIdleCursor(); }, { passive: true });
+    });
+    window.addEventListener('keydown', (e) => {
+      const tag = (e.target && e.target.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === 'Escape') {
+        if (appState.focusWidget && appState.hideFocusNav) toggleFocusNav(false);
+        else if (appState.wallMode && !document.fullscreenElement) toggleWallMode(false);
+      } else if ((e.key === 'h' || e.key === 'H') && appState.focusWidget && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        toggleFocusNav();
+      } else if ((e.key === 'd' || e.key === 'D') && !appState.focusWidget && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        toggleWallMode();
+      }
+    });
+
+    setInterval(() => {
+      if (appState.wallMode) renderWallClock();
+      if (appState.serverState) {
+        renderMetrics();
+        if (appState.jobs.some((j) => j.status === 'converting' || j.status === 'queued')) renderJobs();
+      }
+      if (!appState.connected && appState.offlineSince) renderConnectionState();
+    }, 1000);
+    setInterval(verifyOfflineOrReconnect, 15000);
+
+    updateAlertsButton();
+    renderJobs();
+    renderIssues();
+    applyHero();
+    layoutWall();
+    applyFocusMode();
+    connectSSE();
+  </script>
+</body>
+</html>
