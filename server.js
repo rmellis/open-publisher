@@ -261,7 +261,7 @@ function resolveLibreOfficePath() {
 
 /**
  * Environment for LibreOffice child processes: forwards TMPDIR / TEMP / TMP so a
- * configured RAM disk (for example TMPDIR=/mnt/pub-tmp) is used by LibreOffice.
+ * configured RAM disk (for example TMPDIR=/path/to/ramdisk) is used by LibreOffice.
  */
 function buildLibreOfficeEnv() {
     const env = { ...process.env };
@@ -4371,6 +4371,126 @@ const monitor = createMonitor({
     ports: { publicPort: PORT, monitorPort: MONITOR_PORT }
 });
 
+// Persistent lifetime .pub conversion stats (stored on persistent disk beside server.js, never in os.tmpdir())
+const STATS_FILE = process.env.STATS_FILE || path.join(__dirname, 'conversion-stats.json');
+const STATS_SAVE_DEBOUNCE_MS = 5000;
+
+let conversionStats = {
+    lifetimeConverted: 0,
+    sessionConverted: 0,
+    firstTrackedAt: new Date().toISOString()
+};
+let statsDirty = false;
+let statsSaveTimer = null;
+
+function syncConversionStatsToMonitor() {
+    const snapshot = monitor && typeof monitor.getSnapshotState === 'function' ? monitor.getSnapshotState() : null;
+    if (!snapshot || !snapshot.stats || typeof snapshot.stats !== 'object') return;
+    snapshot.stats.lifetimeConverted = conversionStats.lifetimeConverted;
+    snapshot.stats.sessionConverted = conversionStats.sessionConverted;
+    snapshot.stats.firstTrackedAt = conversionStats.firstTrackedAt;
+}
+
+function loadConversionStats(filePath = STATS_FILE) {
+    if (statsSaveTimer) {
+        clearTimeout(statsSaveTimer);
+        statsSaveTimer = null;
+    }
+    statsDirty = false;
+    conversionStats.sessionConverted = 0;
+
+    if (!fs.existsSync(filePath)) {
+        conversionStats.lifetimeConverted = 0;
+        conversionStats.firstTrackedAt = new Date().toISOString();
+        console.log(`[Stats] No existing conversion stats file at ${filePath}; starting lifetimeConverted at 0.`);
+        syncConversionStatsToMonitor();
+        return { ...conversionStats };
+    }
+
+    try {
+        const raw = fs.readFileSync(filePath, 'utf8');
+        const data = JSON.parse(raw);
+        const rawLifetime = data && typeof data === 'object' ? data.lifetimeConverted : undefined;
+        const parsedLifetime = typeof rawLifetime === 'number'
+            ? rawLifetime
+            : (typeof rawLifetime === 'string' && rawLifetime.trim() !== '' ? Number(rawLifetime) : NaN);
+        if (!Number.isFinite(parsedLifetime) || parsedLifetime < 0) {
+            throw new Error('Invalid lifetimeConverted value');
+        }
+        conversionStats.lifetimeConverted = Math.floor(parsedLifetime);
+        conversionStats.firstTrackedAt = (typeof data.firstTrackedAt === 'string' && data.firstTrackedAt.trim())
+            ? data.firstTrackedAt.trim()
+            : new Date().toISOString();
+        console.log(`[Stats] Loaded lifetimeConverted=${conversionStats.lifetimeConverted} from ${filePath}.`);
+    } catch (err) {
+        console.warn(`[Stats] Failed to load conversion stats from ${filePath} (${err.message}); falling back to 0.`);
+        conversionStats.lifetimeConverted = 0;
+        conversionStats.firstTrackedAt = new Date().toISOString();
+    }
+
+    syncConversionStatsToMonitor();
+    return { ...conversionStats };
+}
+
+function flushConversionStatsSync({ forceIfMissing = false, filePath = STATS_FILE } = {}) {
+    if (statsSaveTimer) {
+        clearTimeout(statsSaveTimer);
+        statsSaveTimer = null;
+    }
+
+    const shouldWrite = statsDirty || (forceIfMissing && conversionStats.lifetimeConverted > 0 && !fs.existsSync(filePath));
+    if (!shouldWrite) {
+        return false;
+    }
+
+    const payload = {
+        lifetimeConverted: conversionStats.lifetimeConverted,
+        firstTrackedAt: conversionStats.firstTrackedAt,
+        updatedAt: new Date().toISOString()
+    };
+    const tmpPath = `${filePath}.tmp`;
+
+    try {
+        fs.mkdirSync(path.dirname(filePath), { recursive: true });
+        fs.writeFileSync(tmpPath, JSON.stringify(payload, null, 2) + '\n', 'utf8');
+        fs.renameSync(tmpPath, filePath);
+        statsDirty = false;
+        return true;
+    } catch (err) {
+        console.warn(`[Stats] Failed to persist conversion stats to ${filePath}: ${err.message}`);
+        try {
+            if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
+        } catch {}
+        return false;
+    }
+}
+
+function scheduleSaveConversionStats(filePath = STATS_FILE) {
+    statsDirty = true;
+    if (statsSaveTimer) return;
+    statsSaveTimer = setTimeout(() => {
+        statsSaveTimer = null;
+        flushConversionStatsSync({ filePath });
+    }, STATS_SAVE_DEBOUNCE_MS);
+    if (typeof statsSaveTimer.unref === 'function') {
+        statsSaveTimer.unref();
+    }
+}
+
+function recordPubConversionSuccess(filePath = STATS_FILE) {
+    conversionStats.lifetimeConverted += 1;
+    conversionStats.sessionConverted += 1;
+    syncConversionStatsToMonitor();
+    scheduleSaveConversionStats(filePath);
+    return { ...conversionStats };
+}
+
+function getConversionStats() {
+    return { ...conversionStats, statsDirty };
+}
+
+loadConversionStats();
+
 // Mount monitoring API and dashboard strictly on the private LAN monitorApp (MONITOR_PORT)
 monitor.registerRoutes(monitorApp);
 monitorApp.get(['/', '/monitor'], (req, res) => {
@@ -4858,6 +4978,8 @@ app.post('/api/convert-pub', createUploadGuard('pubFile', '/api/convert-pub'), a
                 odgStatus,
                 odgPageCount,
                 pdfPageCount,
+                twoPageSpread: Boolean(odgData && odgData.twoPageSpread),
+                coverPageAlone: (odgData && typeof odgData.coverPageAlone === 'boolean') ? odgData.coverPageAlone : true,
                 extractedTextBoxCount,
                 extractedImageCount,
                 uniqueImageCount,
@@ -4871,6 +4993,8 @@ app.post('/api/convert-pub', createUploadGuard('pubFile', '/api/convert-pub'), a
                 structuredPages: odgData ? odgData.structuredPages : null,
                 extractedImages: odgData ? odgData.extractedImages : null
             });
+
+            recordPubConversionSuccess();
 
             monitor.completeJob(job.id, {
                 pdfSizeBytes: pdfBuffer.length,
@@ -5131,6 +5255,7 @@ if (require.main === module) {
 
         clearInterval(uploadSweepTimer);
         monitor.stopBackgroundChecks();
+        flushConversionStatsSync({ forceIfMissing: true });
 
         const forceExitTimer = setTimeout(() => {
             process.exit(0);
@@ -5176,5 +5301,12 @@ module.exports = {
     deduplicateLinkedColumnTextBoxes,
     analyzeSvgPathDegeneracy,
     convertMetafilesToSvgBatch,
-    extractOdgStructure
+    extractOdgStructure,
+    STATS_FILE,
+    STATS_SAVE_DEBOUNCE_MS,
+    loadConversionStats,
+    scheduleSaveConversionStats,
+    flushConversionStatsSync,
+    recordPubConversionSuccess,
+    getConversionStats
 };
