@@ -56,6 +56,7 @@ It also includes a **local web monitoring dashboard** (so the server can run hea
 | `lo-profiles/` | Persistent isolated LibreOffice worker profiles (`worker-0`, `worker-1`, `worker-2`); stale `.lock` files are auto-cleaned on startup and timeout. |
 | `uploads/` | Temporary scratch directory for incoming uploads (preserving real extensions) and LibreOffice output (auto-cleaned per job). |
 | `blocked/` | Local moderation audit directory storing metadata-only `.rejected.meta.json` records (and optional quarantined files when `"action": "quarantine"` is explicitly configured). |
+| `conversion-stats.json` | Runtime persistent lifetime `.pub` conversion counter file (auto-created on conversion/shutdown, gitignored). |
 
 ---
 
@@ -103,7 +104,7 @@ The page follows the same visual language as the public status page (`stats.open
 | LibreOffice not found | Red | `soffice` missing | `ENGINE` |
 | Server connection offline | Red | Browser lost contact with `server.js` | `OFFLINE` |
 
-Other design elements: a "Last 30 documents" bar chart (one bar per document, colored by outcome, mirrors the 30-day uptime bars on the status page), a "Next check" countdown to the next 30-second health check, and a Local/UTC toggle on the "Last checked" tile.
+Other design elements: a "Last 30 documents" bar chart (one bar per document, colored by outcome, mirrors the 30-day uptime bars on the status page), a "Documents" card tracking lifetime `.pub` conversions (persisted in `conversion-stats.json`, gitignored) alongside the current session count, a "Next check" countdown to the next 30-second health check, and a Local/UTC toggle on the "Last checked" tile.
 
 The logo and icon are the real brand SVGs stored in `public/assets/`. If the brand assets change, re-download them from the URLs listed in the project structure table.
 
@@ -205,7 +206,7 @@ Copy `moderation-rules.example.json` to `moderation-rules.json` (gitignored) or 
 | Method & Path | Description |
 | :--- | :--- |
 | `GET /` | Minimal `{ "ok": true }` health JSON (never leaks filenames, stack traces, or local paths). |
-| `POST /api/convert-pub` | Accepts `pubFile` (`multipart/form-data`). Returns `{ title, pdfData, odgVersion: 2, odgStatus, odgPageCount, pdfPageCount, extractedTextBoxCount, extractedImageCount, uniqueImageCount, pageCountMismatch, duplicateStoryPages, odgError, images, structuredPages, extractedImages }` (or quarantine notice PDF if flagged). |
+| `POST /api/convert-pub` | Accepts `pubFile` (`multipart/form-data`). Returns `{ title, pdfData, odgVersion: 2, odgStatus, odgPageCount, pdfPageCount, twoPageSpread, coverPageAlone, extractedTextBoxCount, extractedImageCount, uniqueImageCount, pageCountMismatch, duplicateStoryPages, odgError, images, structuredPages, extractedImages }` (or notice PDF if flagged). |
 | `POST /api/convert-doc` | Accepts `docFile` (`multipart/form-data`). Returns `{ title, pdfData }` (or quarantine notice PDF if flagged). |
 
 ### Private Monitoring Endpoints (`MONITOR_PORT`, default `3001` - LAN / Local Only)
@@ -235,3 +236,4 @@ Copy `moderation-rules.example.json` to `moderation-rules.json` (gitignored) or 
 | `INACTIVITY_ALERT_MS` | `7200000` (2 hours) | Milliseconds without incoming documents before triggering the inactivity alert. |
 | `MODERATION_RULES_PATH` | `./moderation-rules.json` | Optional path to an external moderation rules JSON file. |
 | `MODERATION_CONTACT_EMAIL` | `security@openpublisher.app` | Default dispute contact email shown on rejection/quarantine notice PDFs. |
+| `STATS_FILE` | `./conversion-stats.json` | Persistent lifetime `.pub` conversion counter JSON file path. |
