@@ -1981,6 +1981,7 @@ async function patchOdgLegacyFromPub(pubFilePath, odgData, helpers = {}) {
         colorsFixed: 0,
         blankPagesRemoved: 0,
         galleryPageRecovered: false,
+        twoPageSpread: false,
         warnings: [],
         error: null
     };
@@ -2080,6 +2081,11 @@ async function patchOdgLegacyFromPub(pubFilePath, odgData, helpers = {}) {
 
         // Preserve directory order for PAGE sequence
         pageChunks.sort((a, b) => a.dirIndex - b.dirIndex);
+
+        const flags0A = (docChunk && docChunk.data && docChunk.data.length >= 0x0c)
+            ? docChunk.data.readUInt16LE(0x0a)
+            : 0;
+        const hasDocSpreadFlag = Boolean(flags0A & 0x0400);
 
         const pageWidthEmu = docChunk.data.readUInt32LE(0x14) || (8.5 * EMU_PER_INCH);
         const pageHeightEmu = docChunk.data.readUInt32LE(0x18) || (11 * EMU_PER_INCH);
@@ -2992,6 +2998,11 @@ async function patchOdgLegacyFromPub(pubFilePath, odgData, helpers = {}) {
             odgData.stats.imageCount = Object.keys(odgData.images || {}).length;
             odgData.stats.legacyRecovered = true;
         }
+        const finalPageCount = Array.isArray(odgData && odgData.structuredPages) ? odgData.structuredPages.length : 0;
+        const twoPageSpread = Boolean(hasDocSpreadFlag && finalPageCount >= 2);
+        odgData.twoPageSpread = twoPageSpread;
+        odgData.coverPageAlone = true;
+        result.twoPageSpread = twoPageSpread;
     } catch (err) {
         result.error = err && err.message ? err.message : String(err);
     }
