@@ -3,6 +3,7 @@
  * (0x2C) / MS-ODRAW EscherStm shape extraction (independent of alosslessdev/mspub-file-format).
  */
 
+const crypto = require('crypto');
 const fs = require('fs');
 
 let CFB = null;
@@ -38,6 +39,15 @@ function roundMetric(val, decimals = 2) {
 
 function clamp(val, min, max) {
     return Math.max(min, Math.min(max, val));
+}
+
+function normalizeRotationDeg(deg) {
+    if (!Number.isFinite(deg)) return 0;
+    let d = deg % 360;
+    if (d <= -180) d += 360;
+    if (d > 180) d -= 360;
+    const rounded = roundMetric(d, 2);
+    return rounded === 0 ? 0 : rounded;
 }
 
 function fmtCoord(n) {
@@ -481,7 +491,14 @@ function parseSpContainerRecord(escherBuf, ds, de, groupStack) {
         resolvedRect = groupStack.length > 0 ? mapAnchorThroughStack(childAnchor, groupStack) : childAnchor;
     }
 
-    return { msospt, spid, flags, spgrRect, resolvedRect, opts, complexOpts, clientDataFields };
+    const groupRotationDeg = groupStack.length > 0
+        ? (groupStack[groupStack.length - 1].groupRotDeg || 0)
+        : 0;
+    const rotatedGroupStack = groupStack
+        .filter((g) => g && g.dst && Math.abs(g.selfRotDeg || 0) > 0.05)
+        .map((g) => ({ dst: g.dst, rotDeg: g.selfRotDeg }));
+
+    return { msospt, spid, flags, spgrRect, resolvedRect, groupRotationDeg, rotatedGroupStack, opts, complexOpts, clientDataFields };
 }
 
 function collectEscherShapes(escherBuf) {
@@ -514,8 +531,18 @@ function collectEscherShapes(escherBuf) {
                     const flen = escherBuf.readUInt32LE(ds + 4);
                     if ((fvi & 0x0f) === 0x0f && ffbt === 0xf004 && ds + 8 + flen <= de) {
                         const hdr = parseSpContainerRecord(escherBuf, ds + 8, ds + 8 + flen, groupStack);
+                        const parentRotDeg = groupStack.length > 0 ? (groupStack[groupStack.length - 1].groupRotDeg || 0) : 0;
+                        const hdrRotDeg = (hdr.opts && hdr.opts[0x0004] !== undefined)
+                            ? ((hdr.opts[0x0004] | 0) / 65536)
+                            : 0;
+                        const nextGroupRotDeg = normalizeRotationDeg(parentRotDeg + hdrRotDeg);
                         if (hdr.spgrRect && hdr.resolvedRect) {
-                            nextStack = groupStack.concat([{ rcg: hdr.spgrRect, dst: hdr.resolvedRect }]);
+                            nextStack = groupStack.concat([{
+                                rcg: hdr.spgrRect,
+                                dst: hdr.resolvedRect,
+                                selfRotDeg: normalizeRotationDeg(hdrRotDeg),
+                                groupRotDeg: nextGroupRotDeg
+                            }]);
                         }
                     }
                 }
@@ -1726,7 +1753,7 @@ function appendEllipticalArcAsCubics(cmds, cx, cy, rx, ry, startAng, sweepDelta,
     return nextCur;
 }
 
-function buildCustomEscherGeometry({ opts, complexOpts, anchorBoxPx, flipH, flipV, rotationDeg }) {
+function buildCustomEscherGeometry({ opts, complexOpts, anchorBoxPx, flipH, flipV, rotationDeg, localRotDeg }) {
     const vertBuf = complexOpts && complexOpts[0x0145];
     if (!vertBuf || vertBuf.length < 6) return null;
     if (!anchorBoxPx || !Number.isFinite(anchorBoxPx.w) || !Number.isFinite(anchorBoxPx.h)) return null;
@@ -1948,20 +1975,25 @@ function buildCustomEscherGeometry({ opts, complexOpts, anchorBoxPx, flipH, flip
 
     const anchorCx = anchorBoxPx.x + anchorBoxPx.w / 2;
     const anchorCy = anchorBoxPx.y + anchorBoxPx.h / 2;
-    const rad = ((rotationDeg || 0) * Math.PI) / 180;
-    const cosR = Math.cos(rad);
-    const sinR = Math.sin(rad);
 
+    // MS-ODRAW 2.2.15: ClientAnchor swaps width and height when local rotation is in [45, 135) or [225, 315).
+    const swapRotDeg = Number.isFinite(localRotDeg) ? localRotDeg : (rotationDeg || 0);
+    const swapRotMod = ((swapRotDeg % 360) + 360) % 360;
+    const needsAnchorSwap = (swapRotMod >= 45 && swapRotMod < 135) || (swapRotMod >= 225 && swapRotMod < 315);
+    const preAnchorW = needsAnchorSwap ? anchorBoxPx.h : anchorBoxPx.w;
+    const preAnchorH = needsAnchorSwap ? anchorBoxPx.w : anchorBoxPx.h;
+    const preAnchorX = anchorCx - preAnchorW / 2;
+    const preAnchorY = anchorCy - preAnchorH / 2;
+
+    // Emit unrotated local vertices and return normalized rotationDeg so CSS rotate() renders tilt without double rotation.
     const toScreen = (gx, gy) => {
         let nx = (gx - geoLeft) / geoW;
         let ny = (gy - geoTop) / geoH;
         if (flipH) nx = 1 - nx;
         if (flipV) ny = 1 - ny;
-        const lx = (nx - 0.5) * anchorBoxPx.w;
-        const ly = (ny - 0.5) * anchorBoxPx.h;
         return [
-            anchorCx + lx * cosR - ly * sinR,
-            anchorCy + lx * sinR + ly * cosR
+            preAnchorX + nx * preAnchorW,
+            preAnchorY + ny * preAnchorH
         ];
     };
 
@@ -2030,16 +2062,36 @@ function buildCustomEscherGeometry({ opts, complexOpts, anchorBoxPx, flipH, flip
         }
     }
 
+    const normRotDeg = normalizeRotationDeg(rotationDeg || 0);
+    let outX = minX;
+    let outY = minY;
+    // Rotate tight sub-box center around anchor center so CSS rotate() places off-center rotated shapes accurately.
+    if (Math.abs(normRotDeg) > 0.001) {
+        const tightCx = minX + tightW / 2;
+        const tightCy = minY + tightH / 2;
+        const dx = tightCx - anchorCx;
+        const dy = tightCy - anchorCy;
+        if (Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01) {
+            const rad = (normRotDeg * Math.PI) / 180;
+            const cosR = Math.cos(rad);
+            const sinR = Math.sin(rad);
+            const rotCx = anchorCx + (dx * cosR - dy * sinR);
+            const rotCy = anchorCy + (dx * sinR + dy * cosR);
+            outX = rotCx - tightW / 2;
+            outY = rotCy - tightH / 2;
+        }
+    }
+
     return {
         d: parts.join(' '),
         viewBox: [0, 0, vbW, vbH],
         boxPx: {
-            x: roundMetric(minX, 2),
-            y: roundMetric(minY, 2),
+            x: roundMetric(outX, 2),
+            y: roundMetric(outY, 2),
             w: roundMetric(tightW, 2),
             h: roundMetric(tightH, 2)
         },
-        rotationDeg: 0
+        rotationDeg: normRotDeg
     };
 }
 
@@ -2110,7 +2162,10 @@ function findOverlappingTextBox(cand, existingBoxes) {
     let minZ = null;
     for (const ex of existingBoxes) {
         if (!ex.isBareTextBox || ex.zIndex === null) continue;
-        if (computeBoxIoU(cand, ex) >= 0.5) {
+        const exArea = ex.w * ex.h;
+        const inter = computeIntersectionArea(cand, ex);
+        const containment = exArea > 0 ? (inter / exArea) : 0;
+        if (computeBoxIoU(cand, ex) >= 0.5 || containment >= 0.75) {
             minZ = minZ === null ? ex.zIndex : Math.min(minZ, ex.zIndex);
         }
     }
@@ -2536,6 +2591,326 @@ function findMatchingDegenerateShape(odgPage, claimedIds, { fillColor, stroke, a
     return null;
 }
 
+function rotatePointThroughGroupStackMm(cxMm, cyMm, rotatedGroupStack, pageWidthEmu, pageHeightEmu) {
+    let curX = cxMm;
+    let curY = cyMm;
+    if (!Array.isArray(rotatedGroupStack) || rotatedGroupStack.length === 0) {
+        return { cxMm: curX, cyMm: curY };
+    }
+    for (let i = rotatedGroupStack.length - 1; i >= 0; i--) {
+        const g = rotatedGroupStack[i];
+        if (!g || !Array.isArray(g.dst) || g.dst.length !== 4 || !Number.isFinite(g.rotDeg) || Math.abs(g.rotDeg) <= 0.05) {
+            continue;
+        }
+        const gcxMm = ((g.dst[0] + g.dst[2]) / 2 + pageWidthEmu / 2) / EMU_PER_MM;
+        const gcyMm = ((g.dst[1] + g.dst[3]) / 2 + pageHeightEmu / 2) / EMU_PER_MM;
+        const theta = (g.rotDeg * Math.PI) / 180;
+        const cosT = Math.cos(theta);
+        const sinT = Math.sin(theta);
+        const dx = curX - gcxMm;
+        const dy = curY - gcyMm;
+        curX = gcxMm + (dx * cosT - dy * sinT);
+        curY = gcyMm + (dx * sinT + dy * cosT);
+    }
+    return { cxMm: curX, cyMm: curY };
+}
+
+function setOrReplaceSvgOpenTagAttr(openTag, attrName, attrVal) {
+    const re = new RegExp(`(\\s${attrName}\\s*=\\s*)(["'])[^"']*\\2`, 'i');
+    if (re.test(openTag)) {
+        return openTag.replace(re, `$1"${attrVal}"`);
+    }
+    return openTag.replace(/>$/, ` ${attrName}="${attrVal}">`);
+}
+
+function buildCroppedSvgImageAsset(origAsset, croppedKey, { cropT, cropB, cropL, cropR }) {
+    if (!origAsset || origAsset.supported === false || typeof origAsset.dataUri !== 'string') {
+        return null;
+    }
+    const isSvgMime = origAsset.mimeType === 'image/svg+xml' || /^data:image\/svg\+xml/i.test(origAsset.dataUri);
+    if (!isSvgMime) return null;
+
+    const visW = 1 - cropL - cropR;
+    const visH = 1 - cropT - cropB;
+    if (!Number.isFinite(visW) || !Number.isFinite(visH) || visW <= 0.01 || visH <= 0.01) {
+        return null;
+    }
+
+    let svgText = null;
+    const b64Idx = origAsset.dataUri.indexOf(';base64,');
+    if (b64Idx !== -1) {
+        svgText = Buffer.from(origAsset.dataUri.slice(b64Idx + 8), 'base64').toString('utf8');
+    } else {
+        const commaIdx = origAsset.dataUri.indexOf(',');
+        if (commaIdx === -1) return null;
+        const rawPayload = origAsset.dataUri.slice(commaIdx + 1);
+        try {
+            svgText = decodeURIComponent(rawPayload);
+        } catch (_) {
+            svgText = rawPayload;
+        }
+    }
+    if (!svgText) return null;
+
+    const svgTagMatch = svgText.match(/<svg\b[^>]*>/i);
+    if (!svgTagMatch) return null;
+    const svgOpenTag = svgTagMatch[0];
+    const vbMatch = svgOpenTag.match(/\bviewBox\s*=\s*(["'])\s*([^"']+)\s*\1/i);
+    if (!vbMatch) return null;
+
+    const vbParts = vbMatch[2].trim().split(/[\s,]+/).map(Number);
+    if (vbParts.length !== 4 || !vbParts.every(Number.isFinite) || vbParts[2] <= 0 || vbParts[3] <= 0) {
+        return null;
+    }
+    const [vbX, vbY, vbW, vbH] = vbParts;
+    const newX = roundMetric(vbX + cropL * vbW, 2);
+    const newY = roundMetric(vbY + cropT * vbH, 2);
+    const newW = roundMetric(vbW * visW, 2);
+    const newH = roundMetric(vbH * visH, 2);
+    if (newW <= 0 || newH <= 0) return null;
+
+    const widthAttrMatch = svgOpenTag.match(/\bwidth\s*=\s*(["'])([^"']+)\1/i);
+    const heightAttrMatch = svgOpenTag.match(/\bheight\s*=\s*(["'])([^"']+)\1/i);
+    const baseW = (Number.isFinite(Number(origAsset.widthPx)) && Number(origAsset.widthPx) > 0)
+        ? Number(origAsset.widthPx)
+        : ((widthAttrMatch && Number.isFinite(parseFloat(widthAttrMatch[2])) && parseFloat(widthAttrMatch[2]) > 0) ? parseFloat(widthAttrMatch[2]) : 100);
+    const baseH = (Number.isFinite(Number(origAsset.heightPx)) && Number(origAsset.heightPx) > 0)
+        ? Number(origAsset.heightPx)
+        : ((heightAttrMatch && Number.isFinite(parseFloat(heightAttrMatch[2])) && parseFloat(heightAttrMatch[2]) > 0) ? parseFloat(heightAttrMatch[2]) : 100);
+
+    const newWidthPx = Math.max(1, Math.round(baseW * visW));
+    const newHeightPx = Math.max(1, Math.round(baseH * visH));
+
+    let nextOpenTag = setOrReplaceSvgOpenTagAttr(svgOpenTag, 'viewBox', `${newX} ${newY} ${newW} ${newH}`);
+    nextOpenTag = setOrReplaceSvgOpenTagAttr(nextOpenTag, 'width', String(newWidthPx));
+    nextOpenTag = setOrReplaceSvgOpenTagAttr(nextOpenTag, 'height', String(newHeightPx));
+
+    const updatedSvg = svgText.slice(0, svgTagMatch.index)
+        + nextOpenTag
+        + svgText.slice(svgTagMatch.index + svgOpenTag.length);
+    const croppedBuf = Buffer.from(updatedSvg, 'utf8');
+    const sha256 = crypto.createHash('sha256').update(croppedBuf).digest('hex').slice(0, 16);
+
+    return {
+        ...origAsset,
+        href: croppedKey,
+        widthPx: newWidthPx,
+        heightPx: newHeightPx,
+        byteLength: croppedBuf.length,
+        sha256,
+        dataUri: `data:image/svg+xml;base64,${croppedBuf.toString('base64')}`
+    };
+}
+
+function patchBitmapFillImageFromEscher({
+    odgData,
+    odgPage,
+    pageIdx,
+    spid,
+    msospt,
+    rectEmu,
+    wPx,
+    hPx,
+    rotationDeg,
+    rotatedGroupStack,
+    pageWidthEmu,
+    pageHeightEmu,
+    opts,
+    claimedImageIds
+}) {
+    if (!opts || opts[0x0104] === undefined) return false;
+    if (!Array.isArray(odgPage.images) || odgPage.images.length === 0) return false;
+    if (!Array.isArray(rectEmu) || rectEmu.length !== 4) return false;
+
+    const cropT = opts[0x0100] !== undefined ? ((opts[0x0100] | 0) / 65536) : 0;
+    const cropB = opts[0x0101] !== undefined ? ((opts[0x0101] | 0) / 65536) : 0;
+    const cropL = opts[0x0102] !== undefined ? ((opts[0x0102] | 0) / 65536) : 0;
+    const cropR = opts[0x0103] !== undefined ? ((opts[0x0103] | 0) / 65536) : 0;
+
+    const hasRotation = Math.abs(rotationDeg) > 0.05;
+    const hasCrop = Math.abs(cropT) > 0.001 || Math.abs(cropB) > 0.001 || Math.abs(cropL) > 0.001 || Math.abs(cropR) > 0.001;
+    if (!hasRotation && !hasCrop) return false;
+
+    const [leftEmu, topEmu, rightEmu, bottomEmu] = rectEmu;
+    const widthMm = (rightEmu - leftEmu) / EMU_PER_MM;
+    const heightMm = (bottomEmu - topEmu) / EMU_PER_MM;
+    const baseCxMm = ((leftEmu + rightEmu) / 2 + pageWidthEmu / 2) / EMU_PER_MM;
+    const baseCyMm = ((topEmu + bottomEmu) / 2 + pageHeightEmu / 2) / EMU_PER_MM;
+    const rotatedCenter = rotatePointThroughGroupStackMm(baseCxMm, baseCyMm, rotatedGroupStack, pageWidthEmu, pageHeightEmu);
+
+    const effXMm = rotatedCenter.cxMm - widthMm / 2;
+    const effYMm = rotatedCenter.cyMm - heightMm / 2;
+    const effXPx = roundMetric((effXMm * 96) / 25.4, 2);
+    const effYPx = roundMetric((effYMm * 96) / 25.4, 2);
+    const unrotBox = { x: effXPx, y: effYPx, w: wPx, h: hPx };
+    const rotBox = computeRotatedAabb(effXPx, effYPx, wPx, hPx, rotationDeg);
+
+    let bestImg = null;
+    let bestIoU = 0;
+
+    for (const img of odgPage.images) {
+        if (!img || img.sourceType !== 'bitmap-fill' || claimedImageIds.has(img.id)) continue;
+        const imgBox = getElementBox(img);
+        if (!imgBox) continue;
+
+        const imgCx = imgBox.x + imgBox.w / 2;
+        const imgCy = imgBox.y + imgBox.h / 2;
+
+        for (const candBox of [rotBox, unrotBox]) {
+            const candCx = candBox.x + candBox.w / 2;
+            const candCy = candBox.y + candBox.h / 2;
+            const centerOk = Math.abs(imgCx - candCx) <= Math.max(12, candBox.w * 0.08)
+                && Math.abs(imgCy - candCy) <= Math.max(12, candBox.h * 0.15);
+            const sizeOk = Math.abs(imgBox.w - candBox.w) <= Math.max(12, candBox.w * 0.12)
+                && Math.abs(imgBox.h - candBox.h) <= Math.max(14, candBox.h * 0.28);
+            if (!centerOk || !sizeOk) continue;
+
+            const iou = computeBoxIoU(imgBox, candBox);
+            if (iou >= 0.55 && iou > bestIoU) {
+                bestIoU = iou;
+                bestImg = img;
+            }
+        }
+    }
+
+    if (!bestImg) return false;
+    claimedImageIds.add(bestImg.id);
+
+    let mutated = false;
+    if ((msospt === 1 || msospt === 75) && hasRotation) {
+        const xMm = roundMetric(effXMm, 2);
+        const yMm = roundMetric(effYMm, 2);
+        const wMm = roundMetric(widthMm, 2);
+        const hMm = roundMetric(heightMm, 2);
+
+        bestImg.xMm = xMm;
+        bestImg.yMm = yMm;
+        bestImg.widthMm = wMm;
+        bestImg.heightMm = hMm;
+        bestImg.xPt = roundMetric((xMm * 72) / 25.4, 2);
+        bestImg.yPt = roundMetric((yMm * 72) / 25.4, 2);
+        bestImg.widthPt = roundMetric((wMm * 72) / 25.4, 2);
+        bestImg.heightPt = roundMetric((hMm * 72) / 25.4, 2);
+        bestImg.left = roundMetric((xMm * 96) / 25.4, 1);
+        bestImg.top = roundMetric((yMm * 96) / 25.4, 1);
+        bestImg.width = roundMetric((wMm * 96) / 25.4, 1);
+        bestImg.height = roundMetric((hMm * 96) / 25.4, 1);
+        bestImg.rotationDeg = rotationDeg;
+        bestImg.rotation = rotationDeg;
+        bestImg.transform = `rotate(${rotationDeg})`;
+        bestImg.clipPolygon = null;
+        mutated = true;
+    }
+
+    if (hasCrop && odgData && odgData.images && bestImg.href && odgData.images[bestImg.href]) {
+        const baseKey = String(bestImg.href).replace(/__escher_\d+_\d+$/, '');
+        const croppedKey = `${baseKey}__escher_${pageIdx}_${spid}`;
+        const croppedAsset = buildCroppedSvgImageAsset(odgData.images[bestImg.href], croppedKey, { cropT, cropB, cropL, cropR });
+        if (croppedAsset) {
+            odgData.images[croppedKey] = croppedAsset;
+            bestImg.href = croppedKey;
+            bestImg.widthPx = croppedAsset.widthPx;
+            bestImg.heightPx = croppedAsset.heightPx;
+            if (odgData.stats && typeof odgData.stats === 'object') {
+                odgData.stats.uniqueImageCount = Object.keys(odgData.images).length;
+            }
+            mutated = true;
+        }
+    }
+
+    if (mutated && odgData && Array.isArray(odgData.extractedImages)) {
+        const ex = odgData.extractedImages.find((item) => item && item.pageIndex === pageIdx && item.id === bestImg.id);
+        if (ex) {
+            ex.xMm = bestImg.xMm;
+            ex.yMm = bestImg.yMm;
+            ex.widthMm = bestImg.widthMm;
+            ex.heightMm = bestImg.heightMm;
+            ex.xPt = bestImg.xPt;
+            ex.yPt = bestImg.yPt;
+            ex.widthPt = bestImg.widthPt;
+            ex.heightPt = bestImg.heightPt;
+            ex.left = bestImg.left;
+            ex.top = bestImg.top;
+            ex.width = bestImg.width;
+            ex.height = bestImg.height;
+            ex.rotationDeg = bestImg.rotationDeg;
+            ex.rotation = bestImg.rotation;
+            ex.transform = bestImg.transform;
+            ex.clipPolygon = bestImg.clipPolygon;
+            ex.href = bestImg.href;
+            ex.widthPx = bestImg.widthPx;
+            ex.heightPx = bestImg.heightPx;
+        }
+    }
+
+    return mutated;
+}
+
+function patchTextBoxRotationFromEscher({
+    odgPage,
+    rectEmu,
+    rotationDeg,
+    rotatedGroupStack,
+    pageWidthEmu,
+    pageHeightEmu,
+    claimedTextBoxIds
+}) {
+    if (Math.abs(rotationDeg) <= 0.05) return false;
+    if (!odgPage || !Array.isArray(odgPage.textBoxes) || odgPage.textBoxes.length === 0) return false;
+    if (!Array.isArray(rectEmu) || rectEmu.length !== 4) return false;
+
+    const [leftEmu, topEmu, rightEmu, bottomEmu] = rectEmu;
+    const xMm = roundMetric((leftEmu + pageWidthEmu / 2) / EMU_PER_MM, 2);
+    const yMm = roundMetric((topEmu + pageHeightEmu / 2) / EMU_PER_MM, 2);
+    const widthMm = roundMetric((rightEmu - leftEmu) / EMU_PER_MM, 2);
+    const heightMm = roundMetric((bottomEmu - topEmu) / EMU_PER_MM, 2);
+
+    let bestTb = null;
+    let bestScore = Infinity;
+
+    for (const tb of odgPage.textBoxes) {
+        if (!tb || claimedTextBoxIds.has(tb.id)) continue;
+        if (Math.abs(Number(tb.rotationDeg) || 0) >= 0.05) continue;
+
+        const dx = Math.abs((Number(tb.xMm) || 0) - xMm);
+        const dy = Math.abs((Number(tb.yMm) || 0) - yMm);
+        const dw = Math.abs((Number(tb.widthMm) || 0) - widthMm);
+        const dh = Math.abs((Number(tb.heightMm) || 0) - heightMm);
+        if (dx <= 2.5 && dy <= 2.5 && dw <= 2.5 && dh <= 2.5) {
+            const score = dx + dy + dw + dh;
+            if (score < bestScore) {
+                bestScore = score;
+                bestTb = tb;
+            }
+        }
+    }
+
+    if (!bestTb) return false;
+    claimedTextBoxIds.add(bestTb.id);
+
+    bestTb.rotationDeg = rotationDeg;
+    bestTb.rotation = rotationDeg;
+    bestTb.transform = `rotate(${rotationDeg})`;
+
+    if (Array.isArray(rotatedGroupStack) && rotatedGroupStack.length > 0) {
+        const curW = Number(bestTb.widthMm) || widthMm;
+        const curH = Number(bestTb.heightMm) || heightMm;
+        const cxMm = (Number(bestTb.xMm) || 0) + curW / 2;
+        const cyMm = (Number(bestTb.yMm) || 0) + curH / 2;
+        const rotCenter = rotatePointThroughGroupStackMm(cxMm, cyMm, rotatedGroupStack, pageWidthEmu, pageHeightEmu);
+        const newXMm = roundMetric(rotCenter.cxMm - curW / 2, 2);
+        const newYMm = roundMetric(rotCenter.cyMm - curH / 2, 2);
+        bestTb.xMm = newXMm;
+        bestTb.yMm = newYMm;
+        bestTb.xPt = roundMetric((newXMm * 72) / 25.4, 2);
+        bestTb.yPt = roundMetric((newYMm * 72) / 25.4, 2);
+        bestTb.left = roundMetric((newXMm * 96) / 25.4, 1);
+        bestTb.top = roundMetric((newYMm * 96) / 25.4, 1);
+    }
+
+    return true;
+}
+
 // =============================================================================
 // Main Export: patchOdgShapesFromPub(pubFilePath, odgData)
 // =============================================================================
@@ -2548,8 +2923,12 @@ function patchOdgShapesFromPub(pubFilePath, odgData) {
         degeneratePathsReplaced: 0,
         wordArtRecovered: 0,
         wordArtStubsRemoved: 0,
+        brokenCalloutStubsRemoved: 0,
         gradientsPatched: 0,
         shadowsPatched: 0,
+        bitmapFillsPatched: 0,
+        textBoxRotationsPatched: 0,
+        twoPageSpread: false,
         unhandledDroppedMsospt: [],
         error: null
     };
@@ -2576,15 +2955,42 @@ function patchOdgShapesFromPub(pubFilePath, odgData) {
 
         const cfb = CFB.read(fileBuf, { type: 'buffer' });
         const contentsBuf = readCfbStream(cfb, 'Contents');
-        const escherBuf = readCfbStream(cfb, 'EscherStm');
-        if (!contentsBuf || !escherBuf) {
-            result.error = 'Missing Contents or EscherStm stream in .pub container';
+        if (!contentsBuf) {
+            odgData.twoPageSpread = false;
+            odgData.coverPageAlone = true;
+            result.error = 'Missing Contents stream in .pub container';
             return result;
         }
 
         const chunks = parseContentsChunks(contentsBuf);
         if (chunks.length === 0) {
+            odgData.twoPageSpread = false;
+            odgData.coverPageAlone = true;
             result.error = 'No readable Publisher Contents chunks';
+            return result;
+        }
+
+        // Detect Two-Page Spread (doc[0x0b]) before Escher checks so pure-text spread publications still report it.
+        const docChunk = chunks.find((c) => c.type === 0x0044);
+        let hasDocSpreadFlag = false;
+        if (docChunk) {
+            try {
+                const parsedDoc = readChunkBody(contentsBuf, docChunk);
+                const docFields = parsedDoc && parsedDoc.fields ? parsedDoc.fields : null;
+                hasDocSpreadFlag = Boolean(docFields && docFields[0x0b] === true);
+            } catch (_) {
+                hasDocSpreadFlag = false;
+            }
+        }
+        const pageCount = Array.isArray(odgData && odgData.structuredPages) ? odgData.structuredPages.length : 0;
+        const twoPageSpread = Boolean(hasDocSpreadFlag && pageCount >= 2);
+        odgData.twoPageSpread = twoPageSpread;
+        odgData.coverPageAlone = true;
+        result.twoPageSpread = twoPageSpread;
+
+        const escherBuf = readCfbStream(cfb, 'EscherStm');
+        if (!escherBuf) {
+            result.error = 'Missing EscherStm stream in .pub container';
             return result;
         }
 
@@ -2599,15 +3005,19 @@ function patchOdgShapesFromPub(pubFilePath, odgData) {
         const escherShapes = collectEscherShapes(escherBuf);
         const existingBoxesPerPage = odgData.structuredPages.map((p) => collectExistingPageBoxes(p));
         const claimedDegeneratePerPage = odgData.structuredPages.map(() => new Set());
+        const claimedBitmapImageIdsPerPage = odgData.structuredPages.map(() => new Set());
+        const claimedTextBoxIdsPerPage = odgData.structuredPages.map(() => new Set());
 
         for (const rec of escherShapes) {
-            const { msospt, spid, flags, resolvedRect, opts, complexOpts, clientDataFields } = rec;
+            const { msospt, spid, flags, resolvedRect, groupRotationDeg, rotatedGroupStack, opts, complexOpts, clientDataFields } = rec;
             if (msospt === null || spid === null) continue;
             if ((flags & 0x0001) !== 0) continue; // fGroup
             if ((flags & 0x0004) !== 0) continue; // fPatriarch
             if ((flags & 0x0400) !== 0) continue; // fBackground
             const hasCustomVerts = Boolean(complexOpts && complexOpts[0x0145] && complexOpts[0x0145].length >= 6);
-            if (SKIP_MSOSPT_IDS.has(msospt) && !(msospt === 0 && hasCustomVerts)) continue;
+            const isRotatedTextBoxCand = msospt === 202;
+            const isPictureFrameCand = msospt === 75;
+            if (SKIP_MSOSPT_IDS.has(msospt) && !(msospt === 0 && hasCustomVerts) && !isRotatedTextBoxCand && !isPictureFrameCand) continue;
 
             // Skip hidden shapes (fUsefHidden 0x00020000 + fHidden 0x00000002)
             const hiddenOpt = opts[0x03bf] || 0;
@@ -2662,9 +3072,49 @@ function patchOdgShapesFromPub(pubFilePath, odgData) {
             const yPx = roundMetric(rawY, 2);
             const wPx = roundMetric(rawW, 2);
             const hPx = roundMetric(rawH, 2);
-            const rotationDeg = opts[0x0004] !== undefined
-                ? roundMetric((opts[0x0004] | 0) / 65536, 2)
+            const localRotationDeg = opts[0x0004] !== undefined
+                ? ((opts[0x0004] | 0) / 65536)
                 : 0;
+            const rotationDeg = normalizeRotationDeg(localRotationDeg + (groupRotationDeg || 0));
+
+            if (msospt === 202) {
+                if (patchTextBoxRotationFromEscher({
+                    odgPage,
+                    rectEmu: resolvedRect,
+                    rotationDeg,
+                    rotatedGroupStack,
+                    pageWidthEmu,
+                    pageHeightEmu,
+                    claimedTextBoxIds: claimedTextBoxIdsPerPage[pageIdx]
+                })) {
+                    result.textBoxRotationsPatched++;
+                }
+                continue;
+            }
+
+            if (opts[0x0104] !== undefined || msospt === 75) {
+                if (patchBitmapFillImageFromEscher({
+                    odgData,
+                    odgPage,
+                    pageIdx,
+                    spid,
+                    msospt,
+                    rectEmu: resolvedRect,
+                    wPx,
+                    hPx,
+                    rotationDeg,
+                    rotatedGroupStack,
+                    pageWidthEmu,
+                    pageHeightEmu,
+                    opts,
+                    claimedImageIds: claimedBitmapImageIdsPerPage[pageIdx]
+                })) {
+                    result.bitmapFillsPatched++;
+                    existingBoxesPerPage[pageIdx] = collectExistingPageBoxes(odgPage);
+                    continue;
+                }
+                if (msospt === 75) continue;
+            }
 
             // Recover WordArt (msospt 136-175) as native editable text-boxes and remove empty LO guide stubs
             if (msospt >= 136 && msospt <= 175) {
@@ -2747,14 +3197,15 @@ function patchOdgShapesFromPub(pubFilePath, odgData) {
                         anchorBoxPx: candBox,
                         flipH,
                         flipV,
-                        rotationDeg
+                        rotationDeg,
+                        localRotDeg: localRotationDeg
                     });
                     if (customGeom) {
                         return {
                             d: customGeom.d,
                             viewBox: customGeom.viewBox,
                             boxPx: customGeom.boxPx,
-                            rotationDeg: 0,
+                            rotationDeg: customGeom.rotationDeg,
                             msosptName: msospt === 0 ? 'Freeform' : `CustomShape${msospt}`
                         };
                     }
@@ -2871,6 +3322,35 @@ function patchOdgShapesFromPub(pubFilePath, odgData) {
             const heightPt = roundMetric(b.h * pxToPt, 2);
 
             if (!Array.isArray(odgPage.shapes)) odgPage.shapes = [];
+
+            // Remove LibreOffice's broken, left-shifted callout path stub (e.g. shp_0_33) when recovering CustomShape
+            if ((msospt === 100 || String(rebuilt.msosptName || '').startsWith('CustomShape')) && fillColor !== 'none') {
+                const targetFillNorm = String(fillColor).trim().toLowerCase();
+                const prunedIds = new Set();
+                odgPage.shapes = odgPage.shapes.filter((ex) => {
+                    if (!ex || ex.type !== 'path' || ex.recoveredFromPub || ex.degeneratePath) return true;
+                    const exFillNorm = String(ex.fill || ex.fillColor || '').trim().toLowerCase();
+                    if (exFillNorm !== targetFillNorm) return true;
+                    const exW = Number(ex.widthMm);
+                    const exH = Number(ex.heightMm);
+                    const exY = Number(ex.yMm);
+                    if (!Number.isFinite(exW) || !Number.isFinite(exH) || !Number.isFinite(exY) || exW <= 0 || exH <= 0) return true;
+                    const wDiff = Math.abs(exW - widthMm) / Math.max(exW, widthMm);
+                    const hDiff = Math.abs(exH - heightMm) / Math.max(exH, heightMm);
+                    const yOverlaps = exY < yMm + heightMm && exY + exH > yMm;
+                    const hasDisconnectedM = typeof ex.d === 'string' && /^\s*M\s*[+-]?\d[\d.,\s+-]*M/i.test(ex.d);
+                    if (wDiff <= 0.15 && hDiff <= 0.35 && yOverlaps && hasDisconnectedM) {
+                        if (ex.id) prunedIds.add(ex.id);
+                        result.brokenCalloutStubsRemoved++;
+                        return false;
+                    }
+                    return true;
+                });
+                if (prunedIds.size > 0) {
+                    existingBoxesPerPage[pageIdx] = collectExistingPageBoxes(odgPage);
+                }
+            }
+
             const maxZ = odgPage.shapes.reduce((mx, s) => Math.max(mx, Number(s && s.zIndex) || 0), 0);
             const overlapTextZ = findOverlappingTextBox(b, existingBoxesPerPage[pageIdx]);
             const zIndex = overlapTextZ !== null
