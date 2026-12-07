@@ -1,9 +1,45 @@
-function pushHistory() {
-    state.pages[state.currentPageIndex] = serializeCurrentPage();
+const _snapshotKeyCache = (typeof WeakMap === 'function') ? new WeakMap() : null;
 
-    if (state.historyIndex < state.history.length - 1) {
-        state.history = state.history.slice(0, state.historyIndex + 1);
+function getCanonicalSnapshotKey(snapshot) {
+    if (!snapshot) return '';
+    return JSON.stringify(snapshot, (key, value) => {
+        if (key === 'thumb' || key === '_thumbCache') return undefined;
+        return value;
+    });
+}
+
+function getSnapshotKey(snapshot) {
+    if (!snapshot || typeof snapshot !== 'object') return getCanonicalSnapshotKey(snapshot);
+    if (_snapshotKeyCache && _snapshotKeyCache.has(snapshot)) {
+        return _snapshotKeyCache.get(snapshot);
     }
+    const key = getCanonicalSnapshotKey(snapshot);
+    if (_snapshotKeyCache) {
+        _snapshotKeyCache.set(snapshot, key);
+    }
+    return key;
+}
+
+function updateUndoRedoButtonStates() {
+    if (typeof document === 'undefined' || typeof state === 'undefined') return;
+    const canUndo = Array.isArray(state.history) && state.historyIndex > 0;
+    const canRedo = Array.isArray(state.history) && state.historyIndex < state.history.length - 1;
+    document.querySelectorAll('#undo-btn, .undo-redo-btn[onclick*="undo()"]').forEach(btn => {
+        btn.classList.toggle('op-btn-disabled', !canUndo);
+        btn.setAttribute('aria-disabled', String(!canUndo));
+    });
+    document.querySelectorAll('#redo-btn, .undo-redo-btn[onclick*="redo()"]').forEach(btn => {
+        btn.classList.toggle('op-btn-disabled', !canRedo);
+        btn.setAttribute('aria-disabled', String(!canRedo));
+    });
+}
+
+function pushHistory() {
+    if (typeof window !== 'undefined' && window._isRestoringHistory === true) {
+        return;
+    }
+
+    state.pages[state.currentPageIndex] = serializeCurrentPage();
 
     const snapshot = JSON.parse(JSON.stringify({
         pages: state.pages,
@@ -18,8 +54,21 @@ function pushHistory() {
         watermark: state.watermark ? state.watermark : null
     }));
 
+    const nextKey = getSnapshotKey(snapshot);
+    const headSnap = (Array.isArray(state.history) && state.historyIndex >= 0 && state.history[state.historyIndex])
+        ? state.history[state.historyIndex]
+        : null;
+    if (headSnap && getSnapshotKey(headSnap) === nextKey) {
+        return;
+    }
+
+    if (state.historyIndex < state.history.length - 1) {
+        state.history = state.history.slice(0, state.historyIndex + 1);
+    }
+
     state.history.push(snapshot);
     state.historyIndex++;
+    updateUndoRedoButtonStates();
 
     if (typeof generateThumbnail === 'function') {
         generateThumbnail(state.currentPageIndex);
@@ -27,78 +76,120 @@ function pushHistory() {
 }
 
 function undo() {
+    if (typeof window !== 'undefined') {
+        if (typeof window.hasPendingHistory === 'function' && window.hasPendingHistory() && typeof window.flushHistory === 'function') {
+            window.flushHistory();
+        }
+        if (typeof window.cancelPendingHistory === 'function') {
+            window.cancelPendingHistory();
+        }
+        window._opUndoRedoGeneration = (window._opUndoRedoGeneration || 0) + 1;
+    }
     if (state.historyIndex > 0) {
         state.historyIndex--;
         restoreSnapshot(state.history[state.historyIndex]);
+    } else {
+        updateUndoRedoButtonStates();
     }
 }
 
 function redo() {
+    if (typeof window !== 'undefined') {
+        if (typeof window.cancelPendingHistory === 'function') {
+            window.cancelPendingHistory();
+        }
+        window._opUndoRedoGeneration = (window._opUndoRedoGeneration || 0) + 1;
+    }
     if (state.historyIndex < state.history.length - 1) {
         state.historyIndex++;
         restoreSnapshot(state.history[state.historyIndex]);
+    } else {
+        updateUndoRedoButtonStates();
     }
 }
 
 function restoreSnapshot(snap) {
-    state.pages = JSON.parse(JSON.stringify(snap.pages));
-    if (!window._orientedPagesRegistry) window._orientedPagesRegistry = new Set();
-    state.pages.forEach(p => {
-        if (!p.id) p.id = Date.now() + Math.random();
-        if (!p.orientation) {
-            p.orientation = parseFloat(p.width) >= parseFloat(p.height) ? 'landscape' : 'portrait';
+    if (typeof window !== 'undefined' && typeof window.cancelPendingHistory === 'function') {
+        window.cancelPendingHistory();
+    }
+    if (typeof window !== 'undefined') {
+        window._isRestoringHistory = true;
+    }
+    try {
+        state.pages = JSON.parse(JSON.stringify(snap.pages));
+        if (!window._orientedPagesRegistry) window._orientedPagesRegistry = new Set();
+        state.pages.forEach(p => {
+            if (!p.id) p.id = Date.now() + Math.random();
+            if (!p.orientation) {
+                p.orientation = parseFloat(p.width) >= parseFloat(p.height) ? 'landscape' : 'portrait';
+            }
+            window._orientedPagesRegistry.add(p.id);
+        });
+        state.currentPageIndex = snap.idx;
+
+        // Restore Spread Mode & Cover Page Alone state (default safely for older snapshots)
+        state.isSpreadMode = snap.isSpreadMode || false;
+        state.coverPageAlone = (typeof snap.coverPageAlone === 'boolean') ? snap.coverPageAlone : true;
+        const btn = document.getElementById('spread-mode-btn');
+        if (btn) btn.classList.toggle('active', state.isSpreadMode);
+        if (typeof window.syncSpreadRibbonUI === 'function') window.syncSpreadRibbonUI();
+
+        // Restore Master Page & Header/Footer visibility state
+        if (typeof snap.hasMasterPage === 'boolean') {
+            state.hasMasterPage = snap.hasMasterPage;
+        } else {
+            state.hasMasterPage = state.pages.length > 0 && !!(state.pages[0] && state.pages[0].id && String(state.pages[0].id).includes('master'));
         }
-        window._orientedPagesRegistry.add(p.id);
-    });
-    state.currentPageIndex = snap.idx;
-    
-    // Restore Spread Mode & Cover Page Alone state (default safely for older snapshots)
-    state.isSpreadMode = snap.isSpreadMode || false;
-    state.coverPageAlone = (typeof snap.coverPageAlone === 'boolean') ? snap.coverPageAlone : true;
-    const btn = document.getElementById('spread-mode-btn');
-    if (btn) btn.classList.toggle('active', state.isSpreadMode);
-    if (typeof window.syncSpreadRibbonUI === 'function') window.syncSpreadRibbonUI();
 
-    // Restore Master Page & Header/Footer visibility state
-    if (typeof snap.hasMasterPage === 'boolean') {
-        state.hasMasterPage = snap.hasMasterPage;
-    } else {
-        state.hasMasterPage = state.pages.length > 0 && !!(state.pages[0] && state.pages[0].id && String(state.pages[0].id).includes('master'));
-    }
+        if (typeof snap.headersVisible === 'boolean') {
+            state.headersVisible = snap.headersVisible;
+        } else {
+            state.headersVisible = false;
+        }
 
-    if (typeof snap.headersVisible === 'boolean') {
-        state.headersVisible = snap.headersVisible;
-    } else {
-        state.headersVisible = false;
-    }
+        state.showHeaderFooterOnFirstPage = (typeof snap.showHeaderFooterOnFirstPage === 'boolean') ? snap.showHeaderFooterOnFirstPage : true;
+        state.pageNumberFormat = snap.pageNumberFormat || 'page-n-of-total';
+        state.fontScheme = (snap.fontScheme && snap.fontScheme.bodyFont) ? JSON.parse(JSON.stringify(snap.fontScheme)) : null;
 
-    state.showHeaderFooterOnFirstPage = (typeof snap.showHeaderFooterOnFirstPage === 'boolean') ? snap.showHeaderFooterOnFirstPage : true;
-    state.pageNumberFormat = snap.pageNumberFormat || 'page-n-of-total';
-    state.fontScheme = (snap.fontScheme && snap.fontScheme.bodyFont) ? JSON.parse(JSON.stringify(snap.fontScheme)) : null;
+        if (typeof toggleHeaderFooter === 'function') {
+            toggleHeaderFooter(state.headersVisible, true);
+        }
 
-    if (typeof toggleHeaderFooter === 'function') {
-        toggleHeaderFooter(state.headersVisible, true);
-    }
+        if (snap.watermark) {
+            state.watermark = JSON.parse(JSON.stringify(snap.watermark));
+        } else {
+            delete state.watermark;
+        }
 
-    if (snap.watermark) {
-        state.watermark = JSON.parse(JSON.stringify(snap.watermark));
-    } else {
-        delete state.watermark;
+        renderPage(state.pages[state.currentPageIndex]);
+        if (window.MasterHeaderFooterEngine) {
+            if (typeof window.MasterHeaderFooterEngine.syncFontSchemeRibbonUI === 'function') window.MasterHeaderFooterEngine.syncFontSchemeRibbonUI();
+            if (typeof window.MasterHeaderFooterEngine.syncHeaderFooterRibbonState === 'function') window.MasterHeaderFooterEngine.syncHeaderFooterRibbonState();
+            if (typeof window.MasterHeaderFooterEngine.syncDefaultToolbarLabels === 'function') window.MasterHeaderFooterEngine.syncDefaultToolbarLabels();
+        }
+        if (typeof updateSidebar === 'function') updateSidebar();
+        if (typeof window.TextSelectionKeeper !== 'undefined' && window.TextSelectionKeeper && typeof window.TextSelectionKeeper.clear === 'function') {
+            window.TextSelectionKeeper.clear();
+        }
+        if (typeof window.clearGranularTextHistory === 'function') {
+            window.clearGranularTextHistory();
+        }
+        if (typeof window.syncLastSavedHistory === 'function') window.syncLastSavedHistory();
+        updateUndoRedoButtonStates();
+        setTimeout(() => { if (typeof generateAllThumbnails === 'function') generateAllThumbnails(); }, 300);
+    } finally {
+        if (typeof window !== 'undefined') {
+            if (typeof window.cancelPendingHistory === 'function') {
+                window.cancelPendingHistory();
+            }
+            window._isRestoringHistory = false;
+        }
     }
-    
-    renderPage(state.pages[state.currentPageIndex]);
-    if (window.MasterHeaderFooterEngine) {
-        if (typeof window.MasterHeaderFooterEngine.syncFontSchemeRibbonUI === 'function') window.MasterHeaderFooterEngine.syncFontSchemeRibbonUI();
-        if (typeof window.MasterHeaderFooterEngine.syncHeaderFooterRibbonState === 'function') window.MasterHeaderFooterEngine.syncHeaderFooterRibbonState();
-        if (typeof window.MasterHeaderFooterEngine.syncDefaultToolbarLabels === 'function') window.MasterHeaderFooterEngine.syncDefaultToolbarLabels();
-    }
-    if (typeof updateSidebar === 'function') updateSidebar();
-    if (typeof window.syncLastSavedHistory === 'function') window.syncLastSavedHistory();
-    setTimeout(() => { if (typeof generateAllThumbnails === 'function') generateAllThumbnails(); }, 300);
 }
 
 window.undo = undo;
 window.redo = redo;
+window.getCanonicalSnapshotKey = getCanonicalSnapshotKey;
 
 function serializeElementNode(el, offsetX = 0) {
     if (!el || !el.style) return null;

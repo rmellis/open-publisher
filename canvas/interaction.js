@@ -479,9 +479,12 @@ function handleMouseUp() {
 }
 
 function handleKeyUp(e) {
-    if(e.target.isContentEditable) {
-        if(this.timer) clearTimeout(this.timer);
-        this.timer = setTimeout(() => {
+    if(e.target && e.target.isContentEditable) {
+        if (typeof window !== 'undefined' && window._isRestoringHistory === true) return;
+        if (window._opKeyupHistoryTimer) clearTimeout(window._opKeyupHistoryTimer);
+        window._opKeyupHistoryTimer = setTimeout(() => {
+            window._opKeyupHistoryTimer = null;
+            if (typeof window !== 'undefined' && window._isRestoringHistory === true) return;
             updateThumbnails();
             pushHistory();
         }, 1000);
@@ -541,7 +544,12 @@ function selectElement(el) {
 
     window._isTransitioningSelection = true;
     try {
-        if(state.selectedEl && state.selectedEl !== el) deselect();
+        if(state.selectedEl && state.selectedEl !== el) {
+            if (window.TextSelectionKeeper && typeof window.TextSelectionKeeper.clear === 'function') {
+                window.TextSelectionKeeper.clear();
+            }
+            deselect();
+        }
         state.selectedEl = el;
         el.classList.add('selected');
         if (typeof window.isPaperPairedSpread === 'function' && window.isPaperPairedSpread(paper) && typeof window.setActiveSpreadHalf === 'function') {
@@ -572,6 +580,9 @@ function selectElement(el) {
 }
 
 function deselect() {
+    if (window.TextSelectionKeeper && typeof window.TextSelectionKeeper.clear === 'function') {
+        window.TextSelectionKeeper.clear();
+    }
     if (document.activeElement && document.activeElement !== document.body) {
         const isEditable = document.activeElement.isContentEditable || 
                            document.activeElement.tagName === 'INPUT' || 

@@ -1870,18 +1870,28 @@
         if (isAutoSpan) targetNode.classList.add('op-vf-span');
     }
 
+    let _vfApplySeq = 0;
+
     async function applyVariation(options) {
         const opts = options || {};
         const family = opts.family;
         const axes = opts.axes || {};
         const opszMode = opts.opszMode || 'auto';
         const skipHistory = !!opts.skipHistory;
+        const immediateHistory = !!opts.immediateHistory;
         const targetEl = opts.targetEl || (typeof state !== 'undefined' ? state.selectedEl : null);
         const fontDef = getFontDef(family);
         const isLinkedChain = !!(targetEl && targetEl.getAttribute && (targetEl.getAttribute('data-next-box') || targetEl.getAttribute('data-prev-box')));
+        const applySeq = ++_vfApplySeq;
+        const startUndoGen = (typeof window !== 'undefined' && window._opUndoRedoGeneration) ? window._opUndoRedoGeneration : 0;
 
         if (family && fontDef) {
             await ensureFontLoaded(family);
+        }
+
+        const currentUndoGen = (typeof window !== 'undefined' && window._opUndoRedoGeneration) ? window._opUndoRedoGeneration : 0;
+        if (applySeq !== _vfApplySeq || currentUndoGen !== startUndoGen || (typeof window !== 'undefined' && window._isRestoringHistory === true)) {
+            return;
         }
 
         if (typeof state !== 'undefined') state.isProgrammaticUpdate = true;
@@ -1909,11 +1919,18 @@
                     });
                 });
             } else {
-                // 2. Active non-collapsed text range support
+                // 2. Active or preserved non-collapsed partial text range support
                 const sel = window.getSelection();
+                const editableRoot = resolveEditableRoot(targetEl);
+                const keeperRange = (window.TextSelectionKeeper && typeof window.TextSelectionKeeper.getValidRange === 'function')
+                    ? window.TextSelectionKeeper.getValidRange(targetEl)
+                    : null;
                 const rangeCandidate = opts.targetRange ||
+                    keeperRange ||
                     (sel && sel.rangeCount > 0 && !sel.getRangeAt(0).collapsed && targetEl.contains(sel.getRangeAt(0).commonAncestorContainer) ? sel.getRangeAt(0) : null) ||
                     (typeof state !== 'undefined' && state.lastRange && !state.lastRange.collapsed && state.lastRange.commonAncestorContainer && state.lastRange.commonAncestorContainer.isConnected && targetEl.contains(state.lastRange.commonAncestorContainer) ? state.lastRange : null);
+                const isPartialRange = !!(rangeCandidate && !rangeCandidate.collapsed &&
+                    !(editableRoot && window.TextSelectionKeeper && typeof window.TextSelectionKeeper.isFullEditableSelection === 'function' && window.TextSelectionKeeper.isFullEditableSelection(editableRoot, rangeCandidate)));
 
                 const waText = targetEl.querySelector ? targetEl.querySelector('.wa-text') : null;
                 if (waText) {
@@ -1922,43 +1939,51 @@
                         applyStylesToNode(ch, family, axes, opszMode, fontDef, false);
                     });
                     if (typeof window.syncWordArt === 'function') window.syncWordArt(targetEl);
-                } else if (rangeCandidate && !rangeCandidate.collapsed) {
-                    let existingSpan = null;
+                } else if (isPartialRange) {
+                    let targetSpan = null;
                     const sc = rangeCandidate.startContainer.nodeType === 3 ? rangeCandidate.startContainer.parentNode : rangeCandidate.startContainer;
                     if (sc && sc.closest) {
-                        const closestSpan = sc.closest('.op-vf-span');
+                        const closestSpan = sc.closest('.op-vf-span, [data-opub-font], [data-opub-size]');
                         if (closestSpan && targetEl.contains(closestSpan) && closestSpan.textContent === rangeCandidate.toString()) {
-                            existingSpan = closestSpan;
+                            targetSpan = closestSpan;
                         }
                     }
-                    if (existingSpan) {
-                        applyStylesToNode(existingSpan, family, axes, opszMode, fontDef, true);
+                    if (targetSpan) {
+                        applyStylesToNode(targetSpan, family, axes, opszMode, fontDef, true);
                     } else {
                         const span = document.createElement('span');
                         applyStylesToNode(span, family, axes, opszMode, fontDef, true);
                         try {
                             const frag = rangeCandidate.extractContents();
-                            frag.querySelectorAll('.op-vf-span, font[face]').forEach(inner => {
+                            frag.querySelectorAll('.op-vf-span, font[face], [data-opub-font]').forEach(inner => {
                                 inner.style.fontFamily = '';
                                 inner.style.fontVariationSettings = '';
                                 inner.style.fontWeight = '';
                                 inner.style.fontStretch = '';
                                 inner.style.fontStyle = '';
                                 inner.style.fontOpticalSizing = '';
+                                inner.removeAttribute('data-opub-font');
                                 if (inner.tagName === 'FONT') inner.removeAttribute('face');
                             });
                             span.appendChild(frag);
                             rangeCandidate.insertNode(span);
-                            const nextRange = document.createRange();
-                            nextRange.selectNodeContents(span);
-                            if (typeof state !== 'undefined') state.lastRange = nextRange.cloneRange();
-                            if (sel) {
-                                sel.removeAllRanges();
-                                sel.addRange(nextRange);
-                            }
+                            targetSpan = span;
                         } catch (rangeErr) {
-                            const root = resolveEditableRoot(targetEl);
-                            if (root) applyStylesToNode(root, family, axes, opszMode, fontDef, false);
+                            if (editableRoot) applyStylesToNode(editableRoot, family, axes, opszMode, fontDef, false);
+                        }
+                    }
+                    if (targetSpan && targetSpan.isConnected) {
+                        const nextRange = document.createRange();
+                        nextRange.selectNodeContents(targetSpan);
+                        if (typeof state !== 'undefined') state.lastRange = nextRange.cloneRange();
+                        if (window.TextSelectionKeeper && typeof window.TextSelectionKeeper.setRange === 'function') {
+                            window.TextSelectionKeeper.setRange(nextRange, editableRoot, targetEl);
+                        }
+                        const ae = document.activeElement;
+                        const aeIsInput = !!(ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT'));
+                        if (!aeIsInput && sel) {
+                            sel.removeAllRanges();
+                            sel.addRange(nextRange);
                         }
                     }
                 } else {
@@ -1999,7 +2024,11 @@
             if (!skipHistory) {
                 if (typeof window.updateDocumentFontsSection === 'function') window.updateDocumentFontsSection(true);
                 if (typeof window.updateThumbnails === 'function') window.updateThumbnails();
-                if (typeof window.pushHistory === 'function') window.pushHistory();
+                if (typeof window.clearGranularTextHistory === 'function') {
+                    const ed = targetEl && targetEl.querySelector ? (targetEl.querySelector('[contenteditable="true"]') || targetEl) : targetEl;
+                    window.clearGranularTextHistory(ed);
+                }
+                if (typeof window.pushHistory === 'function') window.pushHistory(immediateHistory);
             }
         } finally {
             if (typeof state !== 'undefined') state.isProgrammaticUpdate = false;
@@ -2039,10 +2068,17 @@
         if (!targetEl || isVariableFont(fontName)) return;
 
         const sel = window.getSelection ? window.getSelection() : null;
-        const rangeCandidate =
+        const editableRoot = resolveEditableRoot(targetEl);
+        const keeperRange = (window.TextSelectionKeeper && typeof window.TextSelectionKeeper.getValidRange === 'function')
+            ? window.TextSelectionKeeper.getValidRange(targetEl)
+            : null;
+        const rangeCandidate = keeperRange ||
             (sel && sel.rangeCount > 0 && !sel.getRangeAt(0).collapsed && targetEl.contains(sel.getRangeAt(0).commonAncestorContainer) ? sel.getRangeAt(0) : null) ||
             (typeof state !== 'undefined' && state.lastRange && !state.lastRange.collapsed && state.lastRange.commonAncestorContainer && state.lastRange.commonAncestorContainer.isConnected && targetEl.contains(state.lastRange.commonAncestorContainer) ? state.lastRange : null);
-        if (rangeCandidate && !rangeCandidate.collapsed) return;
+        if (rangeCandidate && !rangeCandidate.collapsed &&
+            !(editableRoot && window.TextSelectionKeeper && typeof window.TextSelectionKeeper.isFullEditableSelection === 'function' && window.TextSelectionKeeper.isFullEditableSelection(editableRoot, rangeCandidate))) {
+            return;
+        }
 
         const clearRoot = (root) => {
             if (!root) return;

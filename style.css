@@ -14308,6 +14308,39 @@ body.dark-mode #op-dpi-max-helper.op-dpi-helper-success .op-dpi-helper-icon {
     #op-dpi-max-helper {
         display: none !important;
     }
+    ::highlight(op-saved-selection) {
+        background-color: transparent !important;
+    }
+    #op-saved-selection-overlay {
+        display: none !important;
+    }
+}
+
+/* Preserved Partial-Text Selection Ghost Highlight */
+::highlight(op-saved-selection) {
+    background-color: color-mix(in srgb, var(--ui-theme-color, #007670) 28%, rgba(0, 120, 212, 0.28));
+    color: inherit;
+}
+body.dark-mode ::highlight(op-saved-selection) {
+    background-color: color-mix(in srgb, var(--ui-theme-color, #00bfa6) 40%, rgba(56, 189, 248, 0.32));
+    color: inherit;
+}
+#op-saved-selection-overlay {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 9400;
+    overflow: hidden;
+}
+.op-saved-sel-rect {
+    position: fixed;
+    pointer-events: none;
+    border-radius: 2px;
+    background: rgba(0, 120, 212, 0.25);
+    background: color-mix(in srgb, var(--ui-theme-color, #007670) 26%, rgba(0, 120, 212, 0.28));
+}
+body.dark-mode .op-saved-sel-rect {
+    background: color-mix(in srgb, var(--ui-theme-color, #00bfa6) 38%, rgba(56, 189, 248, 0.3));
 }
 
 

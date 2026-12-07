@@ -6378,6 +6378,9 @@ window.decryptDocumentData = async function(encryptedObj, password) {
             return;
         }
         else if(state.dragMode === 'drag') {
+            if ((Math.abs(dx) > 0.001 || Math.abs(dy) > 0.001) && state.dragData) {
+                state.dragData._hasMoved = true;
+            }
             if(state.dragData.multi && state.dragData.multi.length > 0) { 
                 state.dragData.multi.forEach(item => { 
                     const s = window.applySnapping(item.l + dx, item.t + dy, item.el.offsetWidth, item.el.offsetHeight, item.el, e);
@@ -6400,6 +6403,9 @@ window.decryptDocumentData = async function(encryptedObj, password) {
             img.style.left = (state.dragData.l + dx) + 'px'; img.style.top = (state.dragData.t + dy) + 'px';
         }
         else if(state.dragMode === 'rotate') {
+            if (state.dragData) {
+                state.dragData._hasMoved = true;
+            }
             if (state.multiSelected && state.multiSelected.length > 1) {
                 const d = state.dragData;
                 const currentAngle = Math.atan2(e.clientY - d.screenCy, e.clientX - d.screenCx);
@@ -6433,6 +6439,9 @@ window.decryptDocumentData = async function(encryptedObj, password) {
             const zoom = state.zoom || 1;
             const dx = (e.clientX - d.startX) / zoom;
             const dy = (e.clientY - d.startY) / zoom;
+            if ((Math.abs(dx) > 0.001 || Math.abs(dy) > 0.001) && d) {
+                d._hasMoved = true;
+            }
 
             if (d.isGroup) {
                 let deltaW = 0;
@@ -6773,9 +6782,9 @@ window.decryptDocumentData = async function(encryptedObj, password) {
 // CORE ENGINE PERFORMANCE PATCHES
 // ==========================================
 
-// 2. Hijack the heavy history serializer (FIXED: Debounce & Spam Filter)
+// 2. Hijack the heavy history serializer (FIXED: Debounce & Canonical Dedup Delegation)
 const originalPushHistory = pushHistory;
-let historyTimer;
+let historyTimer = null;
 let lastSavedHistoryState = "";
 let lastSavedHistoryStructure = "";
 
@@ -6785,37 +6794,47 @@ window.syncLastSavedHistory = function() {
     lastSavedHistoryStructure = (typeof state !== 'undefined') ? `${state.pages.length}_${state.hasMasterPage}_${state.headersVisible}_${state.currentPageIndex}` : "";
 };
 
-window.flushHistory = function() {
-    clearTimeout(historyTimer);
-    const currentState = document.getElementById('paper') ? document.getElementById('paper').innerHTML : "";
-    const currentStructure = (typeof state !== 'undefined') ? `${state.pages.length}_${state.hasMasterPage}_${state.headersVisible}_${state.currentPageIndex}` : "";
-    if (currentState !== lastSavedHistoryState || currentStructure !== lastSavedHistoryStructure) {
-        originalPushHistory();
-        lastSavedHistoryState = currentState;
-        lastSavedHistoryStructure = currentStructure;
+window.hasPendingHistory = function() {
+    return Boolean(historyTimer || window._opKeyupHistoryTimer);
+};
+
+window.cancelPendingHistory = function() {
+    if (historyTimer) {
+        clearTimeout(historyTimer);
+        historyTimer = null;
+    }
+    if (window._opKeyupHistoryTimer) {
+        clearTimeout(window._opKeyupHistoryTimer);
+        window._opKeyupHistoryTimer = null;
     }
 };
 
+window.flushHistory = function() {
+    window.cancelPendingHistory();
+    if (window._isRestoringHistory === true) return;
+    originalPushHistory();
+    window.syncLastSavedHistory();
+};
+
 pushHistory = function(immediate = false) {
+    if (window._isRestoringHistory === true) return;
     if (immediate) {
         window.flushHistory();
         return;
     }
-    // 1. Clear the timer so dragging doesn't trigger 100 saves
-    clearTimeout(historyTimer);
-    
-    // 2. Wait 250ms after the user finishes dragging/typing to save
+    // 1. Clear the timer so dragging/typing bursts do not trigger 100 saves
+    if (historyTimer) {
+        clearTimeout(historyTimer);
+        historyTimer = null;
+    }
+
+    // 2. Wait 250ms after the user finishes dragging/typing, then let originalPushHistory deduplicate canonically
     historyTimer = setTimeout(() => {
-        // 3. SPAM FILTER: Only save if canvas HTML or document structure actually changed!
-        const currentState = document.getElementById('paper') ? document.getElementById('paper').innerHTML : "";
-        const currentStructure = (typeof state !== 'undefined') ? `${state.pages.length}_${state.hasMasterPage}_${state.headersVisible}_${state.currentPageIndex}` : "";
-        
-        if (currentState !== lastSavedHistoryState || currentStructure !== lastSavedHistoryStructure) {
-            originalPushHistory();
-            lastSavedHistoryState = currentState;
-            lastSavedHistoryStructure = currentStructure;
-        }
-    }, 250); 
+        historyTimer = null;
+        if (window._isRestoringHistory === true) return;
+        originalPushHistory();
+        window.syncLastSavedHistory();
+    }, 250);
 };
 window.pushHistory = pushHistory;
 
@@ -7091,6 +7110,7 @@ document.addEventListener('DOMContentLoaded', () => {
 // CONTINUOUS FONT SIZE SCALING
 window._fontSizeSpinTimer = null;
 window._fontSizeSpinTimeout = null;
+window._fontSizeSpinDirty = false;
 window.holdSpinFontSize = function(inputId, amount) {
     const input = document.getElementById(inputId);
     if (!input) return;
@@ -7098,7 +7118,8 @@ window.holdSpinFontSize = function(inputId, amount) {
         const current = parseInt(input.value) || 12;
         const next = Math.max(1, current + amount);
         input.value = next;
-        if(typeof setTrueFontSize === 'function') setTrueFontSize(next + 'px');
+        window._fontSizeSpinDirty = true;
+        if(typeof setTrueFontSize === 'function') setTrueFontSize(next + 'px', { commitHistory: false });
     };
     update();
     window._fontSizeSpinTimeout = setTimeout(() => {
@@ -7108,4 +7129,13 @@ window.holdSpinFontSize = function(inputId, amount) {
 window.stopSpinFontSize = function() {
     clearTimeout(window._fontSizeSpinTimeout);
     clearInterval(window._fontSizeSpinTimer);
+    if (window._fontSizeSpinDirty) {
+        window._fontSizeSpinDirty = false;
+        window._opFontSizeLivePreviewing = false;
+        if (typeof window.clearGranularTextHistory === 'function' && typeof state !== 'undefined' && state.selectedEl) {
+            const ed = state.selectedEl.querySelector ? (state.selectedEl.querySelector('[contenteditable="true"]') || state.selectedEl) : state.selectedEl;
+            window.clearGranularTextHistory(ed);
+        }
+        if (typeof pushHistory === 'function') pushHistory(true);
+    }
 };

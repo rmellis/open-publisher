@@ -579,6 +579,9 @@ window.handleMouseMove = function(e) {
     if(state.dragMode === 'drag') {
         const dx = (e.clientX - state.dragData.startX) / zoom;
         const dy = (e.clientY - state.dragData.startY) / zoom;
+        if ((Math.abs(dx) > 0.001 || Math.abs(dy) > 0.001) && state.dragData) {
+            state.dragData._hasMoved = true;
+        }
         if(state.dragData.multi && state.dragData.multi.length > 0) {
             state.dragData.multi.forEach(item => {
                 item.el.style.left = (item.l + dx) + 'px'; item.el.style.top = (item.t + dy) + 'px';
@@ -597,6 +600,9 @@ window.handleMouseMove = function(e) {
         img.style.left = (state.dragData.l + dx) + 'px'; img.style.top = (state.dragData.t + dy) + 'px';
     } 
     else if(state.dragMode === 'rotate') {
+        if (state.dragData) {
+            state.dragData._hasMoved = true;
+        }
         if (state.multiSelected && state.multiSelected.length > 1) {
             
             // --- NATIVE MATH FOR FLAWLESS ORBITS ---
@@ -797,6 +803,9 @@ window.handleMouseMove = function(e) {
         const d = state.dragData;
         const dx = (e.clientX - d.startX) / zoom;
         const dy = (e.clientY - d.startY) / zoom;
+        if ((Math.abs(dx) > 0.001 || Math.abs(dy) > 0.001) && d) {
+            d._hasMoved = true;
+        }
 
         if (d.isGroup) {
             let deltaW = 0;
@@ -1185,7 +1194,11 @@ window.handleMouseUp = function() {
         if (window.OpenPubImporter && typeof window.OpenPubImporter.refreshPageTextWrap === 'function') {
             window.OpenPubImporter.refreshPageTextWrap(paper);
         }
-        if(typeof pushHistory === 'function') pushHistory();
+        const isTransformDrag = (state.dragMode === 'drag' || state.dragMode === 'resize' || state.dragMode === 'rotate');
+        const didTransformMove = !!(state.dragData && state.dragData._hasMoved);
+        if ((!isTransformDrag || didTransformMove) && typeof pushHistory === 'function') {
+            pushHistory();
+        }
         if(state.selectedEl && (!state.multiSelected || state.multiSelected.length === 0) && typeof showFloatToolbar === 'function') showFloatToolbar();
         if(typeof window.renderSelectionOverlays === 'function') window.renderSelectionOverlays();
     }

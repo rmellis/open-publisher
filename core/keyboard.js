@@ -42,13 +42,13 @@ document.addEventListener('keydown', (e) => {
         }
 
         // Key Shortcuts
-        if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) {
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === 'z' || e.key === 'Z')) {
             if (window.isDrawingModeActive && window.isDrawingModeActive()) return;
             e.preventDefault();
             undo();
             return;
         }
-        if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || e.key === 'Y')) {
+        if ((e.ctrlKey || e.metaKey) && (((e.key === 'y' || e.key === 'Y') && !e.shiftKey) || ((e.key === 'z' || e.key === 'Z') && e.shiftKey))) {
             if (window.isDrawingModeActive && window.isDrawingModeActive()) return;
             e.preventDefault();
             redo();

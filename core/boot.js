@@ -58,6 +58,9 @@ function bootOpenPublisher() {
     let selectionTimer = null;
     document.addEventListener('selectionchange', () => {
         if(state.isProgrammaticUpdate) return; 
+        if (window.TextSelectionKeeper && typeof window.TextSelectionKeeper.isProtectedFocusActive === 'function' && window.TextSelectionKeeper.isProtectedFocusActive()) {
+            return;
+        }
 
         const activePre = document.activeElement;
         if (activePre && (activePre.tagName === 'INPUT' || activePre.tagName === 'TEXTAREA' || activePre.tagName === 'SELECT')) return;

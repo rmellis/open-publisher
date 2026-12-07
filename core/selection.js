@@ -3,6 +3,9 @@
 // ==========================================
 
 function deselect() {
+    if (typeof window !== 'undefined' && window.TextSelectionKeeper && typeof window.TextSelectionKeeper.clear === 'function') {
+        window.TextSelectionKeeper.clear();
+    }
     if (!window._preservingTextLinkOnPageSwitch && window.isLinkingTextBox && typeof window.cancelTextBoxLinking === 'function') {
         window.cancelTextBoxLinking();
     }

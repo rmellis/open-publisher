@@ -124,6 +124,330 @@ function initFontDropdownKeyNav() {
     fontKeyNavInitialized = true;
 }
 
+// --- UNIFIED PRESERVED PARTIAL-TEXT SELECTION & GHOST HIGHLIGHT (v5.26.27) ---
+(function installTextSelectionKeeper() {
+    if (typeof window === 'undefined' || window.TextSelectionKeeper) return;
+
+    const HIGHLIGHT_NAME = 'op-saved-selection';
+    const OVERLAY_ID = 'op-saved-selection-overlay';
+    const TOOLBAR_CONTROL_SELECTOR = [
+        'input',
+        'select',
+        'textarea',
+        '.ribbon-container',
+        '#ribbon-container',
+        '#float-toolbar',
+        '.custom-dropdown',
+        '.vf-dropdown-controls',
+        '.vf-dropdown-search',
+        '.modern-spinner',
+        '.spin-btns',
+        '#font-size',
+        '#ctx-font-size-text',
+        '#ctx-font-size-wa',
+        '#float-size-btn',
+        '#float-size-list',
+        '.font-picker-container',
+        '.op-vf-popover',
+        '.op-vf-modal-window'
+    ].join(', ');
+
+    let savedRange = null;
+    let savedEditable = null;
+    let savedPubEl = null;
+    let pendingToolbarFocusUntil = 0;
+
+    function getEditableHost(node) {
+        if (!node || !node.isConnected) return null;
+        const el = node.nodeType === 3 ? node.parentNode : node;
+        if (!el || !el.closest) return null;
+        const ed = el.closest('[contenteditable="true"], [contenteditable=""], [contenteditable="plaintext-only"]');
+        if (!ed) return null;
+        if (typeof document !== 'undefined' && document.getElementById('paper')) {
+            return ed.closest('#paper') ? ed : null;
+        }
+        return ed;
+    }
+
+    function isRangeConnectedIn(range, root) {
+        if (!range || !root) return false;
+        const sc = range.startContainer;
+        const ec = range.endContainer;
+        if (!sc || !ec || !sc.isConnected || !ec.isConnected) return false;
+        const se = sc.nodeType === 3 ? sc.parentNode : sc;
+        const ee = ec.nodeType === 3 ? ec.parentNode : ec;
+        return !!(se && ee && root.contains(se) && root.contains(ee));
+    }
+
+    function isRangeInPaperEditable(range) {
+        if (!range) return null;
+        const sEd = getEditableHost(range.startContainer);
+        const eEd = getEditableHost(range.endContainer);
+        return (sEd && eEd && sEd === eEd) ? sEd : null;
+    }
+
+    function isToolbarControlNode(el) {
+        if (!el || el.nodeType !== 1) return false;
+        if (el.closest && el.closest('#paper') && !el.closest('.op-hf-hover-pill')) {
+            return false;
+        }
+        const tag = el.tagName ? el.tagName.toUpperCase() : '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+            return true;
+        }
+        return !!(el.closest && el.closest(TOOLBAR_CONTROL_SELECTOR));
+    }
+
+    function isProtectedFocusActive() {
+        if (Date.now() < pendingToolbarFocusUntil) return true;
+        if (typeof document === 'undefined') return false;
+        return isToolbarControlNode(document.activeElement);
+    }
+
+    function isEditableFocused() {
+        if (!savedEditable || typeof document === 'undefined') return false;
+        const ae = document.activeElement;
+        if (!ae) return false;
+        return ae === savedEditable || (typeof savedEditable.contains === 'function' && savedEditable.contains(ae));
+    }
+
+    function removeFallbackOverlay() {
+        if (typeof document === 'undefined') return;
+        const existing = document.getElementById(OVERLAY_ID);
+        if (existing && existing.parentNode) {
+            existing.parentNode.removeChild(existing);
+        }
+    }
+
+    function hideGhost() {
+        if (typeof CSS !== 'undefined' && CSS.highlights && typeof CSS.highlights.delete === 'function') {
+            try { CSS.highlights.delete(HIGHLIGHT_NAME); } catch (e) {}
+        }
+        removeFallbackOverlay();
+    }
+
+    function syncGhost() {
+        if (!savedRange || savedRange.collapsed || !savedEditable || !savedEditable.isConnected || !isRangeConnectedIn(savedRange, savedEditable)) {
+            hideGhost();
+            return;
+        }
+        if (isEditableFocused()) {
+            hideGhost();
+            return;
+        }
+
+        if (typeof CSS !== 'undefined' && CSS.highlights && typeof CSS.highlights.set === 'function' && typeof Highlight === 'function') {
+            try {
+                CSS.highlights.set(HIGHLIGHT_NAME, new Highlight(savedRange));
+                removeFallbackOverlay();
+                return;
+            } catch (e) {}
+        }
+
+        if (typeof document === 'undefined' || !document.body || typeof savedRange.getClientRects !== 'function') {
+            return;
+        }
+        const rects = Array.from(savedRange.getClientRects()).filter(r => r && r.width > 0.5 && r.height > 0.5);
+        if (rects.length === 0) {
+            removeFallbackOverlay();
+            return;
+        }
+        let overlay = document.getElementById(OVERLAY_ID);
+        if (!overlay) {
+            overlay = document.createElement('div');
+            overlay.id = OVERLAY_ID;
+            overlay.setAttribute('aria-hidden', 'true');
+            document.body.appendChild(overlay);
+        }
+        overlay.innerHTML = '';
+        rects.forEach(r => {
+            const box = document.createElement('div');
+            box.className = 'op-saved-sel-rect';
+            box.style.left = r.left + 'px';
+            box.style.top = r.top + 'px';
+            box.style.width = r.width + 'px';
+            box.style.height = r.height + 'px';
+            overlay.appendChild(box);
+        });
+    }
+
+    function isFullEditableSelection(editableEl, range) {
+        if (!editableEl || !range || range.collapsed) return false;
+        const normRange = String(range.toString() || '').replace(/\s+/g, ' ').trim();
+        const normAll = String(editableEl.textContent || '').replace(/\s+/g, ' ').trim();
+        if (!normAll || normRange.length < normAll.length) return false;
+        return normRange === normAll;
+    }
+
+    function clear() {
+        savedRange = null;
+        savedEditable = null;
+        savedPubEl = null;
+        if (typeof state !== 'undefined') {
+            state.lastRange = null;
+        }
+        hideGhost();
+    }
+
+    function setRange(range, editableEl, pubEl) {
+        if (!range || range.collapsed) return false;
+        const resolvedEd = editableEl || isRangeInPaperEditable(range);
+        if (!resolvedEd || !isRangeConnectedIn(range, resolvedEd)) return false;
+        savedRange = range.cloneRange();
+        savedEditable = resolvedEd;
+        savedPubEl = pubEl || (resolvedEd.closest ? resolvedEd.closest('.pub-element') : null) || (typeof state !== 'undefined' ? state.selectedEl : null);
+        if (typeof state !== 'undefined') {
+            state.lastRange = savedRange.cloneRange();
+        }
+        syncGhost();
+        return true;
+    }
+
+    function capture(allowCollapsed = false) {
+        if (typeof window === 'undefined' || typeof window.getSelection !== 'function') return false;
+        if (typeof state !== 'undefined' && state.isProgrammaticUpdate) return false;
+        const sel = window.getSelection();
+        if (!sel || sel.rangeCount === 0) {
+            if (isProtectedFocusActive()) {
+                syncGhost();
+            }
+            return false;
+        }
+        const r = sel.getRangeAt(0);
+        const host = isRangeInPaperEditable(r);
+        if (!host) {
+            if (isProtectedFocusActive()) {
+                syncGhost();
+            }
+            return false;
+        }
+        if (!r.collapsed) {
+            return setRange(r, host, host.closest ? host.closest('.pub-element') : null);
+        }
+        if (allowCollapsed && Date.now() >= pendingToolbarFocusUntil && !isProtectedFocusActive()) {
+            // Explicit collapsed click inside the editable text box clears saved partial selection
+            if (savedEditable === host || !savedEditable) {
+                clear();
+            }
+        }
+        return false;
+    }
+
+    function resolveEditable(targetEl) {
+        if (!targetEl) return savedEditable;
+        const ed = targetEl.querySelector
+            ? (targetEl.querySelector('[contenteditable="true"], [contenteditable=""], [contenteditable="plaintext-only"]') ||
+               (targetEl.getAttribute && targetEl.getAttribute('contenteditable') === 'true' ? targetEl : null) ||
+               targetEl.querySelector('.element-content > div') ||
+               targetEl.querySelector('.element-content'))
+            : null;
+        return ed || targetEl;
+    }
+
+    function getValidRange(targetEl) {
+        const root = targetEl || savedEditable || (typeof document !== 'undefined' ? document.getElementById('paper') : null);
+        if (isProtectedFocusActive() && savedRange && !savedRange.collapsed && root && isRangeConnectedIn(savedRange, root)) {
+            return savedRange.cloneRange();
+        }
+        const sel = (typeof window !== 'undefined' && typeof window.getSelection === 'function') ? window.getSelection() : null;
+        if (sel && sel.rangeCount > 0) {
+            const live = sel.getRangeAt(0);
+            if (!live.collapsed && root && isRangeConnectedIn(live, root)) {
+                return live.cloneRange();
+            }
+        }
+        if (savedRange && !savedRange.collapsed && root && isRangeConnectedIn(savedRange, root)) {
+            return savedRange.cloneRange();
+        }
+        if (typeof state !== 'undefined' && state.lastRange && !state.lastRange.collapsed && root && isRangeConnectedIn(state.lastRange, root)) {
+            return state.lastRange.cloneRange();
+        }
+        return null;
+    }
+
+    function wireEvents() {
+        if (typeof document === 'undefined' || window._opTextSelectionKeeperWired) return;
+        window._opTextSelectionKeeperWired = true;
+
+        const onPreToolbarPointer = (e) => {
+            if (!e || !e.target) return;
+            if (isToolbarControlNode(e.target)) {
+                pendingToolbarFocusUntil = Date.now() + 280;
+                capture(false);
+            }
+        };
+        document.addEventListener('pointerdown', onPreToolbarPointer, true);
+        document.addEventListener('mousedown', onPreToolbarPointer, true);
+
+        document.addEventListener('focusin', (e) => {
+            if (!e || !e.target) return;
+            if (isToolbarControlNode(e.target)) {
+                pendingToolbarFocusUntil = Date.now() + 280;
+                capture(false);
+                syncGhost();
+            } else if (getEditableHost(e.target)) {
+                hideGhost();
+            }
+        }, true);
+
+        document.addEventListener('selectionchange', () => {
+            if (window._opBootSelectionChangeActive) return;
+            if (typeof state !== 'undefined' && state.isProgrammaticUpdate) return;
+            if (isProtectedFocusActive()) {
+                syncGhost();
+                return;
+            }
+            capture(true);
+        });
+
+        document.addEventListener('mouseup', (e) => {
+            if (e && e.target && getEditableHost(e.target)) {
+                capture(true);
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            if (e && e.target && getEditableHost(e.target)) {
+                capture(true);
+            }
+        });
+
+        if (typeof window.addEventListener === 'function') {
+            window.addEventListener('resize', () => {
+                if (typeof document !== 'undefined' && document.getElementById(OVERLAY_ID)) {
+                    syncGhost();
+                }
+            }, { passive: true });
+        }
+        const vp = document.getElementById('viewport');
+        if (vp && typeof vp.addEventListener === 'function') {
+            vp.addEventListener('scroll', () => {
+                if (typeof document !== 'undefined' && document.getElementById(OVERLAY_ID)) {
+                    syncGhost();
+                }
+            }, { passive: true });
+        }
+    }
+
+    wireEvents();
+
+    window.TextSelectionKeeper = {
+        capture,
+        setRange,
+        getValidRange,
+        isFullEditableSelection,
+        isProtectedFocusActive,
+        isToolbarControlNode,
+        resolveEditable,
+        syncGhost,
+        hideGhost,
+        clear,
+        getState() {
+            return { range: savedRange, editable: savedEditable, pubEl: savedPubEl };
+        }
+    };
+})();
+
 // --- DOCUMENT FONTS EXTRACTION & DROPDOWN MANAGEMENT (v5.17.10) ---
 let _lastDocFontsKey = null;
 
@@ -1016,6 +1340,7 @@ function selectFont(fontName) {
                     axes: defAxes,
                     opszMode: 'auto',
                     skipHistory: false,
+                    immediateHistory: true,
                     targetEl: state.selectedEl
                 });
             } else {
@@ -1043,6 +1368,12 @@ function selectFont(fontName) {
     }
 
     // Hide Menus & reset navigation state
+    const activeSearchBeforeClose = document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('vf-dropdown-search')
+        ? document.activeElement
+        : null;
+    if (activeSearchBeforeClose && typeof activeSearchBeforeClose.blur === 'function') {
+        activeSearchBeforeClose.blur();
+    }
     document.querySelectorAll('.custom-dropdown').forEach(d => d.style.display = 'none');
     window.resetFontNavState();
 }
@@ -1223,12 +1554,8 @@ function applyPureFontSizeToEditable(editableContent, targetRange, val, wasColla
         const tNode = startOff > 0 ? tOrig.splitText(startOff) : tOrig;
         targetTexts.push(tNode);
         const p = tNode.parentElement;
-        if (p && p !== editableContent && editableContent.contains(p) && p.childNodes.length === 1 && p.hasAttribute('data-opub-size')) {
-            p.style.fontSize = val;
-            fontTags.push(p);
-        } else if (p && p !== editableContent && editableContent.contains(p) && p.childNodes.length === 1 &&
-                   p.tagName === 'SPAN' && !p.className && !p.hasAttribute('data-opub-hilite') &&
-                   p.style.fontSize && p.style.length === 1) {
+        if (p && p !== editableContent && editableContent.contains(p) && p.childNodes.length === 1 && p.tagName === 'SPAN' && !p.hasAttribute('data-opub-hilite') &&
+            (p.hasAttribute('data-opub-size') || p.hasAttribute('data-opub-font') || p.classList.contains('op-vf-span') || (!p.className && p.style.fontSize && p.style.length === 1))) {
             p.style.fontSize = val;
             p.setAttribute('data-opub-size', '1');
             fontTags.push(p);
@@ -1255,7 +1582,72 @@ function applyPureFontSizeToEditable(editableContent, targetRange, val, wasColla
 }
 window.applyPureFontSizeToEditable = applyPureFontSizeToEditable;
 
-function setTrueFontSize(val) {
+function applyPureFontFamilyToEditable(editableContent, targetRange, val, clearVfOnPartial) {
+    if (!editableContent || !targetRange || targetRange.collapsed || !val) {
+        return { fontSpans: [], firstText: null, lastText: null };
+    }
+
+    const walker = document.createTreeWalker(editableContent, NodeFilter.SHOW_TEXT, null);
+    const slices = [];
+    let node;
+    while ((node = walker.nextNode())) {
+        if (!node.nodeValue || node.nodeValue.length === 0) continue;
+        let cStart, cEnd;
+        try {
+            cStart = targetRange.comparePoint(node, 0);
+            cEnd = targetRange.comparePoint(node, node.length);
+        } catch (e) { continue; }
+        if (cEnd === -1 || cStart === 1) continue;
+        const startOff = (node === targetRange.startContainer) ? targetRange.startOffset : 0;
+        const endOff = (node === targetRange.endContainer) ? targetRange.endOffset : node.length;
+        if (endOff > startOff) {
+            slices.push({ node, startOff, endOff });
+        }
+    }
+
+    const fontSpans = [];
+    const targetTexts = [];
+    slices.forEach(({ node: tOrig, startOff, endOff }) => {
+        if (!tOrig || !tOrig.isConnected) return;
+        if (endOff < tOrig.length) tOrig.splitText(endOff);
+        const tNode = startOff > 0 ? tOrig.splitText(startOff) : tOrig;
+        targetTexts.push(tNode);
+        const p = tNode.parentElement;
+        let targetSpan;
+        if (p && p !== editableContent && editableContent.contains(p) && p.childNodes.length === 1 && p.tagName === 'SPAN' && !p.hasAttribute('data-opub-hilite') &&
+            (p.hasAttribute('data-opub-font') || p.hasAttribute('data-opub-size') || p.classList.contains('op-vf-span') || (!p.className && p.style.fontFamily && p.style.length === 1))) {
+            targetSpan = p;
+        } else {
+            targetSpan = document.createElement('span');
+            tNode.parentNode.insertBefore(targetSpan, tNode);
+            targetSpan.appendChild(tNode);
+        }
+        targetSpan.setAttribute('data-opub-font', '1');
+        targetSpan.style.fontFamily = val;
+        if (clearVfOnPartial) {
+            targetSpan.style.fontVariationSettings = '';
+            targetSpan.style.fontOpticalSizing = '';
+            targetSpan.style.fontStretch = '';
+            targetSpan.removeAttribute('data-vf-font');
+            targetSpan.removeAttribute('data-vf-axes');
+            targetSpan.removeAttribute('data-vf-opsz-mode');
+            targetSpan.removeAttribute('data-vf-opsz-auto-pt');
+            targetSpan.classList.remove('op-vf-span');
+        }
+        fontSpans.push(targetSpan);
+    });
+
+    const connectedTexts = targetTexts.filter(t => t && t.isConnected);
+    return {
+        fontSpans,
+        firstText: connectedTexts[0] || null,
+        lastText: connectedTexts[connectedTexts.length - 1] || null
+    };
+}
+window.applyPureFontFamilyToEditable = applyPureFontFamilyToEditable;
+
+function setTrueFontSize(val, options) {
+    const commitHistory = !(options && options.commitHistory === false);
     if (state.selectedEl) {
         const waText = state.selectedEl.querySelector('.wa-text');
         
@@ -1283,8 +1675,12 @@ function setTrueFontSize(val) {
                 const ee = ec.nodeType === 3 ? ec.parentNode : ec;
                 return !!(se && ee && state.selectedEl.contains(se) && state.selectedEl.contains(ee));
             };
+            const keeperRange = (window.TextSelectionKeeper && typeof window.TextSelectionKeeper.getValidRange === 'function')
+                ? window.TextSelectionKeeper.getValidRange(state.selectedEl)
+                : null;
             let targetRange = null;
-            if (isValid(liveRange) && !liveRange.collapsed) targetRange = liveRange.cloneRange();
+            if (keeperRange && !keeperRange.collapsed) targetRange = keeperRange;
+            else if (isValid(liveRange) && !liveRange.collapsed) targetRange = liveRange.cloneRange();
             else if (isValid(state.lastRange) && !state.lastRange.collapsed) targetRange = state.lastRange.cloneRange();
             else if (isValid(liveRange)) targetRange = liveRange.cloneRange();
             else if (isValid(state.lastRange)) targetRange = state.lastRange.cloneRange();
@@ -1296,7 +1692,14 @@ function setTrueFontSize(val) {
                 ? window.MasterHeaderFooterEngine.getActiveHfEditable(state.selectedEl)
                 : (state.selectedEl.querySelector('[contenteditable="true"], [contenteditable=""], [contenteditable="plaintext-only"]') || state.selectedEl.querySelector('.element-content > div') || state.selectedEl.querySelector('.element-content'));
             if (content) {
-                if (typeof pushHistory === 'function') pushHistory(true);
+                if (commitHistory) {
+                    const wasLivePreviewing = !!window._opFontSizeLivePreviewing;
+                    window._opFontSizeLivePreviewing = false;
+                    if (!wasLivePreviewing && typeof pushHistory === 'function') pushHistory(true);
+                } else if (!window._opFontSizeLivePreviewing) {
+                    window._opFontSizeLivePreviewing = true;
+                    if (typeof pushHistory === 'function') pushHistory(true);
+                }
                 const wasCollapsed = !targetRange || targetRange.collapsed;
                 const isLinkedChain = !isHfBox && !!(state.selectedEl.getAttribute && (state.selectedEl.getAttribute('data-next-box') || state.selectedEl.getAttribute('data-prev-box')));
                 if (wasCollapsed && isLinkedChain && typeof window.applyToLinkedTextBoxChain === 'function') {
@@ -1311,6 +1714,9 @@ function setTrueFontSize(val) {
                         rebuilt.setStart(res.firstText, 0);
                         rebuilt.setEnd(res.lastText, res.lastText.length);
                         state.lastRange = rebuilt.cloneRange();
+                        if (window.TextSelectionKeeper && typeof window.TextSelectionKeeper.setRange === 'function') {
+                            window.TextSelectionKeeper.setRange(rebuilt, content, state.selectedEl);
+                        }
                         if (!activeIsControl && sel) {
                             sel.removeAllRanges();
                             sel.addRange(rebuilt);
@@ -1325,14 +1731,17 @@ function setTrueFontSize(val) {
             }
         }
         
-        // Push exact number to both UI elements
+        // Push exact number to UI elements without clobbering the actively edited input
         const numVal = parseInt(val);
         const floatSelect = document.getElementById('float-size');
-        
-        document.getElementById('font-size').value = numVal;
+        const activeNow = document.activeElement;
+        const ribbonInput = document.getElementById('font-size');
+        if (ribbonInput && ribbonInput !== activeNow && !isNaN(numVal)) {
+            ribbonInput.value = numVal;
+        }
         
         // Ensure the dropdown has the option before setting it
-        if (floatSelect) {
+        if (floatSelect && !isNaN(numVal)) {
             let optionExists = Array.from(floatSelect.options).some(opt => parseInt(opt.value) === numVal);
             if(!optionExists) {
                 const newOpt = document.createElement('option');
@@ -1351,9 +1760,32 @@ function setTrueFontSize(val) {
             window.flowTextBoxes(state.selectedEl);
         }
         
-        pushHistory(true);
+        if (commitHistory) {
+            if (typeof window.clearGranularTextHistory === 'function') {
+                const ed = state.selectedEl.querySelector ? (state.selectedEl.querySelector('[contenteditable="true"]') || state.selectedEl) : state.selectedEl;
+                window.clearGranularTextHistory(ed);
+            }
+            if (typeof pushHistory === 'function') pushHistory(true);
+        }
     }
 }
+
+window.handleFontSizeInputEvent = function(inputEl, eventType) {
+    if (!inputEl) return;
+    const raw = String(inputEl.value || '').trim();
+    if (!raw) return;
+    const num = parseFloat(raw);
+    if (isNaN(num) || num < 1 || num > 500) return;
+    if (eventType === 'input') {
+        if (typeof window.setTrueFontSize === 'function') {
+            window.setTrueFontSize(num + 'px', { commitHistory: false });
+        }
+    } else {
+        if (typeof window.setTrueFontSize === 'function') {
+            window.setTrueFontSize(num + 'px', { commitHistory: true });
+        }
+    }
+};
 
 
 function addTextBox() { 
@@ -1737,6 +2169,7 @@ window.syncTextColorIndicatorsFromElement = function(el) {
 };
 
 function execCmd(cmd, val) { 
+    let preservedPartialApplied = false;
     const isHfTarget = !!(
         (state.selectedEl && state.selectedEl.classList && (state.selectedEl.classList.contains('op-hf-box') || state.selectedEl.getAttribute('data-hf-locked') === 'true')) ||
         (document.activeElement && document.activeElement.closest && document.activeElement.closest('.op-hf-box'))
@@ -1834,7 +2267,7 @@ function execCmd(cmd, val) {
     // Crucial fix: The native OS color picker (<input type="color">) steals focus when opened.
     // If we don't restore the selection before executing the command, it fails because
     // the text box is no longer the active selection.
-    if (state.lastRange && state.lastRange.commonAncestorContainer && state.lastRange.commonAncestorContainer.isConnected) {
+    if (cmd !== 'fontName' && !(window.TextSelectionKeeper && typeof window.TextSelectionKeeper.isProtectedFocusActive === 'function' && window.TextSelectionKeeper.isProtectedFocusActive()) && state.lastRange && state.lastRange.commonAncestorContainer && state.lastRange.commonAncestorContainer.isConnected) {
         if (!state.selectedEl || state.selectedEl.contains(state.lastRange.commonAncestorContainer)) {
             const sel = window.getSelection();
             sel.removeAllRanges();
@@ -1866,6 +2299,7 @@ function execCmd(cmd, val) {
             document.execCommand('backColor', false, val);
         }
     } else if (cmd === 'fontName' && state.selectedEl) {
+        preservedPartialApplied = false;
         const waText = state.selectedEl.querySelector('.wa-text');
         if (waText) {
             waText.style.fontFamily = val;
@@ -1875,14 +2309,38 @@ function execCmd(cmd, val) {
                                  state.selectedEl.querySelector('.element-content > div') ||
                                  state.selectedEl.querySelector('.element-content');
             const sel = window.getSelection();
-            const hasActiveHighlight = sel && sel.rangeCount > 0 && !sel.isCollapsed && state.selectedEl.contains(sel.getRangeAt(0).commonAncestorContainer);
+            const keeperRange = (window.TextSelectionKeeper && typeof window.TextSelectionKeeper.getValidRange === 'function')
+                ? window.TextSelectionKeeper.getValidRange(state.selectedEl)
+                : null;
+            const liveRange = (sel && sel.rangeCount > 0 && !sel.getRangeAt(0).collapsed && state.selectedEl.contains(sel.getRangeAt(0).commonAncestorContainer))
+                ? sel.getRangeAt(0)
+                : null;
+            const targetRange = liveRange || keeperRange;
+            const isPartialRange = !!(targetRange && !targetRange.collapsed && editableRoot &&
+                !(window.TextSelectionKeeper && typeof window.TextSelectionKeeper.isFullEditableSelection === 'function' && window.TextSelectionKeeper.isFullEditableSelection(editableRoot, targetRange)));
 
-            if (hasActiveHighlight) {
-                document.execCommand('fontName', false, val);
-                state.selectedEl.querySelectorAll('font[face]').forEach(f => {
-                    f.style.fontFamily = val;
-                    f.removeAttribute('face');
-                });
+            if (isPartialRange) {
+                const res = applyPureFontFamilyToEditable(editableRoot, targetRange, val, true);
+                if (res.firstText && res.lastText) {
+                    const nextRange = document.createRange();
+                    nextRange.setStart(res.firstText, 0);
+                    nextRange.setEnd(res.lastText, res.lastText.length);
+                    state.lastRange = nextRange.cloneRange();
+                    if (window.TextSelectionKeeper && typeof window.TextSelectionKeeper.setRange === 'function') {
+                        window.TextSelectionKeeper.setRange(nextRange, editableRoot, state.selectedEl);
+                    }
+                    const aeNow = document.activeElement;
+                    const activeInSearch = !!(aeNow && aeNow.classList && aeNow.classList.contains('vf-dropdown-search'));
+                    const activeIsInput = !!(aeNow && !activeInSearch && (aeNow.tagName === 'INPUT' || aeNow.tagName === 'TEXTAREA' || aeNow.tagName === 'SELECT'));
+                    if (!activeIsInput && sel) {
+                        sel.removeAllRanges();
+                        sel.addRange(nextRange);
+                    }
+                    preservedPartialApplied = true;
+                }
+                if (editableRoot && (state.selectedEl.getAttribute('data-next-box') || state.selectedEl.getAttribute('data-prev-box')) && typeof window.flowTextBoxes === 'function') {
+                    window.flowTextBoxes(state.selectedEl);
+                }
             } else if (editableRoot) {
                 const applyFontFamilyToRoot = (rootEl) => {
                     if (!rootEl) return;
@@ -1907,24 +2365,38 @@ function execCmd(cmd, val) {
                 document.execCommand('fontName', false, val);
             }
         }
-        if (typeof pushHistory === 'function') pushHistory();
+        if (typeof window.clearGranularTextHistory === 'function') {
+            const ed = state.selectedEl.querySelector ? (state.selectedEl.querySelector('[contenteditable="true"]') || state.selectedEl) : state.selectedEl;
+            window.clearGranularTextHistory(ed);
+        }
+        if (typeof window.pushHistory === 'function') window.pushHistory(true);
+        else if (typeof pushHistory === 'function') pushHistory(true);
+        if (preservedPartialApplied && window.TextSelectionKeeper && typeof window.TextSelectionKeeper.syncGhost === 'function') {
+            window.TextSelectionKeeper.syncGhost();
+        }
     } else {
         document.execCommand(cmd, false, val); 
     }
     
     try { document.execCommand('styleWithCSS', false, false); } catch(e) {}
     
-    // Ensure focus is explicitly maintained on the target text box so typing can resume
+    // Ensure focus returns to the target text box (unless user is actively typing inside a non-search input)
     if (state.selectedEl) {
+        const aeCheck = document.activeElement;
+        const isSearch = !!(aeCheck && aeCheck.classList && aeCheck.classList.contains('vf-dropdown-search'));
+        const isOtherInput = !!(aeCheck && !isSearch && (aeCheck.tagName === 'INPUT' || aeCheck.tagName === 'TEXTAREA' || aeCheck.tagName === 'SELECT'));
         const textEditBox = state.selectedEl.querySelector('[contenteditable="true"]');
-        if (textEditBox && document.activeElement !== textEditBox) {
+        if (!isOtherInput && textEditBox && document.activeElement !== textEditBox) {
             textEditBox.focus();
         }
     } 
     
     const sel = window.getSelection();
-    if (sel.rangeCount > 0 && (!state.selectedEl || state.selectedEl.contains(sel.getRangeAt(0).commonAncestorContainer))) {
-        state.lastRange = sel.getRangeAt(0).cloneRange();
+    if (!preservedPartialApplied && sel.rangeCount > 0 && (!state.selectedEl || state.selectedEl.contains(sel.getRangeAt(0).commonAncestorContainer))) {
+        const rNow = sel.getRangeAt(0);
+        if (!rNow.collapsed || !(window.TextSelectionKeeper && typeof window.TextSelectionKeeper.isProtectedFocusActive === 'function' && window.TextSelectionKeeper.isProtectedFocusActive())) {
+            state.lastRange = rNow.cloneRange();
+        }
     }
     
     if(!state.isProgrammaticUpdate) updateFloatToolbarValues();
