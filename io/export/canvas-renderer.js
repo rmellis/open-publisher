@@ -22,6 +22,8 @@ window.bakeSVGFiltersForHtml2Canvas = async function(clone, original) {
         if (!clipPath && (comp.borderRadius && comp.borderRadius !== '0px' && comp.borderRadius !== 'none')) {
             clipPath = `inset(0 round ${comp.borderRadius})`;
         }
+        const origObjectFit = (oImg.style.objectFit || comp.objectFit || 'fill').toString().trim().toLowerCase() || 'fill';
+        const origObjectPosition = (oImg.style.objectPosition || comp.objectPosition || '50% 50%').toString().trim() || '50% 50%';
         
         const isSvgImg = !!(oImg.src && (oImg.src.startsWith('data:image/svg+xml') || oImg.src.includes('.svg')));
         if (isSvgImg || (filter && filter !== 'none') || (opacity && opacity !== '1') || (clipPath && clipPath !== 'none')) {
@@ -53,9 +55,10 @@ window.bakeSVGFiltersForHtml2Canvas = async function(clone, original) {
                 }
 
                 if (isSvg && svgText) {
-                    // Normalize dimensions
+                    // Preserve natural aspect ratio for non-fill SVG images
                     svgText = svgText.replace(/\bpreserveAspectRatio\s*=\s*["'][^"']*["']/gi, '');
-                    svgText = svgText.replace(/<svg/i, '<svg preserveAspectRatio="none" width="100%" height="100%"');
+                    const parAttr = (origObjectFit === 'fill' || oImg.hasAttribute('data-emoji-char')) ? ' preserveAspectRatio="none"' : '';
+                    svgText = svgText.replace(/<svg/i, `<svg${parAttr} width="100%" height="100%"`);
                     finalSrc = `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svgText)))}`;
                 }
             } catch (e) {
@@ -70,8 +73,12 @@ window.bakeSVGFiltersForHtml2Canvas = async function(clone, original) {
             }
 
             // Fallback for raster images (PNG/JPG) using canvas baking
-            let displayW = oImg.naturalWidth || parseFloat(comp.width) || 300;
-            let displayH = oImg.naturalHeight || parseFloat(comp.height) || 300;
+            let displayW = (origObjectFit !== 'fill')
+                ? (oImg.offsetWidth || parseFloat(comp.width) || oImg.naturalWidth || 300)
+                : (oImg.naturalWidth || parseFloat(comp.width) || 300);
+            let displayH = (origObjectFit !== 'fill')
+                ? (oImg.offsetHeight || parseFloat(comp.height) || oImg.naturalHeight || 300)
+                : (oImg.naturalHeight || parseFloat(comp.height) || 300);
 
             // PREVENT OUT-OF-MEMORY (OOM): Cap the baking resolution to prevent huge canvases for high-res images
             const maxDim = 2000;
@@ -86,7 +93,7 @@ window.bakeSVGFiltersForHtml2Canvas = async function(clone, original) {
                     filter: filter !== 'none' ? filter : '',
                     opacity: opacity !== '1' ? opacity : '1',
                     clipPath: clipPath || '',
-                    imgStyle: { width: '100%', height: '100%', objectFit: 'fill' }
+                    imgStyle: { width: '100%', height: '100%', objectFit: origObjectFit, objectPosition: origObjectPosition }
                 });
                 
                 const bakedSrc = typeof baked === 'string' ? baked : baked.src;
@@ -131,6 +138,7 @@ window.capturePageAsCanvasWithFilters = async function(paper, scaleMultiplier) {
     clone.style.height = paper.style.height;
     clone.style.margin = '0';
     clone.style.boxShadow = 'none';
+    clone.style.transform = 'none';
     
     stagingArea.appendChild(clone);
     document.body.appendChild(stagingArea);
@@ -260,6 +268,10 @@ window.capturePageAsCanvasWithFilters = async function(paper, scaleMultiplier) {
 
     if (window.VariableFontsEngine && typeof window.VariableFontsEngine.bakeVariableFontElementsForCanvas === 'function') {
         await window.VariableFontsEngine.bakeVariableFontElementsForCanvas(clone, scaleMultiplier || 2);
+    }
+
+    if (typeof window.normalizeObjectFitImagesForPrint === 'function') {
+        await window.normalizeObjectFitImagesForPrint(clone, scaleMultiplier || 2);
     }
 
     const canvas = await html2canvas(clone, { 

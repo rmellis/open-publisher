@@ -301,6 +301,9 @@ window.exportAsHTML = async function(opts = {}) {
                 if (window.VariableFontsEngine && typeof window.VariableFontsEngine.bakeVariableFontElementsForCanvas === 'function') {
                     await window.VariableFontsEngine.bakeVariableFontElementsForCanvas(pageWrapper, 2);
                 }
+                if (typeof window.normalizeObjectFitImagesForPrint === 'function') {
+                    await window.normalizeObjectFitImagesForPrint(pageWrapper, 2);
+                }
                 const canvas = await html2canvas(pageWrapper, { scale: 2, useCORS: true, backgroundColor: emailBg });
                 const imgData = canvas.toDataURL('image/jpeg', 0.85);
                 const tbl = `

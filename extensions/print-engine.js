@@ -922,11 +922,108 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
         const t = (imgStyle.top || '0').toString().trim();
         const leftZero = !l || l === '0' || l === '0px' || l === '0%';
         const topZero = !t || t === '0' || t === '0px' || t === '0%';
-        const isWidth100 = !w || w === '100%' || w === 'auto';
-        const isHeight100 = !h || h === '100%' || h === 'auto';
+        const isWidth100 = !w || w === '100%';
+        const isHeight100 = !h || h === '100%';
         return isWidth100 && isHeight100 && leftZero && topZero;
     };
     window.isDefaultFillImageLayout = isDefaultFillImageLayout;
+
+    function parseObjectPosition(posStr) {
+        let posX = 0.5;
+        let posY = 0.5;
+        const pos = String(posStr || '').trim();
+        if (!pos) return { posX, posY };
+        const parts = pos.split(/\s+/);
+        if (parts.length >= 1) {
+            if (parts[0] === 'left') posX = 0;
+            else if (parts[0] === 'right') posX = 1;
+            else if (parts[0] === 'center') posX = 0.5;
+            else if (parts[0].endsWith('%')) {
+                const v = parseFloat(parts[0]);
+                if (Number.isFinite(v)) posX = v / 100;
+            }
+        }
+        if (parts.length >= 2) {
+            if (parts[1] === 'top') posY = 0;
+            else if (parts[1] === 'bottom') posY = 1;
+            else if (parts[1] === 'center') posY = 0.5;
+            else if (parts[1].endsWith('%')) {
+                const v = parseFloat(parts[1]);
+                if (Number.isFinite(v)) posY = v / 100;
+            }
+        }
+        return {
+            posX: Math.max(0, Math.min(1, posX)),
+            posY: Math.max(0, Math.min(1, posY))
+        };
+    }
+
+    function computeObjectFitRects(nw, nh, dx, dy, dw, dh, objectFit = 'fill', objectPosition = '50% 50%', cssScale = 1) {
+        const fitRaw = String(objectFit || 'fill').trim().toLowerCase();
+        const sScale = Math.max(0.01, Number(cssScale) || 1);
+        const { posX, posY } = parseObjectPosition(objectPosition);
+
+        let effectiveFit = fitRaw || 'fill';
+        if (effectiveFit === 'scale-down') {
+            effectiveFit = (nw * sScale <= dw && nh * sScale <= dh) ? 'none' : 'contain';
+        }
+
+        if (!nw || !nh || !dw || !dh) {
+            return { sx: 0, sy: 0, sw: nw || 1, sh: nh || 1, tx: dx, ty: dy, tw: dw || 1, th: dh || 1 };
+        }
+
+        if (effectiveFit === 'cover') {
+            const rSrc = nw / nh;
+            const rDst = dw / dh;
+            let sw = nw;
+            let sh = nh;
+            if (rSrc > rDst) {
+                sw = nh * rDst;
+                sh = nh;
+            } else {
+                sw = nw;
+                sh = nw / rDst;
+            }
+            const sx = Math.max(0, Math.min(nw - sw, (nw - sw) * posX));
+            const sy = Math.max(0, Math.min(nh - sh, (nh - sh) * posY));
+            return { sx, sy, sw, sh, tx: dx, ty: dy, tw: dw, th: dh };
+        }
+
+        if (effectiveFit === 'contain') {
+            const scaleRatio = Math.min(dw / nw, dh / nh);
+            const tw = nw * scaleRatio;
+            const th = nh * scaleRatio;
+            const tx = dx + (dw - tw) * posX;
+            const ty = dy + (dh - th) * posY;
+            return { sx: 0, sy: 0, sw: nw, sh: nh, tx, ty, tw, th };
+        }
+
+        if (effectiveFit === 'none') {
+            const tw = nw * sScale;
+            const th = nh * sScale;
+            const tx = dx + (dw - tw) * posX;
+            const ty = dy + (dh - th) * posY;
+            return { sx: 0, sy: 0, sw: nw, sh: nh, tx, ty, tw, th };
+        }
+
+        return { sx: 0, sy: 0, sw: nw, sh: nh, tx: dx, ty: dy, tw: dw, th: dh };
+    }
+    window.computeObjectFitRects = computeObjectFitRects;
+
+    function drawImageWithObjectFit(ctx, img, dx, dy, dw, dh, objectFit = 'fill', objectPosition = '50% 50%', cssScale = 1) {
+        if (!ctx || !img) return null;
+        const nw = img.naturalWidth || img.width || dw;
+        const nh = img.naturalHeight || img.height || dh;
+        const rects = computeObjectFitRects(nw, nh, dx, dy, dw, dh, objectFit, objectPosition, cssScale);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(dx, dy, dw, dh);
+        ctx.clip();
+        ctx.drawImage(img, rects.sx, rects.sy, rects.sw, rects.sh, rects.tx, rects.ty, rects.tw, rects.th);
+        ctx.restore();
+        return rects;
+    }
+    window.drawImageWithObjectFit = drawImageWithObjectFit;
 
     function drawRoundRectPath(ctx, x, y, w, h, r) {
         if (ctx.roundRect) {
@@ -1629,16 +1726,37 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
                 rasterCtx.save();
                 if (clipPath) applyClipPathRegion(rasterCtx, clipPath, rasterCanvas.width, rasterCanvas.height, scale, 0, 0);
 
+                const fit = (imgStyle && imgStyle.objectFit) || 'fill';
+                const pos = (imgStyle && imgStyle.objectPosition) || '50% 50%';
                 if (isDefaultFillImageLayout(imgStyle)) {
-                    rasterCtx.drawImage(tempImg, 0, 0, rasterCanvas.width, rasterCanvas.height);
+                    drawImageWithObjectFit(rasterCtx, tempImg, 0, 0, rasterCanvas.width, rasterCanvas.height, fit, pos, scale);
                 } else {
-                    let wVal = parseImageLayoutValue(imgStyle.width, displayW);
-                    let hVal = parseImageLayoutValue(imgStyle.height, displayH);
-                    const imgW = (wVal > 0 ? wVal : displayW) * scale;
-                    const imgH = (hVal > 0 ? hVal : displayH) * scale;
+                    const rawW = (imgStyle && imgStyle.width !== undefined ? String(imgStyle.width).trim() : '');
+                    const rawH = (imgStyle && imgStyle.height !== undefined ? String(imgStyle.height).trim() : '');
+                    const isAutoW = rawW === 'auto';
+                    const isAutoH = rawH === 'auto';
+                    const nw = tempImg.naturalWidth || 0;
+                    const nh = tempImg.naturalHeight || 0;
+
+                    let wCss = isAutoW ? 0 : parseImageLayoutValue(rawW, displayW);
+                    let hCss = isAutoH ? 0 : parseImageLayoutValue(rawH, displayH);
+
+                    if (isAutoW && isAutoH) {
+                        wCss = nw || displayW;
+                        hCss = nh || displayH;
+                    } else if (isAutoW) {
+                        const refH = hCss > 0 ? hCss : displayH;
+                        wCss = (nw && nh) ? refH * (nw / nh) : displayW;
+                    } else if (isAutoH) {
+                        const refW = wCss > 0 ? wCss : displayW;
+                        hCss = (nw && nh) ? refW * (nh / nw) : displayH;
+                    }
+
+                    const imgW = (wCss > 0 ? wCss : displayW) * scale;
+                    const imgH = (hCss > 0 ? hCss : displayH) * scale;
                     const imgL = parseImageLayoutValue(imgStyle.left, displayW) * scale;
                     const imgT = parseImageLayoutValue(imgStyle.top, displayH) * scale;
-                    rasterCtx.drawImage(tempImg, imgL, imgT, imgW, imgH);
+                    drawImageWithObjectFit(rasterCtx, tempImg, imgL, imgT, imgW, imgH, fit, pos, scale);
                 }
                 rasterCtx.restore();
 
@@ -2420,33 +2538,46 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
                 continue;
             }
 
-            const fit = img.style.objectFit || (window.getComputedStyle ? window.getComputedStyle(img).objectFit : '');
+            const fit = ((img.style.objectFit || (window.getComputedStyle ? window.getComputedStyle(img).objectFit : '') || '')).toString().trim().toLowerCase();
             const parent = img.parentElement;
             const parentRadius = parent ? (parent.style.borderRadius || (window.getComputedStyle ? window.getComputedStyle(parent).borderRadius : '')) : '';
             const isCircularAvatar = parentRadius === '50%' || parentRadius.includes('50%');
 
-            if (fit !== 'cover' && fit !== 'contain' && !isCircularAvatar) {
+            if (fit !== 'cover' && fit !== 'contain' && fit !== 'scale-down' && fit !== 'none' && !isCircularAvatar) {
                 continue;
             }
 
-            const effectiveFit = (fit === 'cover' || isCircularAvatar) ? 'cover' : fit;
+            const effectiveFit = (isCircularAvatar && (!fit || fit === 'fill')) ? 'cover' : (fit || 'cover');
 
             try {
-                let dw = (img.getBoundingClientRect ? img.getBoundingClientRect().width : 0) || img.offsetWidth || 0;
-                let dh = (img.getBoundingClientRect ? img.getBoundingClientRect().height : 0) || img.offsetHeight || 0;
+                const pubEl = img.closest ? img.closest('.pub-element') : null;
+                const combinedTransform = ((img.style && img.style.transform) || '') + ' ' + ((pubEl && pubEl.style && pubEl.style.transform) || '');
+                const hasRotation = /rotate\(/i.test(combinedTransform);
 
-                if (!dw || !dh) {
-                    if (parent) {
-                        dw = (parent.getBoundingClientRect ? parent.getBoundingClientRect().width : 0) || parent.offsetWidth || parseFloat(parent.style.width) || 0;
-                        dh = (parent.getBoundingClientRect ? parent.getBoundingClientRect().height : 0) || parent.offsetHeight || parseFloat(parent.style.height) || 0;
+                // Prefer unrotated layout dimensions (offsetWidth/offsetHeight or inline styles) before bounding rect
+                let dw = img.offsetWidth || 0;
+                let dh = img.offsetHeight || 0;
+
+                if ((!dw || !dh) && pubEl) {
+                    const boxW = pubEl.offsetWidth || parseFloat(pubEl.style.width) || parseFloat(pubEl.getAttribute('data-width')) || 0;
+                    const boxH = pubEl.offsetHeight || parseFloat(pubEl.style.height) || parseFloat(pubEl.getAttribute('data-height')) || 0;
+                    const imgWStr = (img.style.width || '').trim();
+                    const imgHStr = (img.style.height || '').trim();
+                    if (!dw && boxW > 0) {
+                        dw = imgWStr.endsWith('%') ? (parseFloat(imgWStr) / 100) * boxW : (parseFloat(imgWStr) || boxW);
+                    }
+                    if (!dh && boxH > 0) {
+                        dh = imgHStr.endsWith('%') ? (parseFloat(imgHStr) / 100) * boxH : (parseFloat(imgHStr) || boxH);
                     }
                 }
-                if (!dw || !dh) {
-                    const pubEl = img.closest('.pub-element');
-                    if (pubEl) {
-                        dw = parseFloat(pubEl.style.width) || parseFloat(pubEl.getAttribute('data-width')) || 0;
-                        dh = parseFloat(pubEl.style.height) || parseFloat(pubEl.getAttribute('data-height')) || 0;
-                    }
+                if ((!dw || !dh) && parent) {
+                    dw = dw || parent.offsetWidth || parseFloat(parent.style.width) || 0;
+                    dh = dh || parent.offsetHeight || parseFloat(parent.style.height) || 0;
+                }
+                if ((!dw || !dh) && !hasRotation && img.getBoundingClientRect) {
+                    const r = img.getBoundingClientRect();
+                    dw = dw || r.width || 0;
+                    dh = dh || r.height || 0;
                 }
 
                 if (!dw || !dh) continue;
@@ -2469,64 +2600,33 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
                             const rSrc = nw / nh;
                             const rDst = dw / dh;
 
-                            if (Math.abs(rSrc - rDst) < 0.005) { resolve(); return; }
+                            if ((effectiveFit === 'cover' || effectiveFit === 'contain') && Math.abs(rSrc - rDst) < 0.005) {
+                                resolve();
+                                return;
+                            }
 
-                            let sw = nw;
-                            let sh = nh;
-
-                            if (effectiveFit === 'cover') {
-                                if (rSrc > rDst) {
-                                    sw = nh * rDst;
-                                    sh = nh;
+                            const pos = img.style.objectPosition || (window.getComputedStyle ? window.getComputedStyle(img).objectPosition : '') || '50% 50%';
+                            const scale = targetScale || 2;
+                            const cvs = document.createElement('canvas');
+                            cvs.width = Math.max(1, Math.round(dw * scale));
+                            cvs.height = Math.max(1, Math.round(dh * scale));
+                            const ctx = cvs.getContext('2d');
+                            if (ctx) {
+                                ctx.imageSmoothingEnabled = true;
+                                ctx.imageSmoothingQuality = 'high';
+                                drawImageWithObjectFit(ctx, loadedImg, 0, 0, cvs.width, cvs.height, effectiveFit, pos, scale);
+                                const croppedDataUrl = cvs.toDataURL('image/png');
+                                img.src = croppedDataUrl;
+                                img.style.objectFit = 'fill';
+                                img.setAttribute('data-op-crop-normalized', 'true');
+                                if (img.complete) {
+                                    resolve();
                                 } else {
-                                    sw = nw;
-                                    sh = nw / rDst;
+                                    img.onload = () => resolve();
+                                    img.onerror = () => resolve();
+                                    setTimeout(resolve, 300);
                                 }
-
-                                let posX = 0.5;
-                                let posY = 0.5;
-                                const pos = img.style.objectPosition || (window.getComputedStyle ? window.getComputedStyle(img).objectPosition : '') || '';
-                                if (pos) {
-                                    const parts = pos.trim().split(/\s+/);
-                                    if (parts.length >= 1) {
-                                        if (parts[0] === 'left') posX = 0;
-                                        else if (parts[0] === 'right') posX = 1;
-                                        else if (parts[0] === 'center') posX = 0.5;
-                                        else if (parts[0].endsWith('%')) posX = parseFloat(parts[0]) / 100;
-                                    }
-                                    if (parts.length >= 2) {
-                                        if (parts[1] === 'top') posY = 0;
-                                        else if (parts[1] === 'bottom') posY = 1;
-                                        else if (parts[1] === 'center') posY = 0.5;
-                                        else if (parts[1].endsWith('%')) posY = parseFloat(parts[1]) / 100;
-                                    }
-                                }
-
-                                const sx = Math.max(0, Math.min(nw - sw, (nw - sw) * posX));
-                                const sy = Math.max(0, Math.min(nh - sh, (nh - sh) * posY));
-
-                                const scale = targetScale || 2;
-                                const cvs = document.createElement('canvas');
-                                cvs.width = Math.max(1, Math.round(dw * scale));
-                                cvs.height = Math.max(1, Math.round(dh * scale));
-                                const ctx = cvs.getContext('2d');
-                                if (ctx) {
-                                    ctx.imageSmoothingEnabled = true;
-                                    ctx.imageSmoothingQuality = 'high';
-                                    ctx.drawImage(loadedImg, sx, sy, sw, sh, 0, 0, cvs.width, cvs.height);
-                                    const croppedDataUrl = cvs.toDataURL('image/png');
-                                    img.src = croppedDataUrl;
-                                    img.style.objectFit = 'fill';
-                                    img.setAttribute('data-op-crop-normalized', 'true');
-                                    if (img.complete) {
-                                        resolve();
-                                    } else {
-                                        img.onload = () => resolve();
-                                        img.onerror = () => resolve();
-                                        setTimeout(resolve, 300);
-                                    }
-                                    return;
-                                }
+                                return;
                             }
                         } catch (e) {
                             console.warn('[Print Engine] Pre-flight object-fit rasterization error:', e);
@@ -2822,21 +2922,37 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
             }
 
             // Convert exact canvas pixels to physical inches using document DPI
-            let widthInches = (masterPW / masterDpi).toFixed(3);
-            let heightInches = (masterPH / masterDpi).toFixed(3);
-
-            if (typeof window.UnitConversionService !== 'undefined') {
-                const fmt = window.UnitConversionService.detectFormat(masterPW, masterPH, masterDpi);
-                const preset = window.UnitConversionService.PRESETS[fmt];
-                if (preset) {
-                    const pWIn = masterIsPortrait ? preset.widthIn : preset.heightIn;
-                    const pHIn = masterIsPortrait ? preset.heightIn : preset.widthIn;
-                    widthInches = pWIn.toFixed(3);
-                    heightInches = pHIn.toFixed(3);
+            const resolveSheetInches = (pxW, pxH, dpiVal, allowPresetSnap) => {
+                const safeDpi = parseFloat(dpiVal) || 96;
+                const rawWIn = pxW / safeDpi;
+                const rawHIn = pxH / safeDpi;
+                let wIn = rawWIn;
+                let hIn = rawHIn;
+                if (allowPresetSnap && typeof window.UnitConversionService !== 'undefined') {
+                    const fmt = window.UnitConversionService.detectFormat(pxW, pxH, safeDpi);
+                    const preset = window.UnitConversionService.PRESETS[fmt];
+                    if (preset) {
+                        const isPort = pxW <= pxH;
+                        const pWIn = isPort ? preset.widthIn : preset.heightIn;
+                        const pHIn = isPort ? preset.heightIn : preset.widthIn;
+                        if (Math.abs((pWIn / pHIn) - (pxW / pxH)) < 0.02 &&
+                            Math.abs(pWIn - rawWIn) <= 0.6 &&
+                            Math.abs(pHIn - rawHIn) <= 0.6) {
+                            wIn = pWIn;
+                            hIn = pHIn;
+                        }
+                    }
                 }
-            }
+                return { wInNum: wIn, hInNum: hIn, wIn: wIn.toFixed(3), hIn: hIn.toFixed(3) };
+            };
+
+            const masterSheetDims = resolveSheetInches(masterPW, masterPH, masterDpi, !masterPage._isSpreadExportSheet);
+            const widthInches = masterSheetDims.wIn;
+            const heightInches = masterSheetDims.hIn;
 
             let iframeHTMLString = '';
+            let maxSheetWidthIn = masterSheetDims.wInNum || 8.268;
+            const namedPageCss = {};
 
             for (let i = 0; i < totalPages; i++) {
                 if (state.hasMasterPage && pagesToPrint === state.pages && totalPages > 1 && i === 0) {
@@ -2855,18 +2971,20 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
                 const pageDpi = parseFloat(page.dpi) || masterDpi || 96;
                 let targetScale = Math.max(1, Math.min(3, Math.round(300 / pageDpi)));
 
-                // ✨ DYNAMIC CANVAS PIXEL BUDGET & LARGE FORMAT NORMALIZATION (v5.19.11) ✨
-                // For large paper formats (such as A3, Tabloid, Posters, A2, A1), rendering at scale 3
-                // creates a massive 16M+ pixel canvas which exhausts browser GPU/canvas memory limits
-                // and causes catastrophic html2canvas timeouts. Dynamically clamp the scale so total
-                // canvas pixels remain within a safe, high-quality budget (<= 10 megapixels).
+                // DYNAMIC CANVAS PIXEL BUDGET & LARGE/TALL FORMAT NORMALIZATION (v5.19.11+)
+                // Dynamically clamp scale against both a 10 MP pixel budget and a 14000 px max canvas edge
+                // so ultra-tall custom newsletters never exceed browser GPU canvas limits.
                 const totalMegaPixels = (pW * targetScale * pH * targetScale) / 1000000;
                 if (totalMegaPixels > 10) {
-                    targetScale = Math.max(1.5, Math.min(2, Math.floor(Math.sqrt(9500000 / (pW * pH)) * 10) / 10));
+                    targetScale = Math.max(0.5, Math.min(2, Math.floor(Math.sqrt(9500000 / (pW * pH)) * 10) / 10));
                 }
-                let fallbackScale = Math.max(1, Math.min(targetScale, (targetScale > 2 ? 2 : (targetScale > 1.5 ? 1.5 : 1))));
+                const maxEdgePx = Math.max(pW, pH);
+                if (maxEdgePx * targetScale > 14000) {
+                    targetScale = Math.max(0.5, Math.min(targetScale, Math.floor((14000 / maxEdgePx) * 10) / 10));
+                }
+                let fallbackScale = Math.max(0.5, Math.min(targetScale, (targetScale > 2 ? 2 : (targetScale > 1.5 ? 1.5 : 1))));
                 if (fallbackScale >= targetScale) {
-                    fallbackScale = Math.max(1, targetScale - 0.5);
+                    fallbackScale = Math.max(0.5, Math.min(targetScale, targetScale - 0.25));
                 }
 
                 let pageWrapper = document.createElement('div');
@@ -3014,8 +3132,10 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
                             }
 
                             if (isSvg && svgText) {
+                                const svgObjectFit = ((el.imgStyle && el.imgStyle.objectFit) || el.objectFit || 'fill').toString().trim().toLowerCase();
                                 svgText = svgText.replace(/\bpreserveAspectRatio\s*=\s*["'][^"']*["']/gi, '');
-                                svgText = svgText.replace(/<svg/i, '<svg preserveAspectRatio="none" width="100%" height="100%"');
+                                const svgParAttr = (isEmoji || svgObjectFit === 'fill') ? ' preserveAspectRatio="none"' : '';
+                                svgText = svgText.replace(/<svg/i, `<svg${svgParAttr} width="100%" height="100%"`);
                                 finalSrc = `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svgText)))}`;
                             }
                         } catch (e) { }
@@ -3142,6 +3262,14 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
                                         }
                                     }
                                     const comp = window.getComputedStyle(activeImg);
+                                    if (!savedImgStyle.objectFit || savedImgStyle.objectFit === 'fill') {
+                                        const liveFit = activeImg.style.objectFit || (comp.objectFit && comp.objectFit !== 'fill' ? comp.objectFit : '');
+                                        if (liveFit) savedImgStyle.objectFit = liveFit;
+                                    }
+                                    if (!savedImgStyle.objectPosition) {
+                                        const livePos = activeImg.style.objectPosition || comp.objectPosition || '';
+                                        if (livePos) savedImgStyle.objectPosition = livePos;
+                                    }
                                     const f1 = (comp.filter && comp.filter !== 'none') ? comp.filter : (activeImg.style.filter || '');
                                     if (f1 && f1 !== 'none') liveFilter = (liveFilter + ' ' + f1).trim();
                                     if (activeImg.style.opacity) currentOpacity = activeImg.style.opacity;
@@ -3187,8 +3315,20 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
                             img.style.boxShadow = savedImgStyle.boxShadow;
                         }
 
-                        const displayW = parseFloat(el.width) || parseFloat(el.imgStyle?.width) || 400;
-                        const displayH = parseFloat(el.height) || parseFloat(el.imgStyle?.height) || 400;
+                        if (!savedImgStyle.objectFit && el.objectFit) {
+                            savedImgStyle.objectFit = el.objectFit;
+                        }
+                        const resolveDimPx = (raw, basePx, fallbackPx) => {
+                            const s = String(raw || '').trim();
+                            if (s.endsWith('%')) {
+                                const pct = parseFloat(s);
+                                if (Number.isFinite(pct) && pct > 0) return (pct / 100) * basePx;
+                            }
+                            const n = parseFloat(s);
+                            return (Number.isFinite(n) && n > 0) ? n : fallbackPx;
+                        };
+                        const displayW = resolveDimPx(el.width, pW, resolveDimPx(el.imgStyle && el.imgStyle.width, pW, 400));
+                        const displayH = resolveDimPx(el.height, pH, resolveDimPx(el.imgStyle && el.imgStyle.height, pH, 400));
                         const hasOpacityChange = (currentOpacity !== '' && currentOpacity !== '1' && !isNaN(parseFloat(currentOpacity)) && parseFloat(currentOpacity) < 0.999);
                         const isCropped = !isDefaultFillImageLayout(savedImgStyle);
                         const isSvgImage = !!(isEmoji || (finalSrc && (finalSrc.startsWith('data:image/svg+xml') || finalSrc.includes('.svg'))));
@@ -3944,34 +4084,25 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
                     ? 'page-break-after: avoid; break-after: avoid;' 
                     : 'page-break-after: always; break-after: page;';
 
-                if (page && page._isSpreadExportSheet) {
-                    const sheetWIn = (pW / pageDpi).toFixed(3);
-                    const sheetHIn = (pH / pageDpi).toFixed(3);
-                    const sheetRuleName = page._isSpreadSoloSheet ? 'op_spread_solo' : 'op_spread_pair';
-                    if (!window._spreadNamedPageCss) window._spreadNamedPageCss = {};
-                    window._spreadNamedPageCss[sheetRuleName] = `@page ${sheetRuleName} { size: ${sheetWIn}in ${sheetHIn}in !important; margin: 0 !important; }`;
-                    const spreadImgStyle = `position: absolute; top: -0.2%; left: -0.2%; width: 100.4% !important; height: 100.4% !important; object-fit: fill; display: block; border: none; outline: none; margin: 0; padding: 0; max-width: none !important;`;
-                    iframeHTMLString += `
-                    <div class="page" style="page: ${sheetRuleName}; width: ${sheetWIn}in; height: calc(${sheetHIn}in - 1px); position: relative; overflow: hidden; ${pageBreakCss} background: white; margin: 0 auto; padding: 0; box-sizing: border-box; page-break-inside: avoid; break-inside: avoid; font-size: 0; line-height: 0;">
-                        <img src="${imgData}" style="${spreadImgStyle}">
-                    </div>
-                `;
-                } else {
-                    // AUTO-ROTATION NORMALIZATION
-                    // If this page's orientation doesn't match Page 1's orientation, rotate it dynamically.
-                    let imgStyle = '';
-                    if (isPortrait !== masterIsPortrait) {
-                        imgStyle = `position: absolute; top: 50%; left: 50%; width: ${heightInches}in !important; height: ${widthInches}in !important; transform: translate(-50%, -50%) rotate(90deg) scale(1.004); object-fit: fill; display: block; border: none; outline: none; margin: 0; padding: 0; max-width: none !important;`;
-                    } else {
-                        imgStyle = `position: absolute; top: -0.2%; left: -0.2%; width: 100.4% !important; height: 100.4% !important; object-fit: fill; display: block; border: none; outline: none; margin: 0; padding: 0; max-width: none !important;`;
-                    }
+                const sheetDims = resolveSheetInches(pW, pH, pageDpi, !(page && page._isSpreadExportSheet));
+                const pageWIn = sheetDims.wIn;
+                const pageHIn = sheetDims.hIn;
+                maxSheetWidthIn = Math.max(maxSheetWidthIn, sheetDims.wInNum);
 
-                    iframeHTMLString += `
-                    <div class="page" style="width: ${widthInches}in; height: calc(${heightInches}in - 1px); position: relative; overflow: hidden; ${pageBreakCss} background: white; margin: 0; padding: 0; box-sizing: border-box; page-break-inside: avoid; break-inside: avoid; font-size: 0; line-height: 0;">
+                const differsFromMaster = Math.abs(sheetDims.wInNum - masterSheetDims.wInNum) > 0.02
+                    || Math.abs(sheetDims.hInNum - masterSheetDims.hInNum) > 0.02;
+                let namedPageCssProp = '';
+                if ((page && page._isSpreadExportSheet) || differsFromMaster) {
+                    const sheetRuleName = 'op_page_' + pageWIn.replace(/\./g, '_') + '_' + pageHIn.replace(/\./g, '_');
+                    namedPageCss[sheetRuleName] = `@page ${sheetRuleName} { size: ${pageWIn}in ${pageHIn}in !important; margin: 0 !important; }`;
+                    namedPageCssProp = `page: ${sheetRuleName}; `;
+                }
+                const imgStyle = 'position: absolute; top: 0; left: 0; width: 100% !important; height: 100% !important; object-fit: contain; display: block; border: none; outline: none; margin: 0; padding: 0; max-width: none !important;';
+                iframeHTMLString += `
+                    <div class="page" style="${namedPageCssProp}width: ${pageWIn}in; height: calc(${pageHIn}in - 1px); position: relative; overflow: hidden; ${pageBreakCss} background: white; margin: 0 auto; padding: 0; box-sizing: border-box; page-break-inside: avoid; break-inside: avoid; font-size: 0; line-height: 0;">
                         <img src="${imgData}" style="${imgStyle}">
                     </div>
                 `;
-                }
 
                 stagingArea.innerHTML = ''; 
             }
@@ -3983,12 +4114,13 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
             const printIframe = document.createElement('iframe');
             printIframe.className = 'op-print-frame';
             
-            // Set the iframe's internal viewport to match the physical Master paper size.
+            const maxIframeWIn = maxSheetWidthIn.toFixed(3);
+            // Set the iframe's internal viewport to accommodate the widest sheet across the document.
             printIframe.style.cssText = `
                 position: fixed; 
                 top: 0; 
                 left: 0; 
-                width: ${widthInches}in; 
+                width: ${maxIframeWIn}in; 
                 height: 100vh; 
                 z-index: -9999; 
                 opacity: 0.01; 
@@ -3997,9 +4129,9 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
             `;
             document.body.appendChild(printIframe);
 
-            const spreadNamedRules = (window._spreadNamedPageCss ? Object.values(window._spreadNamedPageCss).join('\n                        ') : '');
+            const spreadNamedRules = Object.values(namedPageCss).join('\n                        ');
             window._spreadNamedPageCss = null;
-            const hasSpreadSheets = pagesToPrint.some(p => p && p._isSpreadExportSheet);
+            const hasMixedOrSpreadSheets = Object.keys(namedPageCss).length > 0;
             const iframeDoc = printIframe.contentWindow.document;
             iframeDoc.open();
             iframeDoc.write(`
@@ -4020,7 +4152,7 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
                             background: white !important; 
                             -webkit-print-color-adjust: exact !important; 
                             print-color-adjust: exact !important;
-                            ${hasSpreadSheets ? 'width: 100% !important;' : `width: ${widthInches}in !important; max-width: ${widthInches}in !important; min-width: ${widthInches}in !important;`}
+                            ${hasMixedOrSpreadSheets ? 'width: 100% !important;' : `width: ${widthInches}in !important; max-width: ${widthInches}in !important; min-width: ${widthInches}in !important;`}
                             height: auto !important;
                             overflow: visible !important;
                         }

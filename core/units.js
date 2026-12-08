@@ -180,9 +180,9 @@
             const shortIn = shortEdge / activeDpi;
             const longIn = longEdge / activeDpi;
 
-            if (shortIn >= 11.2) return 'A3';
-            if (shortIn >= 10.5 && longIn >= 16.0) return 'Tabloid';
-            if (shortIn >= 8.2 && longIn >= 13.2) return 'Legal';
+            if (Math.abs(shortIn - 11.69) <= 0.6 && Math.abs(longIn - 16.54) <= 0.6) return 'A3';
+            if (Math.abs(shortIn - 11.0) <= 0.6 && Math.abs(longIn - 17.0) <= 0.6) return 'Tabloid';
+            if (Math.abs(shortIn - 8.5) <= 0.6 && Math.abs(longIn - 14.0) <= 0.6) return 'Legal';
             if (Math.abs(shortIn - 8.5) <= 0.6 && Math.abs(longIn - 11.0) <= 0.6) return 'Letter';
             if (Math.abs(shortIn - 8.27) <= 0.6 && Math.abs(longIn - 11.69) <= 0.6) return 'A4';
             if (Math.abs(shortIn - 5.83) <= 0.5 && Math.abs(longIn - 8.27) <= 0.5) return 'A5';
