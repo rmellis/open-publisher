@@ -1,3 +1,292 @@
+function isGroupableElement(el) {
+    if (!el || el.nodeType !== 1) return false;
+    if (!el.classList || !el.classList.contains('pub-element')) return false;
+    const paperEl = (typeof document !== 'undefined') ? document.getElementById('paper') : null;
+    if (!paperEl || !paperEl.contains(el)) return false;
+    if (el.classList.contains('master-page-element') ||
+        el.classList.contains('ignore-selection') ||
+        el.classList.contains('op-hf-box') ||
+        el.classList.contains('cloaked') ||
+        el.classList.contains('native-blueprint-border')) {
+        return false;
+    }
+    if (el.id === 'native-blueprint-border' || el.id === 'native-border-art-border') return false;
+    if ((el.dataset && el.dataset.cloaked === 'true') ||
+        el.getAttribute('data-is-border') === 'true' ||
+        el.getAttribute('data-is-theme') === 'true' ||
+        el.getAttribute('data-spread-chrome') === 'true' ||
+        el.getAttribute('data-hf-locked') === 'true') {
+        return false;
+    }
+    if (el.style && el.style.display === 'none') return false;
+    return true;
+}
+
+function getGroupMembers(groupId) {
+    if (!groupId || typeof document === 'undefined') return [];
+    const paperEl = document.getElementById('paper');
+    if (!paperEl) return [];
+    return Array.from(paperEl.querySelectorAll('.pub-element')).filter(el => {
+        return isGroupableElement(el) && el.getAttribute('data-group-id') === groupId;
+    });
+}
+
+function expandElementsWithGroups(els) {
+    const paperEl = (typeof document !== 'undefined') ? document.getElementById('paper') : null;
+    if (!paperEl || !Array.isArray(els) || els.length === 0) return [];
+    const included = new Set();
+    els.forEach(el => {
+        if (!isGroupableElement(el)) return;
+        const gid = el.getAttribute('data-group-id');
+        if (gid) {
+            const members = getGroupMembers(gid);
+            if (members.length >= 2) {
+                members.forEach(m => included.add(m));
+            } else {
+                included.add(el);
+            }
+        } else {
+            included.add(el);
+        }
+    });
+    return Array.from(paperEl.querySelectorAll('.pub-element')).filter(el => included.has(el));
+}
+
+function getActiveSelectionElements(els) {
+    if (Array.isArray(els)) return els;
+    if (typeof state === 'undefined' || !state) return [];
+    if (Array.isArray(state.multiSelected) && state.multiSelected.length > 0) {
+        return state.multiSelected;
+    }
+    if (state.selectedEl) return [state.selectedEl];
+    return [];
+}
+
+function getSelectionGroupState(els) {
+    const raw = getActiveSelectionElements(els);
+    const seen = new Set();
+    const groupable = [];
+    raw.forEach(el => {
+        if (!seen.has(el) && isGroupableElement(el)) {
+            seen.add(el);
+            groupable.push(el);
+        }
+    });
+    const gidSet = new Set();
+    groupable.forEach(el => {
+        const gid = el.getAttribute('data-group-id');
+        if (gid) gidSet.add(gid);
+    });
+    const groupIds = Array.from(gidSet);
+    const isSingleGroup = (
+        groupIds.length === 1 &&
+        groupable.length >= 2 &&
+        groupable.every(el => el.getAttribute('data-group-id') === groupIds[0]) &&
+        getGroupMembers(groupIds[0]).length === groupable.length
+    );
+    const canUngroup = groupIds.length > 0;
+    const canGroup = groupable.length >= 2 && !isSingleGroup;
+    return { canGroup, canUngroup, isSingleGroup, groupIds, groupable };
+}
+
+function cleanupOrphanGroups(targetGroupIds) {
+    if (typeof document === 'undefined') return false;
+    const paperEl = document.getElementById('paper');
+    if (!paperEl) return false;
+    const targetSet = Array.isArray(targetGroupIds) && targetGroupIds.length > 0
+        ? new Set(targetGroupIds.filter(Boolean))
+        : null;
+    const buckets = new Map();
+    paperEl.querySelectorAll('.pub-element').forEach(el => {
+        if (!isGroupableElement(el)) return;
+        const gid = el.getAttribute('data-group-id');
+        if (!gid) return;
+        if (targetSet && !targetSet.has(gid)) return;
+        if (!buckets.has(gid)) buckets.set(gid, []);
+        buckets.get(gid).push(el);
+    });
+    let cleaned = false;
+    buckets.forEach(members => {
+        if (members.length < 2) {
+            members.forEach(el => {
+                el.removeAttribute('data-group-id');
+                cleaned = true;
+            });
+        }
+    });
+    return cleaned;
+}
+
+function syncGroupRibbonButtons() {
+    if (typeof document === 'undefined') return;
+    const gs = getSelectionGroupState();
+    const showUngroup = !!(gs.isSingleGroup || (gs.canUngroup && !gs.canGroup));
+    const buttons = document.querySelectorAll('#op-global-group-tab-btn, #ribbon-home-group-btn, .op-group-toggle-btn, .tool-btn[onclick*="toggleGroup"]');
+    buttons.forEach(btn => {
+        if (!btn) return;
+        const iconClass = showUngroup ? 'fas fa-object-ungroup' : 'fas fa-object-group';
+        const label = showUngroup ? 'Ungroup' : 'Group';
+        const title = 'Group Selected Objects (Ctrl+Shift+G)';
+        const activeTitle = showUngroup ? 'Ungroup Selected Objects (Ctrl+Shift+G)' : title;
+        const hasAccentColor = !!(btn.closest('.ribbon-context-toolbar') || btn.closest('#ribbon-table-design') || btn.closest('#ribbon-table-layout'));
+        const iconStyle = hasAccentColor ? ' style="color:var(--ui-theme-color)"' : '';
+        btn.innerHTML = `<i class="${iconClass}"${iconStyle}></i>${label}`;
+        btn.title = activeTitle;
+        btn.setAttribute('aria-label', activeTitle);
+        btn.classList.toggle('active-tool', showUngroup);
+    });
+}
+
+function selectGroupMembers(members) {
+    const valid = [];
+    const seen = new Set();
+    (Array.isArray(members) ? members : []).forEach(el => {
+        if (!seen.has(el) && isGroupableElement(el)) {
+            seen.add(el);
+            valid.push(el);
+        }
+    });
+    if (valid.length === 0) {
+        if (typeof window.deselect === 'function') window.deselect();
+        return;
+    }
+    if (valid.length === 1) {
+        if (typeof window.selectElement === 'function') {
+            window.selectElement(valid[0], { allowGroupSubselect: true });
+        }
+        return;
+    }
+    if (typeof window.deselect === 'function') {
+        window._isTransitioningSelection = true;
+        try {
+            window.deselect();
+        } finally {
+            window._isTransitioningSelection = false;
+        }
+    }
+    state.selectedEl = null;
+    state.multiSelected = valid;
+    valid.forEach(el => el.classList.add('selected'));
+
+    const gs = getSelectionGroupState(valid);
+    const status = document.getElementById('status-msg');
+    if (status) {
+        status.innerText = gs.isSingleGroup
+            ? `Group Selected (${valid.length} elements)`
+            : `${valid.length} Elements Selected`;
+    }
+    const ft = (typeof floatToolbar !== 'undefined' ? floatToolbar : null) || document.getElementById('float-toolbar');
+    if (ft) ft.style.display = 'none';
+    const waFt = document.getElementById('wa-float-toolbar');
+    if (waFt) waFt.style.display = 'none';
+    if (window.ProgressBarEngine && typeof window.ProgressBarEngine.hideToolbar === 'function') {
+        window.ProgressBarEngine.hideToolbar();
+    }
+    if (typeof window.syncShadowPaneForSelection === 'function') {
+        window.syncShadowPaneForSelection(null);
+    }
+    if (typeof window.updateSelectionObserver === 'function') {
+        window.updateSelectionObserver();
+    } else if (typeof window.renderSelectionOverlays === 'function') {
+        window.renderSelectionOverlays();
+    }
+    if (typeof window.refreshSelectionPane === 'function') {
+        window.refreshSelectionPane();
+    }
+    syncGroupRibbonButtons();
+}
+
+function generateUniqueGroupId() {
+    return `grp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function groupSelected() {
+    const raw = getActiveSelectionElements();
+    const merged = expandElementsWithGroups(raw);
+    if (merged.length < 2) {
+        if (typeof window.showToast === 'function') {
+            window.showToast('Select 2 or more elements to group.');
+        }
+        return false;
+    }
+    const gs = getSelectionGroupState(merged);
+    if (gs.isSingleGroup) {
+        selectGroupMembers(merged);
+        return false;
+    }
+    const newGroupId = generateUniqueGroupId();
+    merged.forEach(el => el.setAttribute('data-group-id', newGroupId));
+    cleanupOrphanGroups();
+    selectGroupMembers(merged);
+    if (typeof updateThumbnails === 'function') updateThumbnails();
+    if (typeof pushHistory === 'function') pushHistory(true);
+    if (typeof window.refreshSelectionPane === 'function') window.refreshSelectionPane();
+    syncGroupRibbonButtons();
+    return true;
+}
+
+function ungroupSelected() {
+    const paperEl = (typeof document !== 'undefined') ? document.getElementById('paper') : null;
+    if (!paperEl) return false;
+    const raw = getActiveSelectionElements();
+    const selectedGroupable = [];
+    const seen = new Set();
+    raw.forEach(el => {
+        if (!seen.has(el) && isGroupableElement(el)) {
+            seen.add(el);
+            selectedGroupable.push(el);
+        }
+    });
+    const gidSet = new Set();
+    selectedGroupable.forEach(el => {
+        const gid = el.getAttribute('data-group-id');
+        if (gid) gidSet.add(gid);
+    });
+    if (gidSet.size === 0) return false;
+
+    const resultSet = new Set(selectedGroupable);
+    paperEl.querySelectorAll('.pub-element').forEach(el => {
+        if (!isGroupableElement(el)) return;
+        const gid = el.getAttribute('data-group-id');
+        if (gid && gidSet.has(gid)) {
+            el.removeAttribute('data-group-id');
+            resultSet.add(el);
+        }
+    });
+    const finalSelection = Array.from(paperEl.querySelectorAll('.pub-element')).filter(el => resultSet.has(el));
+    if (finalSelection.length === 1) {
+        if (typeof window.selectElement === 'function') {
+            window.selectElement(finalSelection[0], { allowGroupSubselect: true });
+        }
+    } else if (finalSelection.length > 1) {
+        selectGroupMembers(finalSelection);
+    } else if (typeof window.deselect === 'function') {
+        window.deselect();
+    }
+    if (typeof updateThumbnails === 'function') updateThumbnails();
+    if (typeof pushHistory === 'function') pushHistory(true);
+    if (typeof window.refreshSelectionPane === 'function') window.refreshSelectionPane();
+    syncGroupRibbonButtons();
+    return true;
+}
+
+function toggleGroup() {
+    const gs = getSelectionGroupState();
+    if (gs.isSingleGroup) {
+        return ungroupSelected();
+    }
+    if (gs.canGroup) {
+        return groupSelected();
+    }
+    if (gs.canUngroup) {
+        return ungroupSelected();
+    }
+    if (typeof window.showToast === 'function') {
+        window.showToast('Select 2 or more elements to group.');
+    }
+    return false;
+}
+
 // ==========================================
 // CORE SELECTION MANAGEMENT
 // ==========================================
@@ -42,6 +331,7 @@ function deselect() {
     if (typeof window.syncShadowPaneForSelection === 'function') window.syncShadowPaneForSelection(null);
     if (window.updateIndentMarkersPosition) window.updateIndentMarkersPosition();
     if (typeof window.renderSelectionOverlays === 'function') window.renderSelectionOverlays();
+    if (typeof syncGroupRibbonButtons === 'function') syncGroupRibbonButtons();
 }
 
 function executeDeleteElements(elsToRemove) {
@@ -52,6 +342,7 @@ function executeDeleteElements(elsToRemove) {
     elsToRemove.forEach(el => {
         if (el && el.remove) el.remove();
     });
+    cleanupOrphanGroups();
     if (state.multiSelected && state.multiSelected.length > 0) {
         state.multiSelected = [];
     }
@@ -59,7 +350,7 @@ function executeDeleteElements(elsToRemove) {
         state.selectedEl = null;
     }
     if (typeof updateThumbnails === 'function') updateThumbnails();
-    if (typeof pushHistory === 'function') pushHistory();
+    if (typeof pushHistory === 'function') pushHistory(true);
     {
         const ft = (typeof floatToolbar !== 'undefined' ? floatToolbar : null) || document.getElementById('float-toolbar');
         if (ft) ft.style.display = 'none';
@@ -79,6 +370,7 @@ function executeDeleteElements(elsToRemove) {
         }
     }
     if (typeof window.renderSelectionOverlays === 'function') window.renderSelectionOverlays();
+    if (typeof syncGroupRibbonButtons === 'function') syncGroupRibbonButtons();
 }
 
 function showLinkedTextBoxDeleteModal(elsToRemove, chainInfo) {
@@ -206,6 +498,17 @@ function duplicateSelected() {
 
     // 2. Multi-selection duplication support
     if (state.multiSelected && state.multiSelected.length > 1) {
+        const groupCounts = new Map();
+        state.multiSelected.forEach(el => {
+            if (!el || el.getAttribute('data-is-theme') === 'true' || el.getAttribute('data-is-border') === 'true') return;
+            const gid = el.getAttribute('data-group-id');
+            if (gid) groupCounts.set(gid, (groupCounts.get(gid) || 0) + 1);
+        });
+        const remappedGroups = new Map();
+        groupCounts.forEach((count, oldGid) => {
+            if (count >= 2) remappedGroups.set(oldGid, generateUniqueGroupId());
+        });
+
         const newSelection = [];
         state.multiSelected.forEach(el => {
             if (el.getAttribute('data-is-theme') === 'true' || el.getAttribute('data-is-border') === 'true') return;
@@ -214,6 +517,11 @@ function duplicateSelected() {
             clone.style.left = (parseFloat(clone.style.left || 0) + 20) + 'px';
             clone.style.top = (parseFloat(clone.style.top || 0) + 20) + 'px';
             clone.classList.remove('selected', 'cropping', 'editing-shape');
+            const oldGid = clone.getAttribute('data-group-id');
+            if (oldGid) {
+                if (remappedGroups.has(oldGid)) clone.setAttribute('data-group-id', remappedGroups.get(oldGid));
+                else clone.removeAttribute('data-group-id');
+            }
             
             // Clean unneeded child overlays if any
             clone.querySelectorAll('.element-quick-actions').forEach(qa => qa.remove());
@@ -236,9 +544,11 @@ function duplicateSelected() {
             if (typeof window.deselect === 'function') window.deselect();
             state.multiSelected = newSelection;
             newSelection.forEach(el => el.classList.add('selected'));
-            if (typeof window.renderSelectionOverlays === 'function') window.renderSelectionOverlays();
+            if (typeof window.updateSelectionObserver === 'function') window.updateSelectionObserver();
+            else if (typeof window.renderSelectionOverlays === 'function') window.renderSelectionOverlays();
+            if (typeof syncGroupRibbonButtons === 'function') syncGroupRibbonButtons();
             if (typeof updateThumbnails === 'function') updateThumbnails();
-            if (typeof pushHistory === 'function') pushHistory();
+            if (typeof pushHistory === 'function') pushHistory(true);
         }
         return;
     }
@@ -253,6 +563,7 @@ function duplicateSelected() {
 
     const clone = target.cloneNode(true);
     clone.id = 'pub-el-' + Date.now() + '-' + Math.random().toString(36).substr(2, 6);
+    clone.removeAttribute('data-group-id');
     
     // Offset +20px right and down
     const curLeft = parseFloat(target.style.left) || target.offsetLeft || 0;
@@ -286,9 +597,60 @@ function duplicateSelected() {
 
     // Refresh UI & history
     if (typeof updateThumbnails === 'function') updateThumbnails();
-    if (typeof pushHistory === 'function') pushHistory();
+    if (typeof pushHistory === 'function') pushHistory(true);
 }
 
+const _baseSelectElementForGrouping = (typeof window !== 'undefined' && typeof window.selectElement === 'function')
+    ? window.selectElement
+    : null;
+if (_baseSelectElementForGrouping && !_baseSelectElementForGrouping._flatGroupingWrapped) {
+    const groupedSelectElement = function(el, opts) {
+        const allowSub = !!(
+            (opts && opts.allowGroupSubselect) ||
+            (typeof window !== 'undefined' && window._allowGroupSubselect) ||
+            (typeof window !== 'undefined' && window.isLinkingTextBox)
+        );
+        if (el && !allowSub && isGroupableElement(el)) {
+            const gid = el.getAttribute('data-group-id');
+            if (gid && (typeof state === 'undefined' || state.selectedEl !== el)) {
+                const members = getGroupMembers(gid);
+                if (members.length >= 2) {
+                    selectGroupMembers(members);
+                    return;
+                }
+            }
+        }
+        if (typeof state !== 'undefined' && Array.isArray(state.multiSelected) && state.multiSelected.length > 0) {
+            state.multiSelected.forEach(m => {
+                if (m && m !== el && m.classList) m.classList.remove('selected');
+            });
+            state.multiSelected = [];
+        }
+        const res = _baseSelectElementForGrouping.apply(this, arguments);
+        syncGroupRibbonButtons();
+        return res;
+    };
+    groupedSelectElement._flatGroupingWrapped = true;
+    window.selectElement = groupedSelectElement;
+    if (typeof selectElement !== 'undefined') {
+        try { selectElement = groupedSelectElement; } catch (_) {}
+    }
+}
+
+window.isGroupableElement = isGroupableElement;
+window.getGroupMembers = getGroupMembers;
+window.expandElementsWithGroups = expandElementsWithGroups;
+window.getSelectionGroupState = getSelectionGroupState;
+window.cleanupOrphanGroups = cleanupOrphanGroups;
+window.syncGroupRibbonButtons = syncGroupRibbonButtons;
+window.selectGroupMembers = selectGroupMembers;
+window.groupSelected = groupSelected;
+window.ungroupSelected = ungroupSelected;
+window.toggleGroup = toggleGroup;
+window.groupItems = toggleGroup;
+if (typeof ContextRibbonActions !== 'undefined' && ContextRibbonActions) {
+    ContextRibbonActions.toggleGroup = toggleGroup;
+}
 window.deselect = deselect;
 window.deleteSelected = deleteSelected;
 window.rotateSelectedImage = rotateSelectedImage;

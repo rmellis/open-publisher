@@ -124,7 +124,7 @@ function initFontDropdownKeyNav() {
     fontKeyNavInitialized = true;
 }
 
-// --- UNIFIED PRESERVED PARTIAL-TEXT SELECTION & GHOST HIGHLIGHT (v5.26.30) ---
+// --- UNIFIED PRESERVED PARTIAL-TEXT SELECTION & GHOST HIGHLIGHT (v5.26.31) ---
 (function installTextSelectionKeeper() {
     if (typeof window === 'undefined' || window.TextSelectionKeeper) return;
 
@@ -2916,6 +2916,34 @@ window.syncFormatButtonHighlights = function(customNode) {
         btn.classList.toggle('active', !!isStrike);
         btn.classList.toggle('active-tool', !!isStrike);
         btn.setAttribute('aria-pressed', isStrike ? 'true' : 'false');
+    });
+
+    let activeHeadingLevel = null;
+    if (hasTextContext) {
+        activeHeadingLevel = '0';
+        const probeEl = (node && node.nodeType === 1) ? node : (node && node.parentElement ? node.parentElement : null);
+        const hBlock = probeEl && probeEl.closest ? probeEl.closest('h1, h2, h3, [data-heading-level]') : null;
+        if (hBlock && !hBlock.classList.contains('pub-element')) {
+            const attrLvl = hBlock.getAttribute('data-heading-level');
+            if (attrLvl === '1' || attrLvl === '2' || attrLvl === '3') {
+                activeHeadingLevel = attrLvl;
+            } else if (/^H[123]$/i.test(hBlock.tagName)) {
+                activeHeadingLevel = hBlock.tagName.slice(1);
+            }
+        } else {
+            const pBlock = probeEl && probeEl.closest ? probeEl.closest('p') : null;
+            if (!pBlock && state.selectedEl && state.selectedEl.getAttribute) {
+                const boxLvl = state.selectedEl.getAttribute('data-heading-level');
+                if (boxLvl === '1' || boxLvl === '2' || boxLvl === '3') {
+                    activeHeadingLevel = boxLvl;
+                }
+            }
+        }
+    }
+    document.querySelectorAll('#group-format-references .op-heading-level-btn[data-heading-level]').forEach(btn => {
+        const isActive = activeHeadingLevel !== null && btn.getAttribute('data-heading-level') === activeHeadingLevel;
+        btn.classList.toggle('active-tool', isActive);
+        btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
     });
 };
 

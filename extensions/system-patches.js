@@ -18,9 +18,48 @@ if (!window._sliderFillListenerInstalled) {
     }, true);
 }
 
+function isSelectionTransformLocked(els) {
+    const list = Array.isArray(els) ? els.filter(Boolean) : [];
+    if (list.length === 0) return false;
+    const allLocked = list.every(el => el.getAttribute('data-locked') === 'true' || el.getAttribute('data-hf-locked') === 'true' || el.classList.contains('op-hf-box'));
+    if (allLocked) return true;
+    // If any locked member shares a data-group-id with other selected elements, lock the group as a unit
+    for (let i = 0; i < list.length; i++) {
+        const el = list[i];
+        const isLocked = el.getAttribute('data-locked') === 'true' || el.getAttribute('data-hf-locked') === 'true' || el.classList.contains('op-hf-box');
+        if (!isLocked) continue;
+        const gid = el.getAttribute('data-group-id');
+        if (gid) return true;
+    }
+    return false;
+}
+window.isSelectionTransformLocked = isSelectionTransformLocked;
+
+function computeMultiDragBounds(els) {
+    let minL = Infinity, minT = Infinity, maxR = -Infinity, maxB = -Infinity;
+    els.forEach(m => {
+        const l = parseFloat(m.style.left) || m.offsetLeft || 0;
+        const t = parseFloat(m.style.top) || m.offsetTop || 0;
+        const w = m.offsetWidth || parseFloat(m.style.width) || 0;
+        const h = m.offsetHeight || parseFloat(m.style.height) || 0;
+        if (l < minL) minL = l;
+        if (t < minT) minT = t;
+        if (l + w > maxR) maxR = l + w;
+        if (t + h > maxB) maxB = t + h;
+    });
+    if (minL === Infinity) return { l: 0, t: 0, w: 0, h: 0 };
+    return { l: minL, t: minT, w: maxR - minL, h: maxB - minT };
+}
+
 (function installEventShield() {
-    
-    // 1. Intercept the Mousedown to build the group
+
+    function isShiftSelectingTextInside(e, el) {
+        if (!e.shiftKey || e.ctrlKey || e.metaKey) return false;
+        const active = document.activeElement;
+        return !!(active && active.isContentEditable && el && el.contains(active));
+    }
+
+    // 1. Intercept Mousedown to toggle items or saved groups into multi-select
     window.addEventListener('mousedown', function(e) {
         if (e.button !== 0) return;
         // v5.4.8: If user is clicking highlighted text, allow TextDragSystem to handle text drag / copy
@@ -29,8 +68,11 @@ if (!window._sliderFillListenerInstalled) {
         }
 
         const el = e.target.closest('.pub-element');
-        
-        if ((e.ctrlKey || e.metaKey) && el) {
+        const hasMod = !!(e.ctrlKey || e.metaKey || (e.shiftKey && !isShiftSelectingTextInside(e, el)));
+        if (hasMod && el) {
+            if (typeof window.isGroupableElement === 'function' && !window.isGroupableElement(el)) {
+                return;
+            }
             // Kill the app's native mousedown logic
             e.preventDefault();
             e.stopImmediatePropagation();
@@ -38,40 +80,71 @@ if (!window._sliderFillListenerInstalled) {
             // Initialize the array
             if (!state.multiSelected) state.multiSelected = [];
 
-            // Migrate the first item into the group safely
+            // Migrate the first item (expanding its saved group if any)
             if (state.selectedEl && state.multiSelected.length === 0) {
-                state.multiSelected.push(state.selectedEl);
-                state.selectedEl = null; // Detach from single-select logic, but keep the visual highlight
+                const initUnit = (typeof window.expandElementsWithGroups === 'function')
+                    ? window.expandElementsWithGroups([state.selectedEl])
+                    : [state.selectedEl];
+                initUnit.forEach(item => {
+                    if (!state.multiSelected.includes(item)) {
+                        state.multiSelected.push(item);
+                        item.classList.add('selected');
+                    }
+                });
+                state.selectedEl = null;
             }
 
-            // Toggle the item you just clicked
-            if (state.multiSelected.includes(el)) {
-                state.multiSelected = state.multiSelected.filter(m => m !== el);
-                el.classList.remove('selected');
+            // Toggle the clicked element AND all members of its saved group (single unit)
+            const unit = (typeof window.expandElementsWithGroups === 'function')
+                ? window.expandElementsWithGroups([el])
+                : [el];
+            const targetUnit = unit.length > 0 ? unit : [el];
+            const isRemoving = targetUnit.every(item => state.multiSelected.includes(item));
+
+            if (isRemoving) {
+                const removeSet = new Set(targetUnit);
+                state.multiSelected = state.multiSelected.filter(m => !removeSet.has(m));
+                targetUnit.forEach(m => m.classList.remove('selected'));
             } else {
-                state.multiSelected.push(el);
-                el.classList.add('selected');
+                targetUnit.forEach(item => {
+                    if (!state.multiSelected.includes(item)) {
+                        state.multiSelected.push(item);
+                    }
+                    item.classList.add('selected');
+                });
             }
 
             // Resolve the UI
             if (state.multiSelected.length === 0) {
                 if (typeof window.deselect === 'function') window.deselect();
             } else if (state.multiSelected.length === 1) {
-                if (typeof window.selectElement === 'function') window.selectElement(state.multiSelected[0]);
+                if (typeof window.selectElement === 'function') window.selectElement(state.multiSelected[0], { allowGroupSubselect: true });
                 state.multiSelected = [];
             } else {
+                const gs = (typeof window.getSelectionGroupState === 'function') ? window.getSelectionGroupState(state.multiSelected) : null;
                 const status = document.getElementById('status-msg');
-                if (status) status.innerText = state.multiSelected.length + " Elements Selected";
+                if (status) {
+                    status.innerText = (gs && gs.isSingleGroup)
+                        ? `Group Selected (${state.multiSelected.length} elements)`
+                        : (state.multiSelected.length + " Elements Selected");
+                }
                 const ft = document.getElementById('float-toolbar');
                 if (ft) ft.style.display = 'none';
+                const waFt = document.getElementById('wa-float-toolbar');
+                if (waFt) waFt.style.display = 'none';
+                if (typeof window.updateSelectionObserver === 'function') window.updateSelectionObserver();
+                else if (typeof window.renderSelectionOverlays === 'function') window.renderSelectionOverlays();
+                if (typeof window.syncGroupRibbonButtons === 'function') window.syncGroupRibbonButtons();
             }
         }
-    }, true); // 'true' means Capture Phase (we get to it before the app does)
+    }, true); // Capture Phase before bubble handlers
 
-    // 2. THE KILL SWITCH: Destroy rogue clicks!
-    // This stops the app from instantly firing its single-select logic a millisecond later.
+    // 2. Capture-phase click blocker
     window.addEventListener('click', function(e) {
-        if ((e.ctrlKey || e.metaKey) && e.target.closest('.pub-element')) {
+        const el = e.target.closest('.pub-element');
+        const hasMod = !!(e.ctrlKey || e.metaKey || (e.shiftKey && !isShiftSelectingTextInside(e, el)));
+        if (hasMod && el) {
+            if (typeof window.isGroupableElement === 'function' && !window.isGroupableElement(el)) return;
             if (window._justFinishedTextDrag) {
                 window._justFinishedTextDrag = false;
             }
@@ -80,9 +153,12 @@ if (!window._sliderFillListenerInstalled) {
         }
     }, true);
 
-    // 3. Destroy rogue mouseups!
+    // 3. Capture-phase mouseup blocker
     window.addEventListener('mouseup', function(e) {
-        if ((e.ctrlKey || e.metaKey) && e.target.closest('.pub-element')) {
+        const el = e.target.closest('.pub-element');
+        const hasMod = !!(e.ctrlKey || e.metaKey || (e.shiftKey && !isShiftSelectingTextInside(e, el)));
+        if (hasMod && el) {
+            if (typeof window.isGroupableElement === 'function' && !window.isGroupableElement(el)) return;
             if (window.TextDragSystem && typeof window.TextDragSystem.isDragging === 'function' && window.TextDragSystem.isDragging()) {
                 return;
             }
@@ -480,9 +556,15 @@ if (!window._sliderFillListenerInstalled) {
             if (minL !== Infinity && maxR > minL && maxB > minT) {
                 const groupW = maxR - minL;
                 const groupH = maxB - minT;
+                const groupState = (typeof window.getSelectionGroupState === 'function') ? window.getSelectionGroupState(els) : null;
+                const isTrueGroup = !!(groupState && groupState.isSingleGroup);
+                const isGroupLocked = isSelectionTransformLocked(els);
                 const groupOverlay = document.createElement('div');
                 groupOverlay.id = 'group-selection-overlay';
-                groupOverlay.className = 'selected-overlay group-selection-overlay' + (isTransforming ? ' is-transforming' : '');
+                groupOverlay.className = 'selected-overlay group-selection-overlay' +
+                    (isTrueGroup ? ' is-true-group' : '') +
+                    (isGroupLocked ? ' is-locked' : '') +
+                    (isTransforming ? ' is-transforming' : '');
                 groupOverlay._boundEl = groupOverlay;
                 groupOverlay.style.cssText = `
                     position: absolute;
@@ -496,37 +578,39 @@ if (!window._sliderFillListenerInstalled) {
                 groupBox.className = 'selection-border-box group-border-box';
                 groupOverlay.appendChild(groupBox);
 
-                ['n', 's', 'w', 'e'].forEach(side => {
-                    const edge = document.createElement('div');
-                    edge.className = `selection-edge-drag openpublisher-movable sed-${side}`;
-                    edge.dataset.edge = side;
-                    groupOverlay.appendChild(edge);
-                });
+                if (!isGroupLocked) {
+                    ['n', 's', 'w', 'e'].forEach(side => {
+                        const edge = document.createElement('div');
+                        edge.className = `selection-edge-drag openpublisher-movable sed-${side}`;
+                        edge.dataset.edge = side;
+                        groupOverlay.appendChild(edge);
+                    });
 
-                const dirs = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
-                dirs.forEach(dir => {
-                    const h = document.createElement('div');
-                    h.className = `resize-handle openpublisher-resize-handle rh-${dir}`;
-                    h.dataset.dir = dir;
-                    h.dataset.isGroup = 'true';
-                    h.style.pointerEvents = 'auto';
-                    h.style.display = 'block';
-                    h.style.cursor = dir + '-resize';
-                    groupOverlay.appendChild(h);
-                });
+                    const dirs = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
+                    dirs.forEach(dir => {
+                        const h = document.createElement('div');
+                        h.className = `resize-handle openpublisher-resize-handle rh-${dir}`;
+                        h.dataset.dir = dir;
+                        h.dataset.isGroup = 'true';
+                        h.style.pointerEvents = 'auto';
+                        h.style.display = 'block';
+                        h.style.cursor = dir + '-resize';
+                        groupOverlay.appendChild(h);
+                    });
 
-                const rStick = document.createElement('div');
-                rStick.className = 'rotate-stick';
-                rStick.style.display = 'block';
+                    const rStick = document.createElement('div');
+                    rStick.className = 'rotate-stick';
+                    rStick.style.display = 'block';
 
-                const rHandle = document.createElement('div');
-                rHandle.className = 'rotate-handle';
-                rHandle.dataset.isGroup = 'true';
-                rHandle.style.pointerEvents = 'auto';
-                rHandle.style.display = 'block';
+                    const rHandle = document.createElement('div');
+                    rHandle.className = 'rotate-handle';
+                    rHandle.dataset.isGroup = 'true';
+                    rHandle.style.pointerEvents = 'auto';
+                    rHandle.style.display = 'block';
 
-                groupOverlay.appendChild(rStick);
-                groupOverlay.appendChild(rHandle);
+                    groupOverlay.appendChild(rStick);
+                    groupOverlay.appendChild(rHandle);
+                }
 
                 if (typeof window.renderElementQuickActions === 'function') {
                     window.renderElementQuickActions(groupOverlay, groupOverlay);
@@ -540,6 +624,9 @@ if (!window._sliderFillListenerInstalled) {
         }
         if (typeof window.DimensionControlService === 'object' && typeof window.DimensionControlService.sync === 'function') {
             window.DimensionControlService.sync(els.length === 1 ? els[0] : null);
+        }
+        if (typeof window.syncGroupRibbonButtons === 'function') {
+            window.syncGroupRibbonButtons();
         }
     };
 
@@ -1320,39 +1407,42 @@ if (!window._sliderFillListenerInstalled) {
      * Render Floating Micro-Action Pill (Clone & Delete) on Selected Element Overlay.
      */
     window.toggleElementLock = function(targetEl) {
-        const el = targetEl || state.selectedEl;
-        if (!el) return;
-
-        const isCurrentlyLocked = el.getAttribute('data-locked') === 'true';
-        const willBeLocked = !isCurrentlyLocked;
-
-        if (willBeLocked) {
-            el.setAttribute('data-locked', 'true');
-            el.classList.add('is-locked');
-            el.style.cursor = 'default';
+        const isGroupOverlayTarget = !targetEl || targetEl.id === 'group-selection-overlay' || (targetEl.classList && targetEl.classList.contains('group-selection-overlay'));
+        let targets = [];
+        if (isGroupOverlayTarget) {
+            if (state.multiSelected && state.multiSelected.length > 0) {
+                targets = state.multiSelected.slice();
+            } else if (state.selectedEl) {
+                targets = [state.selectedEl];
+            }
         } else {
-            el.removeAttribute('data-locked');
-            el.classList.remove('is-locked');
+            targets = [targetEl];
+            if (state.multiSelected && state.multiSelected.length > 0 && state.multiSelected.includes(targetEl)) {
+                targets = state.multiSelected.slice();
+            }
         }
+        targets = targets.filter(m => m && m.nodeType === 1 && m.id !== 'group-selection-overlay');
+        if (targets.length === 0) return;
 
-        if (state.multiSelected && state.multiSelected.length > 0 && state.multiSelected.includes(el)) {
-            state.multiSelected.forEach(m => {
-                if (willBeLocked) {
-                    m.setAttribute('data-locked', 'true');
-                    m.classList.add('is-locked');
-                    m.style.cursor = 'default';
-                } else {
-                    m.removeAttribute('data-locked');
-                    m.classList.remove('is-locked');
-                }
-            });
-        }
+        const allCurrentlyLocked = targets.every(m => m.getAttribute('data-locked') === 'true');
+        const willBeLocked = !allCurrentlyLocked;
+
+        targets.forEach(m => {
+            if (willBeLocked) {
+                m.setAttribute('data-locked', 'true');
+                m.classList.add('is-locked');
+                m.style.cursor = 'default';
+            } else {
+                m.removeAttribute('data-locked');
+                m.classList.remove('is-locked');
+            }
+        });
 
         const overlay = document.querySelector('.selected-overlay');
-        if (overlay && overlay._boundEl === el) {
+        if (overlay && overlay._boundEl === targetEl && targetEl && targetEl.id !== 'group-selection-overlay') {
             overlay.classList.toggle('is-locked', willBeLocked);
             if (typeof window.renderElementQuickActions === 'function') {
-                window.renderElementQuickActions(overlay, el);
+                window.renderElementQuickActions(overlay, targetEl);
             }
         }
 
@@ -1361,7 +1451,7 @@ if (!window._sliderFillListenerInstalled) {
         }
 
         if (typeof pushHistory === 'function') {
-            pushHistory();
+            pushHistory(true);
         }
     };
 
@@ -1371,11 +1461,29 @@ if (!window._sliderFillListenerInstalled) {
         const oldPill = overlay.querySelector('.element-quick-actions');
         if (oldPill) oldPill.remove();
 
-        const isLocked = el.getAttribute('data-locked') === 'true';
-        const isTextBox = !!(el.querySelector('[contenteditable="true"], .text-content') || el.getAttribute('data-type') === 'text');
-        const lockTooltip = isLocked ? 'Unlock Object' : 'Lock in Place';
-        const cloneTooltip = isTextBox ? 'Clone Text Box (Ctrl+D)' : 'Duplicate Element (Ctrl+D)';
-        const deleteTooltip = isTextBox ? 'Delete Text Box (Del)' : 'Delete Element (Del)';
+        const isGroupOverlay = overlay.classList.contains('group-selection-overlay') || el.id === 'group-selection-overlay';
+        const multiTargets = (isGroupOverlay && Array.isArray(state.multiSelected) && state.multiSelected.length > 0)
+            ? state.multiSelected
+            : [el];
+        const isLocked = multiTargets.every(m => m && m.getAttribute && m.getAttribute('data-locked') === 'true');
+        const isTextBox = !isGroupOverlay && !!(el.querySelector('[contenteditable="true"], .text-content') || el.getAttribute('data-type') === 'text');
+        const lockTooltip = isLocked ? (isGroupOverlay ? 'Unlock Selection' : 'Unlock Object') : (isGroupOverlay ? 'Lock Selection' : 'Lock in Place');
+        const cloneTooltip = isGroupOverlay ? 'Duplicate Selection (Ctrl+D)' : (isTextBox ? 'Clone Text Box (Ctrl+D)' : 'Duplicate Element (Ctrl+D)');
+        const deleteTooltip = isGroupOverlay ? 'Delete Selection (Del)' : (isTextBox ? 'Delete Text Box (Del)' : 'Delete Element (Del)');
+
+        let groupBtnHtml = '';
+        if (isGroupOverlay && typeof window.getSelectionGroupState === 'function') {
+            const gs = window.getSelectionGroupState(multiTargets);
+            const showUngroup = !!(gs.isSingleGroup || (gs.canUngroup && !gs.canGroup));
+            const groupIcon = showUngroup ? 'fa-object-ungroup' : 'fa-object-group';
+            const groupTooltip = showUngroup ? 'Ungroup Objects (Ctrl+Shift+G)' : 'Group Objects (Ctrl+Shift+G)';
+            groupBtnHtml = `
+                <button type="button" class="quick-action-btn quick-action-group" title="${groupTooltip}" aria-label="${groupTooltip}">
+                    <i class="fas ${groupIcon}"></i>
+                </button>
+                <div class="quick-action-divider"></div>
+            `;
+        }
 
         const pill = document.createElement('div');
         pill.className = 'element-quick-actions';
@@ -1383,6 +1491,7 @@ if (!window._sliderFillListenerInstalled) {
         pill.setAttribute('aria-label', 'Element Quick Actions');
 
         pill.innerHTML = `
+            ${groupBtnHtml}
             <button type="button" class="quick-action-btn quick-action-lock ${isLocked ? 'is-locked' : ''}" title="${lockTooltip}" aria-label="${lockTooltip}">
                 <i class="fas ${isLocked ? 'fa-lock' : 'fa-lock-open'}"></i>
             </button>
@@ -1396,6 +1505,38 @@ if (!window._sliderFillListenerInstalled) {
             </button>
         `;
 
+        // Prevent pill pointer/mouse events from bubbling into #paper or window.handleMouseUp
+        // so the overlay is never torn down between mousedown and click.
+        pill.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+        });
+        pill.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+        });
+        pill.addEventListener('pointerup', (e) => {
+            e.stopPropagation();
+        });
+        pill.addEventListener('mouseup', (e) => {
+            e.stopPropagation();
+        });
+
+        const groupBtn = pill.querySelector('.quick-action-group');
+        if (groupBtn) {
+            groupBtn.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+            });
+            groupBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (typeof window.toggleGroup === 'function') {
+                    window.toggleGroup();
+                }
+            });
+        }
+
         const lockBtn = pill.querySelector('.quick-action-lock');
         if (lockBtn) {
             lockBtn.addEventListener('mousedown', (e) => {
@@ -1406,7 +1547,7 @@ if (!window._sliderFillListenerInstalled) {
                 e.preventDefault();
                 e.stopPropagation();
                 if (typeof window.toggleElementLock === 'function') {
-                    window.toggleElementLock(el);
+                    window.toggleElementLock(isGroupOverlay ? null : el);
                 }
             });
         }
@@ -1463,13 +1604,14 @@ if (!window._sliderFillListenerInstalled) {
         const clearance = 12;
 
         pill.classList.remove('flip-bottom', 'inside-top', 'offset-from-rotate');
+        const rotateClearWidth = pill.querySelector('.quick-action-group') ? 275 : 145;
         if (topVal < clearance) {
             if (topVal + elH + (36 / zoom) > paperH) {
                 pill.classList.add('inside-top');
             } else {
                 pill.classList.add('flip-bottom');
             }
-        } else if (elW * zoom < 145) {
+        } else if (elW * zoom < rotateClearWidth) {
             pill.classList.add('offset-from-rotate');
         }
     };
@@ -3187,8 +3329,8 @@ window.decryptDocumentData = async function(encryptedObj, password) {
     const hookSelection = () => {
         if(window.selectElement && !window.selectElement._filterHookedSys) {
             const oldSel = window.selectElement;
-            window.selectElement = (el) => {
-                oldSel(el);
+            window.selectElement = function(el) {
+                oldSel.apply(this, arguments);
                 try { refreshVisibility(el); } catch(e){}
             };
             window.selectElement._filterHookedSys = true;
@@ -4895,7 +5037,7 @@ window.decryptDocumentData = async function(encryptedObj, password) {
         const layoutTab = document.getElementById('ribbon-table-layout');
         
         const clipGroup = `<div class="group"><div class="tool-btn" onclick="copyEl()"><i class="fas fa-copy" style="color:var(--ui-theme-color)"></i> Copy</div><div class="tool-btn" onclick="ContextMenuActions.pasteNormal()"><i class="fas fa-paste" style="color:var(--ui-theme-color)"></i> Paste</div><div class="group-label">Clipboard</div></div>`;
-        const arrGroup = `<div class="group"><div class="tool-btn" onclick="bringFront()" title="Bring to Front"><i class="fas fa-angle-double-up" style="color:var(--ui-theme-color)"></i> Front</div><div class="tool-btn" onclick="bringForward()" title="Bring Forward (1 Layer)"><i class="fas fa-arrow-up" style="color:var(--ui-theme-color)"></i> Forward</div><div class="tool-btn" onclick="sendBackward()" title="Send Backward (1 Layer)"><i class="fas fa-arrow-down" style="color:var(--ui-theme-color)"></i> Backward</div><div class="tool-btn" onclick="sendBack()" title="Send to Back"><i class="fas fa-angle-double-down" style="color:var(--ui-theme-color)"></i> Back</div><div class="tool-btn" onclick="ContextRibbonActions.alignCenter()"><i class="fas fa-align-center" style="color:var(--ui-theme-color)"></i> Align</div><div class="tool-btn" onclick="ContextRibbonActions.toggleGroup()"><i class="fas fa-object-group" style="color:var(--ui-theme-color)"></i> Group</div><div class="tool-btn" onclick="toggleRotateMenu(this); event.stopPropagation();"><i class="fas fa-sync-alt" style="color:var(--ui-theme-color)"></i> Rotate <i class="fas fa-caret-down"></i></div><div class="tool-btn" onclick="deleteSelected()" style="color:#c00;"><i class="fas fa-trash-alt" style="color:var(--ui-theme-color);"></i> Delete</div><div class="group-label">Arrange</div></div>`;
+        const arrGroup = `<div class="group"><div class="tool-btn" onclick="bringFront()" title="Bring to Front"><i class="fas fa-angle-double-up" style="color:var(--ui-theme-color)"></i> Front</div><div class="tool-btn" onclick="bringForward()" title="Bring Forward (1 Layer)"><i class="fas fa-arrow-up" style="color:var(--ui-theme-color)"></i> Forward</div><div class="tool-btn" onclick="sendBackward()" title="Send Backward (1 Layer)"><i class="fas fa-arrow-down" style="color:var(--ui-theme-color)"></i> Backward</div><div class="tool-btn" onclick="sendBack()" title="Send to Back"><i class="fas fa-angle-double-down" style="color:var(--ui-theme-color)"></i> Back</div><div class="tool-btn" onclick="ContextRibbonActions.alignCenter()"><i class="fas fa-align-center" style="color:var(--ui-theme-color)"></i> Align</div><div class="tool-btn op-group-toggle-btn" onclick="ContextRibbonActions.toggleGroup()" title="Group Selected Objects (Ctrl+Shift+G)"><i class="fas fa-object-group" style="color:var(--ui-theme-color)"></i> Group</div><div class="tool-btn" onclick="toggleRotateMenu(this); event.stopPropagation();"><i class="fas fa-sync-alt" style="color:var(--ui-theme-color)"></i> Rotate <i class="fas fa-caret-down"></i></div><div class="tool-btn" onclick="deleteSelected()" style="color:#c00;"><i class="fas fa-trash-alt" style="color:var(--ui-theme-color);"></i> Delete</div><div class="group-label">Arrange</div></div>`;
 
         if (designTab) {
             clearInterval(checkRibbons);
@@ -5767,11 +5909,21 @@ window.decryptDocumentData = async function(encryptedObj, password) {
                 return;
             }
             if (isGroup && state.multiSelected && state.multiSelected.length > 0) {
+                if (isSelectionTransformLocked(state.multiSelected)) {
+                    e.preventDefault();
+                    return;
+                }
+                const movableMulti = state.multiSelected.filter(m => m && m.getAttribute('data-locked') !== 'true');
+                if (movableMulti.length === 0) {
+                    e.preventDefault();
+                    return;
+                }
                 state.dragMode = 'drag';
                 state.dragData = {
                     startX: e.clientX,
                     startY: e.clientY,
-                    multi: state.multiSelected.map(m => ({ el: m, l: parseFloat(m.style.left) || m.offsetLeft, t: parseFloat(m.style.top) || m.offsetTop }))
+                    groupBounds: computeMultiDragBounds(movableMulti),
+                    multi: movableMulti.map(m => ({ el: m, l: parseFloat(m.style.left) || m.offsetLeft, t: parseFloat(m.style.top) || m.offsetTop }))
                 };
                 document.querySelectorAll('.selected-overlay').forEach(o => o.classList.add('is-transforming'));
                 if (typeof window.setDragCursorState === 'function') window.setDragCursorState(true);
@@ -5793,7 +5945,12 @@ window.decryptDocumentData = async function(encryptedObj, password) {
         }
 
         if(e.target.classList.contains('rotate-handle') || e.target.classList.contains('resize-handle')) {
-            if (state.selectedEl && state.selectedEl.getAttribute('data-locked') === 'true') {
+            if (state.multiSelected && state.multiSelected.length > 1) {
+                if (isSelectionTransformLocked(state.multiSelected)) {
+                    e.preventDefault();
+                    return;
+                }
+            } else if (state.selectedEl && state.selectedEl.getAttribute('data-locked') === 'true') {
                 e.preventDefault();
                 return;
             }
@@ -5801,9 +5958,15 @@ window.decryptDocumentData = async function(encryptedObj, password) {
             if(e.target.classList.contains('rotate-handle')) {
                 state.dragMode = 'rotate';
                 if (state.multiSelected && state.multiSelected.length > 1) {
+                    const rotateTargets = state.multiSelected.filter(el => el && el.getAttribute('data-locked') !== 'true');
+                    if (rotateTargets.length === 0) {
+                        state.dragMode = null;
+                        e.preventDefault();
+                        return;
+                    }
                     let minL = Infinity, maxR = -Infinity, minT = Infinity, maxB = -Infinity;
                     let minSx = Infinity, maxSx = -Infinity, minSy = Infinity, maxSy = -Infinity;
-                    state.multiSelected.forEach(el => {
+                    rotateTargets.forEach(el => {
                         const l = parseFloat(el.style.left) || el.offsetLeft;
                         const t = parseFloat(el.style.top) || el.offsetTop;
                         const w = el.offsetWidth, h = el.offsetHeight;
@@ -5819,7 +5982,7 @@ window.decryptDocumentData = async function(encryptedObj, password) {
                     state.dragData = { 
                         cx: cx, cy: cy, screenCx: screenCx, screenCy: screenCy,
                         startAngle: Math.atan2(hr.top + hr.height/2 - screenCy, hr.left + hr.width/2 - screenCx),
-                        items: state.multiSelected.map(el => {
+                        items: rotateTargets.map(el => {
                             let rot = 0;
                             if (typeof window.getElementTransformBasis === 'function') {
                                 rot = Math.round(window.getElementTransformBasis(el).rotRad * (180 / Math.PI));
@@ -5837,8 +6000,14 @@ window.decryptDocumentData = async function(encryptedObj, password) {
             } else {
                 state.dragMode = 'resize';
                 if (state.multiSelected && state.multiSelected.length > 1) {
+                    const resizeTargets = state.multiSelected.filter(el => el && el.getAttribute('data-locked') !== 'true');
+                    if (resizeTargets.length === 0) {
+                        state.dragMode = null;
+                        e.preventDefault();
+                        return;
+                    }
                     let minL = Infinity, minT = Infinity, maxR = -Infinity, maxB = -Infinity;
-                    state.multiSelected.forEach(el => {
+                    resizeTargets.forEach(el => {
                         const l = parseFloat(el.style.left) || el.offsetLeft;
                         const t = parseFloat(el.style.top) || el.offsetTop;
                         const w = parseFloat(el.style.width) || el.offsetWidth;
@@ -5860,7 +6029,7 @@ window.decryptDocumentData = async function(encryptedObj, password) {
                         groupT: minT,
                         groupW: groupW,
                         groupH: groupH,
-                        items: state.multiSelected.map(el => {
+                        items: resizeTargets.map(el => {
                             const l = parseFloat(el.style.left) || el.offsetLeft;
                             const t = parseFloat(el.style.top) || el.offsetTop;
                             const w = parseFloat(el.style.width) || el.offsetWidth;
@@ -6009,36 +6178,73 @@ window.decryptDocumentData = async function(encryptedObj, password) {
                 return;
             }
 
-            if (e.ctrlKey || e.metaKey) {
-                e.preventDefault(); e.stopImmediatePropagation(); 
+            const activeEditable = document.activeElement && document.activeElement.isContentEditable && el.contains(document.activeElement);
+            const hasMultiMod = !!(e.ctrlKey || e.metaKey || (e.shiftKey && !activeEditable));
+            if (hasMultiMod) {
+                if (typeof window.isGroupableElement === 'function' && !window.isGroupableElement(el)) {
+                    return;
+                }
+                e.preventDefault(); e.stopImmediatePropagation();
                 state.multiSelected = state.multiSelected || [];
                 if (state.selectedEl && state.multiSelected.length === 0) {
-                    state.multiSelected.push(state.selectedEl); state.selectedEl = null;
+                    const initUnit = (typeof window.expandElementsWithGroups === 'function')
+                        ? window.expandElementsWithGroups([state.selectedEl])
+                        : [state.selectedEl];
+                    initUnit.forEach(item => {
+                        if (!state.multiSelected.includes(item)) {
+                            state.multiSelected.push(item);
+                            item.classList.add('selected');
+                        }
+                    });
+                    state.selectedEl = null;
                 }
-                if (state.multiSelected.includes(el)) {
-                    state.multiSelected = state.multiSelected.filter(m => m !== el); el.classList.remove('selected');
+                const unit = (typeof window.expandElementsWithGroups === 'function')
+                    ? window.expandElementsWithGroups([el])
+                    : [el];
+                const targetUnit = unit.length > 0 ? unit : [el];
+                const isRemoving = targetUnit.every(item => state.multiSelected.includes(item));
+                if (isRemoving) {
+                    const removeSet = new Set(targetUnit);
+                    state.multiSelected = state.multiSelected.filter(m => !removeSet.has(m));
+                    targetUnit.forEach(m => m.classList.remove('selected'));
                 } else {
-                    state.multiSelected.push(el); el.classList.add('selected');
+                    targetUnit.forEach(item => {
+                        if (!state.multiSelected.includes(item)) state.multiSelected.push(item);
+                        item.classList.add('selected');
+                    });
                 }
                 if (state.multiSelected.length === 0) { if(typeof window.deselect === 'function') window.deselect(); } 
-                else if (state.multiSelected.length === 1) { if(typeof window.selectElement === 'function') window.selectElement(state.multiSelected[0]); state.multiSelected = []; } 
+                else if (state.multiSelected.length === 1) { if(typeof window.selectElement === 'function') window.selectElement(state.multiSelected[0], { allowGroupSubselect: true }); state.multiSelected = []; } 
                 else {
-                    if(document.getElementById('status-msg')) document.getElementById('status-msg').innerText = state.multiSelected.length + " Elements Selected";
+                    const gs = (typeof window.getSelectionGroupState === 'function') ? window.getSelectionGroupState(state.multiSelected) : null;
+                    if(document.getElementById('status-msg')) {
+                        document.getElementById('status-msg').innerText = (gs && gs.isSingleGroup)
+                            ? `Group Selected (${state.multiSelected.length} elements)`
+                            : (state.multiSelected.length + " Elements Selected");
+                    }
                     if(typeof floatToolbar !== 'undefined' && floatToolbar) { floatToolbar.style.display = 'none'; const _wa = document.getElementById('wa-float-toolbar'); if(_wa) _wa.style.display = 'none'; }
                 }
                 if (typeof window.updateSelectionObserver === 'function') window.updateSelectionObserver();
                 else if (typeof window.renderSelectionOverlays === 'function') window.renderSelectionOverlays();
+                if (typeof window.syncGroupRibbonButtons === 'function') window.syncGroupRibbonButtons();
                 return;
             }
 
-            const isMulti = state.multiSelected && state.multiSelected.includes(el);
+            let isMulti = state.multiSelected && state.multiSelected.includes(el);
             if (!isMulti) {
-                if(state.selectedEl !== el && typeof window.selectElement === 'function') {
-                    window.selectElement(el);
-                } else if (state.selectedEl === el && window.TemplateCSSColorEngine) {
-                    window.TemplateCSSColorEngine.refreshRibbonPanel(el);
+                const gid = (typeof window.isGroupableElement === 'function' && window.isGroupableElement(el)) ? el.getAttribute('data-group-id') : null;
+                const members = gid && typeof window.getGroupMembers === 'function' ? window.getGroupMembers(gid) : [];
+                if (gid && members.length >= 2 && state.selectedEl !== el && typeof window.selectGroupMembers === 'function') {
+                    window.selectGroupMembers(members);
+                    isMulti = true;
+                } else {
+                    if(state.selectedEl !== el && typeof window.selectElement === 'function') {
+                        window.selectElement(el);
+                    } else if (state.selectedEl === el && window.TemplateCSSColorEngine) {
+                        window.TemplateCSSColorEngine.refreshRibbonPanel(el);
+                    }
+                    if(state.multiSelected && state.multiSelected.length > 0) { state.multiSelected.forEach(m => m.classList.remove('selected')); state.multiSelected = []; }
                 }
-                if(state.multiSelected && state.multiSelected.length > 0) { state.multiSelected.forEach(m => m.classList.remove('selected')); state.multiSelected = []; }
             }
 
             const contentImg = window.getElementContentImage ? window.getElementContentImage(el) : null;
@@ -6048,14 +6254,32 @@ window.decryptDocumentData = async function(encryptedObj, password) {
             const hasEditableText = !!(clickedInEditable && (el.textContent || '').replace(/@import[^;]+;/g, '').trim().length > 0);
             const isChartEl = window.isChartElement ? window.isChartElement(el) : (el.getAttribute('data-type') === 'chart');
             const isShapeEl = el.getAttribute('data-type') === 'shape';
-            if ((el.querySelector('svg') && !clickedInEditable) || isChartEl || (contentImg && !hasEditableText) || (isShapeEl && !clickedInEditable)) {
-                if (el.getAttribute('data-locked') === 'true') {
-                    e.preventDefault();
-                    return;
+            if ((el.querySelector('svg') && !clickedInEditable) || isChartEl || (contentImg && !hasEditableText) || (isShapeEl && !clickedInEditable) || isMulti) {
+                if (isMulti) {
+                    if (isSelectionTransformLocked(state.multiSelected)) {
+                        e.preventDefault();
+                        return;
+                    }
+                    const movableMulti = state.multiSelected.filter(m => m && m.getAttribute('data-locked') !== 'true');
+                    if (movableMulti.length === 0) {
+                        e.preventDefault();
+                        return;
+                    }
+                    state.dragMode = 'drag';
+                    state.dragData = {
+                        startX: e.clientX,
+                        startY: e.clientY,
+                        groupBounds: computeMultiDragBounds(movableMulti),
+                        multi: movableMulti.map(m => ({ el: m, l: parseFloat(m.style.left) || m.offsetLeft, t: parseFloat(m.style.top) || m.offsetTop }))
+                    };
+                } else {
+                    if (el.getAttribute('data-locked') === 'true') {
+                        e.preventDefault();
+                        return;
+                    }
+                    state.dragMode = 'drag';
+                    state.dragData = { startX: e.clientX, startY: e.clientY, l: parseFloat(el.style.left), t: parseFloat(el.style.top) };
                 }
-                state.dragMode = 'drag';
-                state.dragData = { startX: e.clientX, startY: e.clientY, l: parseFloat(el.style.left), t: parseFloat(el.style.top) };
-                if(isMulti) state.dragData.multi = state.multiSelected.map(m => ({ el: m, l: parseFloat(m.style.left), t: parseFloat(m.style.top) }));
                 document.querySelectorAll('.selected-overlay').forEach(o => o.classList.add('is-transforming'));
                 if (typeof window.setDragCursorState === 'function') window.setDragCursorState(true);
                 e.preventDefault(); return;
@@ -6087,7 +6311,11 @@ window.decryptDocumentData = async function(encryptedObj, password) {
                 }
                 state.dragMode = 'drag';
                 state.dragData = { startX: e.clientX, startY: e.clientY, l: parseFloat(el.style.left), t: parseFloat(el.style.top) };
-                if(isMulti) state.dragData.multi = state.multiSelected.map(m => ({ el: m, l: parseFloat(m.style.left), t: parseFloat(m.style.top) }));
+                if(isMulti) {
+                    const movableMulti = state.multiSelected.filter(m => m && m.getAttribute('data-locked') !== 'true');
+                    state.dragData.groupBounds = computeMultiDragBounds(movableMulti);
+                    state.dragData.multi = movableMulti.map(m => ({ el: m, l: parseFloat(m.style.left), t: parseFloat(m.style.top) }));
+                }
                 document.querySelectorAll('.selected-overlay').forEach(o => o.classList.add('is-transforming'));
                 if (typeof window.setDragCursorState === 'function') window.setDragCursorState(true);
                 if(!isEditingText) e.preventDefault(); 
@@ -6381,11 +6609,15 @@ window.decryptDocumentData = async function(encryptedObj, password) {
             if ((Math.abs(dx) > 0.001 || Math.abs(dy) > 0.001) && state.dragData) {
                 state.dragData._hasMoved = true;
             }
-            if(state.dragData.multi && state.dragData.multi.length > 0) { 
-                state.dragData.multi.forEach(item => { 
-                    const s = window.applySnapping(item.l + dx, item.t + dy, item.el.offsetWidth, item.el.offsetHeight, item.el, e);
-                    item.el.style.left = s.x + 'px'; item.el.style.top = s.y + 'px'; 
-                }); 
+            if(state.dragData.multi && state.dragData.multi.length > 0) {
+                const gb = state.dragData.groupBounds || computeMultiDragBounds(state.dragData.multi.map(item => item.el));
+                const s = window.applySnapping(gb.l + dx, gb.t + dy, gb.w, gb.h, state.dragData.multi[0].el, e);
+                const adjDx = s.x - gb.l;
+                const adjDy = s.y - gb.t;
+                state.dragData.multi.forEach(item => {
+                    item.el.style.left = (item.l + adjDx) + 'px';
+                    item.el.style.top = (item.t + adjDy) + 'px';
+                });
                 if (typeof window.renderSelectionOverlays === 'function') {
                     window.renderSelectionOverlays();
                 }

@@ -479,16 +479,31 @@ function handleMouseUp() {
 }
 
 function handleKeyUp(e) {
-    if(e.target && e.target.isContentEditable) {
-        if (typeof window !== 'undefined' && window._isRestoringHistory === true) return;
-        if (window._opKeyupHistoryTimer) clearTimeout(window._opKeyupHistoryTimer);
-        window._opKeyupHistoryTimer = setTimeout(() => {
-            window._opKeyupHistoryTimer = null;
-            if (typeof window !== 'undefined' && window._isRestoringHistory === true) return;
-            updateThumbnails();
-            pushHistory();
-        }, 1000);
+    if (!e || !e.target || !e.target.isContentEditable) return;
+    if (typeof window !== 'undefined' && window._isRestoringHistory === true) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const key = e.key || '';
+    if (
+        key === 'Control' || key === 'Meta' || key === 'Shift' || key === 'Alt' ||
+        key === 'Escape' || key === 'Tab' || key === 'CapsLock' ||
+        key === 'ArrowUp' || key === 'ArrowDown' || key === 'ArrowLeft' || key === 'ArrowRight' ||
+        key === 'Home' || key === 'End' || key === 'PageUp' || key === 'PageDown' ||
+        /^F\d+$/.test(key)
+    ) {
+        return;
     }
+    const targetEl = e.target;
+    if (window._opKeyupHistoryTimer) clearTimeout(window._opKeyupHistoryTimer);
+    window._opKeyupHistoryTimer = setTimeout(() => {
+        window._opKeyupHistoryTimer = null;
+        if (typeof window !== 'undefined' && window._isRestoringHistory === true) return;
+        updateThumbnails();
+        if (typeof window._opSyncActiveTextHistory === 'function') {
+            window._opSyncActiveTextHistory(targetEl);
+        } else {
+            pushHistory();
+        }
+    }, 1000);
 }
 
 window.healUncroppedImage = function(el) {
@@ -749,6 +764,17 @@ document.addEventListener('dblclick', (e) => {
     // ------------------------------------------------
 
     if(el) {
+        const paperEl = document.getElementById('paper');
+        const isInGroupMulti = !!(
+            paperEl && paperEl.contains(el) &&
+            el.getAttribute('data-group-id') &&
+            ((typeof state !== 'undefined' && Array.isArray(state.multiSelected) && state.multiSelected.includes(el)) ||
+             (typeof state !== 'undefined' && state.selectedEl !== el))
+        );
+        if (isInGroupMulti && typeof window.selectElement === 'function') {
+            window.selectElement(el, { allowGroupSubselect: true });
+        }
+
         const betaWa = el.querySelector('.beta-wa-img');
         if(betaWa) {
             if (typeof window.showBetaWordArtModal === 'function') {

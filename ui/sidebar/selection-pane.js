@@ -108,7 +108,17 @@ window.refreshSelectionPane = function() {
         row.onclick = (e) => {
             if (e.target.closest('.selection-eye') || e.target.closest('.selection-layer-btn') || e.target.tagName === 'INPUT') return;
             if (typeof selectElement === 'function' && !isHidden) {
-                selectElement(el);
+                if (e.detail >= 2 && el.getAttribute('data-group-id')) {
+                    selectElement(el, { allowGroupSubselect: true });
+                } else {
+                    selectElement(el);
+                }
+            }
+        };
+        row.ondblclick = (e) => {
+            if (e.target.closest('.selection-eye') || e.target.closest('.selection-layer-btn') || e.target.tagName === 'INPUT') return;
+            if (typeof selectElement === 'function' && !isHidden && el.getAttribute('data-group-id')) {
+                selectElement(el, { allowGroupSubselect: true });
             }
         };
 

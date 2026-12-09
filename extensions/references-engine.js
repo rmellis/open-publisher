@@ -107,6 +107,7 @@
 
             const boxEl = targetEditable.closest('.pub-element');
 
+            let appliedNode = null;
             if (numLevel === 0) {
                 // Normal Body Text
                 if (boxEl) {
@@ -121,9 +122,11 @@
                     p.style.margin = '0 0 4px 0';
                     p.style.lineHeight = '1.4';
                     block.parentNode.replaceChild(p, block);
+                    appliedNode = p;
                 } else {
                     targetEditable.style.fontSize = '12pt';
                     targetEditable.style.fontWeight = 'normal';
+                    appliedNode = targetEditable;
                 }
             } else {
                 // Heading 1, 2, or 3
@@ -148,6 +151,7 @@
                     heading.style.lineHeight = '1.25';
                     if (hFontStack) heading.style.fontFamily = hFontStack;
                     block.parentNode.replaceChild(heading, block);
+                    appliedNode = heading;
                 } else {
                     const typo = window.MasterHeaderFooterEngine ? window.MasterHeaderFooterEngine.getEffectiveDocumentTypography() : null;
                     const hFontStack = typo && window.MasterHeaderFooterEngine ? window.MasterHeaderFooterEngine.buildFontStack(typo.headingFont) : '';
@@ -162,7 +166,32 @@
                     if (hFontStack) heading.style.fontFamily = hFontStack;
                     targetEditable.innerHTML = '';
                     targetEditable.appendChild(heading);
+                    appliedNode = heading;
                 }
+            }
+
+            if (appliedNode && currentSel && typeof document.createRange === 'function') {
+                try {
+                    const r = document.createRange();
+                    r.selectNodeContents(appliedNode);
+                    r.collapse(false);
+                    currentSel.removeAllRanges();
+                    currentSel.addRange(r);
+                    if (typeof state !== 'undefined') {
+                        state.lastRange = r.cloneRange();
+                    }
+                } catch (e) {}
+            } else if (appliedNode && typeof state !== 'undefined' && state.lastRange && !state.lastRange.startContainer.isConnected) {
+                try {
+                    const r = document.createRange();
+                    r.selectNodeContents(appliedNode);
+                    r.collapse(false);
+                    state.lastRange = r;
+                } catch (e) {}
+            }
+
+            if (typeof window.syncFormatButtonHighlights === 'function') {
+                window.syncFormatButtonHighlights(appliedNode || targetEditable);
             }
 
             if (typeof window.pushHistory === 'function') {
@@ -1953,7 +1982,7 @@
                         <span role="button" tabindex="0" class="custom-dialog-close" id="op-ref-notice-close-x" title="Close" aria-label="Close"><i class="fas fa-times"></i></span>
                     </div>
                     <div class="op-ref-modal-body" style="padding:18px 20px;font-size:13.5px;line-height:1.5;display:flex;align-items:center;gap:14px;">
-                        <img src="ui/icons/alert.png?v=5.26.30" alt="Warning" style="width:42px;height:42px;object-fit:contain;flex-shrink:0;">
+                        <img src="ui/icons/alert.png?v=5.26.31" alt="Warning" style="width:42px;height:42px;object-fit:contain;flex-shrink:0;">
                         <div style="flex:1;">${escapeHtml(message)}</div>
                     </div>
                     <div class="op-ref-modal-footer">

@@ -269,6 +269,7 @@ function serializeElementNode(el, offsetX = 0) {
             attr.name === 'data-is-border' ||
             attr.name === 'data-aspect-lock' ||
             attr.name === 'data-aspect-ratio' ||
+            attr.name === 'data-group-id' ||
             attr.name === 'data-pn-format' ||
             attr.name === 'data-rounded-corners' ||
             attr.name === 'data-next-box' ||

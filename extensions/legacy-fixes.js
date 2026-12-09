@@ -827,8 +827,8 @@ if (!window._sliderFillListenerInstalled) {
     const hookSelection = () => {
         if(window.selectElement && !window.selectElement._filterHookedLegacy) {
             const oldSel = window.selectElement;
-            window.selectElement = (el) => {
-                oldSel(el);
+            window.selectElement = function(el) {
+                oldSel.apply(this, arguments);
                 try { refreshVisibility(el); } catch(e){}
             };
             window.selectElement._filterHookedLegacy = true;
@@ -1396,17 +1396,31 @@ if (!window._sliderFillListenerInstalled) {
 
             e.preventDefault(); // Stop the browser from highlighting the UI text
 
-            const allElements = document.querySelectorAll('.pub-element');
+            const allElements = document.querySelectorAll('#paper .pub-element');
             if (allElements.length === 0) return;
 
             // Clear any current single selection safely
             if (typeof window.deselect === 'function') window.deselect();
 
-            // Setup multi-selection array
+            // Setup multi-selection array, filtering out non-groupable chrome elements
             state.multiSelected = [];
             allElements.forEach(el => {
-                // Ignore the blueprint borders and hidden structural elements
-                if (el.dataset.cloaked !== 'true' && el.id !== 'native-blueprint-border' && el.style.display !== 'none') {
+                const isAllowed = (typeof window.isGroupableElement === 'function')
+                    ? window.isGroupableElement(el)
+                    : (
+                        el.dataset.cloaked !== 'true' &&
+                        el.id !== 'native-blueprint-border' &&
+                        el.id !== 'native-border-art-border' &&
+                        !el.classList.contains('master-page-element') &&
+                        !el.classList.contains('ignore-selection') &&
+                        !el.classList.contains('op-hf-box') &&
+                        el.getAttribute('data-is-border') !== 'true' &&
+                        el.getAttribute('data-is-theme') !== 'true' &&
+                        el.getAttribute('data-spread-chrome') !== 'true' &&
+                        el.getAttribute('data-hf-locked') !== 'true' &&
+                        el.style.display !== 'none'
+                    );
+                if (isAllowed) {
                     state.multiSelected.push(el);
                     el.classList.add('selected');
                 }
@@ -1414,7 +1428,7 @@ if (!window._sliderFillListenerInstalled) {
 
             // Update UI based on how many things we grabbed
             if (state.multiSelected.length === 1) {
-                window.selectElement(state.multiSelected[0]);
+                window.selectElement(state.multiSelected[0], { allowGroupSubselect: true });
                 state.multiSelected = [];
             } else if (state.multiSelected.length > 1) {
                 const status = document.getElementById('status-msg');
@@ -1424,6 +1438,7 @@ if (!window._sliderFillListenerInstalled) {
             }
             if (typeof window.updateSelectionObserver === 'function') window.updateSelectionObserver();
             else if (typeof window.renderSelectionOverlays === 'function') window.renderSelectionOverlays();
+            if (typeof window.syncGroupRibbonButtons === 'function') window.syncGroupRibbonButtons();
         }
     }, true);
 
@@ -1588,10 +1603,15 @@ if (!window._sliderFillListenerInstalled) {
             });
             if (isCut) {
                 state.multiSelected.forEach(el => el.remove());
+                if (typeof window.cleanupOrphanGroups === 'function') window.cleanupOrphanGroups();
                 state.multiSelected = [];
                 state.selectedEl = null;
-                document.getElementById('selection-box').style.display = 'none';
-                if(typeof pushHistory !== 'undefined') pushHistory();
+                const selBox = document.getElementById('selection-box');
+                if (selBox) selBox.style.display = 'none';
+                if (typeof window.renderSelectionOverlays === 'function') window.renderSelectionOverlays();
+                if (typeof window.syncGroupRibbonButtons === 'function') window.syncGroupRibbonButtons();
+                if (typeof updateThumbnails === 'function') updateThumbnails();
+                if (typeof pushHistory === 'function') pushHistory(true);
             }
         } else if (state.selectedEl) {
             // Copy single selected item
@@ -1615,9 +1635,14 @@ if (!window._sliderFillListenerInstalled) {
             }
             if (isCut) {
                 state.selectedEl.remove();
+                if (typeof window.cleanupOrphanGroups === 'function') window.cleanupOrphanGroups();
                 state.selectedEl = null;
-                document.getElementById('selection-box').style.display = 'none';
-                if(typeof pushHistory !== 'undefined') pushHistory();
+                const selBox = document.getElementById('selection-box');
+                if (selBox) selBox.style.display = 'none';
+                if (typeof window.renderSelectionOverlays === 'function') window.renderSelectionOverlays();
+                if (typeof window.syncGroupRibbonButtons === 'function') window.syncGroupRibbonButtons();
+                if (typeof updateThumbnails === 'function') updateThumbnails();
+                if (typeof pushHistory === 'function') pushHistory(true);
             }
         }
 
@@ -1675,9 +1700,27 @@ if (!window._sliderFillListenerInstalled) {
             if (typeof window.deselect === 'function') window.deselect();
             state.multiSelected = [];
 
+            const groupCounts = new Map();
+            state.copiedElements.forEach(orig => {
+                const gid = orig && orig.getAttribute ? orig.getAttribute('data-group-id') : null;
+                if (gid) groupCounts.set(gid, (groupCounts.get(gid) || 0) + 1);
+            });
+            const remappedGroups = new Map();
+            groupCounts.forEach((count, oldGid) => {
+                if (count >= 2) {
+                    remappedGroups.set(oldGid, `grp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`);
+                }
+            });
+
             state.copiedElements.forEach((originalClone) => {
                 // Clone the clone so we can paste multiple times in a row
                 const n = originalClone.cloneNode(true);
+                n.id = 'pub-el-' + Date.now() + '-' + Math.random().toString(36).substr(2, 6);
+                const oldGid = n.getAttribute('data-group-id');
+                if (oldGid) {
+                    if (remappedGroups.has(oldGid)) n.setAttribute('data-group-id', remappedGroups.get(oldGid));
+                    else n.removeAttribute('data-group-id');
+                }
                 
                 if (!inPlace) {
                     // Shift it down and right by 20px so it doesn't perfectly overlap
@@ -1701,7 +1744,7 @@ if (!window._sliderFillListenerInstalled) {
 
             // Update UI based on how many were pasted
             if (state.multiSelected.length === 1) {
-                window.selectElement(state.multiSelected[0]);
+                window.selectElement(state.multiSelected[0], { allowGroupSubselect: true });
                 state.multiSelected = [];
             } else if (state.multiSelected.length > 1) {
                 const status = document.getElementById('status-msg');
@@ -1710,12 +1753,17 @@ if (!window._sliderFillListenerInstalled) {
                 if (ft) ft.style.display = 'none';
             }
 
+            if (typeof window.updateSelectionObserver === 'function') window.updateSelectionObserver();
+            else if (typeof window.renderSelectionOverlays === 'function') window.renderSelectionOverlays();
+            if (typeof window.syncGroupRibbonButtons === 'function') window.syncGroupRibbonButtons();
             if (typeof updateThumbnails === 'function') updateThumbnails();
-            if (typeof pushHistory === 'function') pushHistory();
+            if (typeof pushHistory === 'function') pushHistory(true);
         } 
         // Fallback for older single-item copies just in case
         else if (state.copiedEl) {
             const n = state.copiedEl.cloneNode(true);
+            n.id = 'pub-el-' + Date.now() + '-' + Math.random().toString(36).substr(2, 6);
+            n.removeAttribute('data-group-id');
             if (!inPlace) {
                 n.style.left = (parseFloat(n.style.left)+20)+'px';
                 n.style.top = (parseFloat(n.style.top)+20)+'px';
@@ -1724,8 +1772,9 @@ if (!window._sliderFillListenerInstalled) {
             if(paper) paper.appendChild(n);
             window.selectElement(n);
             state.copiedEl = n.cloneNode(true); // Cascade
+            if (typeof window.syncGroupRibbonButtons === 'function') window.syncGroupRibbonButtons();
             if(typeof updateThumbnails === 'function') updateThumbnails();
-            if(typeof pushHistory === 'function') pushHistory();
+            if(typeof pushHistory === 'function') pushHistory(true);
         }
     };
 /* =========================================================================
@@ -2304,26 +2353,122 @@ if (!window._sliderFillListenerInstalled) {
     const TextHistory = new WeakMap();
     const TrackedTextElements = new Set();
 
+    function resolveEditableHost(node) {
+        if (!node) return null;
+        let cur = node.nodeType === 3 ? node.parentNode : node;
+        if (!cur || cur.nodeType !== 1) return null;
+        if (cur.tagName === 'INPUT' || cur.tagName === 'TEXTAREA') return cur;
+        if (!cur.isContentEditable) return null;
+        while (cur.parentElement && cur.parentElement.isContentEditable) {
+            cur = cur.parentElement;
+        }
+        return cur;
+    }
+
+    function readElState(el) {
+        if (!el) return '';
+        return (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') ? el.value : el.innerHTML;
+    }
+
+    function isPaperContentEditable(el) {
+        return Boolean(el && el.isContentEditable && el.closest && el.closest('#paper'));
+    }
+
     // Fetches or creates the history stack for the active text box
     function getHist(el) {
         if (el) TrackedTextElements.add(el);
         if (!TextHistory.has(el)) {
-            TextHistory.set(el, { 
-                undo: [], 
-                redo: [], 
-                isRestoring: false, 
-                lastState: el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' ? el.value : el.innerHTML 
+            const cur = readElState(el);
+            TextHistory.set(el, {
+                undo: [],
+                redo: [],
+                isRestoring: false,
+                lastState: cur,
+                sessionBaseState: cur,
+                dirty: false,
+                sessionCommittedIdx: -1
             });
         }
         return TextHistory.get(el);
     }
 
+    function seedHistIfNeeded(el) {
+        if (!el) return null;
+        if (!TextHistory.has(el)) {
+            return getHist(el);
+        }
+        const hist = TextHistory.get(el);
+        if (hist.undo.length === 0 && hist.redo.length === 0 && !hist.isRestoring && !hist.dirty) {
+            const cur = readElState(el);
+            hist.lastState = cur;
+            hist.sessionBaseState = cur;
+            hist.sessionCommittedIdx = -1;
+        }
+        return hist;
+    }
+
+    function replaceHistorySlotInPlace(idx) {
+        if (typeof state === 'undefined' || !Array.isArray(state.history)) return false;
+        if (idx < 0 || idx !== state.historyIndex || !state.history[idx]) return false;
+        if (typeof serializeCurrentPage !== 'function') return false;
+        state.pages[state.currentPageIndex] = serializeCurrentPage();
+        const prevSnap = state.history[idx];
+        // Fresh object reference avoids stale cached keys in core/history.js WeakMap
+        state.history[idx] = JSON.parse(JSON.stringify({
+            ...prevSnap,
+            pages: state.pages,
+            idx: state.currentPageIndex
+        }));
+        if (typeof window.syncLastSavedHistory === 'function') {
+            window.syncLastSavedHistory();
+        }
+        return true;
+    }
+
+    function dropSessionCommittedSlotIfAtHead(hist) {
+        if (typeof state === 'undefined' || !Array.isArray(state.history)) return false;
+        const idx = hist.sessionCommittedIdx;
+        if (idx !== -1 && idx === state.historyIndex && state.history[idx]) {
+            state.history.splice(idx, 1);
+            state.historyIndex = Math.max(0, state.historyIndex - 1);
+            hist.sessionCommittedIdx = -1;
+            hist.dirty = false;
+            if (typeof window.syncLastSavedHistory === 'function') {
+                window.syncLastSavedHistory();
+            }
+            return true;
+        }
+        return false;
+    }
+
+    window._opSyncActiveTextHistory = function(targetEl) {
+        const el = resolveEditableHost(targetEl);
+        if ((typeof window !== 'undefined' && window._isRestoringHistory === true) || !isPaperContentEditable(el) || !TextHistory.has(el)) {
+            return;
+        }
+        const hist = TextHistory.get(el);
+        if (!hist || !hist.dirty || hist.isRestoring) return;
+        if (hist.sessionCommittedIdx !== -1 && typeof state !== 'undefined' && hist.sessionCommittedIdx === state.historyIndex && state.history[hist.sessionCommittedIdx]) {
+            replaceHistorySlotInPlace(hist.sessionCommittedIdx);
+        } else if (typeof window.pushHistory === 'function') {
+            window.pushHistory(true);
+            if (typeof state !== 'undefined' && typeof state.historyIndex === 'number') {
+                hist.sessionCommittedIdx = state.historyIndex;
+            }
+        }
+    };
+
     window.clearTextHistory = function(el) {
-        if (el && TextHistory.has(el)) {
-            const hist = TextHistory.get(el);
+        const host = resolveEditableHost(el) || el;
+        if (host && TextHistory.has(host)) {
+            const hist = TextHistory.get(host);
+            const cur = readElState(host);
             hist.undo = [];
             hist.redo = [];
-            hist.lastState = el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' ? el.value : el.innerHTML;
+            hist.lastState = cur;
+            hist.sessionBaseState = cur;
+            hist.dirty = false;
+            hist.sessionCommittedIdx = -1;
         }
     };
 
@@ -2342,23 +2487,30 @@ if (!window._sliderFillListenerInstalled) {
     };
 
     window._opSyncTextUndoBefore = function(el) {
-        if (!el) return false;
-        const hist = getHist(el);
-        const cur = (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') ? el.value : el.innerHTML;
+        const host = resolveEditableHost(el);
+        if (!host) return false;
+        const hist = getHist(host);
+        const cur = readElState(host);
         if (hist.undo.length > 0) {
-            hist.undo.push(cur);
+            if (hist.undo[hist.undo.length - 1] !== cur) {
+                hist.undo.push(cur);
+            }
             if (hist.undo.length > 200) hist.undo.shift();
             hist.redo = [];
             hist.lastState = cur;
+            hist.dirty = (cur !== hist.sessionBaseState);
             return true;
         }
         return false;
     };
 
     window._opSyncTextUndoAfter = function(el) {
-        if (!el) return;
-        const hist = getHist(el);
-        hist.lastState = (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') ? el.value : el.innerHTML;
+        const host = resolveEditableHost(el);
+        if (!host) return;
+        const hist = getHist(host);
+        const cur = readElState(host);
+        hist.lastState = cur;
+        hist.dirty = (cur !== hist.sessionBaseState);
     };
 
     // Forces the cursor to the end of the text so it doesn't snap to the beginning
@@ -2377,18 +2529,34 @@ if (!window._sliderFillListenerInstalled) {
         } catch(e) {}
     }
 
+    // --- 0. PRE-MUTATION SEEDING ON FOCUS & BEFOREINPUT ---
+    document.addEventListener('focusin', function(e) {
+        const el = resolveEditableHost(e.target);
+        if (!el || (!isPaperContentEditable(el) && el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA')) return;
+        seedHistIfNeeded(el);
+    }, true);
+
+    document.addEventListener('beforeinput', function(e) {
+        const el = resolveEditableHost(e.target);
+        if (!el || (!isPaperContentEditable(el) && el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA')) return;
+        seedHistIfNeeded(el);
+    }, true);
+
     // --- 1. RECORD EVERY SINGLE KEYSTROKE ---
     document.addEventListener('input', function(e) {
-        const el = e.target;
+        const el = resolveEditableHost(e.target);
         if (!el || (!el.isContentEditable && el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA')) return;
         
         const hist = getHist(el);
         if (hist.isRestoring) return; // Don't record our own undo/redo actions
 
-        const currentState = el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' ? el.value : el.innerHTML;
+        const currentState = readElState(el);
+        if (currentState === hist.lastState) return;
         
-        // Save the PREVIOUS state to the undo stack
-        hist.undo.push(hist.lastState);
+        // Save the PREVIOUS state to the undo stack (deduplicated)
+        if (hist.undo.length === 0 || hist.undo[hist.undo.length - 1] !== hist.lastState) {
+            hist.undo.push(hist.lastState);
+        }
         
         // Cap history at 200 strokes to prevent browser memory bloat
         if (hist.undo.length > 200) hist.undo.shift();
@@ -2398,98 +2566,141 @@ if (!window._sliderFillListenerInstalled) {
         
         // Update the tracker to the current state
         hist.lastState = currentState;
+        hist.dirty = (currentState !== hist.sessionBaseState);
 
     }, true); 
     
     // --- 1.5 COMMIT TO GLOBAL HISTORY ON BLUR ---
     document.addEventListener('focusout', function(e) {
-        const el = e.target;
+        const el = resolveEditableHost(e.target);
         if (!el || (!el.isContentEditable && el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA')) return;
+
+        if (typeof window !== 'undefined' && window._opKeyupHistoryTimer) {
+            clearTimeout(window._opKeyupHistoryTimer);
+            window._opKeyupHistoryTimer = null;
+        }
         
         const hist = getHist(el);
         if (window._isRestoringHistory === true) {
             hist.undo = [];
             hist.redo = [];
+            hist.dirty = false;
+            hist.sessionCommittedIdx = -1;
             return;
         }
-        if (hist.undo.length > 0 && !hist.isRestoring) {
-            // We finished editing. Commit the final text block to the app's global history.
-            if (typeof window.pushHistory === 'function') window.pushHistory();
-            
-            // Clear the local character-by-character history so the next Ctrl+Z triggers a global undo
-            hist.undo = [];
-            hist.redo = [];
+        if (hist.dirty && !hist.isRestoring && isPaperContentEditable(el)) {
+            window._opSyncActiveTextHistory(el);
         }
+        const cur = readElState(el);
+        hist.undo = [];
+        hist.redo = [];
+        hist.dirty = false;
+        hist.sessionCommittedIdx = -1;
+        hist.lastState = cur;
+        hist.sessionBaseState = cur;
     });
 
     // --- 2. INTERCEPT CTRL+Z AND APPLY EXACT PREVIOUS STATE ---
     document.addEventListener('keydown', function(e) {
         if (window.isDrawingModeActive && window.isDrawingModeActive()) return;
         const isUndo = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey;
-        const isRedo = (e.ctrlKey || e.metaKey) && ((e.key.toLowerCase() === 'y') || (e.key.toLowerCase() === 'z' && e.shiftKey));
+        const isRedo = (e.ctrlKey || e.metaKey) && ((e.key.toLowerCase() === 'y' && !e.shiftKey) || (e.key.toLowerCase() === 'z' && e.shiftKey));
         
         if (isUndo || isRedo) {
-            const el = document.activeElement;
+            const el = resolveEditableHost(document.activeElement);
             if (!el || (!el.isContentEditable && el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA')) return;
             
-            // 🛑 SHIELD ACTIVATED: Stop the app and the browser entirely
+            // Stop the app and native browser undo/redo handlers
             e.preventDefault();
             e.stopPropagation();
             e.stopImmediatePropagation();
+
+            if (typeof window !== 'undefined' && typeof window.cancelPendingHistory === 'function') {
+                window.cancelPendingHistory();
+            }
             
             const hist = getHist(el);
-            
-            if (isUndo && hist.undo.length > 0) {
-                hist.isRestoring = true; // Lock the recorder
-                
-                const currentState = el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' ? el.value : el.innerHTML;
-                hist.redo.push(currentState); // Save current so we can redo it
-                
-                const prevState = hist.undo.pop(); // Grab exact previous keystroke
-                
-                if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
-                    el.value = prevState;
+            const currentState = readElState(el);
+
+            if (isUndo) {
+                while (hist.undo.length > 0 && hist.undo[hist.undo.length - 1] === currentState) {
+                    hist.undo.pop();
+                }
+
+                if (hist.undo.length > 0) {
+                    hist.isRestoring = true; // Lock the recorder
+                    
+                    if (hist.redo.length === 0 || hist.redo[hist.redo.length - 1] !== currentState) {
+                        hist.redo.push(currentState); // Save current so we can redo it
+                    }
+                    
+                    const prevState = hist.undo.pop(); // Grab exact previous keystroke
+                    
+                    if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
+                        el.value = prevState;
+                    } else {
+                        el.innerHTML = prevState;
+                    }
+                    
+                    hist.lastState = prevState;
+                    hist.dirty = (prevState !== hist.sessionBaseState);
+                    setCursorToEnd(el);
+
+                    if (isPaperContentEditable(el) && hist.sessionCommittedIdx !== -1 && typeof state !== 'undefined' && hist.sessionCommittedIdx === state.historyIndex && state.history[hist.sessionCommittedIdx]) {
+                        if (hist.undo.length === 0 && prevState === hist.sessionBaseState) {
+                            dropSessionCommittedSlotIfAtHead(hist);
+                        } else {
+                            replaceHistorySlotInPlace(hist.sessionCommittedIdx);
+                        }
+                    }
+                    
+                    // Release the lock
+                    setTimeout(() => hist.isRestoring = false, 10);
                 } else {
-                    el.innerHTML = prevState;
+                    if (isPaperContentEditable(el) && currentState === hist.sessionBaseState) {
+                        dropSessionCommittedSlotIfAtHead(hist);
+                    }
+                    if (typeof window.undo === 'function') {
+                        window.undo();
+                    } else if (typeof undo === 'function') {
+                        undo();
+                    }
                 }
-                
-                hist.lastState = prevState;
-                setCursorToEnd(el);
-                
-                // Release the lock
-                setTimeout(() => hist.isRestoring = false, 10);
-            } 
-            else if (isUndo && hist.undo.length === 0) {
-                if (typeof window.undo === 'function') {
-                    window.undo();
-                } else if (typeof undo === 'function') {
-                    undo();
+            } else if (isRedo) {
+                while (hist.redo.length > 0 && hist.redo[hist.redo.length - 1] === currentState) {
+                    hist.redo.pop();
                 }
-            }
-            else if (isRedo && hist.redo.length > 0) {
-                hist.isRestoring = true; 
-                
-                const currentState = el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' ? el.value : el.innerHTML;
-                hist.undo.push(currentState);
-                
-                const nextState = hist.redo.pop();
-                
-                if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
-                    el.value = nextState;
+
+                if (hist.redo.length > 0) {
+                    hist.isRestoring = true; 
+                    
+                    if (hist.undo.length === 0 || hist.undo[hist.undo.length - 1] !== currentState) {
+                        hist.undo.push(currentState);
+                    }
+                    
+                    const nextState = hist.redo.pop();
+                    
+                    if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
+                        el.value = nextState;
+                    } else {
+                        el.innerHTML = nextState;
+                    }
+                    
+                    hist.lastState = nextState;
+                    hist.dirty = (nextState !== hist.sessionBaseState);
+                    setCursorToEnd(el);
+
+                    if (isPaperContentEditable(el) && hist.sessionCommittedIdx !== -1 && typeof state !== 'undefined' && hist.sessionCommittedIdx === state.historyIndex && state.history[hist.sessionCommittedIdx]) {
+                        replaceHistorySlotInPlace(hist.sessionCommittedIdx);
+                    }
+                    
+                    setTimeout(() => hist.isRestoring = false, 10);
                 } else {
-                    el.innerHTML = nextState;
-                }
-                
-                hist.lastState = nextState;
-                setCursorToEnd(el);
-                
-                setTimeout(() => hist.isRestoring = false, 10);
-            }
-            else if (isRedo && hist.redo.length === 0) {
-                if (typeof window.redo === 'function') {
-                    window.redo();
-                } else if (typeof redo === 'function') {
-                    redo();
+                    if (typeof window.redo === 'function') {
+                        window.redo();
+                    } else if (typeof redo === 'function') {
+                        redo();
+                    }
                 }
             }
         }
@@ -2831,65 +3042,42 @@ if (!window._sliderFillListenerInstalled) {
 })();
 
 
-(function disableGroupingSafely() {
-
-    // 1. The Explanatory Modal (Using your native DialogSystem)
-    function showGroupingMaintenanceModal() {
-        if (typeof DialogSystem !== 'undefined') {
-            DialogSystem.show(
-                '<i class="fas fa-exclamation-triangle" style="color: #ffffff;"></i>&nbsp; Grouping Disabled',
-                `<div style="text-align: left; line-height: 1.5;">
-                    <p>The grouping feature has been disabled.</p>
-                    <p>Grouping elements currently conflicts with the <b>Undo</b> function, which can result in duplicated or oversized images appearing on the canvas.</p>
-                    <hr style="border: 0; border-top: 1px solid #e1dfdd; margin: 15px 0;">
-                    <p><b>Workaround:</b></p>
-                    <p>You can still <b>move</b> and <b>rotate</b> multiple items at the same time. Just <b>click and drag a selection box</b> over the items you want (or hold <b>Ctrl / Command</b> while clicking them) to manipulate them together.</p>
-                </div>`,
-                null, 
-                true // Setting isAlert = true hides the cancel button, just showing "OK"
-            );
-        } else {
-            // Failsafe just in case the DialogSystem isn't loaded
-            alert("Grouping is disabled due to an Undo bug. Use click-and-drag multi-select or Ctrl/Cmd + Click to move or rotate items together.");
-        }
-    }
-
-    // 2. Intercept the core engine functions so they trigger the modal
-    window.groupItems = showGroupingMaintenanceModal;
-    
-    if (typeof ContextRibbonActions !== 'undefined') {
-        ContextRibbonActions.toggleGroup = showGroupingMaintenanceModal;
-    }
-
-    // 3. Ensure the Ribbon Button is safely hooked up
+(function wirePictureRibbonGroupButton() {
     setTimeout(() => {
         const picTab = document.getElementById('ribbon-picture');
         if (!picTab) return;
-        
+
         let groupBtn = document.getElementById('op-global-group-tab-btn');
-        
         if (!groupBtn) {
             const arrangeGroup = Array.from(picTab.querySelectorAll('.group')).find(g => g.innerHTML.includes('Arrange')) || picTab.querySelector('.group:last-child');
             if (!arrangeGroup) return;
 
             groupBtn = document.createElement('div');
             groupBtn.id = 'op-global-group-tab-btn';
-            groupBtn.className = 'tool-btn'; 
+            groupBtn.className = 'tool-btn op-group-toggle-btn';
+            groupBtn.title = 'Group Selected Objects (Ctrl+Shift+G)';
             groupBtn.innerHTML = '<i class="fas fa-object-group"></i>Group';
-            
+
             const label = arrangeGroup.querySelector('.group-label');
             if (label) arrangeGroup.insertBefore(groupBtn, label);
             else arrangeGroup.appendChild(groupBtn);
+        } else {
+            groupBtn.classList.add('op-group-toggle-btn');
         }
 
-        // Override the click event to strictly show the modal
         groupBtn.onclick = (e) => {
             e.preventDefault();
             e.stopPropagation();
-            showGroupingMaintenanceModal();
+            if (typeof ContextRibbonActions !== 'undefined' && typeof ContextRibbonActions.toggleGroup === 'function') {
+                ContextRibbonActions.toggleGroup();
+            } else if (typeof window.toggleGroup === 'function') {
+                window.toggleGroup();
+            }
         };
-    }, 1500);
-
+        if (typeof window.syncGroupRibbonButtons === 'function') {
+            window.syncGroupRibbonButtons();
+        }
+    }, 800);
 })();
 
 

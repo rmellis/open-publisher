@@ -6234,7 +6234,16 @@ body.dark-mode .wa-sidebar-input::-moz-range-thumb {
 }
 .group-selection-overlay .selection-border-box,
 .selection-border-box.group-border-box {
-    border: 1.5px solid var(--selection);
+    border: 1.5px dashed var(--selection);
+}
+.group-selection-overlay.is-true-group .selection-border-box,
+.group-selection-overlay.is-true-group .selection-border-box.group-border-box {
+    border: 2px solid var(--selection);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--selection, #007670) 24%, transparent);
+}
+.group-selection-overlay.is-locked .selection-border-box {
+    border-color: #ef4444;
+    box-shadow: none;
 }
 .selected-overlay.is-cropping .selection-border-box {
     border: 2px dashed var(--crop-color, #ff6600);
@@ -6330,7 +6339,7 @@ body.classic-cursors-enabled.is-dragging-element * {
 
 /* Ensure resize handles take cursor priority when hovering near them */
 .openpublisher-resize-handle {
-    z-index: 1005;
+    z-index: 100010;
 }
 .openpublisher-resize-handle::after {
     content: "";
@@ -6426,7 +6435,7 @@ body.classic-cursors-enabled .pub-element[data-cryptogram="answer-legend"] {
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
     backdrop-filter: blur(4px);
     -webkit-backdrop-filter: blur(4px);
-    z-index: 1005;
+    z-index: 100010;
     pointer-events: auto;
     user-select: none;
     -webkit-user-select: none;
@@ -6538,6 +6547,7 @@ html.dark-mode .selected-overlay.is-locked .selection-border-box {
     cursor: default !important;
 }
 
+.element-quick-actions .quick-action-group,
 .element-quick-actions .quick-action-clone {
     color: #64748b;
 }
@@ -6584,6 +6594,7 @@ html.dark-mode .selected-overlay.is-locked .selection-border-box {
     transform: scale(1);
 }
 
+.element-quick-actions:hover .quick-action-group,
 .element-quick-actions:hover .quick-action-clone {
     color: #007670;
 }
@@ -6648,11 +6659,13 @@ body.is-dragging-element .element-quick-actions.inside-top {
     box-shadow: 0 0 0 2px var(--ui-theme-color, #007670);
 }
 
+.element-quick-actions:hover .quick-action-group:hover,
 .element-quick-actions:hover .quick-action-clone:hover {
     background: rgba(0, 118, 112, 0.12);
     color: #005a56;
     transform: scale(1.12);
 }
+.element-quick-actions .quick-action-group:active,
 .element-quick-actions .quick-action-clone:active {
     transform: scale(0.96);
 }
@@ -6682,6 +6695,8 @@ html.dark-mode .element-quick-actions .quick-action-btn {
     opacity: 0.6;
 }
 
+body.dark-mode .element-quick-actions .quick-action-group,
+html.dark-mode .element-quick-actions .quick-action-group,
 body.dark-mode .element-quick-actions .quick-action-clone,
 html.dark-mode .element-quick-actions .quick-action-clone {
     color: #94a3b8;
@@ -6711,6 +6726,8 @@ html.dark-mode .element-quick-actions:hover .quick-action-btn {
     opacity: 1.0;
 }
 
+body.dark-mode .element-quick-actions:hover .quick-action-group,
+html.dark-mode .element-quick-actions:hover .quick-action-group,
 body.dark-mode .element-quick-actions:hover .quick-action-clone,
 html.dark-mode .element-quick-actions:hover .quick-action-clone {
     color: #14b8a6;
@@ -6727,6 +6744,8 @@ html.dark-mode .element-quick-actions:hover .quick-action-divider {
     opacity: 1.0;
 }
 
+body.dark-mode .element-quick-actions:hover .quick-action-group:hover,
+html.dark-mode .element-quick-actions:hover .quick-action-group:hover,
 body.dark-mode .element-quick-actions:hover .quick-action-clone:hover,
 html.dark-mode .element-quick-actions:hover .quick-action-clone:hover {
     background: rgba(20, 184, 166, 0.25);
@@ -6741,6 +6760,8 @@ html.dark-mode .element-quick-actions:hover .quick-action-delete:hover {
     transform: scale(1.12);
 }
 
+body.dark-mode .element-quick-actions:hover .quick-action-group:active,
+html.dark-mode .element-quick-actions:hover .quick-action-group:active,
 body.dark-mode .element-quick-actions:hover .quick-action-clone:active,
 html.dark-mode .element-quick-actions:hover .quick-action-clone:active,
 body.dark-mode .element-quick-actions:hover .quick-action-delete:active,
@@ -6768,7 +6789,7 @@ html.dark-mode .element-quick-actions:hover .quick-action-delete:active {
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
     backdrop-filter: blur(4px);
     -webkit-backdrop-filter: blur(4px);
-    z-index: 1005;
+    z-index: 100010;
     pointer-events: auto;
     user-select: none;
     -webkit-user-select: none;
@@ -6931,7 +6952,7 @@ html.dark-mode .emoji-skin-tone-actions .skin-tone-swatch.active .swatch-color {
     -webkit-user-select: none;
     pointer-events: auto;
     opacity: 0.92;
-    z-index: 1005;
+    z-index: 100010;
     transform-origin: 0% 0%;
     transform: scale(var(--ui-inv-zoom, 1)) translateY(calc(-100% - 6px));
     transition: opacity 0.28s cubic-bezier(0.16, 1, 0.3, 1),
@@ -14341,6 +14362,103 @@ body.dark-mode ::highlight(op-saved-selection) {
 }
 body.dark-mode .op-saved-sel-rect {
     background: color-mix(in srgb, var(--ui-theme-color, #00bfa6) 38%, rgba(56, 189, 248, 0.3));
+}
+
+/* Text Box Tools: Headings & Notes Ribbon Group */
+#group-format-references {
+    gap: 4px;
+}
+#group-format-references .group-label {
+    left: 0;
+}
+#group-format-references .tool-btn.op-ref-ribbon-btn,
+#group-format-references .tool-btn.op-heading-level-btn {
+    background: transparent;
+    border: 1px solid transparent;
+    appearance: none;
+    -webkit-appearance: none;
+    font-family: inherit;
+    outline: none;
+    margin: 0;
+}
+#group-format-references .tool-btn.op-ref-ribbon-btn {
+    height: 65px;
+    min-width: 48px;
+    padding: 8px 5px 2px 5px;
+    gap: 4px;
+    justify-content: flex-start;
+    align-items: center;
+}
+#group-format-references .tool-btn.op-ref-ribbon-btn svg {
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+    color: var(--ui-theme-color, #007670);
+}
+#group-format-references .tool-btn.op-ref-ribbon-btn span {
+    line-height: 1.15;
+    text-align: center;
+}
+#group-format-references .tool-btn.op-ref-ribbon-btn:hover:not(.disabled),
+#group-format-references .tool-btn.op-heading-level-btn:hover:not(.disabled) {
+    background: color-mix(in srgb, var(--ui-theme-color) 10%, transparent);
+    border-color: color-mix(in srgb, var(--ui-theme-color) 50%, transparent);
+    border-radius: 6px;
+}
+#group-format-references .tool-btn.op-ref-ribbon-btn.active-tool,
+#group-format-references .tool-btn.op-heading-level-btn.active-tool {
+    background: color-mix(in srgb, var(--ui-theme-color) 20%, transparent);
+    border-color: var(--ui-theme-color);
+    border-radius: 6px;
+    color: var(--ui-theme-dark, var(--ui-theme-color));
+}
+.op-heading-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(36px, auto));
+    grid-template-rows: repeat(2, 24px);
+    gap: 3px;
+    align-content: center;
+    margin-right: 2px;
+}
+#group-format-references .tool-btn.op-heading-level-btn {
+    min-width: 36px;
+    height: 24px;
+    padding: 0 7px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--ui-theme-dark, #005a56);
+    border-radius: 4px;
+}
+#group-format-references .tool-btn.op-heading-level-btn.op-heading-body-btn {
+    font-weight: 600;
+    color: var(--ui-text, #1e293b);
+}
+body.dark-mode #group-format-references .tool-btn.op-heading-level-btn,
+html.dark-mode #group-format-references .tool-btn.op-heading-level-btn {
+    color: color-mix(in srgb, var(--ui-theme-color, #14b8a6) 65%, #ffffff);
+}
+body.dark-mode #group-format-references .tool-btn.op-heading-level-btn.op-heading-body-btn,
+html.dark-mode #group-format-references .tool-btn.op-heading-level-btn.op-heading-body-btn {
+    color: var(--ui-text, #f1f5f9);
+}
+body.dark-mode.dark-ui-theme #group-format-references .tool-btn.op-heading-level-btn,
+body.dark-mode.dark-ui-theme #group-format-references .tool-btn.op-heading-level-btn.op-heading-body-btn,
+body.dark-mode.dark-ui-theme #group-format-references .tool-btn.op-ref-ribbon-btn svg {
+    color: #e0e0e0 !important;
+}
+body.dark-mode #group-format-references .tool-btn.op-heading-level-btn.active-tool,
+html.dark-mode #group-format-references .tool-btn.op-heading-level-btn.active-tool {
+    background: color-mix(in srgb, var(--ui-theme-color) 28%, transparent);
+    border-color: var(--ui-theme-color);
+    color: #ffffff;
+}
+body.dark-mode #group-format-references .tool-btn.op-ref-ribbon-btn svg text:nth-of-type(2) {
+    fill: #ffffff;
 }
 
 

@@ -556,6 +556,15 @@ const ContextMenuSystem = {
                 if (window.AlignDistribute && typeof window.AlignDistribute.getContextMenuHtml === 'function') {
                     html += window.AlignDistribute.getContextMenuHtml(this);
                 }
+                if (typeof window.getSelectionGroupState === 'function') {
+                    const gs = window.getSelectionGroupState();
+                    if (gs.canGroup) {
+                        html += this.buildItem('Group', 'fa-object-group', 'if(window.groupSelected) window.groupSelected()');
+                    }
+                    if (gs.canUngroup) {
+                        html += this.buildItem('Ungroup', 'fa-object-ungroup', 'if(window.ungroupSelected) window.ungroupSelected()');
+                    }
+                }
                 html += this.buildDivider();
                 html += this.buildItem('Cut', 'fa-cut', 'if(window.ContextMenuActions && ContextMenuActions.cut) ContextMenuActions.cut(); else if(window.cutEl) window.cutEl(); else cutEl();');
                 html += this.buildItem('Copy', 'fa-copy', 'if(window.ContextMenuActions && ContextMenuActions.copy) ContextMenuActions.copy(); else copyEl();');
@@ -563,7 +572,10 @@ const ContextMenuSystem = {
                 if (!isImage && !isText && !isWordArt) {
                     html += this.buildItem('Size and Position...', 'fa-arrows-alt', 'if(window.showSizePositionModal) window.showSizePositionModal();');
                 }
-                const isElLocked = (state.selectedEl && state.selectedEl.getAttribute('data-locked') === 'true');
+                const activeLockTargets = (typeof state !== 'undefined' && Array.isArray(state.multiSelected) && state.multiSelected.length > 0)
+                    ? state.multiSelected
+                    : (state.selectedEl ? [state.selectedEl] : []);
+                const isElLocked = activeLockTargets.length > 0 && activeLockTargets.every(m => m && m.getAttribute('data-locked') === 'true');
                 html += this.buildItem(isElLocked ? 'Unlock Object' : 'Lock in Place', isElLocked ? 'fa-lock-open' : 'fa-lock', 'if(window.toggleElementLock) window.toggleElementLock();');
                 html += this.buildItem('Paste', 'fa-paste', 'if(window.ContextMenuActions) ContextMenuActions.pasteNormal()');
                 if (isText) {

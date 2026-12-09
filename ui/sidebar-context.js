@@ -380,7 +380,7 @@ function createWrapper(htmlContent) {
     paper.appendChild(el);
     selectElement(el);
     updateThumbnails();
-    pushHistory();
+    pushHistory(true);
     return el;
 }
 window.createWrapper = createWrapper;

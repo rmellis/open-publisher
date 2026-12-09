@@ -141,11 +141,20 @@ window.handleMouseDown = function(e) {
                 return;
             }
             if (isGroup && state.multiSelected && state.multiSelected.length > 0) {
+                if (typeof window.isSelectionTransformLocked === 'function' && window.isSelectionTransformLocked(state.multiSelected)) {
+                    e.preventDefault();
+                    return;
+                }
+                const movableMulti = state.multiSelected.filter(m => m && m.getAttribute('data-locked') !== 'true');
+                if (movableMulti.length === 0) {
+                    e.preventDefault();
+                    return;
+                }
                 state.dragMode = 'drag';
                 state.dragData = {
                     startX: e.clientX,
                     startY: e.clientY,
-                    multi: state.multiSelected.map(m => ({ el: m, l: parseFloat(m.style.left) || m.offsetLeft, t: parseFloat(m.style.top) || m.offsetTop }))
+                    multi: movableMulti.map(m => ({ el: m, l: parseFloat(m.style.left) || m.offsetLeft, t: parseFloat(m.style.top) || m.offsetTop }))
                 };
                 document.querySelectorAll('.selected-overlay').forEach(o => o.classList.add('is-transforming'));
                 if (typeof window.setDragCursorState === 'function') window.setDragCursorState(true);
@@ -167,7 +176,12 @@ window.handleMouseDown = function(e) {
         }
 
     if(e.target.classList.contains('rotate-handle') || e.target.classList.contains('resize-handle')) {
-        if (state.selectedEl && state.selectedEl.getAttribute('data-locked') === 'true') {
+        if (state.multiSelected && state.multiSelected.length > 1) {
+            if (typeof window.isSelectionTransformLocked === 'function' && window.isSelectionTransformLocked(state.multiSelected)) {
+                e.preventDefault();
+                return;
+            }
+        } else if (state.selectedEl && state.selectedEl.getAttribute('data-locked') === 'true') {
             e.preventDefault();
             return;
         }
@@ -423,65 +437,103 @@ window.handleMouseDown = function(e) {
             return;
         }
 
-        // --- NATIVE CTRL+CLICK MULTI-SELECT ---
-        if (e.ctrlKey || e.metaKey) {
+        // --- NATIVE CTRL/CMD/SHIFT+CLICK MULTI-SELECT ---
+        const activeEditable = document.activeElement && document.activeElement.isContentEditable && el.contains(document.activeElement);
+        if (e.ctrlKey || e.metaKey || (e.shiftKey && !activeEditable)) {
+            if (typeof window.isGroupableElement === 'function' && !window.isGroupableElement(el)) return;
             e.preventDefault();
             state.multiSelected = state.multiSelected || [];
             
-            // If this is the very first Ctrl+Click, make sure the already-selected item gets added!
-            if (state.multiSelected.length === 0 && state.selectedEl) state.multiSelected.push(state.selectedEl);
+            if (state.multiSelected.length === 0 && state.selectedEl) {
+                const initUnit = (typeof window.expandElementsWithGroups === 'function')
+                    ? window.expandElementsWithGroups([state.selectedEl])
+                    : [state.selectedEl];
+                initUnit.forEach(item => {
+                    if (!state.multiSelected.includes(item)) {
+                        state.multiSelected.push(item);
+                        item.classList.add('selected');
+                    }
+                });
+            }
             
-            if (state.multiSelected.includes(el)) {
-                state.multiSelected = state.multiSelected.filter(m => m !== el);
-                el.classList.remove('selected');
+            const unit = (typeof window.expandElementsWithGroups === 'function')
+                ? window.expandElementsWithGroups([el])
+                : [el];
+            const targetUnit = unit.length > 0 ? unit : [el];
+            const isRemoving = targetUnit.every(item => state.multiSelected.includes(item));
+            if (isRemoving) {
+                const removeSet = new Set(targetUnit);
+                state.multiSelected = state.multiSelected.filter(m => !removeSet.has(m));
+                targetUnit.forEach(m => m.classList.remove('selected'));
             } else {
-                state.multiSelected.push(el);
-                el.classList.add('selected');
+                targetUnit.forEach(item => {
+                    if (!state.multiSelected.includes(item)) state.multiSelected.push(item);
+                    item.classList.add('selected');
+                });
             }
             
             // Clean up the UI depending on how many items we just selected
             if (state.multiSelected.length === 0) {
                  window.deselect();
             } else if (state.multiSelected.length === 1) {
-                 window.selectElement(state.multiSelected[0]);
+                 window.selectElement(state.multiSelected[0], { allowGroupSubselect: true });
                  state.multiSelected = [];
             } else {
                  if(state.selectedEl) { state.selectedEl.classList.remove('selected'); state.selectedEl = null; }
-                 document.getElementById('status-msg').innerText = state.multiSelected.length + " Elements Selected";
+                 const gs = (typeof window.getSelectionGroupState === 'function') ? window.getSelectionGroupState(state.multiSelected) : null;
+                 document.getElementById('status-msg').innerText = (gs && gs.isSingleGroup)
+                     ? `Group Selected (${state.multiSelected.length} elements)`
+                     : (state.multiSelected.length + " Elements Selected");
                  if(typeof floatToolbar !== 'undefined') { floatToolbar.style.display = 'none'; const _wa = document.getElementById('wa-float-toolbar'); if(_wa) _wa.style.display = 'none'; }
             }
             if (typeof window.updateSelectionObserver === 'function') window.updateSelectionObserver();
             else if (typeof window.renderSelectionOverlays === 'function') window.renderSelectionOverlays();
+            if (typeof window.syncGroupRibbonButtons === 'function') window.syncGroupRibbonButtons();
             return;
         }
 
-        const isMulti = state.multiSelected && state.multiSelected.includes(el);
+        let isMulti = state.multiSelected && state.multiSelected.includes(el);
         if (!isMulti) {
-            if(state.selectedEl !== el) {
-                window._isTransitioningSelection = true;
-                try {
-                    window.selectElement(el);
-                } finally {
-                    window._isTransitioningSelection = false;
+            const gid = (typeof window.isGroupableElement === 'function' && window.isGroupableElement(el)) ? el.getAttribute('data-group-id') : null;
+            const members = gid && typeof window.getGroupMembers === 'function' ? window.getGroupMembers(gid) : [];
+            if (gid && members.length >= 2 && state.selectedEl !== el && typeof window.selectGroupMembers === 'function') {
+                window.selectGroupMembers(members);
+                isMulti = true;
+            } else {
+                if(state.selectedEl !== el) {
+                    window._isTransitioningSelection = true;
+                    try {
+                        window.selectElement(el);
+                    } finally {
+                        window._isTransitioningSelection = false;
+                    }
                 }
-            }
-            if(state.multiSelected && state.multiSelected.length > 0) {
-                state.multiSelected.forEach(m => m.classList.remove('selected'));
-                state.multiSelected = [];
+                if(state.multiSelected && state.multiSelected.length > 0) {
+                    state.multiSelected.forEach(m => m.classList.remove('selected'));
+                    state.multiSelected = [];
+                }
             }
         }
 
         const contentImg = window.getElementContentImage ? window.getElementContentImage(el) : Array.from(el.querySelectorAll('img')).find(img => !img.closest('.element-border-art, .border-art-wrapper, #native-border-art-border'));
         const clickedEditable = e.target.closest && e.target.closest('[contenteditable="true"]');
         const hasEditableText = clickedEditable && el.contains(clickedEditable) && (el.textContent && el.textContent.replace(/@import[^;]+;/g, '').trim().length > 0);
-        if((el.querySelector('svg') || contentImg || el.getAttribute('data-type') === 'shape') && !hasEditableText) {
-            if (el.getAttribute('data-locked') === 'true') {
+        if((el.querySelector('svg') || contentImg || el.getAttribute('data-type') === 'shape' || isMulti) && !hasEditableText) {
+            if (isMulti && typeof window.isSelectionTransformLocked === 'function' && window.isSelectionTransformLocked(state.multiSelected)) {
+                e.preventDefault();
+                return;
+            }
+            if (!isMulti && el.getAttribute('data-locked') === 'true') {
                 e.preventDefault();
                 return;
             }
             state.dragMode = 'drag';
-            state.dragData = { startX: e.clientX, startY: e.clientY, l: parseFloat(el.style.left), t: parseFloat(el.style.top) };
-            if(isMulti) state.dragData.multi = state.multiSelected.map(m => ({ el: m, l: parseFloat(m.style.left), t: parseFloat(m.style.top) }));
+            if (isMulti) {
+                const movableMulti = state.multiSelected.filter(m => m && m.getAttribute('data-locked') !== 'true');
+                state.dragData = { startX: e.clientX, startY: e.clientY, multi: movableMulti.map(m => ({ el: m, l: parseFloat(m.style.left), t: parseFloat(m.style.top) })) };
+            } else {
+                state.dragData = { startX: e.clientX, startY: e.clientY, l: parseFloat(el.style.left), t: parseFloat(el.style.top) };
+            }
             if (typeof window.setDragCursorState === 'function') window.setDragCursorState(true);
             e.preventDefault();
             return;
@@ -1102,7 +1154,8 @@ window.handleMouseMove = function(e) {
 };
 
 
-window.handleMouseUp = function() {
+window.handleMouseUp = function(e) {
+    const hadDragMode = Boolean(state.dragMode);
     if(state.dragMode === 'marquee') {
         const box = document.getElementById('marquee-box');
         if(box) {
@@ -1110,22 +1163,37 @@ window.handleMouseUp = function() {
             box.remove();
             state.multiSelected = [];
             if (rect.width > 3 || rect.height > 3) {
+                const rawHits = [];
                 paper.querySelectorAll('.pub-element').forEach(el => {
+                    const isAllowed = (typeof window.isGroupableElement === 'function')
+                        ? window.isGroupableElement(el)
+                        : (!el.classList.contains('master-page-element') && el.getAttribute('data-is-border') !== 'true' && el.getAttribute('data-is-theme') !== 'true' && el.getAttribute('data-spread-chrome') !== 'true' && el.getAttribute('data-hf-locked') !== 'true');
+                    if (!isAllowed) return;
                     const elRect = el.getBoundingClientRect();
                     if (!(rect.right < elRect.left || rect.left > elRect.right || rect.bottom < elRect.top || rect.top > elRect.bottom)) {
-                        state.multiSelected.push(el);
-                        el.classList.add('selected');
+                        rawHits.push(el);
                     }
                 });
+                const expandedHits = (typeof window.expandElementsWithGroups === 'function')
+                    ? window.expandElementsWithGroups(rawHits)
+                    : rawHits;
+                expandedHits.forEach(el => {
+                    state.multiSelected.push(el);
+                    el.classList.add('selected');
+                });
                 if(state.multiSelected.length === 1) {
-                    window.selectElement(state.multiSelected[0]);
+                    window.selectElement(state.multiSelected[0], { allowGroupSubselect: true });
                     state.multiSelected = [];
                 } else if(state.multiSelected.length > 1) {
-                    document.getElementById('status-msg').innerText = state.multiSelected.length + " Elements Selected";
+                    const gs = (typeof window.getSelectionGroupState === 'function') ? window.getSelectionGroupState(state.multiSelected) : null;
+                    document.getElementById('status-msg').innerText = (gs && gs.isSingleGroup)
+                        ? `Group Selected (${state.multiSelected.length} elements)`
+                        : (state.multiSelected.length + " Elements Selected");
                     if(typeof floatToolbar !== 'undefined') { floatToolbar.style.display = 'none'; const _wa = document.getElementById('wa-float-toolbar'); if(_wa) _wa.style.display = 'none'; }
                 }
                 if(typeof window.updateSelectionObserver === 'function') window.updateSelectionObserver();
                 else if(typeof window.renderSelectionOverlays === 'function') window.renderSelectionOverlays();
+                if(typeof window.syncGroupRibbonButtons === 'function') window.syncGroupRibbonButtons();
             }
         }
     } else if(state.dragMode) {
@@ -1204,5 +1272,7 @@ window.handleMouseUp = function() {
     }
     state.dragMode = null;
     if (typeof window.setDragCursorState === 'function') window.setDragCursorState(false);
-    if(typeof window.renderSelectionOverlays === 'function') window.renderSelectionOverlays();
+    if (hadDragMode && typeof window.renderSelectionOverlays === 'function') {
+        window.renderSelectionOverlays();
+    }
 };

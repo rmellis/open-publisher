@@ -78,6 +78,22 @@ document.addEventListener('keydown', (e) => {
             if (typeof fitToPage === 'function') fitToPage();
             return;
         }
+        // Group / Ungroup Toggle (Ctrl+Shift+G or Cmd+Shift+G)
+        if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && (e.key === 'g' || e.key === 'G')) {
+            if (!isTextEditing()) {
+                e.preventDefault();
+                if (typeof window.toggleGroup === 'function') window.toggleGroup();
+                return;
+            }
+        }
+        // Ungroup (Ctrl+Shift+U or Cmd+Shift+U)
+        if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && (e.key === 'u' || e.key === 'U')) {
+            if (!isTextEditing()) {
+                e.preventDefault();
+                if (typeof window.ungroupSelected === 'function') window.ungroupSelected();
+                return;
+            }
+        }
         // Cut
         if ((e.ctrlKey || e.metaKey) && (e.key === 'x' || e.key === 'X')) {
             const sel = window.getSelection();
@@ -88,7 +104,7 @@ document.addEventListener('keydown', (e) => {
                 else if (typeof cutEl === 'function') cutEl();
                 return;
             }
-            if (state.selectedEl) {
+            if (state.selectedEl || (state.multiSelected && state.multiSelected.length > 0)) {
                 e.preventDefault();
                 if (typeof window.cutEl === 'function') window.cutEl();
                 else if (typeof cutEl === 'function') cutEl();
@@ -145,7 +161,7 @@ document.addEventListener('keydown', (e) => {
             pushHistory();
             return;
         }
-        if ((e.ctrlKey || e.metaKey) && (e.key === 'u' || e.key === 'U') && isTextEditing()) {
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === 'u' || e.key === 'U') && isTextEditing()) {
             e.preventDefault();
             document.execCommand('underline');
             if (typeof window.syncFormatButtonHighlights === 'function') window.syncFormatButtonHighlights();
