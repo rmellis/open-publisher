@@ -593,7 +593,17 @@ function addPicturePlaceholder() {
     
     el.ondblclick = function(e) {
         e.stopPropagation();
-        
+
+        if (el.getAttribute('data-is-placeholder') !== 'true') {
+            if (typeof state !== 'undefined' && state.selectedEl !== el && typeof window.selectElement === 'function') {
+                window.selectElement(el);
+            }
+            if (typeof window.toggleCrop === 'function') {
+                window.toggleCrop();
+            }
+            return;
+        }
+
         const fileInput = document.createElement('input');
         fileInput.type = 'file';
         fileInput.accept = 'image/*';
@@ -602,13 +612,21 @@ function addPicturePlaceholder() {
             if (evt.target.files && evt.target.files[0]) {
                 const reader = new FileReader();
                 reader.onload = function(readerEvt) {
-                    const img = el.querySelector('.element-content img');
+                    const img = el.querySelector('.element-content img') || el.querySelector('img');
                     if (img) {
                         img.src = readerEvt.target.result;
-                        img.removeAttribute('crossorigin'); // Remove security tag for local files
-                        img.style.objectFit = 'fill'; 
-                        el.removeAttribute('data-is-placeholder');
-                        if (typeof pushHistory === 'function') pushHistory();
+                        const finishSwap = () => {
+                            if (typeof updateThumbnails === 'function') updateThumbnails();
+                            if (typeof pushHistory === 'function') pushHistory();
+                        };
+                        if (typeof window.applyProportionalCoverFit === 'function') {
+                            window.applyProportionalCoverFit(el, img, finishSwap);
+                        } else {
+                            img.removeAttribute('crossorigin');
+                            img.style.objectFit = 'fill';
+                            el.removeAttribute('data-is-placeholder');
+                            finishSwap();
+                        }
                     }
                 };
                 reader.readAsDataURL(evt.target.files[0]);

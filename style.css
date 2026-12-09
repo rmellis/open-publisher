@@ -6777,6 +6777,52 @@ html.dark-mode .element-quick-actions:hover .quick-action-delete:active {
     transform: scale(0.96);
 }
 
+/* Image Fit Pill Chip & Ribbon Controls */
+.element-quick-actions .quick-action-fit {
+    width: auto;
+    min-width: 34px;
+    padding: 0 7px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--ui-theme-color, #007670);
+    opacity: 0.9;
+}
+.element-quick-actions:hover .quick-action-fit:hover {
+    background-color: color-mix(in srgb, var(--ui-theme-color, #007670) 12%, transparent);
+    color: var(--ui-theme-color, #007670);
+}
+body.dark-mode .element-quick-actions .quick-action-fit,
+html.dark-mode .element-quick-actions .quick-action-fit {
+    color: #2dd4bf;
+    opacity: 0.92;
+}
+body.dark-mode .element-quick-actions:hover .quick-action-fit:hover,
+html.dark-mode .element-quick-actions:hover .quick-action-fit:hover {
+    background: rgba(20, 184, 166, 0.25);
+    color: #5eead4;
+}
+
+.op-image-fit-group .op-image-fit-btn {
+    min-width: 50px;
+    padding: 8px 2px 2px 2px;
+    border: 1px solid transparent;
+    border-radius: 2px;
+    box-sizing: border-box;
+}
+.op-image-fit-group .op-image-fit-btn.active {
+    background: color-mix(in srgb, var(--ui-theme-color, #007670) 14%, transparent) !important;
+    border: 1px solid var(--ui-theme-color, #007670) !important;
+    border-radius: 6px !important;
+    color: var(--ui-theme-dark, var(--ui-text)) !important;
+}
+body.dark-mode .op-image-fit-group .op-image-fit-btn.active,
+html.dark-mode .op-image-fit-group .op-image-fit-btn.active {
+    background: color-mix(in srgb, var(--ui-theme-color, #14b8a6) 24%, transparent) !important;
+    border-color: var(--ui-theme-color, #14b8a6) !important;
+    color: #f8fafc !important;
+}
+
 /* ==========================================================================
    EMOJI FLOATING SKIN TONE TOOLBAR (v5.11.6)
    ========================================================================== */

@@ -357,12 +357,19 @@ function computeMultiDragBounds(els) {
                     window.renderTextMarginControls(existing, el);
                 }
                 let qaPill = existing.querySelector('.element-quick-actions');
-                if (!qaPill && el.getAttribute('data-is-theme') !== 'true' && el.getAttribute('data-is-border') !== 'true' && el.id !== 'native-border-art-border' && el.id !== 'native-blueprint-border') {
-                    if (typeof window.renderElementQuickActions === 'function') {
-                        window.renderElementQuickActions(existing, el);
+                if (el.getAttribute('data-is-theme') !== 'true' && el.getAttribute('data-is-border') !== 'true' && el.id !== 'native-border-art-border' && el.id !== 'native-blueprint-border') {
+                    const shouldHaveFit = typeof window.shouldShowImageFitQuickAction === 'function' ? window.shouldShowImageFitQuickAction(el) : false;
+                    const hasFit = !!(qaPill && qaPill.querySelector('.quick-action-fit'));
+                    if (!qaPill || shouldHaveFit !== hasFit) {
+                        if (typeof window.renderElementQuickActions === 'function') {
+                            window.renderElementQuickActions(existing, el);
+                        }
+                    } else if (typeof window.updateQuickActionsPosition === 'function') {
+                        window.updateQuickActionsPosition(qaPill, el);
+                        if (typeof window.syncImageFitUI === 'function' && shouldHaveFit) {
+                            window.syncImageFitUI(el);
+                        }
                     }
-                } else if (qaPill && typeof window.updateQuickActionsPosition === 'function') {
-                    window.updateQuickActionsPosition(qaPill, el);
                 }
 
                 let csPill = existing.querySelector('.op-floating-css-color-pill');
@@ -1485,6 +1492,25 @@ function computeMultiDragBounds(els) {
             `;
         }
 
+        const isStandaloneImage = !isGroupOverlay && (
+            (typeof window.shouldShowImageFitQuickAction === 'function')
+                ? window.shouldShowImageFitQuickAction(el)
+                : (el.getAttribute('data-type') === 'image'
+                    && el.getAttribute('data-type') !== 'emoji'
+                    && el.getAttribute('data-is-placeholder') !== 'true'
+                    && !!(el.querySelector('.element-content img') || el.querySelector('img')))
+        );
+        let fitBtnHtml = '';
+        if (isStandaloneImage) {
+            const fitMode = (typeof window.getImageFitMode === 'function') ? window.getImageFitMode(el) : 'stretch';
+            const fitLabel = fitMode === 'cover' ? 'Fill' : (fitMode === 'contain' ? 'Fit' : 'Stretch');
+            const fitTooltip = `Image Fit: ${fitLabel} (click to cycle Fill / Fit / Stretch)`;
+            fitBtnHtml = `
+                <button type="button" class="quick-action-btn quick-action-fit no-print" data-fit-mode="${fitMode}" title="${fitTooltip}" aria-label="${fitTooltip}">${fitLabel}</button>
+                <div class="quick-action-divider"></div>
+            `;
+        }
+
         const pill = document.createElement('div');
         pill.className = 'element-quick-actions';
         pill.setAttribute('role', 'toolbar');
@@ -1492,6 +1518,7 @@ function computeMultiDragBounds(els) {
 
         pill.innerHTML = `
             ${groupBtnHtml}
+            ${fitBtnHtml}
             <button type="button" class="quick-action-btn quick-action-lock ${isLocked ? 'is-locked' : ''}" title="${lockTooltip}" aria-label="${lockTooltip}">
                 <i class="fas ${isLocked ? 'fa-lock' : 'fa-lock-open'}"></i>
             </button>
@@ -1533,6 +1560,21 @@ function computeMultiDragBounds(els) {
                 e.stopPropagation();
                 if (typeof window.toggleGroup === 'function') {
                     window.toggleGroup();
+                }
+            });
+        }
+
+        const fitBtn = pill.querySelector('.quick-action-fit');
+        if (fitBtn) {
+            fitBtn.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+            });
+            fitBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (typeof window.cycleImageFitMode === 'function') {
+                    window.cycleImageFitMode(el);
                 }
             });
         }
@@ -1604,7 +1646,7 @@ function computeMultiDragBounds(els) {
         const clearance = 12;
 
         pill.classList.remove('flip-bottom', 'inside-top', 'offset-from-rotate');
-        const rotateClearWidth = pill.querySelector('.quick-action-group') ? 280 : 230;
+        const rotateClearWidth = pill.querySelector('.quick-action-group') ? 280 : (pill.querySelector('.quick-action-fit') ? 290 : 230);
         if (topVal < clearance) {
             if (topVal + elH + (36 / zoom) > paperH) {
                 pill.classList.add('inside-top');

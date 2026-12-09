@@ -148,6 +148,288 @@ window.toggleCrop = function() {
     }
 };
 
+window.shouldShowImageFitQuickAction = function(el) {
+    if (!el || !el.getAttribute) return false;
+    if (el.getAttribute('data-is-placeholder') === 'true') return false;
+    const dtype = el.getAttribute('data-type');
+    if (dtype === 'emoji' || dtype === 'shape' || dtype === 'smart-arrow' || dtype === 'progress-bar' || dtype === 'beta-wordart' || dtype === 'chart') {
+        return false;
+    }
+    if (el.querySelector('[contenteditable="true"], .text-content, table, .progress-bar-widget, .wa-text, .chart-widget, img.beta-wa-img')) {
+        return false;
+    }
+    const contentImg = (typeof window.getElementContentImage === 'function')
+        ? window.getElementContentImage(el)
+        : Array.from(el.querySelectorAll('img')).find(img => !img.closest('.element-border-art, .border-art-wrapper, #native-border-art-border'));
+    return !!contentImg;
+};
+
+window.getImageFitMode = function(el) {
+    if (!el || !el.getAttribute) return 'stretch';
+    const attr = el.getAttribute('data-image-fit');
+    if (attr === 'cover' || attr === 'contain' || attr === 'stretch') {
+        return attr;
+    }
+    const img = (typeof window.getElementContentImage === 'function' ? window.getElementContentImage(el) : null) || el.querySelector('.element-content img') || el.querySelector('img');
+    if (!img) return 'stretch';
+    const wStr = img.style.width || '';
+    const hStr = img.style.height || '';
+    const wNum = parseFloat(wStr);
+    const hNum = parseFloat(hStr);
+    if (wStr.includes('%') || hStr.includes('%')) {
+        if ((Number.isFinite(wNum) && wNum > 100.5) || (Number.isFinite(hNum) && hNum > 100.5)) {
+            return 'cover';
+        }
+        if ((Number.isFinite(wNum) && wNum < 99.5) || (Number.isFinite(hNum) && hNum < 99.5)) {
+            return 'contain';
+        }
+        return 'stretch';
+    }
+    const fitCss = (img.style.objectFit || '').toLowerCase();
+    if (fitCss === 'cover') return 'cover';
+    if (fitCss === 'contain') return 'contain';
+    return 'stretch';
+};
+
+window.syncImageFitUI = function(el) {
+    const target = el || (typeof state !== 'undefined' ? state.selectedEl : null);
+    const hasValidImg = !!(
+        target &&
+        target.getAttribute &&
+        target.getAttribute('data-type') !== 'emoji' &&
+        (
+            (typeof window.getElementContentImage === 'function' && window.getElementContentImage(target)) ||
+            target.querySelector('.element-content img') ||
+            target.querySelector('img')
+        )
+    );
+    const mode = hasValidImg ? window.getImageFitMode(target) : null;
+    const labelMap = { cover: 'Fill', contain: 'Fit', stretch: 'Stretch' };
+
+    document.querySelectorAll('.op-image-fit-btn[data-fit-mode]').forEach((btn) => {
+        const btnMode = btn.getAttribute('data-fit-mode');
+        const isActive = !!(mode && btnMode === mode);
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    });
+
+    const overlay = document.querySelector('#selection-overlay-container > .selected-overlay');
+    if (overlay && target && overlay._boundEl === target) {
+        const shouldHaveFit = window.shouldShowImageFitQuickAction(target);
+        const qaFitExisting = overlay.querySelector('.quick-action-fit');
+        if (shouldHaveFit !== !!qaFitExisting && typeof window.renderElementQuickActions === 'function') {
+            window.renderElementQuickActions(overlay, target);
+        }
+    }
+
+    const qaFit = document.querySelector('#selection-overlay-container .selected-overlay .quick-action-fit');
+    if (qaFit && mode) {
+        const fitLabel = labelMap[mode] || 'Fill';
+        const tip = `Image Fit: ${fitLabel} (click to cycle Fill / Fit / Stretch)`;
+        qaFit.textContent = fitLabel;
+        qaFit.title = tip;
+        qaFit.setAttribute('aria-label', tip);
+        qaFit.setAttribute('data-fit-mode', mode);
+    }
+};
+
+window.setImageFitMode = function(el, mode, opts) {
+    const options = opts || {};
+    if (!el) {
+        if (typeof options.onDone === 'function') options.onDone();
+        return;
+    }
+    const img = options.img || el.querySelector('.element-content img') || el.querySelector('img');
+    if (!img || el.getAttribute('data-type') === 'emoji') {
+        if (typeof options.onDone === 'function') options.onDone();
+        return;
+    }
+
+    const normMode = (mode === 'cover' || mode === 'contain' || mode === 'stretch') ? mode : 'cover';
+
+    if (typeof state !== 'undefined' && state.cropMode && state.selectedEl === el && typeof window.toggleCrop === 'function') {
+        window.toggleCrop();
+    }
+
+    const expectedSrc = img.getAttribute('src') || img.src || '';
+
+    const applyFitGeometry = () => {
+        const contentDiv = el.querySelector('.element-content');
+        let frameW = el.offsetWidth || parseFloat(el.style.width) || 400;
+        let frameH = el.offsetHeight || parseFloat(el.style.height) || 400;
+
+        // Respect picture frame padding or explicit pixel insets if data-picture-frame is present.
+        let usePxInsets = false;
+        let insetLeft = 0;
+        let insetTop = 0;
+        if (el.hasAttribute('data-picture-frame')) {
+            const curL = img.style.left || '';
+            const curT = img.style.top || '';
+            const curW = img.style.width || '';
+            const curH = img.style.height || '';
+            if (curL.endsWith('px') && curT.endsWith('px') && curW.endsWith('px') && curH.endsWith('px')) {
+                const lw = parseFloat(curW) || 0;
+                const lh = parseFloat(curH) || 0;
+                if (lw > 0 && lh > 0) {
+                    usePxInsets = true;
+                    insetLeft = parseFloat(curL) || 0;
+                    insetTop = parseFloat(curT) || 0;
+                    frameW = lw;
+                    frameH = lh;
+                }
+            }
+            if (!usePxInsets && contentDiv) {
+                const cs = window.getComputedStyle ? window.getComputedStyle(contentDiv) : null;
+                const padX = cs ? ((parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0)) : 0;
+                const padY = cs ? ((parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0)) : 0;
+                const cw = (contentDiv.clientWidth || frameW) - padX;
+                const ch = (contentDiv.clientHeight || frameH) - padY;
+                if (cw > 0 && ch > 0) {
+                    frameW = cw;
+                    frameH = ch;
+                }
+            }
+        }
+
+        let widthPct = 100;
+        let heightPct = 100;
+        let leftPct = 0;
+        let topPct = 0;
+
+        if (normMode !== 'stretch') {
+            const nw = img.naturalWidth || 0;
+            const nh = img.naturalHeight || 0;
+            if (nw <= 0 || nh <= 0) {
+                if (typeof options.onDone === 'function') options.onDone();
+                return;
+            }
+            const frameRatio = frameW / (frameH || 1);
+            const imgRatio = nw / nh;
+
+            if (Math.abs(imgRatio - frameRatio) >= 0.01) {
+                if (normMode === 'cover') {
+                    if (imgRatio > frameRatio) {
+                        heightPct = 100;
+                        topPct = 0;
+                        widthPct = (imgRatio / frameRatio) * 100;
+                        leftPct = -((widthPct - 100) / 2);
+                    } else {
+                        widthPct = 100;
+                        leftPct = 0;
+                        heightPct = (frameRatio / imgRatio) * 100;
+                        topPct = -((heightPct - 100) / 2);
+                    }
+                } else if (normMode === 'contain') {
+                    if (imgRatio > frameRatio) {
+                        widthPct = 100;
+                        leftPct = 0;
+                        heightPct = (frameRatio / imgRatio) * 100;
+                        topPct = (100 - heightPct) / 2;
+                    } else {
+                        heightPct = 100;
+                        topPct = 0;
+                        widthPct = (imgRatio / frameRatio) * 100;
+                        leftPct = (100 - widthPct) / 2;
+                    }
+                }
+            }
+        }
+
+        img.style.position = 'absolute';
+        if (usePxInsets) {
+            img.style.width = ((widthPct / 100) * frameW).toFixed(2) + 'px';
+            img.style.height = ((heightPct / 100) * frameH).toFixed(2) + 'px';
+            img.style.left = (insetLeft + (leftPct / 100) * frameW).toFixed(2) + 'px';
+            img.style.top = (insetTop + (topPct / 100) * frameH).toFixed(2) + 'px';
+        } else {
+            img.style.width = (normMode === 'stretch' ? '100%' : widthPct.toFixed(4) + '%');
+            img.style.height = (normMode === 'stretch' ? '100%' : heightPct.toFixed(4) + '%');
+            img.style.left = (normMode === 'stretch' ? '0%' : leftPct.toFixed(4) + '%');
+            img.style.top = (normMode === 'stretch' ? '0%' : topPct.toFixed(4) + '%');
+        }
+        img.style.maxWidth = 'none';
+        img.style.maxHeight = 'none';
+        img.style.objectFit = 'fill';
+        img.style.display = 'block';
+
+        if (contentDiv) {
+            contentDiv.style.position = 'relative';
+            const hasShadow = (contentDiv.style.filter && contentDiv.style.filter.includes('drop-shadow')) || (el.style.filter && el.style.filter.includes('drop-shadow'));
+            const savedRadius = el.getAttribute('data-rounded-corners') || img.getAttribute('data-rounded-corners') || img.style.borderRadius;
+            const savedClip = (img.style.clipPath && img.style.clipPath !== 'none') ? img.style.clipPath : (savedRadius && savedRadius !== 'none' ? `inset(0 round ${savedRadius})` : '');
+
+            if (savedRadius && savedRadius !== 'none') {
+                el.style.borderRadius = savedRadius;
+                contentDiv.style.borderRadius = savedRadius;
+                contentDiv.style.clipPath = '';
+                contentDiv.style.webkitClipPath = '';
+                contentDiv.style.overflow = 'hidden';
+                el.style.overflow = hasShadow ? 'visible' : 'hidden';
+            } else if (savedClip && savedClip !== 'none') {
+                if (hasShadow) {
+                    el.style.overflow = 'visible';
+                } else {
+                    contentDiv.style.clipPath = savedClip;
+                    contentDiv.style.webkitClipPath = savedClip;
+                    el.style.overflow = 'hidden';
+                }
+                contentDiv.style.overflow = 'hidden';
+            } else {
+                contentDiv.style.overflow = 'hidden';
+                el.style.overflow = hasShadow ? 'visible' : 'hidden';
+            }
+        }
+
+        el.setAttribute('data-image-fit', normMode);
+        if (options.isReplacement === true) {
+            img.removeAttribute('crossorigin');
+            el.removeAttribute('data-is-placeholder');
+        }
+
+        if (!options.skipHistory) {
+            if (typeof updateThumbnails === 'function') updateThumbnails();
+            if (typeof pushHistory === 'function') pushHistory();
+        }
+        window.syncImageFitUI(el);
+
+        if (typeof options.onDone === 'function') options.onDone();
+    };
+
+    if (normMode === 'stretch' || (img.complete && img.naturalWidth > 0)) {
+        applyFitGeometry();
+        return;
+    }
+
+    const onLoad = () => {
+        img.removeEventListener('error', onError);
+        if ((img.getAttribute('src') || img.src || '') !== expectedSrc) return;
+        applyFitGeometry();
+    };
+    const onError = () => {
+        img.removeEventListener('load', onLoad);
+        if (typeof options.onDone === 'function') options.onDone();
+    };
+    img.addEventListener('load', onLoad, { once: true });
+    img.addEventListener('error', onError, { once: true });
+};
+
+window.applyProportionalCoverFit = function(el, img, onDone) {
+    window.setImageFitMode(el, 'cover', {
+        img: img,
+        isReplacement: true,
+        onDone: onDone,
+        skipHistory: true
+    });
+};
+
+window.cycleImageFitMode = function(el) {
+    const target = el || (typeof state !== 'undefined' ? state.selectedEl : null);
+    if (!target) return;
+    const current = window.getImageFitMode(target);
+    const next = current === 'cover' ? 'contain' : (current === 'contain' ? 'stretch' : 'cover');
+    window.setImageFitMode(target, next);
+};
+
 window.compressSelectedPicture = function() {
     if (!state.selectedEl) return;
     

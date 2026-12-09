@@ -360,14 +360,21 @@ const ContextMenuSystem = {
 
                 // 2. PICTURE CONTEXT MENU
                 if (isImage) {
+                    const curFitMode = (typeof window.getImageFitMode === 'function') ? window.getImageFitMode(el) : 'stretch';
+                    const fitCheck = (m) => curFitMode === m ? '<i class="fas fa-check op-align-ctx-check" style="margin-left:auto;font-size:10px;"></i>' : '';
                     html += this.buildItem('Change Picture...', 'fa-exchange-alt', 'ContextMenuActions.changePicture()');
+                    html += this.buildItem('Crop / Reposition Photo', 'fa-crop', 'if(typeof toggleCrop === \'function\') toggleCrop()');
+                    html += this.buildFlyoutItem('Image Fit', 'fa-compress-arrows-alt', `
+                        ${this.buildItem('Fill Frame (No Squish)' + fitCheck('cover'), 'fa-expand', "if(window.setImageFitMode && state.selectedEl) window.setImageFitMode(state.selectedEl, 'cover')")}
+                        ${this.buildItem('Fit Whole Image' + fitCheck('contain'), 'fa-compress', "if(window.setImageFitMode && state.selectedEl) window.setImageFitMode(state.selectedEl, 'contain')")}
+                        ${this.buildItem('Stretch to Box (Legacy)' + fitCheck('stretch'), 'fa-arrows-alt', "if(window.setImageFitMode && state.selectedEl) window.setImageFitMode(state.selectedEl, 'stretch')")}
+                    `);
                     html += this.buildItem('Apply to Background (Fill)', 'fa-expand-arrows-alt', 'ContextMenuActions.bgFill()');
                     html += this.buildItem('Apply to Background (Tile)', 'fa-th-large', 'ContextMenuActions.bgTile()');
                     html += this.buildItem('Format Picture...', 'fa-paint-brush', 'ContextMenuActions.formatTextBox()');
                     html += this.buildItem('Size and Position...', 'fa-arrows-alt', 'if(window.showSizePositionModal) window.showSizePositionModal();');
                     html += this.buildItem('Picture Frame...', 'fa-border-style', 'if(window.showPictureFrameModal) window.showPictureFrameModal();');
                     html += this.buildItem('Alt Text', 'fa-universal-access', 'ContextMenuActions.setAltText()');
-                    html += this.buildItem('Crop Image', 'fa-crop', 'toggleCrop()');
                     html += this.buildItem('Crop to Shape', 'fa-shapes', 'if(window.ContextRibbonActions && ContextRibbonActions.cropToShape) ContextRibbonActions.cropToShape();');
                     html += this.buildFlyoutItem('Rounded Corners', 'fa-border-style', `
                         ${this.buildItem('None', 'fa-square', "if(window.ContextMenuActions && ContextMenuActions.setRoundedCorners) ContextMenuActions.setRoundedCorners('none'); else { const img=state.selectedEl.querySelector('img'); if(img){ img.style.clipPath='none'; img.style.webkitClipPath='none'; img.style.borderRadius=''; img.removeAttribute('data-rounded-corners'); state.selectedEl.removeAttribute('data-rounded-corners'); state.selectedEl.style.borderRadius=''; } const c=state.selectedEl.querySelector('.element-content'); if(c){ c.style.clipPath=''; c.style.webkitClipPath=''; c.style.borderRadius=''; } pushHistory(); }")}
