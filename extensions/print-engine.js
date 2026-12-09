@@ -76,6 +76,16 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
         if (typeof window !== 'undefined' && window.location && window.location.origin && window.location.origin !== 'null') {
             if (trimmed.startsWith(window.location.origin)) return false;
         }
+        try {
+            const parsed = new URL(trimmed);
+            if (typeof window !== 'undefined' && window.location && window.location.origin && window.location.origin !== 'null' && parsed.origin === window.location.origin) {
+                return false;
+            }
+            const host = (parsed.hostname || '').toLowerCase();
+            if (host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]') {
+                return false;
+            }
+        } catch (_) {}
         return true;
     }
     window.shouldApplyCors = shouldApplyCors;
@@ -1843,11 +1853,10 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
         if (type === 'texture' && url) {
             try {
                 const textureImg = new Image();
-                if (typeof shouldApplyCors === 'function' && shouldApplyCors(url)) {
-                    textureImg.crossOrigin = 'Anonymous';
-                }
                 let safeUrl = url;
-                if (safeUrl.startsWith('http') && !safeUrl.includes('wsrv.nl')) {
+                const needsProxy = safeUrl.startsWith('http') && !safeUrl.includes('wsrv.nl') && shouldApplyCors(safeUrl);
+                if (needsProxy) {
+                    textureImg.crossOrigin = 'Anonymous';
                     const clean = safeUrl.replace(/^https?:\/\//, '');
                     safeUrl = `https://wsrv.nl/?url=${encodeURIComponent(clean)}`;
                 }
@@ -2969,20 +2978,22 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
                 const pW = parseFloat(page.width) || 794;
                 const pH = parseFloat(page.height) || 1123;
                 const pageDpi = parseFloat(page.dpi) || masterDpi || 96;
-                let targetScale = Math.max(1, Math.min(3, Math.round(300 / pageDpi)));
+                const rawTargetScale = 384 / pageDpi;
+                let targetScale = Math.max(1, Math.min(4, Math.round(rawTargetScale * 10) / 10));
 
-                // DYNAMIC CANVAS PIXEL BUDGET & LARGE/TALL FORMAT NORMALIZATION (v5.19.11+)
-                // Dynamically clamp scale against both a 10 MP pixel budget and a 14000 px max canvas edge
-                // so ultra-tall custom newsletters never exceed browser GPU canvas limits.
+                // DYNAMIC CANVAS PIXEL BUDGET & LARGE/TALL FORMAT NORMALIZATION
+                // Allow up to ~20 MP (keeps 96 DPI A4 at full 4x / 384 DPI and spreads above 300 DPI)
+                // while keeping max canvas edge <= 14000 px so ultra-tall pages stay inside GPU limits.
+                const maxMegaPixels = 20;
                 const totalMegaPixels = (pW * targetScale * pH * targetScale) / 1000000;
-                if (totalMegaPixels > 10) {
-                    targetScale = Math.max(0.5, Math.min(2, Math.floor(Math.sqrt(9500000 / (pW * pH)) * 10) / 10));
+                if (totalMegaPixels > maxMegaPixels) {
+                    targetScale = Math.max(0.5, Math.min(targetScale, Math.floor(Math.sqrt(19500000 / (pW * pH)) * 10) / 10));
                 }
                 const maxEdgePx = Math.max(pW, pH);
                 if (maxEdgePx * targetScale > 14000) {
                     targetScale = Math.max(0.5, Math.min(targetScale, Math.floor((14000 / maxEdgePx) * 10) / 10));
                 }
-                let fallbackScale = Math.max(0.5, Math.min(targetScale, (targetScale > 2 ? 2 : (targetScale > 1.5 ? 1.5 : 1))));
+                let fallbackScale = Math.max(0.5, Math.min(targetScale, (targetScale > 3 ? 3 : (targetScale > 2 ? 2 : (targetScale > 1.5 ? 1.5 : 1)))));
                 if (fallbackScale >= targetScale) {
                     fallbackScale = Math.max(0.5, Math.min(targetScale, targetScale - 0.25));
                 }
@@ -3141,7 +3152,7 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
                         } catch (e) { }
 
                         // Force proxy for external URLs to guarantee CORS headers and bypass local SSL cert issues
-                        if (finalSrc && finalSrc.startsWith('http') && !finalSrc.includes('wsrv.nl')) {
+                        if (finalSrc && finalSrc.startsWith('http') && !finalSrc.includes('wsrv.nl') && shouldApplyCors(finalSrc)) {
                             let cleanUrl = finalSrc.replace(/^https?:\/\//, '');
                             if (cleanUrl.includes('acr.floydcraft')) cleanUrl = 'http://' + cleanUrl;
                             finalSrc = `https://wsrv.nl/?url=${encodeURIComponent(cleanUrl)}`;
@@ -4077,7 +4088,16 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
                     throw new Error(`Failed to generate raster canvas for page ${i + 1}`);
                 }
 
-                const imgData = canvas.toDataURL('image/jpeg', 0.95);
+                let imgData = '';
+                try {
+                    imgData = canvas.toDataURL('image/png');
+                    if (!imgData || imgData === 'data:,' || imgData.length < 32) {
+                        imgData = canvas.toDataURL('image/jpeg', 0.96);
+                    }
+                } catch (encErr) {
+                    console.warn('[Print Engine] PNG encoding failed, falling back to high-quality JPEG:', encErr);
+                    imgData = canvas.toDataURL('image/jpeg', 0.96);
+                }
                 const isPortrait = pW <= pH;
                 const isLastPage = (i === totalPages - 1);
                 const pageBreakCss = isLastPage 
