@@ -141,7 +141,7 @@ function computeMultiDragBounds(els) {
 
     // 2. Capture-phase click blocker
     window.addEventListener('click', function(e) {
-        const el = e.target.closest('.pub-element');
+        const el = (e.target && typeof e.target.closest === 'function') ? e.target.closest('.pub-element') : null;
         const hasMod = !!(e.ctrlKey || e.metaKey || (e.shiftKey && !isShiftSelectingTextInside(e, el)));
         if (hasMod && el) {
             if (typeof window.isGroupableElement === 'function' && !window.isGroupableElement(el)) return;
@@ -155,7 +155,7 @@ function computeMultiDragBounds(els) {
 
     // 3. Capture-phase mouseup blocker
     window.addEventListener('mouseup', function(e) {
-        const el = e.target.closest('.pub-element');
+        const el = (e.target && typeof e.target.closest === 'function') ? e.target.closest('.pub-element') : null;
         const hasMod = !!(e.ctrlKey || e.metaKey || (e.shiftKey && !isShiftSelectingTextInside(e, el)));
         if (hasMod && el) {
             if (typeof window.isGroupableElement === 'function' && !window.isGroupableElement(el)) return;
@@ -1604,7 +1604,7 @@ function computeMultiDragBounds(els) {
         const clearance = 12;
 
         pill.classList.remove('flip-bottom', 'inside-top', 'offset-from-rotate');
-        const rotateClearWidth = pill.querySelector('.quick-action-group') ? 275 : 145;
+        const rotateClearWidth = pill.querySelector('.quick-action-group') ? 280 : 230;
         if (topVal < clearance) {
             if (topVal + elH + (36 / zoom) > paperH) {
                 pill.classList.add('inside-top');
@@ -1750,7 +1750,7 @@ function computeMultiDragBounds(els) {
             // When zoomed out a lot or element is tiny on screen (< 105px), flip Colors & Style to bottom
             // so Clone & Delete and Colors & Style NEVER overlap!
             pill.classList.add('flip-bottom');
-        } else if (elW * zoom < 145) {
+        } else if (elW * zoom < 220) {
             pill.classList.add('offset-from-rotate');
         }
     };

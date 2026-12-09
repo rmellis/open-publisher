@@ -688,30 +688,60 @@ const ContextMenuSystem = {
         this.menuEl.style.left = x + 'px';
         this.menuEl.style.top = y + 'px';
 
-        // Keep flyout submenus inside viewport when hovered
+        // Keep flyout submenus inside viewport when hovered or tapped open
         this.menuEl.querySelectorAll('.pub-context-item.has-flyout').forEach(item => {
             item.addEventListener('mouseenter', () => {
-                const sub = item.querySelector('.pub-flyout-menu');
-                if (!sub) return;
-                sub.style.left = '100%';
-                sub.style.right = 'auto';
-                sub.style.top = '-6px';
-                const sr = sub.getBoundingClientRect();
-                if (sr.width === 0) return;
-                if (sr.right > vw - 8) {
-                    sub.style.left = 'auto';
-                    sub.style.right = '100%';
+                const sub = item.querySelector(':scope > .pub-flyout-menu') || item.querySelector('.pub-flyout-menu');
+                if (sub) this.positionFlyout(item, sub);
+            });
+            item.addEventListener('click', (ev) => {
+                if (ev.target && ev.target.closest('.pub-flyout-menu')) return;
+                ev.preventDefault();
+                ev.stopPropagation();
+                const wasOpen = item.classList.contains('flyout-open');
+                this.menuEl.querySelectorAll('.pub-context-item.has-flyout.flyout-open').forEach(other => {
+                    if (other !== item) other.classList.remove('flyout-open');
+                });
+                if (!wasOpen) {
+                    item.classList.add('flyout-open');
+                    const sub = item.querySelector(':scope > .pub-flyout-menu') || item.querySelector('.pub-flyout-menu');
+                    if (sub) this.positionFlyout(item, sub);
+                } else {
+                    item.classList.remove('flyout-open');
                 }
-                let topOffset = -6;
-                if (sr.bottom > vh - 8) {
-                    topOffset -= Math.ceil(sr.bottom - (vh - 8));
-                }
-                if (sr.top + (topOffset + 6) < 8) {
-                    topOffset += Math.ceil(8 - (sr.top + (topOffset + 6)));
-                }
-                sub.style.top = topOffset + 'px';
             });
         });
+    },
+
+    positionFlyout: function(item, sub) {
+        if (!item || !sub) return;
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        sub.style.left = '100%';
+        sub.style.right = 'auto';
+        sub.style.top = '-6px';
+        let sr = sub.getBoundingClientRect();
+        if (sr.width === 0) return;
+        if (sr.right > vw - 8) {
+            sub.style.left = 'auto';
+            sub.style.right = '100%';
+            sr = sub.getBoundingClientRect();
+            if (sr.left < 8) {
+                const parentRect = item.getBoundingClientRect();
+                const clampedLeft = Math.max(8, vw - sr.width - 8);
+                sub.style.right = 'auto';
+                sub.style.left = (clampedLeft - parentRect.left) + 'px';
+                sr = sub.getBoundingClientRect();
+            }
+        }
+        let topOffset = -6;
+        if (sr.bottom > vh - 8) {
+            topOffset -= Math.ceil(sr.bottom - (vh - 8));
+        }
+        if (sr.top + (topOffset + 6) < 8) {
+            topOffset += Math.ceil(8 - (sr.top + (topOffset + 6)));
+        }
+        sub.style.top = topOffset + 'px';
     },
 
     buildItem: function(label, icon, action, disabledClass = '') {
@@ -742,7 +772,10 @@ const ContextMenuSystem = {
     },
 
     hide: function() {
-        if(this.menuEl) this.menuEl.style.display = 'none';
+        if (this.menuEl) {
+            this.menuEl.style.display = 'none';
+            this.menuEl.querySelectorAll('.flyout-open').forEach(item => item.classList.remove('flyout-open'));
+        }
         window._currentSpellCheckWord = "";
         window._currentSpellCheckRange = null;
         window._currentSpellCheckPointRange = null;

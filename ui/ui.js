@@ -1453,20 +1453,39 @@ function initRibbonResponsiveness() {
         wrapper.appendChild(panRight);
 
         // Pan Logic
-        let scrollInterval;
+        let scrollInterval = null;
+        const stopPan = () => {
+            if (scrollInterval) {
+                clearInterval(scrollInterval);
+                scrollInterval = null;
+            }
+        };
         const startPan = (amt, arrowBtn) => {
+            stopPan();
             arrowBtn.classList.add('clicked');
+            tb.scrollLeft += amt;
             scrollInterval = setInterval(() => { tb.scrollLeft += amt; }, 20);
         };
-        const stopPan = () => clearInterval(scrollInterval);
 
         panLeft.onmousedown = () => startPan(-15, panLeft);
         panLeft.onmouseup = stopPan;
         panLeft.onmouseleave = stopPan;
+        panLeft.addEventListener('touchstart', (e) => {
+            if (e.cancelable) e.preventDefault();
+            startPan(-15, panLeft);
+        }, { passive: false });
+        panLeft.addEventListener('touchend', stopPan);
+        panLeft.addEventListener('touchcancel', stopPan);
 
         panRight.onmousedown = () => startPan(15, panRight);
         panRight.onmouseup = stopPan;
         panRight.onmouseleave = stopPan;
+        panRight.addEventListener('touchstart', (e) => {
+            if (e.cancelable) e.preventDefault();
+            startPan(15, panRight);
+        }, { passive: false });
+        panRight.addEventListener('touchend', stopPan);
+        panRight.addEventListener('touchcancel', stopPan);
 
         // Visibility Observer
         const checkScroll = () => {

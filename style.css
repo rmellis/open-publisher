@@ -3494,8 +3494,13 @@ svg .shape-path, svg .shape-path * {
                 .pub-flyout-menu .pub-context-item {
                     white-space: nowrap;
                 }
-                .pub-context-item.has-flyout:hover .pub-flyout-menu {
+                .pub-context-item.has-flyout:hover .pub-flyout-menu,
+                .pub-context-item.has-flyout.flyout-open > .pub-flyout-menu {
                     display: block;
+                }
+                .pub-context-item.has-flyout.flyout-open {
+                    background: color-mix(in srgb, var(--ui-theme-color) 8%, transparent);
+                    color: var(--ui-theme-color);
                 }
                 body.bright-theme:not(.dark-mode) .pub-context-menu,
                 body.bright-theme:not(.dark-mode) .pub-flyout-menu {
@@ -6613,14 +6618,17 @@ html.dark-mode .selected-overlay.is-locked .selection-border-box {
     left: 50%;
     right: auto;
     transform-origin: 0% 0%;
-    transform: scale(var(--ui-inv-zoom, 1)) translate(14px, calc(-100% - 6px));
+    transform: scale(var(--ui-inv-zoom, 1)) translate(22px, calc(-100% - 6px));
+}
+.element-quick-actions.offset-from-rotate::before {
+    left: -2px;
 }
 .element-quick-actions.offset-from-rotate:hover {
-    transform: scale(var(--ui-inv-zoom, 1)) translate(14px, calc(-100% - 8px));
+    transform: scale(var(--ui-inv-zoom, 1)) translate(22px, calc(-100% - 8px));
 }
 .selected-overlay.is-transforming .element-quick-actions.offset-from-rotate,
 body.is-dragging-element .element-quick-actions.offset-from-rotate {
-    transform: scale(var(--ui-inv-zoom, 1)) translate(14px, calc(-100% - 4px)) scale(0.92) !important;
+    transform: scale(var(--ui-inv-zoom, 1)) translate(22px, calc(-100% - 4px)) scale(0.92) !important;
 }
 
 .element-quick-actions.flip-bottom {
@@ -7011,16 +7019,21 @@ body.is-transforming .op-floating-css-color-pill {
     left: auto !important;
     right: 50% !important;
     transform-origin: 100% 0% !important;
-    transform: scale(var(--ui-inv-zoom, 1)) translate(-14px, calc(-100% - 6px)) !important;
+    transform: scale(var(--ui-inv-zoom, 1)) translate(-22px, calc(-100% - 6px)) !important;
+}
+.selected-overlay .op-floating-css-color-pill.offset-from-rotate::before,
+#op-floating-css-color-pill.offset-from-rotate::before,
+.op-floating-css-color-pill.offset-from-rotate::before {
+    right: -2px;
 }
 .selected-overlay .op-floating-css-color-pill.offset-from-rotate:hover,
 #op-floating-css-color-pill.offset-from-rotate:hover,
 .op-floating-css-color-pill.offset-from-rotate:hover {
-    transform: scale(var(--ui-inv-zoom, 1)) translate(-14px, calc(-100% - 8px)) !important;
+    transform: scale(var(--ui-inv-zoom, 1)) translate(-22px, calc(-100% - 8px)) !important;
 }
 .selected-overlay.is-transforming .op-floating-css-color-pill.offset-from-rotate,
 body.is-dragging-element .op-floating-css-color-pill.offset-from-rotate {
-    transform: scale(var(--ui-inv-zoom, 1)) translate(-14px, calc(-100% - 4px)) scale(0.92) !important;
+    transform: scale(var(--ui-inv-zoom, 1)) translate(-22px, calc(-100% - 4px)) scale(0.92) !important;
 }
 
 /* When flipped to bottom (near top edge of document or narrow element) */
@@ -14459,6 +14472,291 @@ html.dark-mode #group-format-references .tool-btn.op-heading-level-btn.active-to
 }
 body.dark-mode #group-format-references .tool-btn.op-ref-ribbon-btn svg text:nth-of-type(2) {
     fill: #ffffff;
+}
+
+/* ==========================================================================
+   TABLET & IPAD COARSE-POINTER TOUCH TARGETS (Phase 1)
+   ========================================================================== */
+@media (pointer: coarse) {
+    #paper,
+    #selection-overlay-container,
+    .selected-overlay {
+        touch-action: none;
+    }
+
+    .ribbon-tabs {
+        overflow-x: auto;
+        flex-wrap: nowrap;
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+        touch-action: pan-x;
+    }
+    .ribbon-tabs::-webkit-scrollbar {
+        display: none;
+    }
+    .ribbon-tabs .tab {
+        flex-shrink: 0;
+    }
+
+    .ribbon-toolbar {
+        touch-action: pan-x;
+    }
+
+    .selected-overlay .resize-handle::after,
+    .selected-overlay .rotate-handle::after {
+        content: '';
+        position: absolute;
+        inset: -13px;
+    }
+
+    .selected-overlay .selection-edge-drag.sed-n {
+        top: -10px;
+        height: 20px;
+    }
+    .selected-overlay .selection-edge-drag.sed-s {
+        bottom: -10px;
+        height: 20px;
+    }
+    .selected-overlay .selection-edge-drag.sed-w {
+        left: -10px;
+        width: 20px;
+    }
+    .selected-overlay .selection-edge-drag.sed-e {
+        right: -10px;
+        width: 20px;
+    }
+
+    .element-quick-actions::before,
+    .selected-overlay .op-floating-css-color-pill::before,
+    #op-floating-css-color-pill::before,
+    .op-floating-css-color-pill::before {
+        pointer-events: none;
+    }
+
+    .element-quick-actions button {
+        touch-action: manipulation;
+        min-width: 30px;
+        min-height: 30px;
+    }
+
+    #paper .pub-element:not([contenteditable="true"]),
+    .selected-overlay {
+        -webkit-touch-callout: none;
+    }
+
+    #paper .pub-element [contenteditable="true"] {
+        -webkit-touch-callout: default;
+    }
+
+    .pub-context-menu .pub-context-item {
+        min-height: 36px;
+        padding-top: 6px;
+        padding-bottom: 6px;
+    }
+
+    .ribbon-pan-arrow {
+        min-width: 28px;
+        touch-action: manipulation;
+    }
+
+    .op-sidebar,
+    #op-table-sidebar,
+    #op-image-sidebar,
+    #op-selection-sidebar,
+    #op-shadow-sidebar,
+    #op-a11y-sidebar,
+    #op-graphics-sidebar,
+    #op-thesaurus-sidebar,
+    #op-dimensions-sidebar {
+        max-width: min(290px, 82vw);
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior: contain;
+    }
+
+    #sidebar-toggle-trigger {
+        width: 28px;
+        height: 92px;
+        touch-action: manipulation;
+    }
+}
+
+/* ==========================================================================
+   TOUCH MULTI-SELECT TOGGLE & PHONE LAYOUT (Phase 3)
+   ========================================================================== */
+#op-touch-multiselect-btn {
+    display: none;
+    position: fixed;
+    right: 14px;
+    bottom: 38px;
+    z-index: 90;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 13px;
+    border-radius: 999px;
+    border: 1.5px solid var(--ui-theme-color, #007670);
+    background: rgba(255, 255, 255, 0.94);
+    color: var(--ui-theme-color, #007670);
+    font-family: 'Segoe UI Variable', 'Segoe UI', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.16);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    cursor: pointer;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+}
+@media (pointer: coarse) {
+    #op-touch-multiselect-btn {
+        display: inline-flex;
+    }
+}
+body.op-touch-active #op-touch-multiselect-btn {
+    display: inline-flex;
+}
+#op-touch-multiselect-btn.active {
+    background: var(--ui-theme-color, #007670);
+    color: #ffffff;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.24);
+}
+body.dark-mode #op-touch-multiselect-btn,
+html.dark-mode #op-touch-multiselect-btn {
+    background: rgba(30, 41, 59, 0.94);
+    color: #e2e8f0;
+    border-color: var(--ui-theme-color, #14b8a6);
+}
+body.dark-mode #op-touch-multiselect-btn.active,
+html.dark-mode #op-touch-multiselect-btn.active {
+    background: var(--ui-theme-color, #007670);
+    color: #ffffff;
+}
+body.focus-mode #op-touch-multiselect-btn {
+    display: none !important;
+}
+@media print {
+    #op-touch-multiselect-btn,
+    #op-phone-ribbon-toggle {
+        display: none !important;
+    }
+}
+
+#op-phone-ribbon-toggle {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    margin-left: auto;
+    flex-shrink: 0;
+    position: sticky;
+    right: 0;
+    width: 34px;
+    height: 30px;
+    border: none;
+    background: var(--ui-theme-color);
+    color: #ffffff;
+    cursor: pointer;
+    font-size: 12px;
+    touch-action: manipulation;
+    z-index: 3;
+}
+body.bright-theme #op-phone-ribbon-toggle {
+    color: #111111;
+}
+
+@media (max-width: 768px) {
+    .title-bar {
+        padding: 0 8px;
+        gap: 6px;
+        overflow: hidden;
+    }
+    .app-title {
+        font-size: 12px;
+        gap: 6px;
+        min-width: 0;
+        flex-shrink: 1;
+    }
+    .undo-redo-controls {
+        gap: 8px;
+        margin-left: 6px;
+    }
+    .doc-name {
+        min-width: 0;
+        max-width: none;
+        flex: 1 1 60px;
+        margin: 0 4px;
+        padding: 2px 6px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 12px;
+    }
+    #coord-display {
+        display: none !important;
+    }
+
+    .ribbon-tabs {
+        overflow-x: auto;
+        flex-wrap: nowrap;
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+        padding-left: 6px;
+        align-items: center;
+    }
+    .ribbon-tabs::-webkit-scrollbar {
+        display: none;
+    }
+    .ribbon-tabs .tab {
+        flex-shrink: 0;
+        padding: 7px 13px;
+        font-size: 12.5px;
+    }
+    #op-phone-ribbon-toggle {
+        display: inline-flex;
+    }
+
+    .ribbon-container.op-ribbon-collapsed {
+        height: auto !important;
+    }
+    .ribbon-container.op-ribbon-collapsed .ribbon-toolbar-wrapper,
+    .ribbon-container.op-ribbon-collapsed .ribbon-toolbar {
+        display: none !important;
+    }
+}
+
+@media (max-width: 600px) {
+    .status-bar {
+        padding: 0 6px !important;
+        gap: 4px;
+        overflow: hidden;
+    }
+    #status-msg {
+        max-width: 74px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        flex-shrink: 1;
+    }
+    #word-count-status,
+    #dpi-status-divider,
+    #dpi-status-display,
+    #view-status-divider,
+    #status-view-modes,
+    #protected-indicator {
+        display: none !important;
+    }
+    #status-center-group {
+        margin-left: 4px !important;
+        gap: 4px !important;
+        white-space: nowrap;
+    }
+    #zoom-slider-container {
+        padding-left: 4px;
+        gap: 4px;
+        flex-shrink: 0;
+    }
+    #zoom-slider {
+        width: 56px;
+    }
 }
 
 
