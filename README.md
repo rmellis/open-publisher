@@ -26,7 +26,7 @@ It also includes a **local web monitoring dashboard** (so the server can run hea
 4. **Parallel LibreOffice Worker Pool (`server.js`):**
    Up to `WORKER_COUNT` (default `3`) conversions run in parallel, each bound to a persistent isolated user profile (`lo-profiles/worker-0`, `worker-1`, `worker-2`) passed via `-env:UserInstallation=file:///...` with fast headless flags (`--headless --nologo --nofirststartwizard --norestore --nodefault`).
    - Direct `child_process.spawn(..., { windowsHide: true })` avoids `cmd.exe` wrappers so Node holds the exact `soffice.exe` PID.
-   - Split timeouts: `LIBREOFFICE_PDF_TIMEOUT_MS` (default `60000` ms) for primary PDF export and `LIBREOFFICE_ODG_TIMEOUT_MS` (default `25000` ms) for optional `.odg` extraction, with captured `stdout`/`stderr` bounded to the last 16 KB.
+   - Split timeouts: `LIBREOFFICE_PDF_TIMEOUT_MS` (default `85000` ms) for primary PDF export and `LIBREOFFICE_ODG_TIMEOUT_MS` (default `25000` ms) for optional `.odg` extraction, with captured `stdout`/`stderr` bounded to the last 16 KB.
    - Cloudflare 100-second time-budget guard: in `/api/convert-pub`, if elapsed time after the primary PDF finishes already exceeds `ODG_SKIP_AFTER_ELAPSED_MS` (default `65000` ms), the optional `--convert-to odg` step is skipped so Cloudflare Quick Tunnel never hits a 100s `524` timeout.
    - Output lookup resolves `path.parse(inputPath).name + '.pdf'` / `'.odg'` (basename without extension) with a safe directory-scan fallback.
    - On timeout (or `SIGINT`/`SIGTERM` graceful shutdown), Windows kills the full process tree (`taskkill /PID <pid> /T /F`) and deletes any leftover `.lock` / `.~lock.*` file in that worker's profile before releasing the slot back to the pool.
@@ -189,7 +189,7 @@ Copy `moderation-rules.example.json` to `moderation-rules.json` (gitignored) or 
 2. **Split Public vs. Private Ports:**
    `cloudflared` forwards port `3000` (which only accepts conversion POSTs and returns `{ "ok": true }` on `GET /`). The monitoring dashboard and all live telemetry routes run strictly on `MONITOR_PORT` (`3001`) for LAN/local access only. Quarantined files in `blocked/` have no HTTP download route.
 3. **Worker Pool & Timeout Recovery on Windows:**
-   Primary PDF conversions time out after `60` seconds (`LIBREOFFICE_PDF_TIMEOUT_MS`) and optional `.odg` extractions after `25` seconds (`LIBREOFFICE_ODG_TIMEOUT_MS`). On timeout, the server runs `taskkill /PID <pid> /T /F` to terminate both `soffice.exe` and child `soffice.bin` processes, then removes any `.lock` file in that worker's `lo-profiles/worker-N` directory before releasing the slot.
+   Primary PDF conversions time out after `85` seconds (`LIBREOFFICE_PDF_TIMEOUT_MS`) and optional `.odg` extractions after `25` seconds (`LIBREOFFICE_ODG_TIMEOUT_MS`). On timeout, the server runs `taskkill /PID <pid> /T /F` to terminate both `soffice.exe` and child `soffice.bin` processes, then removes any `.lock` file in that worker's `lo-profiles/worker-N` directory before releasing the slot.
 4. **Disk Cleanup in `uploads/` and `blocked/`:**
    - Normal and failed conversions automatically delete their temporary files in `uploads/`. If the server ever crashes mid-conversion, check `uploads/` for leftover temp folders.
    - `blocked/` retains quarantined files indefinitely until an administrator manually reviews and deletes them. Deleting a file from `blocked/` (and its `.meta.json`) also prevents it from reappearing in the sidebar on future restarts.
@@ -225,7 +225,7 @@ Copy `moderation-rules.example.json` to `moderation-rules.json` (gitignored) or 
 | `PORT` | `3000` | Public conversion API port (must match `start-cloudflare.bat`). |
 | `MONITOR_PORT` | `3001` | Private LAN monitoring dashboard port (not exposed via Quick Tunnel). |
 | `WORKER_COUNT` | `3` | Number of parallel LibreOffice workers (`lo-profiles/worker-0..N`). |
-| `LIBREOFFICE_PDF_TIMEOUT_MS` | `60000` (60s) | Hard timeout for primary PDF conversion before `taskkill /T /F`. |
+| `LIBREOFFICE_PDF_TIMEOUT_MS` | `85000` (85s) | Hard timeout for primary PDF conversion before `taskkill /T /F`. |
 | `LIBREOFFICE_ODG_TIMEOUT_MS` | `25000` (25s) | Hard timeout for optional `.odg` extraction before `taskkill /T /F`. |
 | `ODG_SKIP_AFTER_ELAPSED_MS` | `65000` (65s) | Skip optional `.odg` pass if elapsed request time after PDF exceeds this budget (avoids Cloudflare 100s `524`). |
 | `MAX_QUEUE_SIZE` | `15` | Maximum waiting jobs in the worker pool queue before returning HTTP `503`. |
