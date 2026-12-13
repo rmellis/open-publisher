@@ -1,0 +1,854 @@
+#!/usr/bin/env node
+/* OpenPublisher Zero-Dependency i18n String Extractor & Diff Utility (GitHub Issue #19)
+ *
+ * Usage:
+ *   node tools/extract-i18n.js
+ *     Scans index.html, 404.html, and all UI/modal/extension JS files to generate locales/en.json.
+ *
+ *   node tools/extract-i18n.js --diff locales/ar.json [--json]
+ *     Lists English keys present in locales/en.json that are missing from the target locale file.
+ */
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+
+const ROOT_DIR = path.resolve(__dirname, '..');
+const EN_LOCALE_PATH = path.join(ROOT_DIR, 'locales', 'en.json');
+
+const SKIP_FILES = new Set([
+    'script_backup.js',
+    'clipart-data.js',
+    'count_templates.js',
+    'sw.js',
+    'tools/extract-i18n.js',
+    'tools/proofing/dictionary.js',
+    'elements/clipart/emoji-data.js',
+    'elements/templates/multipage-templates.js',
+    'elements/advertisement/advertisement.js',
+    'extensions/geo-defense.js',
+    'i18n/i18n.js'
+]);
+
+const SKIP_DIRS = new Set([
+    '.git',
+    'node_modules',
+    'locales',
+    'assets'
+]);
+
+const BASE_UI_KEYS = {
+    'lang.modal_title': 'Language & Region',
+    'lang.modal_subtitle': 'Choose the display language for menus, toolbars, and dialogs. Your document canvas and page geometry always stay intact.',
+    'lang.auto_option': 'Auto (Browser Default)',
+    'lang.auto_detected': 'Detected: {0}',
+    'lang.current_badge': 'Active',
+    'lang.rtl_badge': 'RTL',
+    'lang.ltr_badge': 'LTR',
+    'lang.contributors_prefix': 'Contributors: {0}',
+    'lang.community_note': 'Spot a translation improvement or want to add a new language? Submit a review or pull request on GitHub Issue #19 for contributor credit.',
+    'lang.github_link': 'Contribute Translations on GitHub (Issue #19)',
+    'lang.button_label': 'Language',
+    'lang.status_tooltip': 'Change Display Language',
+    'lang.close': 'Done',
+    'help.nav_forward': 'Forward'
+};
+
+const BASE_PATTERNS = {
+    'Page {0} of {1}': 'Page {0} of {1}',
+    'Page {0}': 'Page {0}',
+    'Pages {0}-{1} of {2}': 'Pages {0}-{1} of {2}',
+    'Pages {0} - {1}': 'Pages {0} - {1}',
+    'Spread ({0}-{1}) of {2}': 'Spread ({0}-{1}) of {2}',
+    '{0} Pages': '{0} Pages',
+    '{0} DPI': '{0} DPI',
+    '{0} Elements Selected': '{0} Elements Selected',
+    '{0} items selected': '{0} items selected',
+    '{0} words': '{0} words',
+    '{0} Words': '{0} Words',
+    '{0} characters': '{0} characters',
+    '{0} chars (ready)': '{0} chars (ready)',
+    '{0} chars': '{0} chars',
+    'Wait {0}s': 'Wait {0}s',
+    'Multi-Select: On ({0})': 'Multi-Select: On ({0})',
+    'Free Online Desktop Publishing Tool • {0}': 'Free Online Desktop Publishing Tool • {0}',
+    'Copy static link to {0}': 'Copy static link to {0}',
+    'Document Resolution: {0} DPI (Click to Resize / Change DPI)': 'Document Resolution: {0} DPI (Click to Resize / Change DPI)',
+    'Bold / Font Weight: {0} ({1})': 'Bold / Font Weight: {0} ({1})',
+    'Fallback: {0}': 'Fallback: {0}',
+    '{0} is not installed locally': '{0} is not installed locally',
+    'Assembling Page {0} of {1}...': 'Assembling Page {0} of {1}...',
+    'Rendering Page {0} of {1}...': 'Rendering Page {0} of {1}...',
+    'Exporting page {0} of {1}...': 'Exporting page {0} of {1}...',
+    '• {0} × {1} mm (portrait) • Units: {2} • Scheme:': '• {0} × {1} mm (portrait) • Units: {2} • Scheme:',
+    '• {0} × {1} mm (landscape) • Units: {2} • Scheme:': '• {0} × {1} mm (landscape) • Units: {2} • Scheme:',
+    'Please wait {0} second before generating again (20s cooldown).': 'Please wait {0} second before generating again (20s cooldown).',
+    'Please wait {0} seconds before generating again (20s cooldown).': 'Please wait {0} seconds before generating again (20s cooldown).',
+    'Worker node {0}/{1} busy (503) - rolling over to next node...': 'Worker node {0}/{1} busy (503) - rolling over to next node...',
+    'Worker node {0}/{1} busy (503) - rolling over...': 'Worker node {0}/{1} busy (503) - rolling over...',
+    'Connecting to AI worker ({0}/{1})...': 'Connecting to AI worker ({0}/{1})...',
+    'Applied {0} element(s), {1} page change(s), {2} command(s).': 'Applied {0} element(s), {1} page change(s), {2} command(s).',
+    'Prompt is too short. Please enter at least {0} characters describing what to create or change.': 'Prompt is too short. Please enter at least {0} characters describing what to create or change.',
+    'No symbols found matching "{0}"': 'No symbols found matching "{0}"'
+};
+
+const HTML_ENTITIES = {
+    '&amp;': '&',
+    '&quot;': '"',
+    '&#39;': "'",
+    '&apos;': "'",
+    '&lt;': '<',
+    '&gt;': '>',
+    '&nbsp;': ' ',
+    '&times;': '×',
+    '&bull;': '•',
+    '&copy;': '©',
+    '&ndash;': '-',
+    '&mdash;': ' - ',
+    '&rarr;': '→',
+    '&larr;': '←'
+};
+
+function decodeEntities(str) {
+    if (!str) return '';
+    return str
+        .replace(/&(amp|quot|#39|apos|lt|gt|nbsp|times|bull|copy|ndash|mdash|rarr|larr);/gi, (m) => {
+            const lower = m.toLowerCase();
+            return HTML_ENTITIES[lower] !== undefined ? HTML_ENTITIES[lower] : m;
+        })
+        .replace(/&#(\d+);/g, (_, dec) => {
+            const code = parseInt(dec, 10);
+            if (code === 8212) return ' - ';
+            return Number.isFinite(code) ? String.fromCodePoint(code) : '';
+        })
+        .replace(/&#x([0-9a-f]+);/gi, (_, hex) => {
+            const code = parseInt(hex, 16);
+            if (code === 0x2014) return ' - ';
+            return Number.isFinite(code) ? String.fromCodePoint(code) : '';
+        });
+}
+
+function normalizePhraseKey(raw) {
+    if (raw === null || raw === undefined) return '';
+    return decodeEntities(String(raw))
+        .replace(/\u00A0/g, ' ')
+        .replace(/\s*\u2014\s*/g, ' - ')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+function walkRepoFiles(dir, relPrefix, out) {
+    const entries = fs.readdirSync(dir, { withFileTypes: true });
+    for (const entry of entries) {
+        const rel = relPrefix ? `${relPrefix}/${entry.name}` : entry.name;
+        if (entry.isDirectory()) {
+            if (SKIP_DIRS.has(entry.name)) continue;
+            walkRepoFiles(path.join(dir, entry.name), rel, out);
+        } else if (entry.isFile()) {
+            if (SKIP_FILES.has(rel)) continue;
+            if (rel.endsWith('.js') || rel === 'index.html' || rel === '404.html') {
+                out.push(rel);
+            }
+        }
+    }
+}
+
+function harvestKnownFontNames() {
+    const fonts = new Set([
+        'arial', 'arial black', 'calibri', 'cambria', 'candara', 'century gothic',
+        'comic sans ms', 'consolas', 'constantia', 'corbel', 'courier new', 'franklin gothic medium',
+        'garamond', 'georgia', 'helvetica', 'impact', 'lucida console', 'lucida sans unicode',
+        'microsoft sans serif', 'palatino linotype', 'segoe print', 'segoe script', 'segoe ui',
+        'sylfaen', 'tahoma', 'times new roman', 'trebuchet ms', 'verdana', 'chalkboard',
+        'inter', 'roboto', 'open sans', 'comfortaa', 'cairo', 'noto sans arabic', 'afacad flux'
+    ]);
+
+    const fontFiles = [
+        path.join(ROOT_DIR, 'elements', 'text', 'text.js'),
+        path.join(ROOT_DIR, 'extensions', 'variable-fonts-engine.js')
+    ];
+
+    for (const fp of fontFiles) {
+        if (!fs.existsSync(fp)) continue;
+        const src = fs.readFileSync(fp, 'utf8');
+        const listMatch = src.match(/const\s+fontList\s*=\s*\[([\s\S]*?)\];/);
+        if (listMatch) {
+            const qRe = /['"]([^'"]+)['"]/g;
+            let m;
+            while ((m = qRe.exec(listMatch[1])) !== null) {
+                fonts.add(m[1].trim().toLowerCase());
+            }
+        }
+        const famRe = /\bfamily\s*:\s*['"]([^'"]+)['"]/g;
+        let fm;
+        while ((fm = famRe.exec(src)) !== null) {
+            fonts.add(fm[1].trim().toLowerCase());
+        }
+    }
+    return fonts;
+}
+
+function categorizeSourceFile(relPath) {
+    if (relPath === 'index.html' || relPath === 'ui/menus.js' || relPath === 'ui/sidebar-context.js' || relPath === 'ui/themes.js') {
+        return 'ribbon_and_menus';
+    }
+    if (relPath === 'ui/dashboard.js' || relPath === '404.html' || relPath.startsWith('elements/templates/')) {
+        return 'dashboard';
+    }
+    if (relPath.startsWith('ui/sidebar/') || relPath === 'tools/proofing/word-count.js') {
+        return 'sidebars_and_status';
+    }
+    if (relPath.startsWith('ui/modals/') || relPath === 'ui/ui.js' || relPath.startsWith('ui/components/')) {
+        return 'dialogs_and_modals';
+    }
+    return 'extensions_and_tools';
+}
+
+function isValidUiPhrase(raw, knownFonts) {
+    const s = normalizePhraseKey(raw);
+    const isIndexedRich = /<\d+>[\s\S]*?<\/\d+>/.test(s);
+    const maxLen = isIndexedRich ? 600 : 220;
+    if (!s || s.length < 2 || s.length > maxLen) return false;
+
+    const plainForCheck = isIndexedRich ? s.replace(/<\/?\d+>/g, '') : s;
+
+    // Must contain at least two ASCII letters
+    const letterCount = (plainForCheck.match(/[A-Za-z]/g) || []).length;
+    if (letterCount < 2) return false;
+
+    const lower = plainForCheck.toLowerCase();
+
+    // Known font names & sample pangrams
+    if (knownFonts.has(lower)) return false;
+    if (lower.includes('quick brown fox') || lower.includes('lorem ipsum')) return false;
+    if (lower === 'publication1') return false;
+
+    // URLs, paths, MIME types, data URIs, selectors, IDs
+    if (/^(https?:|mailto:|data:|blob:|file:|\/|\.\.?\/)/i.test(s)) return false;
+    if (/\.(js|css|html|json|webp|png|jpg|jpeg|svg|woff2?|ttf|otf|exe|dmg|deb|rpm|pkg|appimage)(\?|$)/i.test(s)) return false;
+    if (/^(image|application|text|audio|video|font)\/[a-z0-9.+-]+$/i.test(s)) return false;
+    if (/^[#.][a-zA-Z0-9_-]+(\s+[#.>~+a-zA-Z0-9_:\[\]="*^$-]+)*$/.test(s)) return false;
+
+    // Console logs, developer diagnostics, code snippets, CSS rules
+    if (/^\[[A-Za-z0-9 _-]+\]/.test(s)) return false;
+    if (/^>\s*System/i.test(s)) return false;
+    if (/[{};]/.test(s)) return false;
+    if (/\$\{|\b(?:function\s+[a-zA-Z_$(]|(?:const|let|var)\s+[a-zA-Z_$]\w*\s*=|typeof\s+[a-zA-Z_$]|window\.|document\.|state\.|localStorage|querySelector|getElementById|addEventListener|classList|setAttribute|getAttribute|parseFloat|parseInt)\b/.test(s)) return false;
+    if (/===|!==|=>|\|\||&&/.test(s)) return false;
+    if (/\b(?:px|em|rem|vh|vw|deg|ms|s)\s*!important\b/i.test(s)) return false;
+    if (/^(?:display|position|margin|padding|border|background|color|width|height|font-size|font-family|line-height|z-index|transform|transition|opacity|overflow|flex|grid|align-items|justify-content|box-shadow|text-align|cursor|pointer-events|user-select|white-space)\s*:/i.test(s)) return false;
+    if (/(?:var\(--|rgba?\(|hsla?\(|calc\(|color-mix\()/i.test(s)) return false;
+    if (/^#[0-9a-f]{3,8}$/i.test(s)) return false;
+
+    // FontAwesome / CSS class lists or camelCase / snake_case identifiers
+    if (/^(?:fa[srldb]?|fa-[a-z0-9-]+|op-[a-z0-9-]+|vf-[a-z0-9-]+|pub-[a-z0-9-]+|cm-[a-z0-9-]+|tool-btn|custom-dialog|btn-primary|btn-secondary)(?:\s+[a-z0-9_-]+)*$/i.test(s)) return false;
+    if (!/\s/.test(s)) {
+        // Single token: keep only TitleCase or ALLCAPS human words (e.g. "File", "Home", "Ready", "OK", "TOC", "Placement:", "Hex:")
+        if (/^[a-z]/.test(s)) return false; // camelCase or lowercase identifier/tag/event
+        const sNoTrailColon = s.endsWith(':') ? s.slice(0, -1) : s;
+        if (!sNoTrailColon || /[_0-9/\\:@#$%^&*=+<>|]/.test(sNoTrailColon) && !/^(?:A3|A4|A5|B5|H1|H2|H3|3D|2D)$/.test(sNoTrailColon)) return false;
+        if (/^[A-Z][a-z]+[A-Z]/.test(sNoTrailColon) && sNoTrailColon !== 'WordArt' && sNoTrailColon !== 'OpenPublisher' && sNoTrailColon !== 'YouTube' && sNoTrailColon !== 'GitHub' && sNoTrailColon !== 'FreeBSD' && sNoTrailColon !== 'JavaScript' && sNoTrailColon !== 'AutoRecover' && sNoTrailColon !== 'SmartScreen' && sNoTrailColon !== 'AppImage' && sNoTrailColon !== 'LibreOffice') {
+            return false; // PascalCase internal symbol
+        }
+    }
+
+    // Pure dimensions, coordinates, ratios, versions
+    if (/^\d+(\.\d+)?\s*(?:x|×)\s*\d+/i.test(s)) return false;
+    if (/^X:\s*\d+/i.test(s)) return false;
+    if (/^v?\d+\.\d+(\.\d+)?$/i.test(s)) return false;
+    if (/^\d+(\.\d+)?\s*(?:px|pt|mm|cm|in|%|dpi|mb|kb|gb|deg|°)$/i.test(s)) return false;
+
+    // SVG path commands (e.g. "M 0 0 H 100 V 100 Z")
+    if (/^[MLHVCSQTAZmlhvcsqtaz0-9.,\s-]+$/.test(s) && /\d/.test(s)) return false;
+
+    // HTML fragments or tag leftovers (allowing only indexed <0>...</0> markers in rich sentences)
+    if (plainForCheck.includes('<') || /<\/?[a-z][^>]*>/i.test(plainForCheck)) return false;
+    if (/^[a-z-]+=["']/i.test(plainForCheck)) return false;
+    if (/["']\s*>$/.test(plainForCheck)) return false;
+    if (/^\s*=/.test(plainForCheck)) return false;
+
+    // CSS shorthand spacing/box values (e.g. "0 0 6px 0", "0 auto")
+    if (/^\d+(?:\.\d+)?(?:px|em|rem|%)?(?:\s+(?:\d+(?:\.\d+)?(?:px|em|rem|%)?|auto))+$/.test(s)) return false;
+
+    // Multi-token lowercase hyphenated CSS class lists (e.g. "font-weight-split float-fw-split")
+    if (/^[a-z][a-z0-9]*(?:-[a-z0-9]+)+(?:\s+[a-z][a-z0-9]*(?:-[a-z0-9]+)+)+$/.test(s)) return false;
+
+    // CSS font-family stack strings (e.g. "'Calibri', 'Segoe UI', Arial, sans-serif", "Georgia, serif")
+    if (/^(?:['"]?[A-Za-z0-9 .-]+['"]?\s*,\s*)+(?:sans-serif|serif|monospace|cursive|fantasy|system-ui)$/i.test(s)) return false;
+
+    // Version-pinned footers & contributor handle lines
+    if (/^@[a-z0-9_-]+\s*-/i.test(s)) return false;
+    if (/\bv\d+\.\d+\.\d+\b/i.test(s)) return false;
+
+    // Raw placeholder / sample template data & orphan inline fragments
+    if (/^\d{1,2}:\d{2}\s*(?:AM|PM)$/i.test(s)) return false;
+    const SAMPLE_DATA_BLACKLIST = new Set([
+        '1 cup (228g)',
+        'alice',
+        'bob',
+        'john',
+        'anderson, sarah',
+        'miller, james',
+        '123 main st.',
+        'phone: 555-1234',
+        '- jane doe, customer',
+        '"absolutely fantastic service!"',
+        'the',
+        'off next to',
+        'let you format interior gridlines independently from the outer perimeter.',
+        "(from a business card to a giant poster), have transparent backgrounds, and let you recolor individual shapes using openpublisher's"
+    ]);
+    if (SAMPLE_DATA_BLACKLIST.has(lower)) return false;
+
+    // Internal storage keys, event/action tokens, SQL/DOM/CSS fragments
+    if (/^(?:opub_|op_|vf_|ctx_|data-|aria-)/i.test(s)) return false;
+    if (/^[A-Z0-9]+_[A-Z0-9_]+$/.test(s)) return false; // SCREAMING_SNAKE_CASE constants
+    if (/^[a-z0-9_.-]+\s*=\s*/i.test(s)) return false;
+
+    // Reject broken inline-tag clause fragments or unbalanced parentheses/brackets
+    if (/^[.;:!?)}\]/]/.test(s)) return false;
+    if (/^,/.test(s)) return false;
+    if (/[([]$/.test(s)) return false;
+    const openParens = (s.match(/\(/g) || []).length;
+    const closeParens = (s.match(/\)/g) || []).length;
+    if (openParens !== closeParens) return false;
+    const openBrackets = (s.match(/\[/g) || []).length;
+    const closeBrackets = (s.match(/\]/g) || []).length;
+    if (openBrackets !== closeBrackets) return false;
+    if (((s.match(/"/g) || []).length % 2) !== 0) return false;
+
+    // Reject mid-sentence lowercase continuation fragments split by inline <b>/<code> tags (e.g. "and repeating", "or click")
+    // Preserve concise Title Case UI buttons like "Snap To", "Zoom In", "Fit To", "Go To".
+    if (/^(?:and|or|to|with|for|from|in|on|at|by|of|as|into|while|so|that|which|than)\b/.test(s)) return false;
+    if (/\b(?:and|or|the|a|an|with|of|for)$/.test(s)) return false;
+    if (/\b(?:to|in)$/.test(s) && s.split(/\s+/).length >= 4) return false;
+
+    return true;
+}
+
+function extractFromHtmlChunk(html, addCandidate) {
+    if (!html) return;
+
+    let cleaned = html
+        .replace(/<!--[\s\S]*?-->/g, ' ')
+        .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
+        .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
+        .replace(/<svg\b[^>]*>[\s\S]*?<\/svg>/gi, ' ')
+        .replace(/<div[^>]*\bid=["'](?:doc-title|splash-console|font-preloader)["'][^>]*>[\s\S]*?<\/div>/gi, ' ');
+
+    // 1. Extract title, placeholder, aria-label attributes
+    const attrRe = /\b(?:title|placeholder|aria-label)\s*=\s*(?:"([^"]+)"|'([^']+)')/gi;
+    let am;
+    while ((am = attrRe.exec(cleaned)) !== null) {
+        const val = am[1] !== undefined ? am[1] : am[2];
+        if (val && !val.includes('${')) addCandidate(val);
+    }
+
+    // 1.5. Extract indexed inline-tag rich sentences (<0>...</0>) matching i18n/i18n.js tryProcessInlineRichElement()
+    const richInlineSingleRe = /<(strong|b|em|code|kbd|mark|small|span|a)\b([^>]*)>([^<>]*)<\/\1>/gi;
+    ['p', 'li', 'dd', 'td', 'th', 'label', 'div', 'span'].forEach((tagName) => {
+        const richContainerRe = new RegExp(`<${tagName}\\b([^>]*)>((?:(?!<${tagName}\\b)[\\s\\S])*?)<\\/${tagName}>`, 'gi');
+        let rm;
+        while ((rm = richContainerRe.exec(cleaned)) !== null) {
+            const containerAttrs = rm[1] || '';
+            const innerHtml = rm[2] || '';
+            if (!innerHtml || innerHtml.includes('${')) continue;
+            if (/\bdata-(?:i18n|no-i18n)\b/i.test(containerAttrs)) continue;
+            if (!/<(?:strong|b|em|code|kbd|mark|small|span|a)\b/i.test(innerHtml)) continue;
+
+            let idx = 0;
+            let hasInvalidInline = false;
+            richInlineSingleRe.lastIndex = 0;
+            const serializedRaw = innerHtml.replace(richInlineSingleRe, (full, tag, attrs, text) => {
+                if (/\bdata-no-i18n\b/i.test(attrs) || /\bclass\s*=\s*["'][^"']*\b(?:notranslate|fas|far|fab|fa)\b/i.test(attrs)) {
+                    hasInvalidInline = true;
+                    return full;
+                }
+                const cur = idx++;
+                const lead = /^\s/.test(text) ? ' ' : '';
+                const trail = /\s$/.test(text) ? ' ' : '';
+                return `${lead}<${cur}>${normalizePhraseKey(text)}</${cur}>${trail}`;
+            });
+            if (hasInvalidInline || idx === 0) continue;
+
+            // Ensure no other HTML tags remain inside this container
+            const outsideMarkers = serializedRaw.replace(/<\/?\d+>/g, '');
+            if (/<|>/.test(outsideMarkers)) continue;
+
+            // Require non-empty direct text outside the inline tags
+            const directTextOnly = serializedRaw.replace(/<(\d+)>[\s\S]*?<\/\1>/g, ' ').trim();
+            if (!directTextOnly) continue;
+
+            addCandidate(serializedRaw);
+        }
+    });
+
+    // 2. Extract multi-line <br> button/span labels as joined single phrases (2 to 5 lines) and mask them so orphan half-lines aren't added separately
+    const brMultiRe = />((?:[^<>]{1,60}?<br\s*\/?>){1,4}[^<>]{1,60}?)</gi;
+    cleaned = cleaned.replace(brMultiRe, (full, inner) => {
+        if (inner.includes('${')) return '><';
+        const parts = inner.split(/<br\s*\/?>/i).map(p => p.trim()).filter(Boolean);
+        if (parts.length >= 2 && parts.every(p => /[A-Za-z]/.test(p))) {
+            addCandidate(parts.join(' '));
+            return '><';
+        }
+        return full;
+    });
+
+    // 3. Extract text nodes between tags (and trailing text after the final closing tag in HTML fragments)
+    const textRe = />([^<>]+)(?=<|$)/g;
+    let tm;
+    while ((tm = textRe.exec(cleaned)) !== null) {
+        const raw = tm[1];
+        if (!raw || raw.includes('${')) continue;
+        addCandidate(raw);
+    }
+}
+
+function canStartRegexLiteral(jsSource, slashIdx) {
+    let j = slashIdx - 1;
+    while (j >= 0 && /\s/.test(jsSource[j])) j--;
+    if (j < 0) return true;
+    const prev = jsSource[j];
+    if ('(,=:[!&|?{};~^+-*%<>'.includes(prev)) return true;
+    if (/[A-Za-z0-9_$]/.test(prev)) {
+        let start = j;
+        while (start > 0 && /[A-Za-z0-9_$]/.test(jsSource[start - 1])) start--;
+        const word = jsSource.slice(start, j + 1);
+        return /^(?:return|case|in|of|typeof|void|delete|throw|new|else|do|yield|await)$/.test(word);
+    }
+    return false;
+}
+
+function skipRegexLiteral(jsSource, startIdx) {
+    const len = jsSource.length;
+    let i = startIdx + 1;
+    let inCharClass = false;
+    while (i < len) {
+        const c = jsSource[i];
+        if (c === '\\') { i += 2; continue; }
+        if (c === '\n' || c === '\r') return startIdx + 1;
+        if (c === '[') { inCharClass = true; i++; continue; }
+        if (c === ']' && inCharClass) { inCharClass = false; i++; continue; }
+        if (c === '/' && !inCharClass) {
+            i++;
+            while (i < len && /[a-z]/i.test(jsSource[i])) i++;
+            return i;
+        }
+        i++;
+    }
+    return startIdx + 1;
+}
+
+function extractStringLiteralsFromJs(jsSource) {
+    // Returns { plainStrings: Array<{value, prevContext}>, templateHtmlChunks: string[] }
+    const plainStrings = [];
+    const templateChunks = [];
+    const len = jsSource.length;
+    let i = 0;
+
+    const getPrevContext = (pos) => {
+        const start = Math.max(0, pos - 65);
+        return jsSource.slice(start, pos);
+    };
+
+    while (i < len) {
+        const ch = jsSource[i];
+        const next = jsSource[i + 1];
+
+        // Line comment
+        if (ch === '/' && next === '/') {
+            i += 2;
+            while (i < len && jsSource[i] !== '\n') i++;
+            continue;
+        }
+        // Block comment
+        if (ch === '/' && next === '*') {
+            i += 2;
+            while (i < len && !(jsSource[i] === '*' && jsSource[i + 1] === '/')) i++;
+            i += 2;
+            continue;
+        }
+        // Regex literal (prevents quotes/backticks inside /.../ from desynchronizing string scanning)
+        if (ch === '/' && next !== '/' && next !== '*' && canStartRegexLiteral(jsSource, i)) {
+            i = skipRegexLiteral(jsSource, i);
+            continue;
+        }
+        // Single or double quoted string
+        if (ch === "'" || ch === '"') {
+            const quote = ch;
+            const prevCtx = getPrevContext(i);
+            i++;
+            let buf = '';
+            while (i < len) {
+                const c = jsSource[i];
+                if (c === '\\') {
+                    const esc = jsSource[i + 1];
+                    if (esc === 'n') buf += ' ';
+                    else if (esc === 't') buf += ' ';
+                    else if (esc !== undefined) buf += esc;
+                    i += 2;
+                    continue;
+                }
+                if (c === quote || c === '\n' || c === '\r') {
+                    i++;
+                    break;
+                }
+                buf += c;
+                i++;
+            }
+            if (buf) {
+                plainStrings.push({ value: buf, prevContext: prevCtx });
+                if (/<\/[a-z][a-z0-9-]*>/i.test(buf) || /<(?:input|img|hr)\b[^>]*>/i.test(buf)) {
+                    templateChunks.push(buf);
+                }
+            }
+            continue;
+        }
+        // Template literal `...` (handles nested ${ ... } blocks cleanly)
+        if (ch === '`') {
+            const prevCtx = getPrevContext(i);
+            i++;
+            let staticBuf = '';
+            let hasExpr = false;
+            while (i < len) {
+                const c = jsSource[i];
+                if (c === '\\') {
+                    const esc = jsSource[i + 1];
+                    if (esc !== undefined) staticBuf += esc;
+                    i += 2;
+                    continue;
+                }
+                if (c === '$' && jsSource[i + 1] === '{') {
+                    hasExpr = true;
+                    staticBuf += '${EXPR}';
+                    i += 2;
+                    let braceDepth = 1;
+                    while (i < len && braceDepth > 0) {
+                        const bc = jsSource[i];
+                        if (bc === '\\') { i += 2; continue; }
+                        if (bc === '/' && jsSource[i + 1] === '/') {
+                            i += 2;
+                            while (i < len && jsSource[i] !== '\n') i++;
+                            continue;
+                        }
+                        if (bc === '/' && jsSource[i + 1] === '*') {
+                            i += 2;
+                            while (i < len && !(jsSource[i] === '*' && jsSource[i + 1] === '/')) i++;
+                            i += 2;
+                            continue;
+                        }
+                        if (bc === '/' && jsSource[i + 1] !== '/' && jsSource[i + 1] !== '*' && canStartRegexLiteral(jsSource, i)) {
+                            i = skipRegexLiteral(jsSource, i);
+                            continue;
+                        }
+                        if (bc === "'" || bc === '"' || bc === '`') {
+                            const innerQ = bc;
+                            i++;
+                            while (i < len) {
+                                if (jsSource[i] === '\\') { i += 2; continue; }
+                                if (jsSource[i] === innerQ) { i++; break; }
+                                i++;
+                            }
+                            continue;
+                        }
+                        if (bc === '{') braceDepth++;
+                        else if (bc === '}') braceDepth--;
+                        i++;
+                    }
+                    continue;
+                }
+                if (c === '`') {
+                    i++;
+                    break;
+                }
+                staticBuf += c;
+                i++;
+            }
+            if (staticBuf.includes('<') && staticBuf.includes('>')) {
+                templateChunks.push(staticBuf);
+            } else if (!hasExpr && staticBuf) {
+                plainStrings.push({ value: staticBuf, prevContext: prevCtx });
+            }
+            continue;
+        }
+        i++;
+    }
+
+    return { plainStrings, templateChunks };
+}
+
+function extractFromJsFile(jsSource, addCandidate) {
+    const { plainStrings, templateChunks } = extractStringLiteralsFromJs(jsSource);
+
+    // 1. Extract UI text & attributes from HTML template literals inside JS
+    for (const chunk of templateChunks) {
+        extractFromHtmlChunk(chunk, addCandidate);
+    }
+
+    // 2. Extract targeted UI string literals based on preceding JS call/property context
+    const uiContextRe = /(?:\bDialogSystem\s*\.\s*(?:show|alert|confirm)\s*\(\s*$|\b(?:buildItem|buildItemRaw|buildFlyoutItem)\s*\(\s*$|\b(?:OPI18n\.t|window\.t|\bt)\s*\(\s*$|\bshowStatus\s*\(\s*['"][^'"]+['"]\s*,\s*$|\.(?:innerText|textContent|title|placeholder)\s*=\s*$|\?\s*$|\b(?:label|title|heading|subtitle|tooltip|placeholder|confirmText|cancelText|emptyText|btnText|statusText|groupLabel|tabLabel|headerTitle|reason)\s*:\s*$)/;
+
+    for (const item of plainStrings) {
+        const ctx = item.prevContext;
+        // Skip console.*, querySelector*, getElement*, setAttribute('class'|'id'|'style'|'data-*'), addEventListener
+        if (/\bconsole\s*\.\s*(?:log|warn|error|info|debug)\s*\([^)]*$/.test(ctx)) continue;
+        if (/\b(?:querySelector|querySelectorAll|getElementById|getElementsByClassName|closest|matches|addEventListener|removeEventListener|createElement|getAttribute|hasAttribute|removeAttribute|classList\.(?:add|remove|toggle|contains))\s*\(\s*$/.test(ctx)) continue;
+
+        if (uiContextRe.test(ctx)) {
+            addCandidate(item.value);
+        } else if (/\bsetAttribute\s*\(\s*['"](?:title|placeholder|aria-label)['"]\s*,\s*$/.test(ctx)) {
+            addCandidate(item.value);
+        }
+    }
+
+    // 3. Extract explicit UI preset arrays (e.g. AI Studio IMAGE_PRESETS / VECTOR_PRESETS)
+    const presetArrRe = /\bconst\s+(?:IMAGE_PRESETS|VECTOR_PRESETS)\s*=\s*\[([\s\S]*?)\];/g;
+    let pm;
+    while ((pm = presetArrRe.exec(jsSource)) !== null) {
+        const qRe = /['"]([^'"]+)['"]/g;
+        let qm;
+        while ((qm = qRe.exec(pm[1])) !== null) {
+            addCandidate(qm[1]);
+        }
+    }
+}
+
+function flattenPhrases(phrasesObj) {
+    const map = new Map();
+    if (!phrasesObj || typeof phrasesObj !== 'object') return map;
+    for (const k of Object.keys(phrasesObj)) {
+        if (k === '_comment' || k === '_meta') continue;
+        const val = phrasesObj[k];
+        if (typeof val === 'string') {
+            map.set(normalizePhraseKey(k), val);
+        } else if (val && typeof val === 'object' && !Array.isArray(val)) {
+            for (const subK of Object.keys(val)) {
+                if (typeof val[subK] === 'string') {
+                    map.set(normalizePhraseKey(subK), val[subK]);
+                }
+            }
+        }
+    }
+    return map;
+}
+
+function runDiffMode(targetRelPath, jsonOnly) {
+    if (!fs.existsSync(EN_LOCALE_PATH)) {
+        console.error(`Error: ${EN_LOCALE_PATH} does not exist. Run "node tools/extract-i18n.js" first.`);
+        process.exit(1);
+    }
+    const targetAbs = path.resolve(ROOT_DIR, targetRelPath);
+    if (!fs.existsSync(targetAbs)) {
+        console.error(`Error: Target locale file not found: ${targetAbs}`);
+        process.exit(1);
+    }
+
+    const enJson = JSON.parse(fs.readFileSync(EN_LOCALE_PATH, 'utf8'));
+    const targetJson = JSON.parse(fs.readFileSync(targetAbs, 'utf8'));
+
+    const missingUi = {};
+    const enUi = enJson.ui || {};
+    const targetUi = targetJson.ui || {};
+    for (const k of Object.keys(enUi)) {
+        if (targetUi[k] === undefined || targetUi[k] === '') {
+            missingUi[k] = enUi[k];
+        }
+    }
+
+    const missingPatterns = {};
+    const enPatterns = enJson.patterns || {};
+    const targetPatterns = targetJson.patterns || {};
+    for (const k of Object.keys(enPatterns)) {
+        if (targetPatterns[k] === undefined || targetPatterns[k] === '') {
+            missingPatterns[k] = enPatterns[k];
+        }
+    }
+
+    const targetPhrasesFlat = flattenPhrases(targetJson.phrases || {});
+    const missingPhrases = {};
+    let totalEnPhrases = 0;
+    let missingPhraseCount = 0;
+
+    const enPhrases = enJson.phrases || {};
+    for (const groupName of Object.keys(enPhrases)) {
+        const groupObj = enPhrases[groupName];
+        if (!groupObj || typeof groupObj !== 'object') continue;
+        for (const phraseKey of Object.keys(groupObj)) {
+            totalEnPhrases++;
+            const norm = normalizePhraseKey(phraseKey);
+            if (!targetPhrasesFlat.has(norm) || targetPhrasesFlat.get(norm) === '') {
+                if (!missingPhrases[groupName]) missingPhrases[groupName] = {};
+                missingPhrases[groupName][phraseKey] = groupObj[phraseKey];
+                missingPhraseCount++;
+            }
+        }
+    }
+
+    const report = {
+        targetLocale: targetRelPath,
+        summary: {
+            totalUiKeys: Object.keys(enUi).length,
+            missingUiKeys: Object.keys(missingUi).length,
+            totalPatternKeys: Object.keys(enPatterns).length,
+            missingPatternKeys: Object.keys(missingPatterns).length,
+            totalPhraseKeys: totalEnPhrases,
+            missingPhraseKeys: missingPhraseCount
+        },
+        missing: {
+            ui: missingUi,
+            patterns: missingPatterns,
+            phrases: missingPhrases
+        }
+    };
+
+    if (jsonOnly) {
+        console.log(JSON.stringify(report, null, 2));
+        return;
+    }
+
+    console.log(`=== OpenPublisher i18n Diff: locales/en.json vs ${targetRelPath} ===`);
+    console.log(`UI keys missing      : ${report.summary.missingUiKeys} / ${report.summary.totalUiKeys}`);
+    console.log(`Pattern keys missing : ${report.summary.missingPatternKeys} / ${report.summary.totalPatternKeys}`);
+    console.log(`Phrase keys missing  : ${report.summary.missingPhraseKeys} / ${report.summary.totalPhraseKeys}`);
+    console.log('');
+    console.log(JSON.stringify(report.missing, null, 2));
+}
+
+function runExtraction() {
+    const knownFonts = harvestKnownFontNames();
+    const files = [];
+    walkRepoFiles(ROOT_DIR, '', files);
+    files.sort();
+
+    const groups = {
+        ribbon_and_menus: new Map(),
+        dashboard: new Map(),
+        sidebars_and_status: new Map(),
+        dialogs_and_modals: new Map(),
+        extensions_and_tools: new Map()
+    };
+    const globalSeen = new Set();
+
+    // Seed core ribbon/status phrases first so they always live in their primary group
+    for (const rel of files) {
+        const abs = path.join(ROOT_DIR, rel);
+        const src = fs.readFileSync(abs, 'utf8');
+        const groupName = categorizeSourceFile(rel);
+        const groupMap = groups[groupName];
+
+        const addCandidate = (rawStr) => {
+            if (!isValidUiPhrase(rawStr, knownFonts)) return;
+            const clean = normalizePhraseKey(rawStr);
+            if (!clean || globalSeen.has(clean)) return;
+            globalSeen.add(clean);
+            groupMap.set(clean, clean);
+        };
+
+        if (rel.endsWith('.html')) {
+            extractFromHtmlChunk(src, addCandidate);
+        } else if (rel.endsWith('.js')) {
+            extractFromJsFile(src, addCandidate);
+        }
+    }
+
+    // Also extract Dashboard template category names from elements/templates/template-index.json
+    const templateIndexPath = path.join(ROOT_DIR, 'elements', 'templates', 'template-index.json');
+    if (fs.existsSync(templateIndexPath)) {
+        try {
+            const templateIndex = JSON.parse(fs.readFileSync(templateIndexPath, 'utf8'));
+            if (templateIndex && typeof templateIndex === 'object' && !Array.isArray(templateIndex)) {
+                for (const catName of Object.keys(templateIndex)) {
+                    if (!isValidUiPhrase(catName, knownFonts)) continue;
+                    const clean = normalizePhraseKey(catName);
+                    if (!clean || globalSeen.has(clean)) continue;
+                    globalSeen.add(clean);
+                    groups.dashboard.set(clean, clean);
+                }
+            }
+        } catch (_) {}
+    }
+
+    // Seed runtime-composed AI Studio status messages & fallbacks that use template interpolation
+    const DYNAMIC_EXTENSION_PHRASES = [
+        'Unable to generate AI layout.',
+        'Unable to generate AI image.',
+        'Unable to generate AI vector.',
+        'Scalable Vector SVG added to canvas.',
+        '<0>FLUX.1 Notice:</0> Daily GPU quota reached (503). Automatically fell back to generating a scalable vector SVG graphic!',
+        '<0>Done:</0> AI Image generated and set as page background.',
+        '<0>Done:</0> AI Image generated and added as transparent PNG cutout.',
+        '<0>Done:</0> AI Image generated and added to canvas.'
+    ];
+    for (const phrase of DYNAMIC_EXTENSION_PHRASES) {
+        const clean = normalizePhraseKey(phrase);
+        if (clean && !globalSeen.has(clean)) {
+            globalSeen.add(clean);
+            groups.extensions_and_tools.set(clean, clean);
+        }
+    }
+
+    // Preserve any existing custom ui/patterns if locales/en.json already exists
+    let existingUi = {};
+    let existingPatterns = {};
+    if (fs.existsSync(EN_LOCALE_PATH)) {
+        try {
+            const prev = JSON.parse(fs.readFileSync(EN_LOCALE_PATH, 'utf8'));
+            if (prev && typeof prev.ui === 'object') existingUi = prev.ui;
+            if (prev && typeof prev.patterns === 'object') existingPatterns = prev.patterns;
+        } catch (_) {}
+    }
+
+    const mergedUi = Object.assign({}, existingUi, BASE_UI_KEYS);
+    const mergedPatterns = Object.assign({}, existingPatterns, BASE_PATTERNS);
+
+    const sortedPhrases = {};
+    let totalCount = 0;
+    for (const gName of Object.keys(groups)) {
+        const entries = Array.from(groups[gName].keys()).sort((a, b) => a.localeCompare(b, 'en'));
+        const obj = {};
+        for (const k of entries) {
+            obj[k] = k;
+            totalCount++;
+        }
+        sortedPhrases[gName] = obj;
+    }
+
+    const output = {
+        _meta: {
+            code: 'en',
+            nativeName: 'English',
+            englishName: 'English',
+            dir: 'ltr',
+            description: 'OpenPublisher English base locale generated by tools/extract-i18n.js. Translate values while keeping keys unchanged.'
+        },
+        ui: mergedUi,
+        patterns: mergedPatterns,
+        phrases: sortedPhrases
+    };
+
+    fs.mkdirSync(path.dirname(EN_LOCALE_PATH), { recursive: true });
+    fs.writeFileSync(EN_LOCALE_PATH, JSON.stringify(output, null, 2) + '\n', 'utf8');
+
+    console.log(`[extract-i18n] Scanned ${files.length} files.`);
+    console.log(`[extract-i18n] Wrote ${EN_LOCALE_PATH}:`);
+    console.log(`  - ui keys      : ${Object.keys(mergedUi).length}`);
+    console.log(`  - pattern keys : ${Object.keys(mergedPatterns).length}`);
+    console.log(`  - phrase keys  : ${totalCount}`);
+    for (const gName of Object.keys(sortedPhrases)) {
+        console.log(`      * ${gName}: ${Object.keys(sortedPhrases[gName]).length}`);
+    }
+}
+
+const args = process.argv.slice(2);
+const diffIdx = args.indexOf('--diff');
+if (diffIdx !== -1) {
+    const targetFile = args[diffIdx + 1];
+    if (!targetFile) {
+        console.error('Usage: node tools/extract-i18n.js --diff <locales/lang.json> [--json]');
+        process.exit(1);
+    }
+    runDiffMode(targetFile, args.includes('--json'));
+} else {
+    runExtraction();
+}

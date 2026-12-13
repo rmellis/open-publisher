@@ -1370,7 +1370,7 @@
                 <div class="op-uh-toolbar">
                     <div class="op-uh-nav-btns">
                         <button type="button" class="op-uh-tool-btn" id="op-uh-back-btn" disabled><i class="fas fa-arrow-left"></i> Back</button>
-                        <button type="button" class="op-uh-tool-btn" id="op-uh-fwd-btn" disabled>Forward <i class="fas fa-arrow-right"></i></button>
+                        <button type="button" class="op-uh-tool-btn" id="op-uh-fwd-btn" disabled><span data-i18n="help.nav_forward">Forward</span> <i class="fas fa-arrow-right"></i></button>
                     </div>
                     <span id="op-uh-breadcrumb" style="font-weight:600;opacity:0.85;">${escapeHtml(topics[0].title)}</span>
                 </div>

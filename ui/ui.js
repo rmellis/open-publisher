@@ -1498,20 +1498,30 @@ function initRibbonResponsiveness() {
         panRight.addEventListener('touchend', stopPan);
         panRight.addEventListener('touchcancel', stopPan);
 
-        // Visibility Observer
+        const isRtl = () => (window.getComputedStyle
+            ? window.getComputedStyle(tb).direction === 'rtl'
+            : document.documentElement.dir === 'rtl');
+
+        // Visibility Observer (LTR & RTL aware)
         const checkScroll = () => {
             if (wrapper.style.display === 'none') return;
-            
-            if (tb.scrollWidth > tb.clientWidth && Math.ceil(tb.scrollLeft + tb.clientWidth) < tb.scrollWidth) {
-                panRight.classList.add('visible');
-            } else {
+            const maxScroll = Math.max(0, tb.scrollWidth - tb.clientWidth);
+            if (maxScroll <= 2) {
+                panLeft.classList.remove('visible');
                 panRight.classList.remove('visible');
+                return;
             }
 
-            if (tb.scrollLeft > 0) {
-                panLeft.classList.add('visible');
+            if (isRtl()) {
+                const distFromRight = Math.min(maxScroll, Math.abs(tb.scrollLeft));
+                const distFromLeft = Math.max(0, maxScroll - distFromRight);
+                panLeft.classList.toggle('visible', distFromLeft > 2);
+                panRight.classList.toggle('visible', distFromRight > 2);
             } else {
-                panLeft.classList.remove('visible');
+                const distFromLeft = Math.max(0, tb.scrollLeft);
+                const distFromRight = Math.max(0, maxScroll - distFromLeft);
+                panRight.classList.toggle('visible', distFromRight > 2);
+                panLeft.classList.toggle('visible', distFromLeft > 2);
             }
         };
 
@@ -1521,18 +1531,30 @@ function initRibbonResponsiveness() {
         // Also allow mousewheel scrolling inside ribbon
         tb.addEventListener('wheel', (e) => {
             if (e.deltaY !== 0) {
-                tb.scrollLeft += e.deltaY;
+                tb.scrollLeft += isRtl() ? -e.deltaY : e.deltaY;
                 e.preventDefault();
             }
         }, { passive: false });
         
-        // Save reference for tab switching
+        // Save references for tab switching & direction refresh
         tb._wrapper = wrapper;
+        tb._checkScroll = checkScroll;
     });
 
     // We no longer attach click listeners here because contextual tabs are created dynamically.
     // Wrapper visibility is now managed inside switchTab().
 }
+
+window.refreshRibbonScrollArrows = function(resetScroll = false) {
+    document.querySelectorAll('.ribbon-toolbar').forEach(tb => {
+        if (resetScroll) {
+            tb.scrollLeft = 0;
+        }
+        if (typeof tb._checkScroll === 'function') {
+            tb._checkScroll();
+        }
+    });
+};
 
 // --- 1. TAB SWITCHING FIX ---
 window.switchTab = function(t) {

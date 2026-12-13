@@ -1,0 +1,28 @@
+{
+  "defaultLocale": "en",
+  "storageKey": "op_language",
+  "issueUrl": "https://github.com/rmellis/open-publisher/issues/19",
+  "repoUrl": "https://github.com/rmellis/open-publisher",
+  "locales": [
+    {
+      "code": "en",
+      "nativeName": "English",
+      "englishName": "English",
+      "dir": "ltr",
+      "status": "complete",
+      "contributors": [
+        "OpenPublisher Team"
+      ]
+    },
+    {
+      "code": "ar",
+      "nativeName": "العربية",
+      "englishName": "Arabic",
+      "dir": "rtl",
+      "status": "community",
+      "contributors": [
+        "OpenPublisher Community (Issue #19)"
+      ]
+    }
+  ]
+}

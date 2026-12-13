@@ -1,0 +1,1291 @@
+/* OpenPublisher i18n & RTL UI Localization Engine (GitHub Issue #19)
+ * Hybrid Auto-Translation Architecture:
+ * - Explicit data-i18n / data-i18n-title / data-i18n-placeholder / data-i18n-aria bindings
+ * - Lossless WeakMap-backed UI text-node & attribute auto-translation with <br> multi-line support
+ * - Dynamic pattern matching ("Page {0} of {1}", "{0} Elements Selected", etc.)
+ * - Micro-batched MutationObserver for dynamically mounted modals, menus, sidebars, and toasts
+ * - Strict canvas, font-picker, contenteditable, and NW.js desktop wrapper safe-zones
+ */
+(function initOpenPublisherI18n() {
+    'use strict';
+
+    if (window.OPI18n && window.OPI18n._initialized) return;
+
+    const STORAGE_KEY = 'op_language';
+    const DEFAULT_LOCALE = 'en';
+    const ISSUE_URL = 'https://github.com/rmellis/open-publisher/issues/19';
+
+    const FALLBACK_MANIFEST = {
+        defaultLocale: 'en',
+        storageKey: STORAGE_KEY,
+        issueUrl: ISSUE_URL,
+        repoUrl: 'https://github.com/rmellis/open-publisher',
+        locales: [
+            {
+                code: 'en',
+                nativeName: 'English',
+                englishName: 'English',
+                dir: 'ltr',
+                status: 'complete',
+                contributors: ['OpenPublisher Team']
+            },
+            {
+                code: 'ar',
+                nativeName: 'العربية',
+                englishName: 'Arabic',
+                dir: 'rtl',
+                status: 'community',
+                contributors: ['OpenPublisher Community (Issue #19)']
+            }
+        ]
+    };
+
+    const BUILTIN_EN_UI = {
+        'lang.modal_title': 'Language & Region',
+        'lang.modal_subtitle': 'Choose the display language for menus, toolbars, and dialogs. Your document canvas and page geometry always stay intact.',
+        'lang.auto_option': 'Auto (Browser Default)',
+        'lang.auto_detected': 'Detected: {0}',
+        'lang.current_badge': 'Active',
+        'lang.rtl_badge': 'RTL',
+        'lang.ltr_badge': 'LTR',
+        'lang.contributors_prefix': 'Contributors: {0}',
+        'lang.community_note': 'Spot a translation improvement or want to add a new language? Submit a review or pull request on GitHub Issue #19 for contributor credit.',
+        'lang.github_link': 'Contribute Translations on GitHub (Issue #19)',
+        'lang.button_label': 'Language',
+        'lang.status_tooltip': 'Change Display Language',
+        'lang.close': 'Done',
+        'help.nav_forward': 'Forward'
+    };
+
+    // Strict Safe-Zone Exclusions: NEVER translate or observe text inside user canvas, font lists, or editable content
+    const SAFE_ZONE_SELECTOR = [
+        '#paper',
+        '#viewport',
+        '.pub-element',
+        '#doc-title',
+        '#coord-display',
+        '#splash-console',
+        '#font-preloader',
+        '#op-ribbon-font-list',
+        '#op-float-font-list',
+        '#ribbon-font-list',
+        '#float-font-list',
+        '#ribbon-font-label',
+        '#float-font-label',
+        '#ctx-font-label-text',
+        '#ctx-font-label-wa',
+        '.font-item',
+        '[contenteditable="true"]',
+        '[data-no-i18n]',
+        '.notranslate',
+        'script',
+        'style',
+        'code',
+        'pre',
+        'svg',
+        'template',
+        'noscript'
+    ].join(', ');
+
+    const SAFE_TAG_NAMES = new Set([
+        'SCRIPT', 'STYLE', 'CODE', 'PRE', 'SVG', 'TEMPLATE', 'NOSCRIPT'
+    ]);
+    // Form controls whose attributes (placeholder, title, aria-label) SHOULD translate,
+    // while their inner text nodes and .value MUST NEVER be read or modified.
+    const TEXT_PROTECTED_TAG_NAMES = new Set(['TEXTAREA', 'INPUT']);
+
+    const TRANSLATABLE_ATTRS = [
+        { attr: 'title', explicitAttr: 'data-i18n-title' },
+        { attr: 'placeholder', explicitAttr: 'data-i18n-placeholder' },
+        { attr: 'aria-label', explicitAttr: 'data-i18n-aria' }
+    ];
+
+    // Lossless original English WeakMaps
+    const textRecordMap = new WeakMap(); // Text -> { orig: string, applied: string }
+    const brPairRecordMap = new WeakMap(); // Element -> { nodes, brs, origs, applied }
+    const richRecordMap = new WeakMap(); // Element -> { key, origNodes, inlineShells, appliedLocale, appliedTranslation }
+    const attrRecordMap = new WeakMap(); // Element -> { [attr]: { orig: string, applied: string } }
+
+    const RICH_CONTAINER_TAGS = new Set(['P', 'LI', 'DD', 'TD', 'TH', 'DIV', 'LABEL', 'SPAN']);
+    const RICH_INLINE_TAGS = new Set(['STRONG', 'B', 'EM', 'CODE', 'KBD', 'MARK', 'SMALL', 'SPAN', 'A']);
+
+    const localeCache = new Map(); // code -> compiled locale bundle
+    let manifestData = FALLBACK_MANIFEST;
+    let savedPreference = 'auto';
+    let activeLocaleCode = DEFAULT_LOCALE;
+    let isApplyingDom = false;
+    let observer = null;
+    let pendingRoots = new Set();
+    let pendingFullBody = false;
+    let flushScheduled = false;
+    let initialDomReady = false;
+    let modalDragOffset = { x: 0, y: 0 };
+    let activeModalDragCleanup = null;
+    const changeListeners = new Set();
+
+    function normalizePhraseKey(raw) {
+        if (raw === null || raw === undefined) return '';
+        return String(raw)
+            .replace(/\u00A0/g, ' ')
+            .replace(/\s*\u2014\s*/g, ' - ')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    function escapeRegExp(str) {
+        return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+    function flattenPhrasesObject(phrasesObj) {
+        const exact = new Map();
+        const lower = new Map();
+        if (!phrasesObj || typeof phrasesObj !== 'object') {
+            return { exact, lower };
+        }
+        const ingest = (k, v) => {
+            if (typeof v !== 'string') return;
+            const normK = normalizePhraseKey(k);
+            const normV = v.replace(/\s*\u2014\s*/g, ' - ').trim();
+            if (!normK || !normV) return;
+            exact.set(normK, normV);
+            const lk = normK.toLowerCase();
+            if (!lower.has(lk)) lower.set(lk, normV);
+        };
+        Object.keys(phrasesObj).forEach((key) => {
+            if (key === '_comment' || key === '_meta') return;
+            const val = phrasesObj[key];
+            if (typeof val === 'string') {
+                ingest(key, val);
+            } else if (val && typeof val === 'object' && !Array.isArray(val)) {
+                Object.keys(val).forEach((subKey) => {
+                    ingest(subKey, val[subKey]);
+                });
+            }
+        });
+        return { exact, lower };
+    }
+
+    function compilePatternRules(patternsObj) {
+        const rules = [];
+        if (!patternsObj || typeof patternsObj !== 'object') return rules;
+        Object.keys(patternsObj).forEach((tmplKey) => {
+            const targetTemplate = patternsObj[tmplKey];
+            if (typeof targetTemplate !== 'string' || !targetTemplate.trim()) return;
+            const normTmpl = normalizePhraseKey(tmplKey);
+            if (!normTmpl || !/\{\d+\}/.test(normTmpl)) return;
+
+            const slotOrder = [];
+            const parts = normTmpl.split(/(\{\d+\})/g);
+            let regexStr = '^';
+            for (let i = 0; i < parts.length; i++) {
+                const part = parts[i];
+                if (!part) continue;
+                const m = part.match(/^\{(\d+)\}$/);
+                if (m) {
+                    slotOrder.push(Number(m[1]));
+                    const isLast = (i === parts.length - 1 || parts.slice(i + 1).every(p => !p));
+                    regexStr += isLast ? '(.+)' : '(.+?)';
+                } else {
+                    regexStr += escapeRegExp(part).replace(/\\ /g, '\\s+');
+                }
+            }
+            regexStr += '$';
+            try {
+                rules.push({
+                    key: normTmpl,
+                    regex: new RegExp(regexStr, 'i'),
+                    slotOrder,
+                    template: targetTemplate
+                });
+            } catch (_) {}
+        });
+        return rules;
+    }
+
+    function compileLocaleBundle(code, rawJson) {
+        const data = (rawJson && typeof rawJson === 'object') ? rawJson : {};
+        const ui = Object.assign({}, code === 'en' ? BUILTIN_EN_UI : {}, data.ui || {});
+        const { exact, lower } = flattenPhrasesObject(data.phrases || {});
+        const patterns = compilePatternRules(data.patterns || {});
+        return {
+            code,
+            meta: data._meta || {},
+            ui,
+            exact,
+            lower,
+            patterns
+        };
+    }
+
+    function interpolateParams(template, params) {
+        if (!params || typeof template !== 'string') return template;
+        return template.replace(/\{(\w+)\}/g, (full, token) => {
+            if (Array.isArray(params)) {
+                const idx = Number(token);
+                return (Number.isInteger(idx) && params[idx] !== undefined) ? String(params[idx]) : full;
+            }
+            if (typeof params === 'object' && params[token] !== undefined) {
+                return String(params[token]);
+            }
+            return full;
+        });
+    }
+
+    function isDesktopWrapperEnvironment() {
+        if (typeof window === 'undefined') return false;
+        if (window._opBridgeActive || (window.desktopIPC && window.desktopIPC.isDesktop)) return true;
+        if (typeof window.isDesktopApp === 'function') {
+            try { return Boolean(window.isDesktopApp()); } catch (_) {}
+        }
+        return false;
+    }
+
+    function getLocaleInfo(code) {
+        const list = (manifestData && Array.isArray(manifestData.locales)) ? manifestData.locales : FALLBACK_MANIFEST.locales;
+        return list.find(l => l.code === code) || null;
+    }
+
+    function detectBrowserLocale() {
+        const candidates = [];
+        if (typeof navigator !== 'undefined') {
+            if (Array.isArray(navigator.languages)) candidates.push(...navigator.languages);
+            if (navigator.language) candidates.push(navigator.language);
+            if (navigator.userLanguage) candidates.push(navigator.userLanguage);
+        }
+        for (let i = 0; i < candidates.length; i++) {
+            const raw = String(candidates[i] || '').trim().toLowerCase();
+            if (!raw) continue;
+            if (getLocaleInfo(raw)) return raw;
+            const primary = raw.split(/[-_]/)[0];
+            if (primary && getLocaleInfo(primary)) return primary;
+        }
+        return (manifestData && manifestData.defaultLocale) || DEFAULT_LOCALE;
+    }
+
+    function readSavedPreference() {
+        try {
+            const val = localStorage.getItem(STORAGE_KEY);
+            if (!val || val === 'auto') return 'auto';
+            const clean = val.trim().toLowerCase();
+            if (getLocaleInfo(clean)) return clean;
+        } catch (_) {}
+        return 'auto';
+    }
+
+    function resolveEffectiveLocale(pref) {
+        if (pref && pref !== 'auto' && getLocaleInfo(pref)) {
+            return pref;
+        }
+        return detectBrowserLocale();
+    }
+
+    async function fetchJsonSafe(relPath) {
+        try {
+            const res = await fetch(relPath, { cache: 'no-cache' });
+            if (!res.ok) return null;
+            return await res.json();
+        } catch (_) {
+            return null;
+        }
+    }
+
+    async function loadManifest() {
+        const loaded = await fetchJsonSafe('./locales/manifest.json');
+        if (loaded && Array.isArray(loaded.locales) && loaded.locales.length > 0) {
+            manifestData = loaded;
+        }
+        return manifestData;
+    }
+
+    async function ensureLocaleLoaded(code) {
+        const cleanCode = String(code || DEFAULT_LOCALE).toLowerCase();
+        if (localeCache.has(cleanCode)) return localeCache.get(cleanCode);
+        const raw = await fetchJsonSafe(`./locales/${cleanCode}.json`);
+        const compiled = compileLocaleBundle(cleanCode, raw || {});
+        localeCache.set(cleanCode, compiled);
+        return compiled;
+    }
+
+    function lookupPhraseTranslation(rawEnglishText) {
+        const norm = normalizePhraseKey(rawEnglishText);
+        if (!norm) return null;
+
+        if (activeLocaleCode === DEFAULT_LOCALE) {
+            return null;
+        }
+
+        const activeBundle = localeCache.get(activeLocaleCode);
+        if (!activeBundle) return null;
+
+        if (activeBundle.ui[norm]) return activeBundle.ui[norm];
+        if (activeBundle.exact.has(norm)) return activeBundle.exact.get(norm);
+
+        const lowerKey = norm.toLowerCase();
+        if (activeBundle.lower.has(lowerKey)) return activeBundle.lower.get(lowerKey);
+
+        for (let i = 0; i < activeBundle.patterns.length; i++) {
+            const rule = activeBundle.patterns[i];
+            const m = norm.match(rule.regex);
+            if (m) {
+                const slotValues = [];
+                for (let j = 0; j < rule.slotOrder.length; j++) {
+                    slotValues[rule.slotOrder[j]] = m[j + 1];
+                }
+                return interpolateParams(rule.template, slotValues);
+            }
+        }
+
+        return null;
+    }
+
+    function translateKeyOrPhrase(keyOrText, params, fallback) {
+        if (keyOrText === null || keyOrText === undefined) return '';
+        const rawKey = String(keyOrText);
+        const activeBundle = localeCache.get(activeLocaleCode);
+        const enBundle = localeCache.get(DEFAULT_LOCALE);
+
+        let resolved = null;
+
+        if (activeBundle && activeBundle.ui[rawKey] !== undefined) {
+            resolved = activeBundle.ui[rawKey];
+        } else if (activeLocaleCode !== DEFAULT_LOCALE) {
+            resolved = lookupPhraseTranslation(rawKey);
+        }
+
+        if (resolved === null || resolved === undefined) {
+            if (enBundle && enBundle.ui[rawKey] !== undefined) {
+                resolved = enBundle.ui[rawKey];
+            } else if (BUILTIN_EN_UI[rawKey] !== undefined) {
+                resolved = BUILTIN_EN_UI[rawKey];
+            } else if (enBundle) {
+                const norm = normalizePhraseKey(rawKey);
+                if (enBundle.exact.has(norm)) resolved = enBundle.exact.get(norm);
+                else if (enBundle.lower.has(norm.toLowerCase())) resolved = enBundle.lower.get(norm.toLowerCase());
+            }
+        }
+
+        if (resolved === null || resolved === undefined) {
+            resolved = (fallback !== undefined && fallback !== null) ? String(fallback) : rawKey;
+        }
+
+        return interpolateParams(resolved, params);
+    }
+
+    function isNodeInSafeZone(node) {
+        if (!node) return true;
+        const el = (node.nodeType === 1) ? node : node.parentElement;
+        if (!el) return true;
+        if (SAFE_TAG_NAMES.has(el.tagName)) return true;
+        if (node.nodeType === 3 && TEXT_PROTECTED_TAG_NAMES.has(el.tagName)) return true;
+        if (el.isContentEditable) return true;
+        if (typeof el.closest === 'function' && el.closest(SAFE_ZONE_SELECTOR)) return true;
+        return false;
+    }
+
+    function preserveOuterWhitespace(origRaw, translatedTrimmed) {
+        const leadMatch = origRaw.match(/^\s*/);
+        const trailMatch = origRaw.match(/\s*$/);
+        const lead = leadMatch ? leadMatch[0] : '';
+        const trail = trailMatch ? trailMatch[0] : '';
+        return lead + translatedTrimmed + trail;
+    }
+
+    function splitTranslationAcrossLines(translated, lineCount) {
+        const clean = String(translated || '').trim();
+        const n = Math.max(1, lineCount || 2);
+        if (!clean) return Array(n).fill('');
+        if (clean.includes('\n')) {
+            const rawLines = clean.split(/\n+/).map(s => s.trim()).filter(Boolean);
+            const out = [];
+            for (let i = 0; i < n; i++) {
+                if (i < n - 1) out.push(rawLines[i] || '');
+                else out.push(rawLines.slice(i).join(' '));
+            }
+            return out;
+        }
+        const words = clean.split(/\s+/).filter(Boolean);
+        if (words.length <= 1 || n === 1) {
+            return [clean].concat(Array(n - 1).fill(''));
+        }
+        if (words.length <= n) {
+            return words.concat(Array(n - words.length).fill(''));
+        }
+        const out = [];
+        let cursor = 0;
+        for (let lineIdx = 0; lineIdx < n; lineIdx++) {
+            const remainingLines = n - lineIdx;
+            const remainingWords = words.length - cursor;
+            const take = (lineIdx === n - 1) ? remainingWords : Math.max(1, Math.round(remainingWords / remainingLines));
+            out.push(words.slice(cursor, cursor + take).join(' '));
+            cursor += take;
+        }
+        return out;
+    }
+
+    function tryProcessBrPairElement(el, handledTextNodes) {
+        if (!el || TEXT_PROTECTED_TAG_NAMES.has(el.tagName) || !el.childNodes || el.childNodes.length < 3 || el.childNodes.length > 10) return;
+
+        // Detect elements containing [optional leading icon(s)] + Text + (<br> + Text)+ (e.g. 2-line ribbon buttons or 3-line slogans)
+        const textNodes = [];
+        const brNodes = [];
+        let seenFirstText = false;
+
+        for (let i = 0; i < el.childNodes.length; i++) {
+            const child = el.childNodes[i];
+            if (child.nodeType === 8) continue;
+            if (child.nodeType === 1) {
+                if (child.tagName === 'BR' && seenFirstText && brNodes.length === textNodes.length - 1) {
+                    brNodes.push(child);
+                    continue;
+                }
+                if (!seenFirstText && (child.tagName === 'I' || child.tagName === 'IMG' || child.tagName === 'SVG')) {
+                    continue;
+                }
+                return;
+            }
+            if (child.nodeType === 3) {
+                const trimmed = child.nodeValue.trim();
+                if (!trimmed) continue;
+                if (!seenFirstText) {
+                    seenFirstText = true;
+                    textNodes.push(child);
+                } else if (brNodes.length === textNodes.length) {
+                    textNodes.push(child);
+                } else {
+                    return;
+                }
+            }
+        }
+
+        if (textNodes.length < 2 || brNodes.length !== textNodes.length - 1) return;
+
+        let rec = brPairRecordMap.get(el);
+        const sameNodes = rec && rec.nodes.length === textNodes.length && rec.nodes.every((n, idx) => n === textNodes[idx]);
+        if (!sameNodes) {
+            rec = {
+                nodes: textNodes.slice(),
+                brs: brNodes.slice(),
+                origs: textNodes.map(n => n.nodeValue),
+                applied: textNodes.map(n => n.nodeValue)
+            };
+            brPairRecordMap.set(el, rec);
+        } else {
+            for (let i = 0; i < textNodes.length; i++) {
+                if (textNodes[i].nodeValue !== rec.applied[i]) {
+                    rec.origs[i] = textNodes[i].nodeValue;
+                }
+            }
+        }
+
+        if (activeLocaleCode === DEFAULT_LOCALE) {
+            for (let i = 0; i < textNodes.length; i++) {
+                if (textNodes[i].nodeValue !== rec.origs[i]) textNodes[i].nodeValue = rec.origs[i];
+                rec.applied[i] = rec.origs[i];
+                handledTextNodes.add(textNodes[i]);
+            }
+            brNodes.forEach((brEl) => {
+                if (brEl.dataset && brEl.dataset.i18nBrHidden === '1') {
+                    brEl.style.display = '';
+                    delete brEl.dataset.i18nBrHidden;
+                }
+            });
+            return;
+        }
+
+        const combinedKey = normalizePhraseKey(rec.origs.join(' '));
+        const tr = lookupPhraseTranslation(combinedKey);
+        if (!tr) return;
+
+        const lines = splitTranslationAcrossLines(tr, textNodes.length);
+        for (let i = 0; i < textNodes.length; i++) {
+            const lineTxt = lines[i] || '';
+            const nextVal = lineTxt ? preserveOuterWhitespace(rec.origs[i], lineTxt) : '';
+            if (textNodes[i].nodeValue !== nextVal) textNodes[i].nodeValue = nextVal;
+            rec.applied[i] = nextVal;
+            handledTextNodes.add(textNodes[i]);
+            if (i > 0) {
+                const brEl = brNodes[i - 1];
+                if (!lineTxt) {
+                    brEl.style.display = 'none';
+                    if (brEl.dataset) brEl.dataset.i18nBrHidden = '1';
+                } else if (brEl.dataset && brEl.dataset.i18nBrHidden === '1') {
+                    brEl.style.display = '';
+                    delete brEl.dataset.i18nBrHidden;
+                }
+            }
+        }
+    }
+
+    function processTextNode(textNode, handledTextNodes) {
+        if (!textNode || handledTextNodes.has(textNode)) return;
+        const currentVal = textNode.nodeValue;
+        if (!currentVal && !textRecordMap.has(textNode)) return;
+
+        let rec = textRecordMap.get(textNode);
+        if (!rec) {
+            if (!currentVal || !currentVal.trim()) return;
+            rec = { orig: currentVal, applied: currentVal };
+            textRecordMap.set(textNode, rec);
+        } else if (currentVal !== rec.applied) {
+            // App dynamically changed this text node in JS; update stored English baseline
+            rec.orig = currentVal;
+        }
+
+        if (activeLocaleCode === DEFAULT_LOCALE) {
+            if (textNode.nodeValue !== rec.orig) {
+                textNode.nodeValue = rec.orig;
+            }
+            rec.applied = rec.orig;
+            return;
+        }
+
+        const tr = lookupPhraseTranslation(rec.orig);
+        if (tr) {
+            const formatted = preserveOuterWhitespace(rec.orig, tr);
+            if (textNode.nodeValue !== formatted) {
+                textNode.nodeValue = formatted;
+            }
+            rec.applied = formatted;
+        } else if (textNode.nodeValue !== rec.orig) {
+            textNode.nodeValue = rec.orig;
+            rec.applied = rec.orig;
+        }
+    }
+
+    function markDescendantTextNodesHandled(el, handledTextNodes) {
+        if (!el || !handledTextNodes) return;
+        const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null);
+        let n = w.nextNode();
+        while (n) {
+            handledTextNodes.add(n);
+            n = w.nextNode();
+        }
+    }
+
+    function tryProcessInlineRichElement(el, handledTextNodes) {
+        if (!el || el.nodeType !== 1) return;
+        if (TEXT_PROTECTED_TAG_NAMES.has(el.tagName)) return;
+        if (!RICH_CONTAINER_TAGS.has(el.tagName)) return;
+        if (el.hasAttribute('data-i18n') || el.hasAttribute('data-no-i18n')) return;
+
+        let rec = richRecordMap.get(el);
+        if (!rec) {
+            if (!el.childNodes || el.childNodes.length < 2) return;
+            let hasDirectText = false;
+            const inlineShells = [];
+            const origNodes = [];
+            let rawSerialized = '';
+
+            for (let i = 0; i < el.childNodes.length; i++) {
+                const child = el.childNodes[i];
+                if (child.nodeType === 8) continue;
+                if (child.nodeType === 3) {
+                    const val = child.nodeValue || '';
+                    if (val.trim().length > 0) hasDirectText = true;
+                    rawSerialized += val;
+                    origNodes.push(child.cloneNode(true));
+                } else if (child.nodeType === 1) {
+                    if (!RICH_INLINE_TAGS.has(child.tagName)) return;
+                    if (child.children && child.children.length > 0) return;
+                    if (child.hasAttribute('data-no-i18n') || child.classList.contains('notranslate')) return;
+                    if (child.classList && (child.classList.contains('fas') || child.classList.contains('far') || child.classList.contains('fab') || child.classList.contains('fa'))) return;
+                    const idx = inlineShells.length;
+                    inlineShells.push(child.cloneNode(false));
+                    origNodes.push(child.cloneNode(true));
+                    const rawInner = child.textContent || '';
+                    const lead = /^\s/.test(rawInner) ? ' ' : '';
+                    const trail = /\s$/.test(rawInner) ? ' ' : '';
+                    rawSerialized += `${lead}<${idx}>${normalizePhraseKey(rawInner)}</${idx}>${trail}`;
+                } else {
+                    return;
+                }
+            }
+
+            if (!hasDirectText || inlineShells.length === 0) return;
+            const canonicalKey = normalizePhraseKey(rawSerialized);
+            if (!canonicalKey) return;
+
+            rec = {
+                key: canonicalKey,
+                origNodes,
+                inlineShells,
+                appliedLocale: DEFAULT_LOCALE,
+                appliedTranslation: null
+            };
+            richRecordMap.set(el, rec);
+        }
+
+        if (activeLocaleCode === DEFAULT_LOCALE) {
+            if (rec.appliedLocale !== DEFAULT_LOCALE) {
+                const frag = document.createDocumentFragment();
+                for (let i = 0; i < rec.origNodes.length; i++) {
+                    frag.appendChild(rec.origNodes[i].cloneNode(true));
+                }
+                el.textContent = '';
+                el.appendChild(frag);
+                rec.appliedLocale = DEFAULT_LOCALE;
+                rec.appliedTranslation = null;
+            }
+            markDescendantTextNodesHandled(el, handledTextNodes);
+            return;
+        }
+
+        const tr = lookupPhraseTranslation(rec.key);
+        if (!tr) return;
+
+        if (rec.appliedLocale === activeLocaleCode && rec.appliedTranslation === tr) {
+            markDescendantTextNodesHandled(el, handledTextNodes);
+            return;
+        }
+
+        const frag = document.createDocumentFragment();
+        const tagRe = /<(\d+)>([\s\S]*?)<\/\1>/g;
+        let lastIdx = 0;
+        let match;
+        while ((match = tagRe.exec(tr)) !== null) {
+            if (match.index > lastIdx) {
+                const plainChunk = tr.slice(lastIdx, match.index).replace(/<\/?\d+>/g, '');
+                if (plainChunk) frag.appendChild(document.createTextNode(plainChunk));
+            }
+            const slotIdx = Number(match[1]);
+            const innerText = match[2].replace(/<\/?\d+>/g, '');
+            const shell = rec.inlineShells[slotIdx];
+            if (shell) {
+                const inlineEl = shell.cloneNode(false);
+                inlineEl.textContent = innerText;
+                frag.appendChild(inlineEl);
+            } else if (innerText) {
+                frag.appendChild(document.createTextNode(innerText));
+            }
+            lastIdx = tagRe.lastIndex;
+        }
+        if (lastIdx < tr.length) {
+            const tail = tr.slice(lastIdx).replace(/<\/?\d+>/g, '');
+            if (tail) frag.appendChild(document.createTextNode(tail));
+        }
+
+        el.textContent = '';
+        el.appendChild(frag);
+        rec.appliedLocale = activeLocaleCode;
+        rec.appliedTranslation = tr;
+        markDescendantTextNodesHandled(el, handledTextNodes);
+    }
+
+    function processElementAttributes(el, handledTextNodes) {
+        if (!el || el.nodeType !== 1) return;
+
+        // 1. Explicit data-i18n text binding (only for leaf elements without child element icons)
+        if (el.hasAttribute('data-i18n')) {
+            const key = el.getAttribute('data-i18n');
+            if (key && el.children.length === 0 && el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA') {
+                if (!el.hasAttribute('data-i18n-orig-text')) {
+                    el.setAttribute('data-i18n-orig-text', el.textContent || '');
+                }
+                const origTxt = el.getAttribute('data-i18n-orig-text') || key;
+                const nextTxt = translateKeyOrPhrase(key, null, origTxt);
+                if (el.textContent !== nextTxt) el.textContent = nextTxt;
+                markDescendantTextNodesHandled(el, handledTextNodes);
+            }
+        }
+
+        // 2. Attributes: title, placeholder, aria-label (both explicit data-i18n-* and automatic)
+        let recObj = attrRecordMap.get(el);
+        for (let i = 0; i < TRANSLATABLE_ATTRS.length; i++) {
+            const { attr, explicitAttr } = TRANSLATABLE_ATTRS[i];
+            const explicitKey = el.getAttribute(explicitAttr);
+            const hasNative = el.hasAttribute(attr);
+            if (!explicitKey && !hasNative) continue;
+
+            const currentVal = el.getAttribute(attr) || '';
+            if (!recObj) {
+                recObj = {};
+                attrRecordMap.set(el, recObj);
+            }
+            let rec = recObj[attr];
+            if (!rec) {
+                rec = { orig: currentVal, applied: currentVal };
+                recObj[attr] = rec;
+            } else if (currentVal !== rec.applied) {
+                rec.orig = currentVal;
+            }
+
+            let nextVal = rec.orig;
+            if (explicitKey) {
+                nextVal = translateKeyOrPhrase(explicitKey, null, rec.orig || explicitKey);
+            } else if (activeLocaleCode !== DEFAULT_LOCALE && rec.orig && rec.orig.trim()) {
+                const tr = lookupPhraseTranslation(rec.orig);
+                if (tr) nextVal = tr;
+            }
+
+            if (nextVal && el.getAttribute(attr) !== nextVal) {
+                el.setAttribute(attr, nextVal);
+            }
+            rec.applied = nextVal;
+        }
+    }
+
+    function translateSubtree(root) {
+        if (!root || isApplyingDom) return;
+        if (root.nodeType === 3) {
+            if (isNodeInSafeZone(root)) return;
+            isApplyingDom = true;
+            try {
+                processTextNode(root, new Set());
+            } finally {
+                isApplyingDom = false;
+            }
+            return;
+        }
+
+        if (root.nodeType !== 1 && root !== document.body) return;
+        if (root.nodeType === 1 && isNodeInSafeZone(root)) return;
+
+        isApplyingDom = true;
+        try {
+            const handledTextNodes = new Set();
+
+            if (root.nodeType === 1) {
+                processElementAttributes(root, handledTextNodes);
+                tryProcessInlineRichElement(root, handledTextNodes);
+                tryProcessBrPairElement(root, handledTextNodes);
+            }
+
+            const elWalker = document.createTreeWalker(
+                root,
+                NodeFilter.SHOW_ELEMENT,
+                {
+                    acceptNode(node) {
+                        if (SAFE_TAG_NAMES.has(node.tagName)) return NodeFilter.FILTER_REJECT;
+                        if (node.isContentEditable) return NodeFilter.FILTER_REJECT;
+                        if (node.matches && node.matches(SAFE_ZONE_SELECTOR)) return NodeFilter.FILTER_REJECT;
+                        return NodeFilter.FILTER_ACCEPT;
+                    }
+                }
+            );
+
+            let currEl = elWalker.nextNode();
+            while (currEl) {
+                processElementAttributes(currEl, handledTextNodes);
+                tryProcessInlineRichElement(currEl, handledTextNodes);
+                tryProcessBrPairElement(currEl, handledTextNodes);
+                currEl = elWalker.nextNode();
+            }
+
+            const txtWalker = document.createTreeWalker(
+                root,
+                NodeFilter.SHOW_TEXT,
+                {
+                    acceptNode(node) {
+                        if (handledTextNodes.has(node)) return NodeFilter.FILTER_REJECT;
+                        if (isNodeInSafeZone(node)) return NodeFilter.FILTER_REJECT;
+                        return NodeFilter.FILTER_ACCEPT;
+                    }
+                }
+            );
+
+            let currTxt = txtWalker.nextNode();
+            while (currTxt) {
+                processTextNode(currTxt, handledTextNodes);
+                currTxt = txtWalker.nextNode();
+            }
+        } finally {
+            isApplyingDom = false;
+        }
+    }
+
+    function scheduleObserverFlush() {
+        if (flushScheduled) return;
+        flushScheduled = true;
+        const runFlush = () => {
+            flushScheduled = false;
+            if (!document.body) {
+                pendingRoots.clear();
+                pendingFullBody = false;
+                return;
+            }
+            if (pendingFullBody) {
+                pendingRoots.clear();
+                pendingFullBody = false;
+                translateSubtree(document.body);
+                return;
+            }
+            const roots = Array.from(pendingRoots);
+            pendingRoots.clear();
+            for (let i = 0; i < roots.length; i++) {
+                const r = roots[i];
+                if (r && r.isConnected) {
+                    translateSubtree(r);
+                }
+            }
+        };
+        if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(runFlush);
+        } else {
+            setTimeout(runFlush, 16);
+        }
+    }
+
+    function startMutationObserver() {
+        if (observer || typeof MutationObserver === 'undefined' || !document.body) return;
+        observer = new MutationObserver((mutations) => {
+            if (isApplyingDom || activeLocaleCode === DEFAULT_LOCALE) return;
+
+            for (let i = 0; i < mutations.length; i++) {
+                const m = mutations[i];
+                if (m.type === 'childList') {
+                    if (isNodeInSafeZone(m.target)) continue;
+                    for (let j = 0; j < m.addedNodes.length; j++) {
+                        const added = m.addedNodes[j];
+                        if (!added || (added.nodeType !== 1 && added.nodeType !== 3)) continue;
+                        if (isNodeInSafeZone(added)) continue;
+                        pendingRoots.add(added);
+                    }
+                } else if (m.type === 'characterData') {
+                    const tNode = m.target;
+                    if (!tNode || isNodeInSafeZone(tNode)) continue;
+                    const rec = textRecordMap.get(tNode);
+                    if (rec && tNode.nodeValue === rec.applied) continue;
+                    pendingRoots.add(tNode);
+                } else if (m.type === 'attributes') {
+                    const el = m.target;
+                    if (!el || el.nodeType !== 1 || isNodeInSafeZone(el)) continue;
+                    const recObj = attrRecordMap.get(el);
+                    const rec = recObj && recObj[m.attributeName];
+                    if (rec && el.getAttribute(m.attributeName) === rec.applied) continue;
+                    pendingRoots.add(el);
+                }
+            }
+
+            if (pendingRoots.size > 25) {
+                pendingFullBody = true;
+            }
+            if (pendingRoots.size > 0 || pendingFullBody) {
+                scheduleObserverFlush();
+            }
+        });
+
+        observer.observe(document.body, {
+            childList: true,
+            subtree: true,
+            characterData: true,
+            attributes: true,
+            attributeFilter: ['title', 'placeholder', 'aria-label']
+        });
+    }
+
+    function applyDocumentDirectionAndLang(code) {
+        const info = getLocaleInfo(code) || { code: DEFAULT_LOCALE, dir: 'ltr' };
+        const dir = info.dir === 'rtl' ? 'rtl' : 'ltr';
+        const htmlEl = document.documentElement;
+        if (htmlEl) {
+            htmlEl.setAttribute('lang', info.code);
+            htmlEl.setAttribute('dir', dir);
+        }
+        if (document.body) {
+            document.body.classList.toggle('op-rtl', dir === 'rtl');
+        }
+        syncLanguageTriggerBadges();
+        if (typeof window.syncWorkspaceLayout === 'function') {
+            try { window.syncWorkspaceLayout(); } catch (_) {}
+        }
+        if (typeof window.refreshRibbonScrollArrows === 'function') {
+            try { window.refreshRibbonScrollArrows(true); } catch (_) {}
+        } else {
+            document.querySelectorAll('.ribbon-toolbar').forEach((tb) => { tb.scrollLeft = 0; });
+        }
+        // In RTL, inspector sidebars dock on the left; convert any narrow-screen right margin on #viewport to left margin
+        const vp = document.getElementById('viewport');
+        if (vp) {
+            if (dir === 'rtl' && vp.style.marginRight && vp.style.marginRight !== '0px') {
+                const mr = vp.style.marginRight;
+                vp.style.setProperty('margin-right', '0px', 'important');
+                vp.style.setProperty('margin-left', mr, 'important');
+            } else if (dir !== 'rtl' && vp.style.marginLeft && vp.style.marginLeft !== '0px') {
+                vp.style.removeProperty('margin-left');
+                if (typeof window.syncWorkspaceLayout === 'function') {
+                    try { window.syncWorkspaceLayout(); } catch (_) {}
+                }
+            }
+        }
+    }
+
+    function syncLanguageTriggerBadges() {
+        const codeBadge = document.getElementById('status-lang-code');
+        if (codeBadge) {
+            codeBadge.textContent = String(activeLocaleCode || DEFAULT_LOCALE).toUpperCase();
+        }
+        const dashBadge = document.getElementById('dashboard-lang-code');
+        if (dashBadge) {
+            dashBadge.textContent = String(activeLocaleCode || DEFAULT_LOCALE).toUpperCase();
+        }
+    }
+
+    async function applyLanguageChoice(pref, opts = {}) {
+        const cleanPref = (pref === 'auto' || !pref) ? 'auto' : String(pref).trim().toLowerCase();
+        if (cleanPref !== 'auto' && !getLocaleInfo(cleanPref)) {
+            return activeLocaleCode;
+        }
+
+        savedPreference = cleanPref;
+        if (opts.persist !== false) {
+            try { localStorage.setItem(STORAGE_KEY, savedPreference); } catch (_) {}
+        }
+
+        const nextEffective = resolveEffectiveLocale(savedPreference);
+        await ensureLocaleLoaded(DEFAULT_LOCALE);
+        if (nextEffective !== DEFAULT_LOCALE) {
+            await ensureLocaleLoaded(nextEffective);
+        }
+
+        activeLocaleCode = nextEffective;
+        applyDocumentDirectionAndLang(activeLocaleCode);
+
+        if (document.body) {
+            translateSubtree(document.body);
+            startMutationObserver();
+        }
+
+        const refreshRibbon = () => {
+            if (typeof window.refreshRibbonScrollArrows === 'function') {
+                try { window.refreshRibbonScrollArrows(true); } catch (_) {}
+            } else {
+                document.querySelectorAll('.ribbon-toolbar').forEach((tb) => { tb.scrollLeft = 0; });
+            }
+        };
+        refreshRibbon();
+        if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(refreshRibbon);
+        }
+
+        renderOpenLanguageModalIfVisible();
+
+        changeListeners.forEach((fn) => {
+            try { fn({ preference: savedPreference, locale: activeLocaleCode, dir: getDirection() }); } catch (_) {}
+        });
+
+        return activeLocaleCode;
+    }
+
+    function getDirection() {
+        const info = getLocaleInfo(activeLocaleCode);
+        return (info && info.dir === 'rtl') ? 'rtl' : 'ltr';
+    }
+
+    function escapeHtml(str) {
+        return String(str === null || str === undefined ? '' : str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function buildLanguageModalInnerHtml() {
+        const locales = (manifestData && Array.isArray(manifestData.locales)) ? manifestData.locales : FALLBACK_MANIFEST.locales;
+        const detectedCode = detectBrowserLocale();
+        const detectedInfo = getLocaleInfo(detectedCode) || locales[0];
+        const detectedDisplay = detectedInfo
+            ? (detectedInfo.nativeName === detectedInfo.englishName
+                ? detectedInfo.nativeName
+                : `${detectedInfo.nativeName} (${detectedInfo.englishName})`)
+            : detectedCode.toUpperCase();
+
+        const titleTxt = translateKeyOrPhrase('lang.modal_title');
+        const subtitleTxt = translateKeyOrPhrase('lang.modal_subtitle');
+        const autoTitle = translateKeyOrPhrase('lang.auto_option');
+        const autoSub = translateKeyOrPhrase('lang.auto_detected', [detectedDisplay]);
+        const activeBadgeTxt = translateKeyOrPhrase('lang.current_badge');
+        const rtlTxt = translateKeyOrPhrase('lang.rtl_badge');
+        const ltrTxt = translateKeyOrPhrase('lang.ltr_badge');
+        const communityTxt = translateKeyOrPhrase('lang.community_note');
+        const githubLinkTxt = translateKeyOrPhrase('lang.github_link');
+        const closeTxt = translateKeyOrPhrase('lang.close');
+        const issueHref = (manifestData && manifestData.issueUrl) || ISSUE_URL;
+
+        const isAutoSelected = (savedPreference === 'auto');
+
+        let optionsHtml = `
+            <button type="button" class="op-lang-option-card ${isAutoSelected ? 'selected' : ''}" data-lang-choice="auto">
+                <div class="op-lang-option-icon"><i class="fas fa-magic"></i></div>
+                <div class="op-lang-option-body">
+                    <div class="op-lang-option-title-row">
+                        <span class="op-lang-option-name">${escapeHtml(autoTitle)}</span>
+                        ${isAutoSelected ? `<span class="op-lang-badge active">${escapeHtml(activeBadgeTxt)}</span>` : ''}
+                    </div>
+                    <div class="op-lang-option-sub" data-no-i18n="true">${escapeHtml(autoSub)}</div>
+                </div>
+                <div class="op-lang-option-check"><i class="fas ${isAutoSelected ? 'fa-check-circle' : 'fa-circle'}"></i></div>
+            </button>
+        `;
+
+        locales.forEach((loc) => {
+            const isSelected = (savedPreference === loc.code);
+            const isEffective = (!isSelected && isAutoSelected && activeLocaleCode === loc.code);
+            const labelPrimary = loc.nativeName === loc.englishName
+                ? loc.nativeName
+                : `${loc.nativeName} (${loc.englishName})`;
+            const dirLabel = loc.dir === 'rtl' ? rtlTxt : ltrTxt;
+            const contribStr = Array.isArray(loc.contributors) && loc.contributors.length > 0
+                ? translateKeyOrPhrase('lang.contributors_prefix', [loc.contributors.join(', ')])
+                : '';
+
+            optionsHtml += `
+                <button type="button" class="op-lang-option-card ${isSelected ? 'selected' : ''}" data-lang-choice="${escapeHtml(loc.code)}">
+                    <div class="op-lang-option-icon" data-no-i18n="true">${escapeHtml(loc.code.toUpperCase())}</div>
+                    <div class="op-lang-option-body">
+                        <div class="op-lang-option-title-row">
+                            <span class="op-lang-option-name" data-no-i18n="true">${escapeHtml(labelPrimary)}</span>
+                            <span class="op-lang-badge dir">${escapeHtml(dirLabel)}</span>
+                            ${(isSelected || isEffective) ? `<span class="op-lang-badge active">${escapeHtml(activeBadgeTxt)}</span>` : ''}
+                        </div>
+                        ${contribStr ? `<div class="op-lang-option-sub" data-no-i18n="true">${escapeHtml(contribStr)}</div>` : ''}
+                    </div>
+                    <div class="op-lang-option-check"><i class="fas ${isSelected ? 'fa-check-circle' : 'fa-circle'}"></i></div>
+                </button>
+            `;
+        });
+
+        return `
+            <div class="op-lang-modal-card" role="dialog" aria-modal="true" aria-labelledby="op-lang-modal-heading" data-no-i18n="true">
+                <div class="op-lang-modal-header">
+                    <div class="op-lang-modal-title-wrap">
+                        <span class="op-lang-modal-globe"><i class="fas fa-globe"></i></span>
+                        <h3 id="op-lang-modal-heading" class="op-lang-modal-title">${escapeHtml(titleTxt)}</h3>
+                    </div>
+                    <button type="button" class="custom-dialog-close op-lang-close-x" aria-label="Close">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <div class="op-lang-modal-body">
+                    <p class="op-lang-modal-subtitle">${escapeHtml(subtitleTxt)}</p>
+                    <div class="op-lang-options-list">
+                        ${optionsHtml}
+                    </div>
+                    <div class="op-lang-community-box">
+                        <i class="fab fa-github op-lang-community-icon"></i>
+                        <div class="op-lang-community-content">
+                            <p>${escapeHtml(communityTxt)}</p>
+                            <a href="${escapeHtml(issueHref)}" target="_blank" rel="noopener noreferrer" class="op-lang-github-link">
+                                <i class="fas fa-external-link-alt"></i> ${escapeHtml(githubLinkTxt)}
+                            </a>
+                        </div>
+                    </div>
+                </div>
+                <div class="op-lang-modal-footer">
+                    <button type="button" class="btn-primary op-lang-done-btn">${escapeHtml(closeTxt)}</button>
+                </div>
+            </div>
+        `;
+    }
+
+    function wireLanguageModalDrag(card, header) {
+        if (activeModalDragCleanup) {
+            activeModalDragCleanup();
+            activeModalDragCleanup = null;
+        }
+        if (!card || !header) return;
+
+        card.style.transform = `translate(${modalDragOffset.x}px, ${modalDragOffset.y}px)`;
+
+        let dragging = false;
+        let startX = 0;
+        let startY = 0;
+        let baseOffsetX = modalDragOffset.x;
+        let baseOffsetY = modalDragOffset.y;
+        let minDx = -Infinity;
+        let maxDx = Infinity;
+        let minDy = -Infinity;
+        let maxDy = Infinity;
+
+        const onMouseMove = (e) => {
+            if (!dragging) return;
+            e.preventDefault();
+            const rawX = baseOffsetX + (e.clientX - startX);
+            const rawY = baseOffsetY + (e.clientY - startY);
+            const clampedX = Math.max(minDx, Math.min(maxDx, rawX));
+            const clampedY = Math.max(minDy, Math.min(maxDy, rawY));
+            modalDragOffset.x = clampedX;
+            modalDragOffset.y = clampedY;
+            card.style.transform = `translate(${clampedX}px, ${clampedY}px)`;
+        };
+
+        const stopDrag = () => {
+            if (!dragging) return;
+            dragging = false;
+            document.removeEventListener('mousemove', onMouseMove);
+            document.removeEventListener('mouseup', stopDrag);
+        };
+
+        const onMouseDown = (e) => {
+            if (e.button !== 0) return;
+            if (e.target && e.target.closest && e.target.closest('.custom-dialog-close, button, input, a')) return;
+            e.preventDefault();
+            const rect = card.getBoundingClientRect();
+            // Compute un-translated centered rect bounds so clamping matches viewport with 8px margin
+            const baseLeft = rect.left - modalDragOffset.x;
+            const baseTop = rect.top - modalDragOffset.y;
+            const margin = 8;
+            const vw = window.innerWidth || document.documentElement.clientWidth || 1024;
+            const vh = window.innerHeight || document.documentElement.clientHeight || 768;
+            minDx = Math.min(0, margin - baseLeft);
+            maxDx = Math.max(0, (vw - margin) - (baseLeft + rect.width));
+            minDy = Math.min(0, margin - baseTop);
+            maxDy = Math.max(0, (vh - margin) - (baseTop + rect.height));
+
+            dragging = true;
+            startX = e.clientX;
+            startY = e.clientY;
+            baseOffsetX = modalDragOffset.x;
+            baseOffsetY = modalDragOffset.y;
+            document.addEventListener('mousemove', onMouseMove);
+            document.addEventListener('mouseup', stopDrag);
+        };
+
+        header.addEventListener('mousedown', onMouseDown);
+        activeModalDragCleanup = () => {
+            stopDrag();
+            header.removeEventListener('mousedown', onMouseDown);
+        };
+    }
+
+    function wireLanguageModalEvents(overlay) {
+        if (!overlay) return;
+        const close = () => closeLanguageModal();
+        const closeX = overlay.querySelector('.op-lang-close-x');
+        const doneBtn = overlay.querySelector('.op-lang-done-btn');
+        if (closeX) closeX.onclick = close;
+        if (doneBtn) doneBtn.onclick = close;
+
+        const card = overlay.querySelector('.op-lang-modal-card');
+        const header = overlay.querySelector('.op-lang-modal-header');
+        wireLanguageModalDrag(card, header);
+
+        overlay.querySelectorAll('.op-lang-option-card[data-lang-choice]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const choice = btn.getAttribute('data-lang-choice') || 'auto';
+                applyLanguageChoice(choice, { persist: true });
+            });
+        });
+    }
+
+    function renderOpenLanguageModalIfVisible() {
+        const overlay = document.getElementById('op-language-modal-overlay');
+        if (!overlay || overlay.style.display === 'none') return;
+        overlay.innerHTML = buildLanguageModalInnerHtml();
+        wireLanguageModalEvents(overlay);
+    }
+
+    async function showLanguageModal() {
+        await loadManifest();
+        await ensureLocaleLoaded(DEFAULT_LOCALE);
+        if (activeLocaleCode !== DEFAULT_LOCALE) {
+            await ensureLocaleLoaded(activeLocaleCode);
+        }
+
+        let overlay = document.getElementById('op-language-modal-overlay');
+        if (!overlay) {
+            overlay = document.createElement('div');
+            overlay.id = 'op-language-modal-overlay';
+            overlay.className = 'op-lang-modal-overlay';
+            overlay.setAttribute('data-html2canvas-ignore', 'true');
+            overlay.setAttribute('data-no-i18n', 'true');
+            overlay.addEventListener('mousedown', (e) => {
+                if (e.target === overlay) closeLanguageModal();
+            });
+            document.body.appendChild(overlay);
+        }
+
+        modalDragOffset = { x: 0, y: 0 };
+        overlay.innerHTML = buildLanguageModalInnerHtml();
+        overlay.style.display = 'flex';
+        wireLanguageModalEvents(overlay);
+    }
+
+    function closeLanguageModal() {
+        if (activeModalDragCleanup) {
+            activeModalDragCleanup();
+            activeModalDragCleanup = null;
+        }
+        const overlay = document.getElementById('op-language-modal-overlay');
+        if (overlay) overlay.style.display = 'none';
+    }
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            const overlay = document.getElementById('op-language-modal-overlay');
+            if (overlay && overlay.style.display !== 'none') {
+                e.stopPropagation();
+                closeLanguageModal();
+            }
+        }
+    });
+
+    async function bootI18nAfterLoad() {
+        if (initialDomReady) return;
+        initialDomReady = true;
+
+        await loadManifest();
+        savedPreference = readSavedPreference();
+        const targetCode = resolveEffectiveLocale(savedPreference);
+
+        await ensureLocaleLoaded(DEFAULT_LOCALE);
+        if (targetCode !== DEFAULT_LOCALE) {
+            await ensureLocaleLoaded(targetCode);
+        }
+
+        // Wait until NW.js desktop wrapper contentload & 500ms initBridge finish scanning English ribbon group labels
+        const settleDelayMs = isDesktopWrapperEnvironment() ? 650 : 60;
+        if (targetCode !== DEFAULT_LOCALE) {
+            await new Promise((resolve) => setTimeout(resolve, settleDelayMs));
+        }
+
+        activeLocaleCode = targetCode;
+        applyDocumentDirectionAndLang(activeLocaleCode);
+
+        if (document.body) {
+            if (activeLocaleCode !== DEFAULT_LOCALE) {
+                translateSubtree(document.body);
+                if (typeof window.refreshRibbonScrollArrows === 'function') {
+                    requestAnimationFrame(() => {
+                        try { window.refreshRibbonScrollArrows(true); } catch (_) {}
+                    });
+                }
+            }
+            startMutationObserver();
+        }
+    }
+
+    if (document.readyState === 'complete') {
+        bootI18nAfterLoad();
+    } else {
+        window.addEventListener('load', bootI18nAfterLoad, { once: true });
+    }
+
+    const OPI18n = {
+        _initialized: true,
+        STORAGE_KEY,
+        getPreference: () => savedPreference,
+        getLocale: () => activeLocaleCode,
+        getDirection,
+        isRTL: () => getDirection() === 'rtl',
+        getManifest: () => manifestData,
+        detectBrowserLocale,
+        setLanguage: (codeOrAuto) => applyLanguageChoice(codeOrAuto, { persist: true }),
+        translateSubtree,
+        normalizePhraseKey,
+        t: translateKeyOrPhrase,
+        openModal: showLanguageModal,
+        closeModal: closeLanguageModal,
+        onChange: (cb) => {
+            if (typeof cb === 'function') {
+                changeListeners.add(cb);
+                return () => changeListeners.delete(cb);
+            }
+            return () => {};
+        }
+    };
+
+    window.OPI18n = OPI18n;
+    window.t = translateKeyOrPhrase;
+    window.showLanguageModal = showLanguageModal;
+})();
