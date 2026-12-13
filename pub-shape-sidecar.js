@@ -1048,6 +1048,13 @@ const SHAPE_GENERATORS = {
             ], true);
         }
     },
+    15: {
+        name: 'HomePlate',
+        build: (adj) => {
+            const tipX = clamp(adj[0] !== undefined ? adj[0] : 16200, 0, 21600);
+            return polyPath([[0, 0], [tipX, 0], [21600, 10800], [tipX, 21600], [0, 21600]], true);
+        }
+    },
     16: {
         name: 'Cube',
         build: () => [
@@ -1387,6 +1394,43 @@ const SHAPE_GENERATORS = {
             [15800, 21600], [15800, 16200], [0, 16200], [4200, 10800]
         ], true)
     },
+    95: {
+        name: 'BlockArc',
+        build: (adj) => {
+            const cx = 10800;
+            const cy = 10800;
+            const rOut = 10800;
+            const startDeg = (adj[0] !== undefined ? adj[0] : 180 * 65536) / 65536;
+            const endDeg = (adj[1] !== undefined ? adj[1] : 0) / 65536;
+            const rInner = clamp(adj[2] !== undefined ? adj[2] : 5400, 0, 10600);
+            const sweep = ((endDeg - startDeg) % 360 + 360) % 360;
+            if (sweep === 0 || Math.abs(endDeg - startDeg) >= 360) {
+                return rInner > 0
+                    ? `${circleSubpath(cx, cy, rOut)} ${circleSubpath(cx, cy, rInner)}`
+                    : circleSubpath(cx, cy, rOut);
+            }
+            const a0 = (startDeg * Math.PI) / 180;
+            const a1 = ((startDeg + sweep) * Math.PI) / 180;
+            const ox1 = cx + rOut * Math.cos(a0);
+            const oy1 = cy + rOut * Math.sin(a0);
+            const ox2 = cx + rOut * Math.cos(a1);
+            const oy2 = cy + rOut * Math.sin(a1);
+            const large = sweep > 180 ? 1 : 0;
+            if (rInner <= 0) {
+                return `M${fmtCoord(ox1)},${fmtCoord(oy1)} A${rOut},${rOut} 0 ${large},1 ${fmtCoord(ox2)},${fmtCoord(oy2)} L${cx},${cy} Z`;
+            }
+            const ix2 = cx + rInner * Math.cos(a1);
+            const iy2 = cy + rInner * Math.sin(a1);
+            const ix1 = cx + rInner * Math.cos(a0);
+            const iy1 = cy + rInner * Math.sin(a0);
+            return [
+                `M${fmtCoord(ox1)},${fmtCoord(oy1)}`,
+                `A${rOut},${rOut} 0 ${large},1 ${fmtCoord(ox2)},${fmtCoord(oy2)}`,
+                `L${fmtCoord(ix2)},${fmtCoord(iy2)}`,
+                `A${fmtCoord(rInner)},${fmtCoord(rInner)} 0 ${large},0 ${fmtCoord(ix1)},${fmtCoord(iy1)} Z`
+            ].join(' ');
+        }
+    },
     97: {
         name: 'VerticalScroll',
         build: () => [
@@ -1478,6 +1522,10 @@ const SHAPE_GENERATORS = {
         name: 'FlowChartPreparation',
         build: () => polyPath([[4400, 0], [17200, 0], [21600, 10800], [17200, 21600], [4400, 21600], [0, 10800]], true)
     },
+    120: {
+        name: 'FlowChartConnector',
+        build: (adj, isFilled) => SHAPE_GENERATORS[3].build(adj, isFilled)
+    },
     123: {
         name: 'FlowChartManualInput',
         build: () => polyPath([[0, 4800], [21600, 0], [21600, 21600], [0, 21600]], true)
@@ -1490,14 +1538,30 @@ const SHAPE_GENERATORS = {
         name: 'FlowChartAlternateProcess',
         build: () => roundedRectSubpath(0, 0, 21600, 21600, 3600)
     },
+    176: {
+        name: 'FlowChartAlternateProcess',
+        build: (adj, isFilled) => SHAPE_GENERATORS[2].build(adj, isFilled)
+    },
     182: {
         name: 'LeftRightUpArrow',
-        build: () => polyPath([
-            [10800, 0], [16000, 4400], [13400, 4400], [13400, 13400],
-            [17200, 13400], [17200, 10800], [21600, 16000], [17200, 21200],
-            [17200, 18600], [4400, 18600], [4400, 21200], [0, 16000],
-            [4400, 10800], [4400, 13400], [8200, 13400], [8200, 4400], [5600, 4400]
-        ], true)
+        build: (adj) => {
+            const rawAdj2 = clamp(adj[1] !== undefined ? adj[1] : 6171, 400, 10200);
+            const rawAdj1 = clamp(adj[0] !== undefined ? adj[0] : 9257, rawAdj2, 10600);
+            const shaftHalfW = clamp(10800 - rawAdj1, 200, 10400);
+            const headDepth = clamp(adj[2] !== undefined ? adj[2] : 6171, 800, 10800 - shaftHalfW);
+            const headHalfW = clamp(10800 - rawAdj2, shaftHalfW, Math.min(10400, Math.floor((21600 - headDepth) / 2)));
+            const cy = 21600 - headHalfW;
+            const syTop = cy - shaftHalfW;
+            const syBot = cy + shaftHalfW;
+            const sxLeft = 10800 - shaftHalfW;
+            const sxRight = 10800 + shaftHalfW;
+            return polyPath([
+                [10800, 0], [10800 + headHalfW, headDepth], [sxRight, headDepth], [sxRight, syTop],
+                [21600 - headDepth, syTop], [21600 - headDepth, cy - headHalfW], [21600, cy], [21600 - headDepth, 21600],
+                [21600 - headDepth, syBot], [headDepth, syBot], [headDepth, 21600], [0, cy],
+                [headDepth, cy - headHalfW], [headDepth, syTop], [sxLeft, syTop], [sxLeft, headDepth], [10800 - headHalfW, headDepth]
+            ], true);
+        }
     },
     183: {
         name: 'Sun',
@@ -3403,7 +3467,9 @@ function patchOdgShapesFromPub(pubFilePath, odgData) {
         }
 
         if (result.unhandledDroppedMsospt.length > 0) {
-            console.warn('[pub-shape-sidecar] Unhandled dropped msospt shapes:', JSON.stringify(result.unhandledDroppedMsospt));
+            const summary = summarizeUnhandledMsospt(result.unhandledDroppedMsospt);
+            result.unhandledDroppedMsosptCounts = summary.counts;
+            console.warn(summary.message);
         }
 
         result.sidecarStatus = 'ok';
@@ -3415,10 +3481,31 @@ function patchOdgShapesFromPub(pubFilePath, odgData) {
     }
 }
 
+/**
+ * Group unhandled dropped msospt instances by shape ID for compact per-job logging.
+ */
+function summarizeUnhandledMsospt(entries) {
+    const counts = {};
+    const list = Array.isArray(entries) ? entries : [];
+    for (const item of list) {
+        if (!item || item.msospt === undefined || item.msospt === null) continue;
+        const key = String(item.msospt);
+        counts[key] = (counts[key] || 0) + 1;
+    }
+    const sorted = Object.entries(counts).sort((a, b) => {
+        if (b[1] !== a[1]) return b[1] - a[1];
+        return Number(a[0]) - Number(b[0]);
+    });
+    const parts = sorted.map(([id, cnt]) => `msospt=${id} x${cnt}`);
+    const message = `[pub-shape-sidecar] Unhandled dropped msospt summary (${list.length} shapes): ${parts.join(', ')}`;
+    return { total: list.length, counts, message };
+}
+
 module.exports = {
     patchOdgShapesFromPub,
     extractVisiblePageIds,
     parseContentsChunks,
     buildCustomEscherGeometry,
+    summarizeUnhandledMsospt,
     SHAPE_GENERATORS
 };
