@@ -43,7 +43,7 @@ function resolveWorkerCount(env, cpuCount) {
     return Math.min(6, Math.max(3, (Number(cpuCount) || 1) - 2));
 }
 const WORKER_COUNT = resolveWorkerCount(process.env, os.cpus().length);
-const LIBREOFFICE_PDF_TIMEOUT_MS = Number(process.env.LIBREOFFICE_PDF_TIMEOUT_MS) || 60000;
+const LIBREOFFICE_PDF_TIMEOUT_MS = Number(process.env.LIBREOFFICE_PDF_TIMEOUT_MS) || 85000;
 const LIBREOFFICE_ODG_TIMEOUT_MS = Number(process.env.LIBREOFFICE_ODG_TIMEOUT_MS) || 25000;
 const LIBREOFFICE_MAX_OUTPUT = 16 * 1024; // Keep last 16 KB of stdout/stderr
 const MAX_QUEUE_SIZE = Math.max(1, parseInt(process.env.MAX_QUEUE, 10) || parseInt(process.env.MAX_QUEUE_SIZE, 10) || Math.max(12, WORKER_COUNT * 3));
