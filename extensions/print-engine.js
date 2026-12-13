@@ -707,6 +707,147 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
         setTimeout(done, 4000); // 4s safety timeout ensures print never hangs while giving adequate time for network images
     });
 
+    const PRINT_PNG_MAX_BYTES = 6 * 1024 * 1024; // Keep lossless PNG unless single page exceeds 6 MB
+
+    function decodeSvgBase64Utf8(b64) {
+        const cleanB64 = String(b64 || '').replace(/\s+/g, '');
+        const binary = atob(cleanB64);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) {
+            bytes[i] = binary.charCodeAt(i);
+        }
+        if (typeof TextDecoder !== 'undefined') {
+            return new TextDecoder('utf-8').decode(bytes);
+        }
+        return decodeURIComponent(escape(binary));
+    }
+
+    function parseSvgLengthPx(raw) {
+        const m = String(raw || '').trim().match(/^([0-9]*\.?[0-9]+)\s*(px|pt|pc|in|mm|cm)?$/i);
+        if (!m) return NaN;
+        const val = parseFloat(m[1]);
+        if (!Number.isFinite(val) || val <= 0) return NaN;
+        const unit = (m[2] || 'px').toLowerCase();
+        if (unit === 'pt') return val * (96 / 72);
+        if (unit === 'pc') return val * 16;
+        if (unit === 'in') return val * 96;
+        if (unit === 'mm') return val * (96 / 25.4);
+        if (unit === 'cm') return val * (96 / 2.54);
+        return val;
+    }
+
+    function normalizeSvgMarkupForPrint(svgText, targetW, targetH, stretchFill) {
+        if (!svgText || typeof svgText !== 'string') return svgText;
+        const withoutComments = svgText.replace(/<!--[\s\S]*?-->/g, '');
+        const openMatch = withoutComments.match(/<svg\b([^>]*)>/i);
+        if (!openMatch) return svgText;
+
+        let attrs = openMatch[1] || '';
+        const vbMatch = attrs.match(/\bviewBox\s*=\s*(['"])([^'"]*)\1/i);
+        const wMatch = attrs.match(/\bwidth\s*=\s*(['"])([^'"]*)\1/i);
+        const hMatch = attrs.match(/\bheight\s*=\s*(['"])([^'"]*)\1/i);
+
+        let vbW = NaN;
+        let vbH = NaN;
+        if (vbMatch) {
+            const vbNums = vbMatch[2].trim().split(/[\s,]+/).map(Number);
+            if (vbNums.length === 4 && Number.isFinite(vbNums[2]) && vbNums[2] > 0 && Number.isFinite(vbNums[3]) && vbNums[3] > 0) {
+                vbW = vbNums[2];
+                vbH = vbNums[3];
+            }
+        }
+        const origW = wMatch ? parseSvgLengthPx(wMatch[2]) : NaN;
+        const origH = hMatch ? parseSvgLengthPx(hMatch[2]) : NaN;
+
+        // Strip existing width, height, and preserveAspectRatio on the root <svg> only so Firefox never sees duplicate XML attributes
+        attrs = attrs
+            .replace(/\s+\bwidth\s*=\s*(['"])[^'"]*\1/gi, '')
+            .replace(/\s+\bheight\s*=\s*(['"])[^'"]*\1/gi, '')
+            .replace(/\s+\bpreserveAspectRatio\s*=\s*(['"])[^'"]*\1/gi, '');
+
+        if (!/\bxmlns\s*=/i.test(attrs)) {
+            attrs += ' xmlns="http://www.w3.org/2000/svg"';
+        }
+        if (!vbMatch && Number.isFinite(origW) && Number.isFinite(origH)) {
+            vbW = origW;
+            vbH = origH;
+            attrs += ` viewBox="0 0 ${origW} ${origH}"`;
+        }
+
+        const boxW = (Number.isFinite(targetW) && targetW > 0) ? targetW : (Number.isFinite(vbW) ? vbW : (Number.isFinite(origW) ? origW : 100));
+        const boxH = (Number.isFinite(targetH) && targetH > 0) ? targetH : (Number.isFinite(vbH) ? vbH : (Number.isFinite(origH) ? origH : 100));
+
+        let outW = Math.max(1, Math.round(boxW));
+        let outH = Math.max(1, Math.round(boxH));
+        // For non-fill modes, keep root SVG dimensions proportional to viewBox so object-fit cover/contain crops cleanly without distortion
+        if (!stretchFill && Number.isFinite(vbW) && Number.isFinite(vbH) && vbW > 0 && vbH > 0) {
+            const ratioScale = Math.max(outW / vbW, outH / vbH, 1);
+            outW = Math.max(1, Math.round(vbW * ratioScale));
+            outH = Math.max(1, Math.round(vbH * ratioScale));
+        }
+
+        const parAttr = stretchFill ? ' preserveAspectRatio="none"' : ' preserveAspectRatio="xMidYMid meet"';
+        const replacementTag = `<svg${attrs}${parAttr} width="${outW}" height="${outH}">`;
+        return withoutComments.slice(0, openMatch.index) + replacementTag + withoutComments.slice(openMatch.index + openMatch[0].length);
+    }
+
+    function canvasToBlobAsync(canvas, type, quality) {
+        return new Promise((resolve) => {
+            if (!canvas || typeof canvas.toBlob !== 'function') {
+                resolve(null);
+                return;
+            }
+            try {
+                canvas.toBlob((blob) => resolve(blob || null), type, quality);
+            } catch (_) {
+                resolve(null);
+            }
+        });
+    }
+
+    async function encodeCanvasForPrintSrc(canvas, pageNum) {
+        const canBlobUrl = typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function';
+        let chosenBlob = null;
+        let chosenFormat = 'image/png';
+
+        const pngBlob = await canvasToBlobAsync(canvas, 'image/png');
+        if (pngBlob && pngBlob.size > 0 && pngBlob.size <= PRINT_PNG_MAX_BYTES) {
+            chosenBlob = pngBlob;
+            chosenFormat = 'image/png';
+        } else {
+            const jpegBlob = await canvasToBlobAsync(canvas, 'image/jpeg', 0.95);
+            if (jpegBlob && jpegBlob.size > 0 && (!pngBlob || jpegBlob.size < pngBlob.size)) {
+                chosenBlob = jpegBlob;
+                chosenFormat = 'image/jpeg';
+                if (pngBlob && pngBlob.size > PRINT_PNG_MAX_BYTES) {
+                    console.info(`[Print Engine] Page ${pageNum} PNG (${(pngBlob.size / (1024 * 1024)).toFixed(1)} MB) exceeded 6 MB cap, using 0.95 JPEG (${(jpegBlob.size / (1024 * 1024)).toFixed(1)} MB).`);
+                }
+            } else if (pngBlob && pngBlob.size > 0) {
+                chosenBlob = pngBlob;
+                chosenFormat = 'image/png';
+            }
+        }
+
+        if (chosenBlob && canBlobUrl) {
+            try {
+                const blobUrl = URL.createObjectURL(chosenBlob);
+                return { src: blobUrl, revokeUrl: blobUrl, format: chosenFormat, byteLength: chosenBlob.size };
+            } catch (_) {}
+        }
+
+        let fallbackDataUrl = '';
+        try {
+            fallbackDataUrl = canvas.toDataURL('image/png');
+            if (!fallbackDataUrl || fallbackDataUrl === 'data:,' || fallbackDataUrl.length < 32) {
+                fallbackDataUrl = canvas.toDataURL('image/jpeg', 0.95);
+            }
+        } catch (encErr) {
+            console.warn('[Print Engine] PNG encoding failed, falling back to high-quality JPEG:', encErr);
+            fallbackDataUrl = canvas.toDataURL('image/jpeg', 0.95);
+        }
+        return { src: fallbackDataUrl, revokeUrl: null, format: fallbackDataUrl.startsWith('data:image/jpeg') ? 'image/jpeg' : 'image/png', byteLength: fallbackDataUrl.length };
+    }
+
     const PRINT_MATH_SPACE = '\u205F';
 
     const flattenWaTextForPrint = (wa) => {
@@ -2880,6 +3021,14 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
         stagingArea.style.cssText = 'position: fixed; top: 0; left: 0; z-index: -100; overflow: visible; display: flex; align-items: flex-start; justify-content: flex-start; opacity: 0.01; pointer-events: none;';
         document.body.appendChild(stagingArea);
 
+        const activePrintBlobUrls = [];
+        const revokeActivePrintBlobUrls = () => {
+            while (activePrintBlobUrls.length) {
+                const u = activePrintBlobUrls.pop();
+                try { URL.revokeObjectURL(u); } catch (_) {}
+            }
+        };
+
         try {
             const totalPages = pagesToPrint.length;
             const progressEl = document.getElementById('pdf-print-progress');
@@ -3115,6 +3264,17 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
                             elDiv.removeAttribute('data-target-filter');
                         }
 
+                        const resolveDimPx = (raw, basePx, fallbackPx) => {
+                            const s = String(raw || '').trim();
+                            if (s.endsWith('%')) {
+                                const pct = parseFloat(s);
+                                if (Number.isFinite(pct) && pct > 0) return (pct / 100) * basePx;
+                            }
+                            const n = parseFloat(s);
+                            return (Number.isFinite(n) && n > 0) ? n : fallbackPx;
+                        };
+                        const svgBoxW = resolveDimPx(el.width, pW, resolveDimPx(el.imgStyle && el.imgStyle.width, pW, 400));
+                        const svgBoxH = resolveDimPx(el.height, pH, resolveDimPx(el.imgStyle && el.imgStyle.height, pH, 400));
                         let finalSrc = el.imgSrc;
 
                         try {
@@ -3132,22 +3292,28 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
                                         isSvg = true;
                                     }
                                 } catch(e) {}
-                            } else if (finalSrc.startsWith('data:image/svg+xml')) {
-                                if (finalSrc.includes(';base64,')) {
-                                    svgText = decodeURIComponent(escape(atob(finalSrc.split(';base64,')[1])));
+                            } else if (/^data:image\/svg\+xml/i.test(finalSrc)) {
+                                const b64Idx = finalSrc.toLowerCase().indexOf(';base64,');
+                                if (b64Idx !== -1) {
+                                    svgText = decodeSvgBase64Utf8(finalSrc.slice(b64Idx + 8));
                                 } else {
-                                    const parts = finalSrc.split(',');
-                                    svgText = decodeURIComponent(parts[1] || '');
+                                    const commaIdx = finalSrc.indexOf(',');
+                                    const rawPayload = commaIdx !== -1 ? finalSrc.slice(commaIdx + 1) : '';
+                                    try { svgText = decodeURIComponent(rawPayload); } catch (_) { svgText = rawPayload; }
                                 }
                                 isSvg = true;
                             }
 
                             if (isSvg && svgText) {
                                 const svgObjectFit = ((el.imgStyle && el.imgStyle.objectFit) || el.objectFit || 'fill').toString().trim().toLowerCase();
-                                svgText = svgText.replace(/\bpreserveAspectRatio\s*=\s*["'][^"']*["']/gi, '');
-                                const svgParAttr = (isEmoji || svgObjectFit === 'fill') ? ' preserveAspectRatio="none"' : '';
-                                svgText = svgText.replace(/<svg/i, `<svg${svgParAttr} width="100%" height="100%"`);
-                                finalSrc = `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svgText)))}`;
+                                const svgRasterScale = Math.max(2, Math.min(4, targetScale || 2));
+                                const normalizedSvg = normalizeSvgMarkupForPrint(
+                                    svgText,
+                                    svgBoxW * svgRasterScale,
+                                    svgBoxH * svgRasterScale,
+                                    Boolean(isEmoji || svgObjectFit === 'fill')
+                                );
+                                finalSrc = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(normalizedSvg)}`;
                             }
                         } catch (e) { }
 
@@ -3329,17 +3495,8 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
                         if (!savedImgStyle.objectFit && el.objectFit) {
                             savedImgStyle.objectFit = el.objectFit;
                         }
-                        const resolveDimPx = (raw, basePx, fallbackPx) => {
-                            const s = String(raw || '').trim();
-                            if (s.endsWith('%')) {
-                                const pct = parseFloat(s);
-                                if (Number.isFinite(pct) && pct > 0) return (pct / 100) * basePx;
-                            }
-                            const n = parseFloat(s);
-                            return (Number.isFinite(n) && n > 0) ? n : fallbackPx;
-                        };
-                        const displayW = resolveDimPx(el.width, pW, resolveDimPx(el.imgStyle && el.imgStyle.width, pW, 400));
-                        const displayH = resolveDimPx(el.height, pH, resolveDimPx(el.imgStyle && el.imgStyle.height, pH, 400));
+                        const displayW = svgBoxW;
+                        const displayH = svgBoxH;
                         const hasOpacityChange = (currentOpacity !== '' && currentOpacity !== '1' && !isNaN(parseFloat(currentOpacity)) && parseFloat(currentOpacity) < 0.999);
                         const isCropped = !isDefaultFillImageLayout(savedImgStyle);
                         const isSvgImage = !!(isEmoji || (finalSrc && (finalSrc.startsWith('data:image/svg+xml') || finalSrc.includes('.svg'))));
@@ -3974,13 +4131,12 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
                 pageWrapper.querySelectorAll('.pub-element[data-type="emoji"] svg').forEach(svg => {
                     try {
                         const content = svg.closest('.element-content') || svg.parentNode;
-                        let svgText = svg.outerHTML;
-                        if (!svgText.includes('xmlns=')) {
-                            svgText = svgText.replace(/<svg/i, '<svg xmlns="http://www.w3.org/2000/svg"');
-                        }
-                        svgText = svgText.replace(/\bpreserveAspectRatio\s*=\s*["'][^"']*["']/gi, '');
-                        svgText = svgText.replace(/<svg/i, '<svg preserveAspectRatio="none"');
-                        const dataUri = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgText)}`;
+                        const hostEl = svg.closest('.pub-element');
+                        const emojiW = (hostEl && (hostEl.offsetWidth || parseFloat(hostEl.style.width))) || svg.clientWidth || 100;
+                        const emojiH = (hostEl && (hostEl.offsetHeight || parseFloat(hostEl.style.height))) || svg.clientHeight || 100;
+                        const svgRasterScale = Math.max(2, Math.min(4, targetScale || 2));
+                        const normalizedEmojiSvg = normalizeSvgMarkupForPrint(svg.outerHTML, emojiW * svgRasterScale, emojiH * svgRasterScale, true);
+                        const dataUri = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(normalizedEmojiSvg)}`;
                         content.innerHTML = `<img src="${dataUri}" style="width:100%;height:100%;object-fit:fill;position:absolute;top:0;left:0;display:block;">`;
                     } catch(e) {}
                 });
@@ -3995,11 +4151,28 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
                         if (!sImg.complete || sImg.naturalWidth === 0) {
                             await new Promise(r => { sImg.onload = r; sImg.onerror = r; setTimeout(r, 1500); });
                         }
-                        const w = (sImg.offsetWidth || parseFloat(sImg.style.width) || parseFloat(sImg.parentElement?.style?.width) || 100) * targetScale;
-                        const h = (sImg.offsetHeight || parseFloat(sImg.style.height) || parseFloat(sImg.parentElement?.style?.height) || 100) * targetScale;
+                        if (!sImg.naturalWidth || !sImg.naturalHeight) {
+                            continue;
+                        }
+                        const hostEl = sImg.closest('.pub-element');
+                        const rawStyleW = String(sImg.style.width || '');
+                        const rawStyleH = String(sImg.style.height || '');
+                        const stylePxW = (!rawStyleW.includes('%')) ? parseFloat(rawStyleW) : NaN;
+                        const stylePxH = (!rawStyleH.includes('%')) ? parseFloat(rawStyleH) : NaN;
+                        const cssW = sImg.offsetWidth || (Number.isFinite(stylePxW) && stylePxW > 0 ? stylePxW : 0) || (hostEl && (hostEl.offsetWidth || parseFloat(hostEl.style.width))) || sImg.naturalWidth || 100;
+                        const cssH = sImg.offsetHeight || (Number.isFinite(stylePxH) && stylePxH > 0 ? stylePxH : 0) || (hostEl && (hostEl.offsetHeight || parseFloat(hostEl.style.height))) || sImg.naturalHeight || 100;
+                        const isEmojiImg = Boolean(hostEl && hostEl.getAttribute('data-type') === 'emoji');
+                        const objFit = (window.getComputedStyle ? window.getComputedStyle(sImg).objectFit : sImg.style.objectFit) || 'fill';
+                        let outW = cssW * targetScale;
+                        let outH = cssH * targetScale;
+                        if (!isEmojiImg && objFit !== 'fill') {
+                            const natScale = Math.max((cssW * targetScale) / sImg.naturalWidth, (cssH * targetScale) / sImg.naturalHeight, targetScale);
+                            outW = sImg.naturalWidth * natScale;
+                            outH = sImg.naturalHeight * natScale;
+                        }
                         const cvs = document.createElement('canvas');
-                        cvs.width = Math.max(1, Math.round(w));
-                        cvs.height = Math.max(1, Math.round(h));
+                        cvs.width = Math.max(1, Math.round(outW));
+                        cvs.height = Math.max(1, Math.round(outH));
                         const ctx = cvs.getContext('2d');
                         ctx.drawImage(sImg, 0, 0, cvs.width, cvs.height);
                         const pngUri = cvs.toDataURL('image/png');
@@ -4088,16 +4261,11 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
                     throw new Error(`Failed to generate raster canvas for page ${i + 1}`);
                 }
 
-                let imgData = '';
-                try {
-                    imgData = canvas.toDataURL('image/png');
-                    if (!imgData || imgData === 'data:,' || imgData.length < 32) {
-                        imgData = canvas.toDataURL('image/jpeg', 0.96);
-                    }
-                } catch (encErr) {
-                    console.warn('[Print Engine] PNG encoding failed, falling back to high-quality JPEG:', encErr);
-                    imgData = canvas.toDataURL('image/jpeg', 0.96);
+                const encodedPage = await encodeCanvasForPrintSrc(canvas, i + 1);
+                if (encodedPage.revokeUrl) {
+                    activePrintBlobUrls.push(encodedPage.revokeUrl);
                 }
+                const imgData = encodedPage.src;
                 const isPortrait = pW <= pH;
                 const isLastPage = (i === totalPages - 1);
                 const pageBreakCss = isLastPage 
@@ -4198,6 +4366,33 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
 
             setTimeout(async () => {
                 if (typeof DialogSystem !== 'undefined') DialogSystem.close();
+
+                // Ensure all blob: page rasters inside the hidden iframe are decoded before invoking print
+                const iframeImgs = Array.from(iframeDoc.querySelectorAll('img'));
+                if (iframeImgs.length > 0) {
+                    await Promise.all(iframeImgs.map((frameImg) => {
+                        if (frameImg.complete && frameImg.naturalWidth > 0) return Promise.resolve();
+                        return new Promise((res) => {
+                            const done = () => res();
+                            frameImg.addEventListener('load', done, { once: true });
+                            frameImg.addEventListener('error', done, { once: true });
+                            setTimeout(done, 1500);
+                        });
+                    }));
+                }
+
+                let cleanedUp = false;
+                const cleanupPrintFrame = () => {
+                    if (cleanedUp) return;
+                    cleanedUp = true;
+                    try { printIframe.remove(); } catch (_) {}
+                    revokeActivePrintBlobUrls();
+                };
+                try {
+                    if (printIframe.contentWindow) {
+                        printIframe.contentWindow.addEventListener('afterprint', cleanupPrintFrame, { once: true });
+                    }
+                } catch (_) {}
                 
                 if (window.OP_Desktop_API) {
                     await window.OP_Desktop_API.triggerCustomPrint();
@@ -4206,11 +4401,12 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
                     printIframe.contentWindow.print();
                 }
                 
-                setTimeout(() => { printIframe.remove(); }, 2000);
+                setTimeout(cleanupPrintFrame, 2000);
             }, 500);
 
         } catch (err) {
             console.error("[Print Engine] Assembly Failed:", err);
+            revokeActivePrintBlobUrls();
             if (typeof DialogSystem !== 'undefined') DialogSystem.alert('Print Error', 'Failed to generate print file.');
             if (stagingArea) stagingArea.remove();
         }
