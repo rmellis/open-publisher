@@ -1435,6 +1435,17 @@
                                 <span class="contributor-role">Complex Problem Solver</span>
                             </div>
                         </a>
+                        <a href="https://github.com/Mohammed-OMAN2026" target="_blank" rel="noopener noreferrer" class="contributor-badge gray-pill" title="@Mohammed-OMAN2026 - Arabic UI Review">
+                            <div class="contributor-avatar">
+                                <img src="https://avatars.githubusercontent.com/u/354761037?v=4" alt="@Mohammed-OMAN2026" class="contributor-avatar-img" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';">
+                                <span class="contributor-monogram" style="display:none;background:#0d9488;">M</span>
+                            </div>
+                            <div class="contributor-meta">
+                                <span class="contributor-name">@Mohammed-OMAN2026</span>
+                                <span class="contributor-sep">&middot;</span>
+                                <span class="contributor-role">Arabic UI Review</span>
+                            </div>
+                        </a>
                     </div>
                 </div>
 
