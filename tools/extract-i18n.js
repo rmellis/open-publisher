@@ -61,6 +61,7 @@ const BASE_PATTERNS = {
     'Pages {0} - {1}': 'Pages {0} - {1}',
     'Spread ({0}-{1}) of {2}': 'Spread ({0}-{1}) of {2}',
     '{0} Pages': '{0} Pages',
+    '{0} Layers': '{0} Layers',
     '{0} DPI': '{0} DPI',
     '{0} Elements Selected': '{0} Elements Selected',
     '{0} items selected': '{0} items selected',
@@ -237,7 +238,7 @@ function isValidUiPhrase(raw, knownFonts) {
     if (/===|!==|=>|\|\||&&/.test(s)) return false;
     if (/\b(?:px|em|rem|vh|vw|deg|ms|s)\s*!important\b/i.test(s)) return false;
     if (/^(?:display|position|margin|padding|border|background|color|width|height|font-size|font-family|line-height|z-index|transform|transition|opacity|overflow|flex|grid|align-items|justify-content|box-shadow|text-align|cursor|pointer-events|user-select|white-space)\s*:/i.test(s)) return false;
-    if (/(?:var\(--|rgba?\(|hsla?\(|calc\(|color-mix\()/i.test(s)) return false;
+    if (/(?:var\(--|rgba?\(|hsla?\(|calc\(|color-mix\(|cubic-bezier\()/i.test(s)) return false;
     if (/^#[0-9a-f]{3,8}$/i.test(s)) return false;
 
     // FontAwesome / CSS class lists or camelCase / snake_case identifiers

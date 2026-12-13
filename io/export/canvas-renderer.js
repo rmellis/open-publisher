@@ -126,6 +126,9 @@ window.bakeSVGFiltersForHtml2Canvas = async function(clone, original) {
 
 
 window.capturePageAsCanvasWithFilters = async function(paper, scaleMultiplier) {
+    if (window.is3DViewActive && typeof window.exit3DView === 'function') {
+        window.exit3DView();
+    }
     const clone = paper.cloneNode(true);
     
     // Strip UI elements from the clone before capturing
@@ -139,6 +142,7 @@ window.capturePageAsCanvasWithFilters = async function(paper, scaleMultiplier) {
     clone.style.margin = '0';
     clone.style.boxShadow = 'none';
     clone.style.transform = 'none';
+    clone.style.opacity = '1';
     
     stagingArea.appendChild(clone);
     document.body.appendChild(stagingArea);

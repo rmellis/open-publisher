@@ -898,6 +898,9 @@
             const container = document.getElementById('op-tmpl-thumb-container');
             if (!container) return;
             try {
+                if (window.is3DViewActive && typeof window.exit3DView === 'function') {
+                    window.exit3DView();
+                }
                 const paperEl = document.getElementById('paper');
                 if (window.html2canvas && paperEl) {
                     const canvas = await html2canvas(paperEl, {
@@ -1087,6 +1090,9 @@
 
                 try {
                     // 1. Generate High-DPI Thumbnail if requested
+                    if (window.is3DViewActive && typeof window.exit3DView === 'function') {
+                        window.exit3DView();
+                    }
                     let highDpiThumbDataUrl = currentThumbnailDataUrl;
                     const paperEl = document.getElementById('paper');
                     if (isHighDpiThumb && window.html2canvas && paperEl) {

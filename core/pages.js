@@ -1,5 +1,8 @@
 // --- SERIALIZER & RENDER (v5.7.0) ---
 function renderPage(pageData) {
+    if (window.is3DViewActive && typeof window.exit3DView === 'function') {
+        window.exit3DView();
+    }
     let resolvedPageIdx = (typeof state !== 'undefined' && typeof state.currentPageIndex === 'number') ? state.currentPageIndex : 0;
     if (typeof pageData === 'number' && typeof state !== 'undefined' && state.pages && state.pages[pageData]) {
         resolvedPageIdx = pageData;
@@ -1111,6 +1114,9 @@ window.setActiveSpreadHalf = function(targetPageIndex) {
 };
 
 function switchPage(newIndex) {
+    if (window.is3DViewActive && typeof window.exit3DView === 'function') {
+        window.exit3DView();
+    }
     if (newIndex < 0 || !state.pages || newIndex >= state.pages.length) return;
     if (newIndex === state.currentPageIndex) return;
     const preserveTextLink = !!(window.isLinkingTextBox && (window.linkingSourceBox || window.linkingSourceId));

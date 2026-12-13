@@ -1,4 +1,4 @@
-// Open Publisher UI Interactions (v5.27.0)
+// Open Publisher UI Interactions (v5.27.1)
 (function installRulerTrackingEngine() {
     console.log("🛠️ Ruler Tracking Engine initializing (Selection & Cursor Indicators v5.19.1)...");
 
@@ -1020,7 +1020,7 @@
             aboutGroup.id = 'about-btn-group';
             aboutGroup.className = 'group';
             aboutGroup.innerHTML = `
-                <div class="tool-btn" onclick="window.showKnowledgeBase()"><img src="ui/icons/kb.webp?v=5.27.0" style="width:22px; height:22px; object-fit:contain; pointer-events:none; margin-bottom: 0px; filter: hue-rotate(var(--ui-theme-hue-shift, 0deg)) grayscale(var(--ui-theme-grayscale, 0%));">Knowledge<br>Base</div>
+                <div class="tool-btn" onclick="window.showKnowledgeBase()"><img src="ui/icons/kb.webp?v=5.27.1" style="width:22px; height:22px; object-fit:contain; pointer-events:none; margin-bottom: 0px; filter: hue-rotate(var(--ui-theme-hue-shift, 0deg)) grayscale(var(--ui-theme-grayscale, 0%));">Knowledge<br>Base</div>
                 <div class="tool-btn" onclick="window.showAboutDialog()"><i class="fas fa-info-circle"></i>About</div>
                 <div class="group-label">Help</div>
             `;
@@ -1342,7 +1342,7 @@
             <div class="about-container">
                 <div class="about-header">
                     <div class="about-title"><i class="v5-logo-icon"></i> Open Publisher</div>
-                    <div class="about-subtitle">Free Online Desktop Publishing Tool • v5.27.0</div>
+                    <div class="about-subtitle">Free Online Desktop Publishing Tool • v5.27.1</div>
                 </div>
                 
                 <div class="about-desc">
@@ -1352,7 +1352,7 @@
                     <br>
                     <div class="about-action-btns" style="display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;">
                         <a href="#" onclick="window.showKnowledgeBase(); return false;" class="about-action-btn about-kb-btn" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; background: var(--ui-theme-color); color: #fff; border-radius: 20px; text-decoration: none; font-weight: 600; font-size: 13px; transition: opacity 0.2s;" onmouseover="this.style.opacity='0.85'" onmouseout="this.style.opacity='1'">
-                            <img src="ui/icons/kb.webp?v=5.27.0" style="width:16px; height:16px; object-fit:contain; filter: brightness(0) invert(1);"> Open Knowledge Base
+                            <img src="ui/icons/kb.webp?v=5.27.1" style="width:16px; height:16px; object-fit:contain; filter: brightness(0) invert(1);"> Open Knowledge Base
                         </a>
                         <a href="https://www.facebook.com/people/OpenPublisher-Free-Desktop-Publishing/61595980781121/" target="_blank" rel="noopener noreferrer" class="about-action-btn about-fb-btn" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; background: #1877F2; color: #fff; border-radius: 20px; text-decoration: none; font-weight: 600; font-size: 13px; transition: opacity 0.2s;" onmouseover="this.style.opacity='0.85'" onmouseout="this.style.opacity='1'">
                             <i class="fab fa-facebook" style="font-size: 15px;"></i> Facebook Page
@@ -1543,7 +1543,7 @@
             viewGroup.id = '3dview-btn-group';
             viewGroup.className = 'group';
             viewGroup.innerHTML = `
-                <div class="tool-btn" onclick="window.toggle3DView()"><i class="fas fa-cube"></i>3D View</div>
+                <div class="tool-btn" id="btn-ribbon-3dview" onclick="window.toggle3DView()"><i class="fas fa-cube"></i>3D View</div>
                 <div class="group-label">Topology</div>
             `;
             viewRibbon.appendChild(viewGroup);
@@ -1556,195 +1556,1117 @@
         inject3DViewButton();
     }
 
-    const style = document.createElement('style');
-    // CSS extracted to style.css
-    document.head.appendChild(style);
+    // Ensure entering Multi-Page View cleanly exits 3D View so the snapshot is never orphaned
+    function hookSetViewModeFor3D() {
+        if (typeof window.setViewMode === 'function' && !window.setViewMode._op3dWrapped) {
+            const origSetViewMode = window.setViewMode;
+            const wrapped = function(mode) {
+                if (mode === 'multipage' && window.is3DViewActive && typeof window.exit3DView === 'function') {
+                    window.exit3DView();
+                }
+                return origSetViewMode.apply(this, arguments);
+            };
+            wrapped._op3dWrapped = true;
+            window.setViewMode = wrapped;
+        }
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', hookSetViewModeFor3D);
+    } else {
+        hookSetViewModeFor3D();
+    }
+
+    const SELECTION_STRIP_SELECTOR = [
+        '#selection-overlay-container',
+        '.selected-overlay',
+        '.element-quick-actions',
+        '.resize-handle',
+        '.rotate-handle',
+        '.rotate-stick',
+        '.crop-handle',
+        '.selection-edge-drag',
+        '.arrow-tip-container',
+        '.op-toc-update-badge',
+        '.pb-drag-handle',
+        '#margin-guides',
+        '.margin-guides',
+        '.custom-guide',
+        '.guide-line',
+        '.baseline-guide',
+        '[data-is-guide="true"]'
+    ].join(', ');
+
+    let activeSessionCleanup = null;
+    let activeAnimateExit = null;
+    let isExiting3DView = false;
+    let exitAnimTimer = null;
+    let exitRaf1 = null;
+    let exitRaf2 = null;
+
+    function shouldReduceMotion() {
+        return typeof window !== 'undefined' &&
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    }
+
+    function clamp(val, min, max) {
+        return Math.max(min, Math.min(max, val));
+    }
+
+    function isStructuralBaseElement(el, computedStyle) {
+        if (!el || el.nodeType !== 1) return true;
+        if (
+            el.id === 'margin-guides' ||
+            el.id === 'page-border' ||
+            el.id === 'native-border-art-border' ||
+            el.id === 'native-blueprint-border' ||
+            el.tagName === 'CANVAS' ||
+            el.getAttribute('data-is-border') === 'true' ||
+            el.getAttribute('data-is-theme') === 'true' ||
+            el.getAttribute('data-spread-chrome') === 'true' ||
+            el.classList.contains('margin-guides') ||
+            el.classList.contains('page-border-container') ||
+            el.classList.contains('page-border-wrapper') ||
+            el.classList.contains('op-theme-container') ||
+            el.classList.contains('spread-half-layer') ||
+            el.classList.contains('spread-fold-line') ||
+            el.classList.contains('page-background')
+        ) {
+            return true;
+        }
+        if (el.querySelector && el.querySelector('.spread-fold-line')) {
+            return true;
+        }
+        const pos = computedStyle ? computedStyle.position : window.getComputedStyle(el).position;
+        return pos !== 'absolute';
+    }
+
+    function isMasterOrHfElement(el) {
+        if (!el || el.nodeType !== 1) return false;
+        return (
+            el.classList.contains('master-page-element') ||
+            el.classList.contains('op-hf-box') ||
+            el.classList.contains('page-header') ||
+            el.classList.contains('page-footer')
+        );
+    }
+
+    function isSelectionOverlayNode(el) {
+        if (!el || el.nodeType !== 1) return false;
+        return (
+            el.id === 'selection-overlay-container' ||
+            el.id === 'margin-guides' ||
+            el.classList.contains('selected-overlay') ||
+            el.classList.contains('margin-guides') ||
+            el.classList.contains('custom-guide') ||
+            el.classList.contains('guide-line') ||
+            el.classList.contains('baseline-guide') ||
+            el.getAttribute('data-is-guide') === 'true'
+        );
+    }
+
+    function boxesOverlap(a, b, insetPx) {
+        const tol = insetPx || 0;
+        return (
+            (Math.min(a.right, b.right) - Math.max(a.left, b.left)) > tol &&
+            (Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)) > tol
+        );
+    }
+
+    function computeSmartAndZOrderLevels(entries) {
+        // Stable sort by ascending computed zIndex, then DOM order
+        entries.sort((a, b) => (a.zVal - b.zVal) || (a.domIndex - b.domIndex));
+
+        const masterEntries = [];
+        const normalEntries = [];
+        entries.forEach((entry) => {
+            if (entry.isMaster) masterEntries.push(entry);
+            else normalEntries.push(entry);
+        });
+
+        // Master / Header-Footer elements sit on a subtle dedicated plane just above the paper base
+        masterEntries.forEach((entry) => {
+            entry.smartLevel = 0.6;
+            entry.zorderLevel = 0.6;
+            entry.groupSubOffsetPx = 0;
+        });
+
+        // Z-Order mode: sequential levels 1..N
+        normalEntries.forEach((entry, idx) => {
+            entry.zorderLevel = idx + 1;
+        });
+
+        // Smart Layers mode: group flat data-group-id siblings into cohesive elevation bands
+        const groupUnitMap = new Map();
+        const units = [];
+
+        normalEntries.forEach((entry) => {
+            if (entry.groupId) {
+                let unit = groupUnitMap.get(entry.groupId);
+                if (!unit) {
+                    unit = {
+                        members: [],
+                        sortZ: entry.zVal,
+                        firstDomIndex: entry.domIndex,
+                        box: { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity },
+                        level: 1
+                    };
+                    groupUnitMap.set(entry.groupId, unit);
+                    units.push(unit);
+                }
+                unit.members.push(entry);
+                unit.sortZ = Math.min(unit.sortZ, entry.zVal);
+                unit.box.left = Math.min(unit.box.left, entry.box.left);
+                unit.box.top = Math.min(unit.box.top, entry.box.top);
+                unit.box.right = Math.max(unit.box.right, entry.box.right);
+                unit.box.bottom = Math.max(unit.box.bottom, entry.box.bottom);
+            } else {
+                units.push({
+                    members: [entry],
+                    sortZ: entry.zVal,
+                    firstDomIndex: entry.domIndex,
+                    box: Object.assign({}, entry.box),
+                    level: 1
+                });
+            }
+        });
+
+        units.sort((a, b) => (a.sortZ - b.sortZ) || (a.firstDomIndex - b.firstDomIndex));
+
+        const placed = [];
+        units.forEach((unit) => {
+            let level = 1;
+            for (let i = 0; i < placed.length; i++) {
+                const prev = placed[i];
+                if (boxesOverlap(unit.box, prev.box, 2)) {
+                    level = Math.max(level, prev.level + 1);
+                }
+            }
+            unit.level = level;
+            placed.push(unit);
+
+            unit.members.forEach((member, mIdx) => {
+                member.smartLevel = level;
+                member.groupSubOffsetPx = (unit.members.length > 1) ? (mIdx * 2) : 0;
+            });
+        });
+    }
 
     window.is3DViewActive = false;
-    window.toggle3DView = function() {
-        const livePaper = document.getElementById('paper');
-        const viewport = document.getElementById('viewport'); 
-        if (!livePaper || !viewport) return;
 
-        if (window.is3DViewActive) {
-            window.is3DViewActive = false;
-            const overlay = document.getElementById('native-3d-overlay');
-            if (overlay) overlay.remove();
-            livePaper.style.opacity = '1'; 
+    window.exit3DView = function(options) {
+        const opts = (options && typeof options === 'object') ? options : {};
+        const wantAnimate = Boolean(opts.animate);
+
+        const runImmediateCleanup = () => {
+            if (exitRaf1 !== null) {
+                cancelAnimationFrame(exitRaf1);
+                exitRaf1 = null;
+            }
+            if (exitRaf2 !== null) {
+                cancelAnimationFrame(exitRaf2);
+                exitRaf2 = null;
+            }
+            if (exitAnimTimer !== null) {
+                clearTimeout(exitAnimTimer);
+                exitAnimTimer = null;
+            }
+            activeAnimateExit = null;
+            try {
+                if (typeof activeSessionCleanup === 'function') {
+                    const fn = activeSessionCleanup;
+                    activeSessionCleanup = null;
+                    fn();
+                    return;
+                }
+                const livePaper = document.getElementById('paper');
+                if (livePaper) {
+                    livePaper.style.opacity = '';
+                    livePaper.style.pointerEvents = '';
+                }
+                const overlay = document.getElementById('native-3d-overlay');
+                if (overlay) overlay.remove();
+                const ribbonBtn = document.getElementById('btn-ribbon-3dview');
+                if (ribbonBtn) ribbonBtn.classList.remove('active-tool');
+                if (document.body) document.body.classList.remove('op-3d-active');
+            } finally {
+                if (document.body) document.body.classList.remove('op-3d-active');
+                isExiting3DView = false;
+                window.is3DViewActive = false;
+            }
+        };
+
+        // If an exit animation is already running: second Escape or non-animated exit finalizes immediately
+        if (isExiting3DView) {
+            runImmediateCleanup();
             return;
         }
 
-        window.is3DViewActive = true;
+        if (wantAnimate && typeof activeAnimateExit === 'function') {
+            isExiting3DView = true;
+            try {
+                activeAnimateExit(runImmediateCleanup);
+            } catch (_) {
+                runImmediateCleanup();
+            }
+            return;
+        }
+
+        runImmediateCleanup();
+    };
+
+    window.toggle3DView = function() {
+        if (isExiting3DView) {
+            window.exit3DView();
+            return;
+        }
+        if (window.is3DViewActive) {
+            window.exit3DView({ animate: true });
+            return;
+        }
+
+        if (typeof state !== 'undefined' && state.viewMode === 'multipage' && typeof window.setViewMode === 'function') {
+            window.setViewMode('single');
+        }
+
+        const livePaper = document.getElementById('paper');
+        const viewport = document.getElementById('viewport');
+        if (!livePaper || !viewport) return;
+
+        // Clear selection overlays, floating toolbars, active focus, and DOM text selections before cloning
+        if (typeof window.deselect === 'function') {
+            window.deselect();
+        }
+        if (document.activeElement && typeof document.activeElement.blur === 'function') {
+            try { document.activeElement.blur(); } catch (_) {}
+        }
+        if (window.getSelection) {
+            try { window.getSelection().removeAllRanges(); } catch (_) {}
+        }
+
+        // Remember and hide body-level/fixed guide overlays, scratch-area guides & floating toolbars while 3D View is active
+        const savedVisibility = [];
+        const hideAndTrack = (el) => {
+            if (!el || savedVisibility.some((item) => item.el === el)) return;
+            savedVisibility.push({ el, prevDisplay: el.style.display });
+            el.style.display = 'none';
+        };
+        [
+            'margin-guide-overlay',
+            'margin-guide-overlay-right',
+            'grid-guide-overlay',
+            'float-toolbar',
+            'wa-float-toolbar',
+            'pb-float-toolbar',
+            'floating-return-to-page-btn'
+        ].forEach((id) => {
+            hideAndTrack(document.getElementById(id));
+        });
+        document.querySelectorAll('.custom-guide, .guide-line, .baseline-guide, [data-is-guide="true"]').forEach(hideAndTrack);
+        if (document.body) document.body.classList.add('op-3d-active');
+
+        const ribbonBtn = document.getElementById('btn-ribbon-3dview');
+        if (ribbonBtn) ribbonBtn.classList.add('active-tool');
+
+        // Measure live paper & elements before hiding #paper
+        const livePaperCs = window.getComputedStyle(livePaper);
+        const paperRect = livePaper.getBoundingClientRect();
+        const paperW = parseFloat(livePaper.style.width) || livePaper.offsetWidth || 794;
+        const paperH = parseFloat(livePaper.style.height) || livePaper.offsetHeight || 1123;
+        const zoomScaleX = paperRect.width > 0 ? (paperRect.width / paperW) : ((typeof state !== 'undefined' && state.zoom) || 1);
+        const zoomScaleY = paperRect.height > 0 ? (paperRect.height / paperH) : zoomScaleX;
 
         const paperClone = livePaper.cloneNode(true);
         paperClone.id = '3d-paper-clone';
+        paperClone.setAttribute('data-no-i18n', 'true');
 
-        const allCloneNodes = paperClone.querySelectorAll('*');
-        allCloneNodes.forEach(node => {
-            if (node.id) node.id = node.id + '-clone';
+        // Pair direct children BEFORE stripping selection containers so index pairing is exact
+        const liveChildren = Array.from(livePaper.children);
+        const cloneChildren = Array.from(paperClone.children);
+        const liftedEntries = [];
+        const nodesToRemove = [];
+
+        liveChildren.forEach((liveEl, idx) => {
+            const cloneEl = cloneChildren[idx];
+            if (!cloneEl) return;
+
+            if (isSelectionOverlayNode(liveEl)) {
+                nodesToRemove.push(cloneEl);
+                return;
+            }
+
+            const liveCs = window.getComputedStyle(liveEl);
+            if (liveCs.display === 'none' || liveCs.visibility === 'hidden') {
+                cloneEl.style.display = 'none';
+                return;
+            }
+
+            const origTransform = (liveEl.style.transform && liveEl.style.transform !== 'none')
+                ? liveEl.style.transform.trim()
+                : ((liveCs.transform && liveCs.transform !== 'none') ? liveCs.transform.trim() : '');
+
+            if (isStructuralBaseElement(liveEl, liveCs)) {
+                cloneEl.style.transform = origTransform ? `translateZ(0px) ${origTransform}` : 'translateZ(0px)';
+                return;
+            }
+
+            const r = liveEl.getBoundingClientRect();
+            const box = {
+                left: (r.left - paperRect.left) / zoomScaleX,
+                top: (r.top - paperRect.top) / zoomScaleY,
+                right: (r.right - paperRect.left) / zoomScaleX,
+                bottom: (r.bottom - paperRect.top) / zoomScaleY
+            };
+
+            const isMaster = isMasterOrHfElement(liveEl);
+            const rawGroupId = liveEl.getAttribute('data-group-id');
+            const groupId = (!isMaster && rawGroupId && rawGroupId.trim()) ? rawGroupId.trim() : '';
+
+            cloneEl.classList.add('op-3d-lifted-layer');
+            if (isMaster) {
+                cloneEl.classList.add('op-3d-master-layer');
+                cloneEl.classList.add('op-3d-lifted-master');
+            }
+            cloneEl.style.transformStyle = 'flat';
+            cloneEl.style.willChange = 'transform';
+
+            liftedEntries.push({
+                clone: cloneEl,
+                zVal: parseInt(liveCs.zIndex, 10) || 0,
+                domIndex: idx,
+                box,
+                origTransform,
+                isMaster,
+                groupId,
+                smartLevel: 1,
+                zorderLevel: 1,
+                groupSubOffsetPx: 0
+            });
+        });
+
+        nodesToRemove.forEach((n) => n.remove());
+
+        // Strip any remaining selection/handle/guide/edit artifacts inside the clone and lock strictly read-only
+        paperClone.classList.remove('theme-baselines', 'theme-grid', 'show-boundaries', 'show-text-blocks');
+        paperClone.querySelectorAll(SELECTION_STRIP_SELECTOR).forEach((n) => n.remove());
+        paperClone.removeAttribute('contenteditable');
+        try { paperClone.contentEditable = 'false'; } catch (_) {}
+        try { paperClone.tabIndex = -1; } catch (_) {}
+        paperClone.querySelectorAll('*').forEach((node) => {
+            if (node.id) node.id = node.id + '-3d-clone';
             node.removeAttribute('contenteditable');
-            node.style.userSelect = 'none'; 
+            try { node.contentEditable = 'false'; } catch (_) {}
+            try { node.tabIndex = -1; } catch (_) {}
+            node.style.userSelect = 'none';
+            node.style.pointerEvents = 'none';
             if (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(node.tagName)) {
                 node.disabled = true;
             }
         });
-        
-        let activeZoom = (typeof state !== 'undefined' && state.zoom) ? state.zoom : 1.0;
-        let rotX = 60;
-        let rotZ = -25;
-        let panY = 0; 
 
-        const updateTransform = () => {
-            paperClone.style.transform = `translateY(${panY}px) scale(${activeZoom}) rotateX(${rotX}deg) rotateZ(${rotZ}deg)`;
-        };
-        
-        paperClone.style.opacity = '1'; 
-        paperClone.style.backgroundColor = '#ffffff'; 
+        // Preserve real page background (including Master Page yellow tint, themes, gradients, borders)
+        paperClone.style.width = paperW + 'px';
+        paperClone.style.height = paperH + 'px';
+        paperClone.style.opacity = '1';
+        if (livePaperCs.backgroundColor && !livePaper.style.background && !livePaper.style.backgroundColor) {
+            paperClone.style.backgroundColor = livePaperCs.backgroundColor;
+        }
         paperClone.style.position = 'relative';
         paperClone.style.top = 'auto';
         paperClone.style.left = 'auto';
         paperClone.style.margin = '0';
+        paperClone.style.transformOrigin = 'center center';
         paperClone.style.transformStyle = 'preserve-3d';
-        paperClone.style.transition = 'transform 0.1s ease-out'; 
-        paperClone.style.boxShadow = '-30px 40px 60px rgba(0,0,0,0.2)'; 
-        paperClone.style.pointerEvents = 'none'; 
-        
-        updateTransform(); 
+        paperClone.style.pointerEvents = 'none';
+        paperClone.style.boxShadow = '0 26px 65px rgba(0, 0, 0, 0.28), 0 4px 16px rgba(0, 0, 0, 0.14)';
 
+        computeSmartAndZOrderLevels(liftedEntries);
+
+        // Compute auto-fit initial zoom from viewport vs paper dimensions (works for A4, 300 DPI, and Spreads)
+        const computeAutoFitZoom = () => {
+            const vpRect = viewport.getBoundingClientRect();
+            const availW = Math.max(240, vpRect.width - 110);
+            const availH = Math.max(200, vpRect.height - 165);
+            const fit = Math.min(availW / (paperW * 1.15), availH / (paperH * 0.92), 1.0);
+            return clamp(Math.round(fit * 100) / 100, 0.08, 3.0);
+        };
+
+        let defaultZoom = computeAutoFitZoom();
+        let activeZoom = defaultZoom;
+        let rotX = 55;
+        let rotZ = -28;
+        let panX = 0;
+        let panY = 0;
+        let layerMode = 'smart'; // 'smart' | 'zorder'
+        let explodePct = 100;
+        let outlinesOn = false;
+
+        // Hide live paper cleanly
         livePaper.style.opacity = '0';
+        livePaper.style.pointerEvents = 'none';
+        window.is3DViewActive = true;
 
+        // Build position:fixed overlay mounted on document.body synced to #viewport rect
         const overlay = document.createElement('div');
         overlay.id = 'native-3d-overlay';
-        overlay.style.position = 'absolute';
-        overlay.style.inset = '0';
-        overlay.style.zIndex = '9999';
-        overlay.style.background = 'transparent'; 
-        overlay.style.display = 'flex';
-        overlay.style.alignItems = 'center';
-        overlay.style.justifyContent = 'center';
-        overlay.style.perspective = '2500px';
-        overlay.style.overflow = 'hidden';
-        overlay.style.cursor = 'grab'; 
+        overlay.className = 'op-3d-overlay';
 
-        const ctrlPanel = document.createElement('div');
-        ctrlPanel.className = 'xray-ctrl-panel';
+        const backdrop = document.createElement('div');
+        backdrop.className = 'op-3d-backdrop';
 
-        const zoomInBtn = document.createElement('button');
-        zoomInBtn.className = 'xray-btn-icon';
-        zoomInBtn.innerHTML = '<i class="fas fa-search-plus"></i>';
-        zoomInBtn.title = "Zoom In (Ctrl + Scroll Up)";
-        zoomInBtn.onclick = () => { activeZoom = Math.min(activeZoom + 0.1, 3.0); updateTransform(); };
+        const stage = document.createElement('div');
+        stage.className = 'op-3d-stage';
+        stage.appendChild(paperClone);
 
-        const zoomOutBtn = document.createElement('button');
-        zoomOutBtn.className = 'xray-btn-icon';
-        zoomOutBtn.innerHTML = '<i class="fas fa-search-minus"></i>';
-        zoomOutBtn.title = "Zoom Out (Ctrl + Scroll Down)";
-        zoomOutBtn.onclick = () => { activeZoom = Math.max(activeZoom - 0.1, 0.3); updateTransform(); };
+        // Floating HUD bar matching #float-toolbar (frosted glass, teal border, draggable 6-dot grip, single row)
+        const hud = document.createElement('div');
+        hud.className = 'op-3d-hud';
+        hud.innerHTML = `
+            <div class="op-3d-drag-grip" id="op-3d-drag-handle" title="Drag to move" aria-label="Drag to move">
+                <div class="grip-dots">
+                    <span></span><span></span>
+                    <span></span><span></span>
+                    <span></span><span></span>
+                </div>
+            </div>
+            <div class="op-3d-hud-group" role="group" aria-label="View Presets">
+                <button type="button" class="op-3d-btn active" data-3d-preset="iso" title="Isometric 3D View">Iso</button>
+                <button type="button" class="op-3d-btn" data-3d-preset="front" title="Front Elevation View">Front</button>
+                <button type="button" class="op-3d-btn" data-3d-preset="top" title="Top-Down View">Top</button>
+                <button type="button" class="op-3d-btn" data-3d-action="reset" title="Reset 3D Camera & Depth"><i class="fas fa-undo"></i><span>Reset</span></button>
+            </div>
+            <div class="op-3d-hud-sep"></div>
+            <div class="op-3d-hud-group" role="group" aria-label="Layer Mode">
+                <button type="button" class="op-3d-btn active" data-3d-mode="smart" title="Stack overlapping objects into compact smart layers">Smart Layers</button>
+                <button type="button" class="op-3d-btn" data-3d-mode="zorder" title="Separate every layer sequentially by Z-order">Z-Order</button>
+            </div>
+            <div class="op-3d-hud-sep"></div>
+            <div class="op-3d-depth-wrap">
+                <span class="op-3d-depth-label">Depth</span>
+                <input type="range" class="op-3d-depth-slider" min="0" max="200" step="5" value="100" title="Adjust 3D Layer Separation Depth" aria-label="Adjust 3D Layer Separation Depth">
+                <span class="op-3d-depth-val" data-no-i18n="true">100%</span>
+            </div>
+            <div class="op-3d-hud-sep"></div>
+            <button type="button" class="op-3d-btn" data-3d-action="outlines" aria-pressed="false" title="Toggle translucent layer outlines"><i class="fas fa-vector-square"></i><span>Outlines</span></button>
+            <button type="button" class="op-3d-btn" id="op-3d-btn-orbit" data-3d-action="orbit" aria-pressed="false" title="Toggle smooth 360° auto-orbit"><i class="fas fa-sync-alt"></i><span>Orbit</span></button>
+            <div class="op-3d-hud-group" role="group" aria-label="Zoom">
+                <button type="button" class="op-3d-btn op-3d-btn-icon" data-3d-action="zoom-out" title="Zoom Out" aria-label="Zoom Out"><i class="fas fa-search-minus"></i></button>
+                <button type="button" class="op-3d-btn op-3d-btn-icon" data-3d-action="zoom-in" title="Zoom In" aria-label="Zoom In"><i class="fas fa-search-plus"></i></button>
+            </div>
+            <span class="op-3d-layer-pill" id="op-3d-layer-pill">0 Layers</span>
+            <button type="button" class="op-3d-btn-close" data-3d-action="close" title="Close 3D View (Esc)"><i class="fas fa-times"></i><span>Close 3D View</span></button>
+        `;
 
-        const closeBtn = document.createElement('button');
-        closeBtn.className = 'xray-btn-close';
-        closeBtn.innerHTML = '<i class="fas fa-times"></i> Close 3D View';
-        closeBtn.onclick = window.toggle3DView;
+        const hintBar = document.createElement('div');
+        hintBar.className = 'op-3d-hint';
+        hintBar.textContent = 'Drag to orbit • Right-drag or Shift+drag to pan • Scroll to zoom • Esc to close';
 
-        ctrlPanel.appendChild(zoomOutBtn);
-        ctrlPanel.appendChild(zoomInBtn);
-        ctrlPanel.appendChild(closeBtn);
+        overlay.appendChild(backdrop);
+        overlay.appendChild(stage);
+        overlay.appendChild(hud);
+        overlay.appendChild(hintBar);
 
-        let isDragging = false, prevMouse = { x: 0, y: 0 };
-        
-        overlay.onmousedown = (e) => { 
-            if (e.target.closest('.xray-ctrl-panel')) return;
-            isDragging = true; 
-            overlay.style.cursor = 'grabbing';
-            prevMouse = { x: e.clientX, y: e.clientY }; 
+        let hudManuallyPositioned = false;
+        const clampHudInsideOverlay = () => {
+            if (!hudManuallyPositioned) return;
+            const ovRect = overlay.getBoundingClientRect();
+            const hRect = hud.getBoundingClientRect();
+            const maxLeft = Math.max(8, ovRect.width - hRect.width - 8);
+            const maxTop = Math.max(8, ovRect.height - hRect.height - 8);
+            const curLeft = parseFloat(hud.style.left) || 8;
+            const curTop = parseFloat(hud.style.top) || 8;
+            hud.style.left = Math.round(clamp(curLeft, 8, maxLeft)) + 'px';
+            hud.style.top = Math.round(clamp(curTop, 8, maxTop)) + 'px';
         };
-        overlay.onmouseup = () => { isDragging = false; overlay.style.cursor = 'grab'; };
-        overlay.onmouseleave = () => { isDragging = false; overlay.style.cursor = 'grab'; };
-        overlay.onmousemove = (e) => {
-            if (isDragging) {
-                const delta = { x: e.clientX - prevMouse.x, y: e.clientY - prevMouse.y };
-                rotZ += delta.x * 0.4; 
-                rotX -= delta.y * 0.4;
-                updateTransform();
-                prevMouse = { x: e.clientX, y: e.clientY };
-            }
+
+        const syncOverlayRect = () => {
+            const rect = viewport.getBoundingClientRect();
+            overlay.style.top = Math.round(rect.top) + 'px';
+            overlay.style.left = Math.round(rect.left) + 'px';
+            overlay.style.width = Math.round(rect.width) + 'px';
+            overlay.style.height = Math.round(rect.height) + 'px';
+            clampHudInsideOverlay();
+        };
+        syncOverlayRect();
+        document.body.appendChild(overlay);
+
+        // Draggable 6-dot grip handler (Mouse + Touch, clamped inside #native-3d-overlay)
+        const dragGrip = hud.querySelector('#op-3d-drag-handle');
+        let isDraggingHud = false;
+        let hudDragStartX = 0;
+        let hudDragStartY = 0;
+        let hudInitLeft = 0;
+        let hudInitTop = 0;
+
+        const beginHudDrag = (clientX, clientY) => {
+            const ovRect = overlay.getBoundingClientRect();
+            const hRect = hud.getBoundingClientRect();
+            hudInitLeft = hRect.left - ovRect.left;
+            hudInitTop = hRect.top - ovRect.top;
+            hud.style.transform = 'none';
+            hud.style.left = Math.round(hudInitLeft) + 'px';
+            hud.style.top = Math.round(hudInitTop) + 'px';
+            hudManuallyPositioned = true;
+            isDraggingHud = true;
+            hudDragStartX = clientX;
+            hudDragStartY = clientY;
+            if (dragGrip) dragGrip.classList.add('is-dragging');
         };
 
-        overlay.onwheel = (e) => {
-            e.preventDefault(); 
-            if (e.ctrlKey || e.metaKey) {
-                const zoomSpeed = 0.05;
-                if (e.deltaY < 0) activeZoom += zoomSpeed;
-                else activeZoom -= zoomSpeed;
-                activeZoom = Math.max(0.3, Math.min(activeZoom, 3.0)); 
-            } else {
-                panY -= e.deltaY; 
-            }
-            updateTransform();
+        const moveHudDrag = (clientX, clientY) => {
+            if (!isDraggingHud) return;
+            const ovRect = overlay.getBoundingClientRect();
+            const hRect = hud.getBoundingClientRect();
+            const maxLeft = Math.max(8, ovRect.width - hRect.width - 8);
+            const maxTop = Math.max(8, ovRect.height - hRect.height - 8);
+            const nextLeft = clamp(hudInitLeft + (clientX - hudDragStartX), 8, maxLeft);
+            const nextTop = clamp(hudInitTop + (clientY - hudDragStartY), 8, maxTop);
+            hud.style.left = Math.round(nextLeft) + 'px';
+            hud.style.top = Math.round(nextTop) + 'px';
         };
 
-        overlay.appendChild(paperClone);
-        overlay.appendChild(ctrlPanel);
-        
-        if (window.getComputedStyle(viewport).position === 'static') {
-            viewport.style.position = 'relative'; 
+        const endHudDrag = () => {
+            if (!isDraggingHud) return;
+            isDraggingHud = false;
+            if (dragGrip) dragGrip.classList.remove('is-dragging');
+        };
+
+        const onHudGripMouseDown = (e) => {
+            if (e.button !== 0) return;
+            e.preventDefault();
+            e.stopPropagation();
+            beginHudDrag(e.clientX, e.clientY);
+        };
+        const onHudGripTouchStart = (e) => {
+            if (!e.touches || e.touches.length !== 1) return;
+            if (e.cancelable) e.preventDefault();
+            e.stopPropagation();
+            beginHudDrag(e.touches[0].clientX, e.touches[0].clientY);
+        };
+        const onHudGripTouchMove = (e) => {
+            if (!isDraggingHud || !e.touches || e.touches.length === 0) return;
+            if (e.cancelable) e.preventDefault();
+            e.stopPropagation();
+            moveHudDrag(e.touches[0].clientX, e.touches[0].clientY);
+        };
+        const onHudGripTouchEnd = (e) => {
+            if (!isDraggingHud) return;
+            e.stopPropagation();
+            endHudDrag();
+        };
+
+        if (dragGrip) {
+            dragGrip.addEventListener('mousedown', onHudGripMouseDown);
+            dragGrip.addEventListener('touchstart', onHudGripTouchStart, { passive: false });
+            dragGrip.addEventListener('touchmove', onHudGripTouchMove, { passive: false });
+            dragGrip.addEventListener('touchend', onHudGripTouchEnd, { passive: true });
+            dragGrip.addEventListener('touchcancel', onHudGripTouchEnd, { passive: true });
         }
-        
-        viewport.appendChild(overlay);
-        
-        setTimeout(() => {
-            const liveElements = Array.from(livePaper.children);
-            const cloneElements = Array.from(paperClone.children);
 
-            const isStructural = (el) => {
-                const pos = window.getComputedStyle(el).position;
-                return el.id === 'margin-guides' || el.id === 'page-border' || el.tagName === 'CANVAS' || el.classList.contains('page-header') || el.classList.contains('page-footer') || pos !== 'absolute';
-            };
+        // Prevent HUD mouse/double-click events from bubbling into stage orbit or canvas listeners
+        const onHudMouseDownStop = (e) => {
+            e.stopPropagation();
+        };
+        hud.addEventListener('mousedown', onHudMouseDownStop);
+        hud.addEventListener('dblclick', onHudMouseDownStop);
 
-            const interactiveItems = [];
+        let isAutoOrbiting = false;
+        let orbitRafId = null;
+        let lastOrbitTs = 0;
+        let orbitBaseRotX = 55;
+        let orbitStartRotX = 55;
+        let orbitTraveledDeg = 0;
+        let orbitElapsedSec = 0;
 
-            liveElements.forEach((liveEl, index) => {
-                const cloneEl = cloneElements[index];
-                if (!cloneEl) return;
+        const updateTransform = (animate) => {
+            const useAnim = Boolean(animate && !isAutoOrbiting);
+            paperClone.style.transition = useAnim
+                ? 'transform 0.35s cubic-bezier(0.22, 1, 0.36, 1)'
+                : 'none';
+            paperClone.style.transform = `translate3d(${panX}px, ${panY}px, 0) scale(${activeZoom}) rotateX(${rotX}deg) rotateZ(${rotZ}deg)`;
+        };
 
-                const liveComputed = window.getComputedStyle(liveEl);
+        const layerPill = hud.querySelector('#op-3d-layer-pill');
+        const depthSlider = hud.querySelector('.op-3d-depth-slider');
+        const depthValEl = hud.querySelector('.op-3d-depth-val');
+        const orbitBtn = hud.querySelector('#op-3d-btn-orbit');
 
-                if (isStructural(liveEl)) {
-                    if (cloneEl.tagName === 'CANVAS' || cloneEl.classList.contains('page-background')) cloneEl.style.opacity = '0';
-                    cloneEl.style.transform = 'translateZ(0px)';
+        const stopAutoOrbit = () => {
+            isAutoOrbiting = false;
+            if (orbitRafId !== null) {
+                cancelAnimationFrame(orbitRafId);
+                orbitRafId = null;
+            }
+            lastOrbitTs = 0;
+            orbitTraveledDeg = 0;
+            orbitElapsedSec = 0;
+            if (orbitBtn) {
+                orbitBtn.classList.remove('active');
+                orbitBtn.setAttribute('aria-pressed', 'false');
+            }
+        };
+
+        const stepAutoOrbit = (ts) => {
+            if (!isAutoOrbiting || !window.is3DViewActive) {
+                orbitRafId = null;
+                return;
+            }
+            if (lastOrbitTs > 0) {
+                const dtSec = Math.min(0.1, Math.max(0, (ts - lastOrbitTs) / 1000));
+                const stepDeg = dtSec * 18;
+                orbitTraveledDeg = (orbitTraveledDeg + stepDeg) % 360;
+                orbitElapsedSec += dtSec;
+                rotZ = (((rotZ + stepDeg + 180) % 360) + 360) % 360 - 180;
+                const tiltOffset = Math.sin((orbitTraveledDeg * Math.PI) / 180) * 12;
+                const targetRotX = Math.max(16, Math.min(76, orbitBaseRotX + tiltOffset));
+                if (orbitStartRotX !== orbitBaseRotX && orbitElapsedSec < 0.6) {
+                    const t = Math.min(1, orbitElapsedSec / 0.6);
+                    const ease = 1 - Math.pow(1 - t, 3);
+                    rotX = orbitStartRotX + ((targetRotX - orbitStartRotX) * ease);
                 } else {
-                    cloneEl.style.position = liveComputed.position;
-                    cloneEl.style.left = liveComputed.left;
-                    cloneEl.style.top = liveComputed.top;
-                    cloneEl.style.width = liveComputed.width;
-                    cloneEl.style.height = liveComputed.height;
-                    cloneEl.style.zIndex = liveComputed.zIndex;
-                    
-                    // Push to array so we can sort them by rank
-                    interactiveItems.push({
-                        clone: cloneEl,
-                        zVal: parseInt(liveComputed.zIndex) || 0
-                    });
+                    rotX = targetRotX;
                 }
-            });
+                updateTransform(false);
+            }
+            lastOrbitTs = ts;
+            orbitRafId = requestAnimationFrame(stepAutoOrbit);
+        };
 
-            // Sort by actual Z-Index to find their exact physical stacking rank
-            interactiveItems.sort((a, b) => a.zVal - b.zVal);
+        const startAutoOrbit = () => {
+            if (isAutoOrbiting) return;
+            isAutoOrbiting = true;
+            lastOrbitTs = 0;
+            orbitStartRotX = rotX;
+            orbitBaseRotX = Math.max(24, Math.min(68, rotX));
+            orbitTraveledDeg = 0;
+            orbitElapsedSec = 0;
+            syncPresetActive('');
+            if (orbitBtn) {
+                orbitBtn.classList.add('active');
+                orbitBtn.setAttribute('aria-pressed', 'true');
+            }
+            updateTransform(false);
+            orbitRafId = requestAnimationFrame(stepAutoOrbit);
+        };
 
-            // THE FIX: Compact Cloud Math. Base lift + tiny micro-step.
-            interactiveItems.forEach((item, rankIndex) => {
-                // Base lift of 50px off the paper, plus a micro 2px step to stop clipping!
-                const zOffset = 50 + (rankIndex * 2); 
-                
-                item.clone.style.transform = `translateZ(${zOffset}px)`;
-                item.clone.style.boxShadow = '-8px 12px 18px rgba(0,0,0,0.15)';
-                item.clone.style.backgroundColor = '#ffffff'; 
-                item.clone.style.border = '1px solid var(--ui-theme-color)';
-                item.clone.style.transformStyle = 'flat';
-                item.clone.style.textShadow = '0px 0px 1px rgba(0,0,0,0.2)';
-                item.clone.style.transition = 'transform 0.8s cubic-bezier(0.4, 0, 0.2, 1)';
+        const updateLayerPill = () => {
+            if (!layerPill) return;
+            const distinct = new Set(liftedEntries.map((e) => (layerMode === 'smart' ? e.smartLevel : e.zorderLevel)));
+            layerPill.textContent = `${distinct.size} Layers`;
+        };
+
+        const applyLayerDepths = (animate) => {
+            const maxLevel = liftedEntries.reduce((acc, e) => {
+                const lv = (layerMode === 'smart') ? e.smartLevel : e.zorderLevel;
+                return Math.max(acc, lv);
+            }, 1);
+            const baseStep = Math.min(28, 220 / Math.max(1, maxLevel));
+            const factor = explodePct / 100;
+
+            for (let i = 0; i < liftedEntries.length; i++) {
+                const entry = liftedEntries[i];
+                const lv = (layerMode === 'smart') ? entry.smartLevel : entry.zorderLevel;
+                const subStep = (layerMode === 'smart' && entry.groupSubOffsetPx) ? (entry.groupSubOffsetPx * factor) : 0;
+                const zPx = Math.round(((lv * baseStep * factor) + subStep) * 100) / 100;
+                entry.clone.style.transition = animate
+                    ? 'transform 0.42s cubic-bezier(0.22, 1, 0.36, 1)'
+                    : 'none';
+                entry.clone.style.transform = entry.origTransform
+                    ? `translateZ(${zPx}px) ${entry.origTransform}`
+                    : `translateZ(${zPx}px)`;
+            }
+            updateLayerPill();
+        };
+
+        const syncPresetActive = (presetName) => {
+            hud.querySelectorAll('[data-3d-preset]').forEach((b) => {
+                b.classList.toggle('active', !!presetName && b.getAttribute('data-3d-preset') === presetName);
             });
-        }, 10);
+        };
+
+        const syncModeActive = () => {
+            hud.querySelectorAll('[data-3d-mode]').forEach((b) => {
+                b.classList.toggle('active', b.getAttribute('data-3d-mode') === layerMode);
+            });
+        };
+
+        // Initial flat pose -> animate smoothly into 3D elevation on next frame
+        paperClone.style.transform = `translate3d(0px, 0px, 0) scale(${activeZoom}) rotateX(0deg) rotateZ(0deg)`;
+        const liftRaf = requestAnimationFrame(() => {
+            updateTransform(true);
+            applyLayerDepths(true);
+        });
+
+        // HUD click & input handlers
+        hud.addEventListener('click', (e) => {
+            const btn = e.target.closest('button');
+            if (!btn) return;
+            const preset = btn.getAttribute('data-3d-preset');
+            const mode = btn.getAttribute('data-3d-mode');
+            const action = btn.getAttribute('data-3d-action');
+
+            if (preset === 'iso') {
+                stopAutoOrbit();
+                rotX = 55; rotZ = -28; panX = 0; panY = 0;
+                syncPresetActive('iso');
+                updateTransform(true);
+            } else if (preset === 'front') {
+                stopAutoOrbit();
+                rotX = 72; rotZ = 0; panX = 0; panY = 0;
+                syncPresetActive('front');
+                updateTransform(true);
+            } else if (preset === 'top') {
+                stopAutoOrbit();
+                rotX = 0; rotZ = 0; panX = 0; panY = 0;
+                syncPresetActive('top');
+                updateTransform(true);
+            } else if (mode === 'smart' || mode === 'zorder') {
+                if (layerMode !== mode) {
+                    layerMode = mode;
+                    syncModeActive();
+                    applyLayerDepths(true);
+                }
+            } else if (action === 'reset') {
+                stopAutoOrbit();
+                defaultZoom = computeAutoFitZoom();
+                activeZoom = defaultZoom;
+                rotX = 55; rotZ = -28; panX = 0; panY = 0;
+                explodePct = 100;
+                if (depthSlider) depthSlider.value = '100';
+                if (depthValEl) depthValEl.textContent = '100%';
+                syncPresetActive('iso');
+                updateTransform(true);
+                applyLayerDepths(true);
+            } else if (action === 'outlines') {
+                outlinesOn = !outlinesOn;
+                paperClone.classList.toggle('op-3d-show-outlines', outlinesOn);
+                btn.classList.toggle('active', outlinesOn);
+                btn.setAttribute('aria-pressed', outlinesOn ? 'true' : 'false');
+            } else if (action === 'orbit') {
+                if (isAutoOrbiting) stopAutoOrbit();
+                else startAutoOrbit();
+            } else if (action === 'zoom-in') {
+                activeZoom = clamp(Math.round((activeZoom * 1.15) * 100) / 100, 0.08, 3.0);
+                updateTransform(!isAutoOrbiting);
+            } else if (action === 'zoom-out') {
+                activeZoom = clamp(Math.round((activeZoom / 1.15) * 100) / 100, 0.08, 3.0);
+                updateTransform(!isAutoOrbiting);
+            } else if (action === 'close') {
+                window.exit3DView({ animate: true });
+            }
+        });
+
+        if (depthSlider) {
+            depthSlider.addEventListener('input', () => {
+                explodePct = clamp(parseInt(depthSlider.value, 10) || 0, 0, 200);
+                if (depthValEl) depthValEl.textContent = explodePct + '%';
+                applyLayerDepths(false);
+            });
+        }
+
+        // Mouse camera controls: Left-drag = Orbit; Right/Middle/Shift+Left = Pan; Wheel = Smooth Zoom
+        let dragKind = null; // 'orbit' | 'pan' | null
+        let prevMouse = { x: 0, y: 0 };
+
+        const onStageMouseDown = (e) => {
+            if (e.target.closest('.op-3d-hud')) return;
+            if (e.button === 2 || e.button === 1 || (e.button === 0 && e.shiftKey)) {
+                dragKind = 'pan';
+                stage.classList.add('is-panning');
+            } else if (e.button === 0) {
+                stopAutoOrbit();
+                dragKind = 'orbit';
+                stage.classList.add('is-orbiting');
+            } else {
+                return;
+            }
+            e.preventDefault();
+            e.stopPropagation();
+            if (document.activeElement && document.activeElement !== document.body && !document.activeElement.closest('.op-3d-hud')) {
+                try { document.activeElement.blur(); } catch (_) {}
+            }
+            prevMouse = { x: e.clientX, y: e.clientY };
+        };
+
+        const onStageDoubleClick = (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+        };
+
+        const onWindowMouseMove = (e) => {
+            if (isDraggingHud) {
+                moveHudDrag(e.clientX, e.clientY);
+                return;
+            }
+            if (!dragKind) return;
+            const dx = e.clientX - prevMouse.x;
+            const dy = e.clientY - prevMouse.y;
+            prevMouse = { x: e.clientX, y: e.clientY };
+
+            if (dragKind === 'orbit') {
+                rotZ += dx * 0.4;
+                rotX = clamp(rotX - dy * 0.4, 0, 82);
+                syncPresetActive('');
+            } else if (dragKind === 'pan') {
+                panX += dx;
+                panY += dy;
+                syncPresetActive('');
+            }
+            updateTransform(false);
+        };
+
+        const onWindowMouseUp = () => {
+            if (isDraggingHud) {
+                endHudDrag();
+            }
+            if (!dragKind) return;
+            dragKind = null;
+            stage.classList.remove('is-orbiting', 'is-panning');
+        };
+
+        const onOverlayContextMenu = (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+        };
+
+        const onOverlayWheel = (e) => {
+            if (e.target.closest('.op-3d-hud')) return;
+            e.preventDefault();
+            const factor = (e.deltaY < 0) ? 1.08 : 0.92;
+            activeZoom = clamp(activeZoom * factor, 0.08, 3.0);
+            updateTransform(false);
+        };
+
+        // Touch camera controls: 1-finger = Orbit, 2-finger = simultaneous Pinch Zoom + 2D Pan
+        let touchMode = null; // 'orbit' | 'pinch' | null
+        let prevTouch = { x: 0, y: 0 };
+        let pinchStartDist = 0;
+        let pinchStartZoom = activeZoom;
+        let prevMid = { x: 0, y: 0 };
+
+        const getTouchPairMetrics = (t1, t2) => {
+            const dx = t2.clientX - t1.clientX;
+            const dy = t2.clientY - t1.clientY;
+            return {
+                dist: Math.hypot(dx, dy) || 1,
+                midX: (t1.clientX + t2.clientX) / 2,
+                midY: (t1.clientY + t2.clientY) / 2
+            };
+        };
+
+        const onStageTouchStart = (e) => {
+            if (e.target.closest('.op-3d-hud')) return;
+            if (e.touches.length === 1) {
+                if (e.cancelable) e.preventDefault();
+                stopAutoOrbit();
+                touchMode = 'orbit';
+                prevTouch = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+            } else if (e.touches.length >= 2) {
+                if (e.cancelable) e.preventDefault();
+                touchMode = 'pinch';
+                const m = getTouchPairMetrics(e.touches[0], e.touches[1]);
+                pinchStartDist = m.dist;
+                pinchStartZoom = activeZoom;
+                prevMid = { x: m.midX, y: m.midY };
+            }
+        };
+
+        const onStageTouchMove = (e) => {
+            if (!touchMode) return;
+            if (e.cancelable) e.preventDefault();
+            if (touchMode === 'orbit' && e.touches.length === 1) {
+                const dx = e.touches[0].clientX - prevTouch.x;
+                const dy = e.touches[0].clientY - prevTouch.y;
+                prevTouch = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                rotZ += dx * 0.45;
+                rotX = clamp(rotX - dy * 0.45, 0, 82);
+                syncPresetActive('');
+                updateTransform(false);
+            } else if (e.touches.length >= 2) {
+                const m = getTouchPairMetrics(e.touches[0], e.touches[1]);
+                if (touchMode !== 'pinch') {
+                    touchMode = 'pinch';
+                    pinchStartDist = m.dist;
+                    pinchStartZoom = activeZoom;
+                    prevMid = { x: m.midX, y: m.midY };
+                } else {
+                    const ratio = m.dist / Math.max(1, pinchStartDist);
+                    activeZoom = clamp(pinchStartZoom * ratio, 0.08, 3.0);
+                    panX += (m.midX - prevMid.x);
+                    panY += (m.midY - prevMid.y);
+                    prevMid = { x: m.midX, y: m.midY };
+                    syncPresetActive('');
+                    updateTransform(false);
+                }
+            }
+        };
+
+        const onStageTouchEnd = (e) => {
+            if (e.touches.length === 0) {
+                touchMode = null;
+            } else if (e.touches.length === 1) {
+                touchMode = 'orbit';
+                prevTouch = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+            }
+        };
+
+        stage.addEventListener('mousedown', onStageMouseDown);
+        stage.addEventListener('dblclick', onStageDoubleClick);
+        window.addEventListener('mousemove', onWindowMouseMove);
+        window.addEventListener('mouseup', onWindowMouseUp);
+        overlay.addEventListener('contextmenu', onOverlayContextMenu);
+        overlay.addEventListener('wheel', onOverlayWheel, { passive: false });
+        stage.addEventListener('touchstart', onStageTouchStart, { passive: false });
+        stage.addEventListener('touchmove', onStageTouchMove, { passive: false });
+        stage.addEventListener('touchend', onStageTouchEnd, { passive: true });
+        stage.addEventListener('touchcancel', onStageTouchEnd, { passive: true });
+        window.addEventListener('resize', syncOverlayRect);
+
+        let resizeObs = null;
+        if (typeof ResizeObserver === 'function') {
+            resizeObs = new ResizeObserver(syncOverlayRect);
+            resizeObs.observe(viewport);
+        }
+
+        activeAnimateExit = (finalizeCleanup) => {
+            stopAutoOrbit();
+            if (dragGrip) endHudDrag();
+            dragKind = null;
+            touchMode = null;
+            stage.classList.remove('is-orbiting', 'is-panning');
+            if (ribbonBtn) ribbonBtn.classList.remove('active-tool');
+
+            overlay.style.pointerEvents = 'none';
+            stage.style.pointerEvents = 'none';
+            hud.style.pointerEvents = 'none';
+
+            // Match entry's behavior: shorten rather than hard-skip when prefers-reduced-motion is set
+            const reduced = shouldReduceMotion();
+            const camMs = reduced ? 160 : 380;
+            const layerMs = reduced ? 140 : 320;
+            const fadeMs = reduced ? 140 : 300;
+            const hudFadeMs = reduced ? 120 : 240;
+            const cleanupMs = reduced ? 190 : 410;
+
+            // Measure live 2D landing target before modifying clone transform
+            const ovRect = overlay.getBoundingClientRect();
+            const liveRect = livePaper.getBoundingClientRect();
+            const unscaledW = Math.max(1, paperClone.offsetWidth || paperW);
+            const targetZoom = liveRect.width > 0 ? (liveRect.width / unscaledW) : ((typeof state !== 'undefined' && state.zoom) || activeZoom);
+            const stageCenterX = ovRect.left + (ovRect.width / 2);
+            const stageCenterY = ovRect.top + (ovRect.height / 2);
+            const liveCenterX = liveRect.left + (liveRect.width / 2);
+            const liveCenterY = liveRect.top + (liveRect.height / 2);
+            const targetPanX = Math.round((liveCenterX - stageCenterX) * 100) / 100;
+            const targetPanY = Math.round((liveCenterY - stageCenterY) * 100) / 100;
+
+            // Step 1: Commit shortest-path normalized rotZ in [-180, 180) with transition: none
+            rotZ = (((rotZ + 180) % 360) + 360) % 360 - 180;
+            paperClone.classList.remove('op-3d-show-outlines');
+            paperClone.style.transition = 'none';
+            paperClone.style.transform = `translate3d(${panX}px, ${panY}px, 0) scale(${activeZoom}) rotateX(${rotX}deg) rotateZ(${rotZ}deg)`;
+            void paperClone.offsetWidth;
+
+            // Step 2 (RAF #1): Arm explicit inline transitions so the browser commits the start frame cleanly
+            exitRaf1 = requestAnimationFrame(() => {
+                exitRaf1 = null;
+                if (!isExiting3DView) return;
+
+                paperClone.style.transition = `transform ${camMs}ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow ${camMs}ms ease`;
+                for (let i = 0; i < liftedEntries.length; i++) {
+                    liftedEntries[i].clone.style.transition = `transform ${layerMs}ms cubic-bezier(0.22, 1, 0.36, 1), filter ${layerMs}ms ease`;
+                }
+                backdrop.style.transition = `opacity ${fadeMs}ms ease`;
+                hud.style.transition = `opacity ${hudFadeMs}ms ease, margin-top ${hudFadeMs}ms ease`;
+                hintBar.style.transition = `opacity ${hudFadeMs}ms ease, margin-bottom ${hudFadeMs}ms ease`;
+                void paperClone.offsetWidth;
+
+                // Step 3 (RAF #2): Apply final 2D landing transforms, collapse Z-layers, and fade HUD/backdrop
+                exitRaf2 = requestAnimationFrame(() => {
+                    exitRaf2 = null;
+                    if (!isExiting3DView) return;
+
+                    overlay.classList.add('op-3d-exiting');
+                    paperClone.style.transform = `translate3d(${targetPanX}px, ${targetPanY}px, 0) scale(${targetZoom}) rotateX(0deg) rotateZ(0deg)`;
+                    paperClone.style.boxShadow = '4px 4px 20px rgba(0, 0, 0, 0.2)';
+                    for (let i = 0; i < liftedEntries.length; i++) {
+                        const entry = liftedEntries[i];
+                        entry.clone.style.transform = entry.origTransform
+                            ? `translateZ(0px) ${entry.origTransform}`
+                            : 'translateZ(0px)';
+                        entry.clone.style.filter = 'none';
+                    }
+                    backdrop.style.opacity = '0';
+                    hud.style.opacity = '0';
+                    hud.style.marginTop = '-8px';
+                    hintBar.style.opacity = '0';
+                    hintBar.style.marginBottom = '-8px';
+
+                    exitAnimTimer = setTimeout(() => {
+                        exitAnimTimer = null;
+                        finalizeCleanup();
+                    }, cleanupMs);
+                });
+            });
+        };
+
+        activeSessionCleanup = () => {
+            try {
+                cancelAnimationFrame(liftRaf);
+                if (exitRaf1 !== null) {
+                    cancelAnimationFrame(exitRaf1);
+                    exitRaf1 = null;
+                }
+                if (exitRaf2 !== null) {
+                    cancelAnimationFrame(exitRaf2);
+                    exitRaf2 = null;
+                }
+                if (exitAnimTimer !== null) {
+                    clearTimeout(exitAnimTimer);
+                    exitAnimTimer = null;
+                }
+                activeAnimateExit = null;
+                if (dragGrip) {
+                    dragGrip.removeEventListener('mousedown', onHudGripMouseDown);
+                    dragGrip.removeEventListener('touchstart', onHudGripTouchStart);
+                    dragGrip.removeEventListener('touchmove', onHudGripTouchMove);
+                    dragGrip.removeEventListener('touchend', onHudGripTouchEnd);
+                    dragGrip.removeEventListener('touchcancel', onHudGripTouchEnd);
+                }
+                hud.removeEventListener('mousedown', onHudMouseDownStop);
+                hud.removeEventListener('dblclick', onHudMouseDownStop);
+                stage.removeEventListener('mousedown', onStageMouseDown);
+                stage.removeEventListener('dblclick', onStageDoubleClick);
+                window.removeEventListener('mousemove', onWindowMouseMove);
+                window.removeEventListener('mouseup', onWindowMouseUp);
+                overlay.removeEventListener('contextmenu', onOverlayContextMenu);
+                overlay.removeEventListener('wheel', onOverlayWheel);
+                stage.removeEventListener('touchstart', onStageTouchStart);
+                stage.removeEventListener('touchmove', onStageTouchMove);
+                stage.removeEventListener('touchend', onStageTouchEnd);
+                stage.removeEventListener('touchcancel', onStageTouchEnd);
+                window.removeEventListener('resize', syncOverlayRect);
+                if (resizeObs) {
+                    try { resizeObs.disconnect(); } catch (_) {}
+                }
+                // Restore live #paper immediately before removing overlay so swap is flicker-free
+                livePaper.style.opacity = '';
+                livePaper.style.pointerEvents = '';
+                overlay.remove();
+                savedVisibility.forEach(({ el, prevDisplay }) => {
+                    if (el) el.style.display = prevDisplay;
+                });
+                if (typeof window.syncMarginGuideOverlay === 'function') window.syncMarginGuideOverlay();
+                if (typeof window.syncGridGuideOverlay === 'function') window.syncGridGuideOverlay();
+                if (ribbonBtn) ribbonBtn.classList.remove('active-tool');
+                if (document.body) document.body.classList.remove('op-3d-active');
+            } finally {
+                stopAutoOrbit();
+                if (document.body) document.body.classList.remove('op-3d-active');
+                isExiting3DView = false;
+                window.is3DViewActive = false;
+            }
+        };
     };
 })();
 

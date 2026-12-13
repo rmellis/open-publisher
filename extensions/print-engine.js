@@ -629,6 +629,9 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
     window.addEventListener('touchstart', clearImpositionState);
 
     window.printFullDocumentDirect = async (isImposed = false) => {
+        if (window.is3DViewActive && typeof window.exit3DView === 'function') {
+            window.exit3DView();
+        }
         if (!isImposed) clearImpositionState();
         
         // Build print spooler DOM and await all high-DPI baking (v5.11.16)
@@ -650,6 +653,9 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
     };
 
     window.printFullDocument = async (isBooklet = false) => {
+        if (window.is3DViewActive && typeof window.exit3DView === 'function') {
+            window.exit3DView();
+        }
         if (!isBooklet && !window._isMultiUpPrinting) clearImpositionState();
 
         // Smart pre-flight detection for business-card sized documents
@@ -2938,6 +2944,9 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
     window.bakeShadowedShapeSvgsForPrint = bakeShadowedShapeSvgsForPrint;
 
     window.printFullDocument = async function(isBooklet = false) {
+        if (window.is3DViewActive && typeof window.exit3DView === 'function') {
+            window.exit3DView();
+        }
         // Smart pre-flight detection for business card sized pages
         if (!isBooklet && !window._isMultiUpPrinting && typeof state !== 'undefined' && state.pages && state.pages.length > 0) {
             const firstPage = state.pages[0];
@@ -2950,6 +2959,9 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
     };
 
     window.printFullDocumentDirect = async function(isImposed = false) {
+        if (window.is3DViewActive && typeof window.exit3DView === 'function') {
+            window.exit3DView();
+        }
         if (!isImposed) {
             window._isBookletPrinting = false;
             window._isMultiUpPrinting = false;

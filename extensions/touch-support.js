@@ -13,6 +13,7 @@
 
     const HANDLE_SELECTOR = '.resize-handle, .rotate-handle, .selection-edge-drag, .arrow-tip-handle, .text-margin-handle, .shape-edit-handle';
     const UI_CHROME_BAILOUT_SELECTOR = [
+        '#native-3d-overlay',
         '#drawing-overlay-canvas',
         '.modal-overlay',
         '.custom-dialog-overlay',
@@ -485,13 +486,14 @@
             if (document.body) {
                 document.body.classList.add('op-touch-active');
             }
+            if (window.is3DViewActive) return;
             const paper = getPaperEl();
             if (!paper) return;
 
             if (e.touches.length >= 2) {
                 clearLongPressTimer();
                 const rawTarget = e.target && e.target.nodeType === 3 ? e.target.parentNode : e.target;
-                if (rawTarget && rawTarget.closest && rawTarget.closest('#drawing-overlay-canvas, .modal-overlay, .custom-dialog-overlay, #custom-dialog-overlay, .op-ref-modal-backdrop, .op-ref-modal-window, #dashboard-overlay, #splash-screen')) {
+                if (rawTarget && rawTarget.closest && rawTarget.closest('#native-3d-overlay, #drawing-overlay-canvas, .modal-overlay, .custom-dialog-overlay, #custom-dialog-overlay, .op-ref-modal-backdrop, .op-ref-modal-window, #dashboard-overlay, #splash-screen')) {
                     return;
                 }
                 if (e.cancelable) e.preventDefault();

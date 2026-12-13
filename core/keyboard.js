@@ -2,7 +2,44 @@
 // KEYBOARD SHORTCUTS ENGINE
 // ==========================================
 document.addEventListener('keydown', (e) => {
-        const activeTag = document.activeElement ? document.activeElement.tagName : '';
+        const activeEl = document.activeElement;
+        const activeTag = activeEl ? activeEl.tagName : '';
+        if (window.is3DViewActive) {
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                if (e.repeat) return;
+                if (typeof window.exit3DView === 'function') window.exit3DView({ animate: true });
+                else if (typeof window.toggle3DView === 'function') window.toggle3DView();
+                return;
+            }
+            // Allow interactive 3D HUD controls (and external modal/ribbon form fields outside #paper) to receive native keys
+            const in3dHud = !!(activeEl && activeEl.closest && activeEl.closest('#native-3d-overlay .op-3d-hud'));
+            const isExternalFormField = (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') &&
+                !(activeEl && activeEl.closest && activeEl.closest('#paper, #3d-paper-clone'));
+            if (in3dHud || isExternalFormField) {
+                return;
+            }
+            // Block any printable character, editing key, or canvas shortcut from mutating hidden #paper
+            if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+                if (
+                    (e.key && e.key.length === 1) ||
+                    e.key === 'Delete' ||
+                    e.key === 'Backspace' ||
+                    e.key === 'Enter' ||
+                    e.key === 'Tab' ||
+                    e.key === 'F9' ||
+                    (e.key && e.key.startsWith('Arrow'))
+                ) {
+                    e.preventDefault();
+                }
+            } else if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key) {
+                const lk = e.key.toLowerCase();
+                if (['z', 'y', 'x', 'c', 'v', 'd', 'b', 'i', 'u', 'g'].includes(lk)) {
+                    e.preventDefault();
+                }
+            }
+            return;
+        }
         if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') {
             return;
         }
