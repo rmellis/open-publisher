@@ -124,7 +124,7 @@ function initFontDropdownKeyNav() {
     fontKeyNavInitialized = true;
 }
 
-// --- UNIFIED PRESERVED PARTIAL-TEXT SELECTION & GHOST HIGHLIGHT (v5.26.37) ---
+// --- UNIFIED PRESERVED PARTIAL-TEXT SELECTION & GHOST HIGHLIGHT (v5.26.38) ---
 (function installTextSelectionKeeper() {
     if (typeof window === 'undefined' || window.TextSelectionKeeper) return;
 
@@ -1299,6 +1299,29 @@ function initFontPickers() {
 }
 
 
+function clearFontDropdownSearch() {
+    ['op-ribbon-font-list', 'op-float-font-list'].forEach(id => {
+        const list = document.getElementById(id);
+        if (!list) return;
+        const searchInp = list.querySelector('.vf-dropdown-search');
+        if (searchInp && searchInp.value !== '') {
+            searchInp.value = '';
+        }
+        applyDropdownFontFilter(list, list.dataset.vfFilterMode || 'all', '');
+        list.scrollTop = 0;
+    });
+    ['ribbon-font-list', 'float-font-list'].forEach(id => {
+        const host = document.getElementById(id);
+        if (!host) return;
+        host.querySelectorAll('input').forEach(inp => {
+            if (inp.value !== '') {
+                inp.value = '';
+                try { inp.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {}
+            }
+        });
+    });
+}
+
 function selectFont(fontName) {
     const fbStatus = getSafeFontFallbackStatus(fontName);
     const primaryFont = (fbStatus && fbStatus.primaryName) ? fbStatus.primaryName : fontName;
@@ -1375,6 +1398,7 @@ function selectFont(fontName) {
         activeSearchBeforeClose.blur();
     }
     document.querySelectorAll('.custom-dropdown').forEach(d => d.style.display = 'none');
+    clearFontDropdownSearch();
     window.resetFontNavState();
 }
 

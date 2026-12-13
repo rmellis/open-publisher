@@ -113,6 +113,7 @@ document.addEventListener('keydown', (e) => {
         }
         // Copy
         if ((e.ctrlKey || e.metaKey) && (e.key === 'c' || e.key === 'C')) {
+            if (e._opCopyHandled) return;
             const sel = window.getSelection();
             const hasTextSel = sel && sel.rangeCount > 0 && !sel.isCollapsed;
             // Only block element copy if the user is actively editing text AND has text highlighted.

@@ -1443,6 +1443,21 @@ if (!window._sliderFillListenerInstalled) {
     }, true);
 
     // --- 2. MULTI-ITEM COPY / CUT ---
+    const isDesktopBridgeActive = () => Boolean(window._opBridgeActive || (window.desktopIPC && window.desktopIPC.isDesktop));
+
+    function writeInternalClipboardMarkerFallback() {
+        try {
+            const dummy = document.createElement("input");
+            dummy.dataset.opInternalMarker = "1";
+            dummy.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0;pointer-events:none;";
+            document.body.appendChild(dummy);
+            dummy.value = "openpublisher_internal_multi";
+            dummy.select();
+            document.execCommand("copy");
+            document.body.removeChild(dummy);
+        } catch (e) {}
+    }
+
     window.copyEl = function(isCut = false) {
         // Check up front whether the user has text highlighted inside a contenteditable.
         // We must do this BEFORE the recover-focus block below changes focus/selection.
@@ -1591,6 +1606,7 @@ if (!window._sliderFillListenerInstalled) {
         }
 
         state.copiedElements = []; // New array to hold all copied items
+        state.copiedEl = null; // Clear stale single-item copy fallback
         state.copiedText = ""; // Clear text clipboard
         window._leftWindowSinceInternalCopy = false;
 
@@ -1646,8 +1662,10 @@ if (!window._sliderFillListenerInstalled) {
             }
         }
 
-        // Write single picture selection directly to OS clipboard as PNG inside the user gesture
-        if (copiedSingleImgEl && typeof window.copyImageToSystemClipboard === 'function') {
+        // Write single picture selection directly to OS clipboard as PNG inside the user gesture.
+        // On the NW.js desktop wrapper, handleClientPaste treats OS image/png as an external paste
+        // and clears state.copiedElements; keep the OS clipboard on 'openpublisher_internal_multi' instead.
+        if (!isDesktopBridgeActive() && copiedSingleImgEl && typeof window.copyImageToSystemClipboard === 'function') {
             const wroteSystemImage = window.copyImageToSystemClipboard(copiedSingleImgEl);
             if (wroteSystemImage) {
                 return;
@@ -1657,16 +1675,15 @@ if (!window._sliderFillListenerInstalled) {
         // Overwrite OS clipboard with a dummy string to prevent the double-paste bug (Ghost Hook)
         try {
             if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText("openpublisher_internal_multi");
+                navigator.clipboard.writeText("openpublisher_internal_multi").catch(() => {
+                    writeInternalClipboardMarkerFallback();
+                });
             } else {
-                const dummy = document.createElement("input");
-                document.body.appendChild(dummy);
-                dummy.value = "openpublisher_internal_multi";
-                dummy.select();
-                document.execCommand("copy");
-                document.body.removeChild(dummy);
+                writeInternalClipboardMarkerFallback();
             }
-        } catch(e) {}
+        } catch(e) {
+            writeInternalClipboardMarkerFallback();
+        }
     };
 
     window.cutEl = function() {
@@ -1801,6 +1818,11 @@ if (!window._sliderFillListenerInstalled) {
             // Otherwise (element selected with no text highlighted, or black-border mode
             // with nothing selected) - copy the whole element.
             if (state.selectedEl || (state.multiSelected && state.multiSelected.length > 0)) {
+                if (isDesktopBridgeActive()) {
+                    // Yield Ctrl+C to wrapper.html so it runs window.copyEl() once and sends OP_ELEMENT_COPIED
+                    e._opCopyHandled = true;
+                    return;
+                }
                 e.preventDefault();
                 e.stopImmediatePropagation(); // Kill the original broken shortcut
                 
@@ -1814,6 +1836,7 @@ if (!window._sliderFillListenerInstalled) {
     // --- 3. NATIVE COPY SYNC ---
     document.addEventListener('copy', function(e) {
         const active = document.activeElement;
+        if (active && active.dataset && active.dataset.opInternalMarker === '1') return;
         if (active && (active.isContentEditable || active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) {
             const sel = window.getSelection();
             if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
@@ -1886,6 +1909,7 @@ if (!window._sliderFillListenerInstalled) {
             const activeEl = document.activeElement;
             const isTextEditing = activeEl && (activeEl.isContentEditable || activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.closest('[contenteditable="true"]'));
             if (isTextEditing) return; 
+            if (window._opBridgeActive || (window.desktopIPC && window.desktopIPC.isDesktop)) return;
 
             const originalPrevent = e.preventDefault;
             e.preventDefault = function() { }; // Swallow the preventDefault to force a native paste
