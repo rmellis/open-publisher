@@ -425,20 +425,24 @@
     function tryProcessBrPairElement(el, handledTextNodes) {
         if (!el || TEXT_PROTECTED_TAG_NAMES.has(el.tagName) || !el.childNodes || el.childNodes.length < 3 || el.childNodes.length > 10) return;
 
-        // Detect elements containing [optional leading icon(s)] + Text + (<br> + Text)+ (e.g. 2-line ribbon buttons or 3-line slogans)
+        // Detect elements containing [optional leading icon(s)] + Text + (<br> + Text)+ + [optional trailing icon(s)]
         const textNodes = [];
         const brNodes = [];
         let seenFirstText = false;
+        let seenTrailingIcon = false;
 
         for (let i = 0; i < el.childNodes.length; i++) {
             const child = el.childNodes[i];
             if (child.nodeType === 8) continue;
             if (child.nodeType === 1) {
-                if (child.tagName === 'BR' && seenFirstText && brNodes.length === textNodes.length - 1) {
+                if (child.tagName === 'BR' && seenFirstText && !seenTrailingIcon && brNodes.length === textNodes.length - 1) {
                     brNodes.push(child);
                     continue;
                 }
-                if (!seenFirstText && (child.tagName === 'I' || child.tagName === 'IMG' || child.tagName === 'SVG')) {
+                if (child.tagName === 'I' || child.tagName === 'IMG' || child.tagName === 'SVG') {
+                    if (seenFirstText) {
+                        seenTrailingIcon = true;
+                    }
                     continue;
                 }
                 return;
@@ -446,6 +450,7 @@
             if (child.nodeType === 3) {
                 const trimmed = child.nodeValue.trim();
                 if (!trimmed) continue;
+                if (seenTrailingIcon) return;
                 if (!seenFirstText) {
                     seenFirstText = true;
                     textNodes.push(child);
@@ -873,6 +878,36 @@
         });
     }
 
+    function syncRtlCoordDisplayPosition() {
+        const coord = document.getElementById('coord-display');
+        if (!coord) return;
+        const isRtl = document.documentElement && document.documentElement.getAttribute('dir') === 'rtl';
+        if (!isRtl) {
+            coord.classList.remove('op-rtl-coord-dock-left');
+            coord.style.removeProperty('--op-rtl-coord-top');
+            return;
+        }
+        const titleBar = document.querySelector('.title-bar');
+        const ribbonTabs = document.querySelector('.ribbon-tabs');
+        const fileTab = document.querySelector('.ribbon-tabs .file-tab, .ribbon-tabs .tab');
+        if (!ribbonTabs || !fileTab) return;
+
+        const cRect = coord.getBoundingClientRect();
+        const tRect = titleBar ? titleBar.getBoundingClientRect() : null;
+        const fRect = fileTab.getBoundingClientRect();
+        if (cRect.width === 0 || cRect.height === 0 || fRect.width === 0) return;
+
+        const overlapsFileTab = !(cRect.right <= fRect.left - 4 || cRect.left >= fRect.right + 4 || cRect.bottom <= fRect.top || cRect.top >= fRect.bottom);
+        const droppedBelowTitleBar = tRect ? (cRect.bottom > tRect.bottom + 4) : false;
+
+        if (overlapsFileTab || (droppedBelowTitleBar && cRect.right > window.innerWidth * 0.5)) {
+            const rRect = ribbonTabs.getBoundingClientRect();
+            const topPx = Math.round(rRect.top + Math.max(0, (rRect.height - cRect.height) / 2));
+            coord.style.setProperty('--op-rtl-coord-top', topPx + 'px');
+            coord.classList.add('op-rtl-coord-dock-left');
+        }
+    }
+
     function applyDocumentDirectionAndLang(code) {
         const info = getLocaleInfo(code) || { code: DEFAULT_LOCALE, dir: 'ltr' };
         const dir = info.dir === 'rtl' ? 'rtl' : 'ltr';
@@ -888,6 +923,10 @@
         if (typeof window.syncWorkspaceLayout === 'function') {
             try { window.syncWorkspaceLayout(); } catch (_) {}
         }
+        if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(syncRtlCoordDisplayPosition);
+        }
+        setTimeout(syncRtlCoordDisplayPosition, 650);
         if (typeof window.refreshRibbonScrollArrows === 'function') {
             try { window.refreshRibbonScrollArrows(true); } catch (_) {}
         } else {

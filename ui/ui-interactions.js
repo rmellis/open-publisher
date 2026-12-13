@@ -1010,7 +1010,7 @@ setTimeout(() => {
             
             placeholderBtn.innerHTML = `
                 <i class="far fa-image" style="border: 1px dashed var(--ui-theme-dark); padding: 2px;"></i>
-                <span>Placeholder</span>
+                <span data-i18n="ribbon.picture_placeholder">Placeholder</span>
             `;
             
             group.insertBefore(placeholderBtn, uploadBtn.nextSibling);

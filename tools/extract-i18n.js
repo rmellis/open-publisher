@@ -51,7 +51,8 @@ const BASE_UI_KEYS = {
     'lang.button_label': 'Language',
     'lang.status_tooltip': 'Change Display Language',
     'lang.close': 'Done',
-    'help.nav_forward': 'Forward'
+    'help.nav_forward': 'Forward',
+    'ribbon.picture_placeholder': 'Placeholder'
 };
 
 const BASE_PATTERNS = {
@@ -613,6 +614,17 @@ function extractFromJsFile(jsSource, addCandidate) {
             addCandidate(qm[1]);
         }
     }
+
+    // 4. Extract Page Design Color Scheme names from core/core.js (const colorSchemes = { ... };)
+    const schemeObjRe = /\bconst\s+colorSchemes\s*=\s*\{([\s\S]*?)\};/g;
+    let sm;
+    while ((sm = schemeObjRe.exec(jsSource)) !== null) {
+        const keyRe = /['"]([^'"]+)['"]\s*:\s*\[/g;
+        let km;
+        while ((km = keyRe.exec(sm[1])) !== null) {
+            addCandidate(km[1]);
+        }
+    }
 }
 
 function flattenPhrases(phrasesObj) {
@@ -786,6 +798,24 @@ function runExtraction() {
         if (clean && !globalSeen.has(clean)) {
             globalSeen.add(clean);
             groups.extensions_and_tools.set(clean, clean);
+        }
+    }
+
+    // Seed desktop-wrapper-injected ribbon labels and classic/non-brand UI Theme names
+    const PRESERVED_RIBBON_PHRASES = [
+        'Scrapbook',
+        'Clipboard',
+        'Publisher / Classic (Teal)',
+        'OneDrive / Ocean (Blue)',
+        'Sunset (Orange)',
+        'Midnight Dark',
+        'Forest Green'
+    ];
+    for (const phrase of PRESERVED_RIBBON_PHRASES) {
+        const clean = normalizePhraseKey(phrase);
+        if (clean && !globalSeen.has(clean)) {
+            globalSeen.add(clean);
+            groups.ribbon_and_menus.set(clean, clean);
         }
     }
 

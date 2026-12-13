@@ -394,7 +394,28 @@ html[dir="rtl"] #splash-console {
    ========================================================================= */
 html[dir="rtl"] #op-format-indicator {
     right: auto !important;
-    left: 140px !important;
+    left: 175px !important;
+}
+
+/* Keep desktop-wrapper fixed/absolute #coord-display clear of right-aligned File tab in RTL */
+html[dir="rtl"] #coord-display {
+    right: auto !important;
+    left: 16px !important;
+}
+
+html[dir="rtl"] body.is-desktop-app #coord-display,
+html[dir="rtl"] body.mac-theme #coord-display {
+    text-align: left !important;
+}
+
+html[dir="rtl"] #coord-display.op-rtl-coord-dock-left {
+    position: fixed !important;
+    top: var(--op-rtl-coord-top, 42px) !important;
+    left: 14px !important;
+    right: auto !important;
+    transform: none !important;
+    text-align: left !important;
+    z-index: 999999 !important;
 }
 
 html[dir="rtl"] .ribbon-tabs {
@@ -410,10 +431,36 @@ html[dir="rtl"] .contextual-tab {
 html[dir="rtl"] .group {
     border-right: none;
     border-left: 1px solid var(--ui-border);
+    padding-bottom: 14px;
+    box-sizing: border-box;
 }
 
 html[dir="rtl"] .group:last-child {
     border-left: none;
+}
+
+html[dir="rtl"] .group-label {
+    bottom: 0;
+    line-height: 1.15;
+}
+
+/* Tighten Arabic ribbon button line-height and icon scale so 2-line labels never touch bottom group titles */
+html[dir="rtl"] .ribbon-toolbar .tool-btn {
+    height: 64px;
+    font-size: 10.5px;
+    line-height: 1.16;
+    gap: 2px;
+    padding: 5px 4px 2px 4px;
+    box-sizing: border-box;
+}
+
+html[dir="rtl"] .ribbon-toolbar .tool-btn > i:not(.fa-caret-down) {
+    font-size: 20px;
+}
+
+html[dir="rtl"] .ribbon-toolbar .tool-btn > i.fa-caret-down {
+    font-size: 9px;
+    margin-top: -2px;
 }
 
 html[dir="rtl"] .ribbon-pan-arrow.left {
@@ -597,6 +644,24 @@ html[dir="rtl"] .dashboard-search i {
 
 html[dir="rtl"] .dashboard-skip-btn i.fa-arrow-right {
     transform: scaleX(-1);
+}
+
+html[dir="rtl"] .blank-card-desc[dir="ltr"] {
+    direction: ltr;
+    unicode-bidi: isolate;
+}
+
+html[dir="rtl"] .dashboard-nav-item {
+    gap: 10px;
+}
+
+html[dir="rtl"] .coming-soon-badge {
+    margin-left: 0;
+    margin-right: auto;
+    padding: 2px 9px;
+    text-transform: none;
+    letter-spacing: 0;
+    line-height: 1.35;
 }
 
 /* Context menus & flyouts */

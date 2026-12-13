@@ -633,18 +633,24 @@ body.dark-mode .dashboard-dropzone {
 
 /* Coming Soon Badge */
 .coming-soon-badge {
-    background-color: #666;
-    color: white;
+    background-color: rgba(255, 255, 255, 0.18);
+    color: #f8fafc;
+    border: 1px solid rgba(255, 255, 255, 0.25);
     font-size: 0.7rem;
-    padding: 2px 6px;
-    border-radius: 4px;
+    line-height: 1.25;
+    padding: 2px 8px;
+    border-radius: 999px;
     margin-left: auto;
+    margin-inline-start: auto;
     font-weight: 600;
+    letter-spacing: 0.02em;
     text-transform: uppercase;
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .dashboard-nav-item.disabled {
-    opacity: 0.6;
+    opacity: 0.72;
     cursor: not-allowed;
     pointer-events: none;
 }
