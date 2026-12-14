@@ -2975,6 +2975,164 @@ function patchTextBoxRotationFromEscher({
     return true;
 }
 
+/**
+ * Extract signed 32-bit Escher adjust values (0x0147..0x0150) into the array format
+ * expected by OpenPublisher's AutoShapes.fromMsospt(msospt, escherAdjusts).
+ */
+function extractEscherAdjusts(opts) {
+    if (!opts || typeof opts !== 'object') return [];
+    let maxIdx = -1;
+    for (let a = 0; a < 10; a++) {
+        if (opts[0x0147 + a] !== undefined) maxIdx = a;
+    }
+    if (maxIdx < 0) return [];
+    const out = [];
+    for (let a = 0; a <= maxIdx; a++) {
+        const raw = opts[0x0147 + a];
+        out.push(raw !== undefined ? (raw | 0) : null);
+    }
+    return out;
+}
+
+/**
+ * Strict eligibility guard for MS-ODRAW AutoShape preset live-handle metadata.
+ */
+function isEligibleAutoShapePreset({ msospt, hasCustomVerts, opts }) {
+    if (!Number.isInteger(msospt) || msospt <= 0) return false;
+    if (msospt === 100 || msospt === 202 || msospt === 75) return false;
+    if (msospt >= 136 && msospt <= 175) return false;
+    if (hasCustomVerts) return false;
+    if (opts && opts[0x0104] !== undefined) return false;
+    if (opts && opts[0x0180] === 3) return false;
+    return true;
+}
+
+function normalizeColorForTagMatch(val) {
+    if (!val || typeof val !== 'string') return '';
+    const trimmed = val.trim().toLowerCase();
+    if (!trimmed || trimmed === 'none' || trimmed === 'solid' || trimmed === 'gradient') return '';
+    return trimmed;
+}
+
+/**
+ * Strictly additive tagging of existing ODG shapes with MS-ODRAW msospt and escherAdjusts.
+ * Never alters geometry, path data, styling, rotation, or zIndex.
+ */
+function tagExistingOdgShapePresetMeta({
+    odgPage,
+    candBox,
+    rotationDeg,
+    localRotationDeg,
+    msospt,
+    escherAdjusts,
+    fillColor,
+    stroke,
+    claimedPresetShapes
+}) {
+    if (!odgPage || !Array.isArray(odgPage.shapes) || odgPage.shapes.length === 0 || !candBox) {
+        return false;
+    }
+
+    const targetBoxes = [candBox];
+    if (Math.abs(rotationDeg) > 0.05) {
+        targetBoxes.push(computeRotatedAabb(candBox.x, candBox.y, candBox.w, candBox.h, rotationDeg));
+    }
+    const swapRotMod = (((localRotationDeg !== undefined ? localRotationDeg : rotationDeg) % 360) + 360) % 360;
+    if ((swapRotMod >= 45 && swapRotMod < 135) || (swapRotMod >= 225 && swapRotMod < 315)) {
+        const cx = candBox.x + candBox.w / 2;
+        const cy = candBox.y + candBox.h / 2;
+        const preSwapBox = {
+            x: cx - candBox.h / 2,
+            y: cy - candBox.w / 2,
+            w: candBox.h,
+            h: candBox.w
+        };
+        targetBoxes.push(preSwapBox);
+        if (Math.abs(rotationDeg) > 0.05) {
+            targetBoxes.push(computeRotatedAabb(preSwapBox.x, preSwapBox.y, preSwapBox.w, preSwapBox.h, rotationDeg));
+        }
+    }
+
+    const targetFill = normalizeColorForTagMatch(fillColor);
+    const targetStroke = normalizeColorForTagMatch(stroke);
+    const matches = [];
+
+    for (const shp of odgPage.shapes) {
+        if (!shp || typeof shp !== 'object') continue;
+        if (claimedPresetShapes && claimedPresetShapes.has(shp)) continue;
+        if (shp.msospt != null) continue;
+        if (shp.recoveredFromPub || shp.degeneratePath || shp.offCanvasRunaway) continue;
+        if (shp.type === 'compositeSvg' || shp.type === 'group' || shp.type === 'line') continue;
+        if ((Array.isArray(shp.children) && shp.children.length > 1) || (Array.isArray(shp.subpaths) && shp.subpaths.length > 1)) continue;
+        if (
+            shp.fill === 'bitmap' ||
+            shp.fillType === 'bitmap' ||
+            shp.bitmapFill ||
+            shp.imageHref ||
+            shp.clipPolygon ||
+            shp.isCustomPath ||
+            shp.hasCustomVertices
+        ) {
+            continue;
+        }
+
+        const shpBox = getElementBox(shp);
+        if (!shpBox) continue;
+
+        let bestBoxScore = -Infinity;
+        for (const tBox of targetBoxes) {
+            const maxW = Math.max(tBox.w, shpBox.w);
+            const maxH = Math.max(tBox.h, shpBox.h);
+            const dx = Math.abs((tBox.x + tBox.w / 2) - (shpBox.x + shpBox.w / 2));
+            const dy = Math.abs((tBox.y + tBox.h / 2) - (shpBox.y + shpBox.h / 2));
+            const dw = Math.abs(tBox.w - shpBox.w);
+            const dh = Math.abs(tBox.h - shpBox.h);
+            const iou = computeBoxIoU(tBox, shpBox);
+            const tightGeo = (
+                dx <= Math.max(5, 0.05 * maxW) &&
+                dy <= Math.max(5, 0.05 * maxH) &&
+                dw <= Math.max(6, 0.08 * maxW) &&
+                dh <= Math.max(6, 0.08 * maxH)
+            );
+            if (!tightGeo && iou < 0.85) continue;
+
+            const score = iou - (dx / Math.max(1, maxW) + dy / Math.max(1, maxH)) * 0.25;
+            if (score > bestBoxScore) bestBoxScore = score;
+        }
+
+        if (bestBoxScore === -Infinity) continue;
+
+        let colorMatchCount = 0;
+        const shpFill = normalizeColorForTagMatch(shp.fillColor || shp.fill);
+        const shpStroke = normalizeColorForTagMatch(shp.strokeColor || shp.stroke);
+        if (targetFill && shpFill && targetFill === shpFill) colorMatchCount++;
+        if (targetStroke && shpStroke && targetStroke === shpStroke) colorMatchCount++;
+
+        matches.push({ shp, colorMatchCount, score: bestBoxScore });
+    }
+
+    if (matches.length === 0) return false;
+
+    matches.sort((a, b) => {
+        if (b.colorMatchCount !== a.colorMatchCount) return b.colorMatchCount - a.colorMatchCount;
+        return b.score - a.score;
+    });
+
+    if (
+        matches.length > 1 &&
+        matches[0].colorMatchCount === matches[1].colorMatchCount &&
+        Math.abs(matches[0].score - matches[1].score) < 0.05
+    ) {
+        return false;
+    }
+
+    const winner = matches[0].shp;
+    winner.msospt = msospt;
+    winner.escherAdjusts = escherAdjusts;
+    if (claimedPresetShapes) claimedPresetShapes.add(winner);
+    return true;
+}
+
 // =============================================================================
 // Main Export: patchOdgShapesFromPub(pubFilePath, odgData)
 // =============================================================================
@@ -2992,6 +3150,7 @@ function patchOdgShapesFromPub(pubFilePath, odgData) {
         shadowsPatched: 0,
         bitmapFillsPatched: 0,
         textBoxRotationsPatched: 0,
+        presetMetaTagged: 0,
         twoPageSpread: false,
         unhandledDroppedMsospt: [],
         error: null
@@ -3071,6 +3230,7 @@ function patchOdgShapesFromPub(pubFilePath, odgData) {
         const claimedDegeneratePerPage = odgData.structuredPages.map(() => new Set());
         const claimedBitmapImageIdsPerPage = odgData.structuredPages.map(() => new Set());
         const claimedTextBoxIdsPerPage = odgData.structuredPages.map(() => new Set());
+        const claimedPresetShapesPerPage = odgData.structuredPages.map(() => new Set());
 
         for (const rec of escherShapes) {
             const { msospt, spid, flags, resolvedRect, groupRotationDeg, rotatedGroupStack, opts, complexOpts, clientDataFields } = rec;
@@ -3252,6 +3412,8 @@ function patchOdgShapesFromPub(pubFilePath, odgData) {
                 : 1;
             const flipH = Boolean(flags & 0x0040);
             const flipV = Boolean(flags & 0x0080);
+            const eligiblePreset = isEligibleAutoShapePreset({ msospt, hasCustomVerts, opts });
+            const escherAdjusts = eligiblePreset ? extractEscherAdjusts(opts) : null;
 
             const buildShapeGeometry = () => {
                 if (hasCustomVerts) {
@@ -3339,8 +3501,16 @@ function patchOdgShapesFromPub(pubFilePath, odgData) {
                             degenTarget.opacity = opacity;
                             degenTarget.recoveredFromPub = true;
                             degenTarget.degeneratePathReplaced = true;
-                            degenTarget.msospt = msospt;
                             degenTarget.msosptName = rebuilt.msosptName;
+                            if (eligiblePreset) {
+                                degenTarget.msospt = msospt;
+                                degenTarget.escherAdjusts = escherAdjusts;
+                                result.presetMetaTagged++;
+                            } else {
+                                delete degenTarget.msospt;
+                                delete degenTarget.escherAdjusts;
+                                degenTarget.isCustomPath = true;
+                            }
                             delete degenTarget.degeneratePath;
                             delete degenTarget.offCanvasRunaway;
                             if (extractedShadow) {
@@ -3361,6 +3531,19 @@ function patchOdgShapesFromPub(pubFilePath, odgData) {
             if (msospt === 0) continue;
 
             if (isDuplicateBoundingBox(candBox, existingBoxesPerPage[pageIdx], msospt, rotationDeg)) {
+                if (eligiblePreset && tagExistingOdgShapePresetMeta({
+                    odgPage,
+                    candBox,
+                    rotationDeg,
+                    localRotationDeg,
+                    msospt,
+                    escherAdjusts,
+                    fillColor,
+                    stroke,
+                    claimedPresetShapes: claimedPresetShapesPerPage[pageIdx]
+                })) {
+                    result.presetMetaTagged++;
+                }
                 continue;
             }
 
@@ -3370,6 +3553,19 @@ function patchOdgShapesFromPub(pubFilePath, odgData) {
                 continue;
             }
             if (rebuilt.boxPx !== candBox && isDuplicateBoundingBox(rebuilt.boxPx, existingBoxesPerPage[pageIdx], msospt, rebuilt.rotationDeg)) {
+                if (eligiblePreset && tagExistingOdgShapePresetMeta({
+                    odgPage,
+                    candBox: rebuilt.boxPx,
+                    rotationDeg: rebuilt.rotationDeg,
+                    localRotationDeg,
+                    msospt,
+                    escherAdjusts,
+                    fillColor,
+                    stroke,
+                    claimedPresetShapes: claimedPresetShapesPerPage[pageIdx]
+                })) {
+                    result.presetMetaTagged++;
+                }
                 continue;
             }
 
@@ -3452,9 +3648,15 @@ function patchOdgShapesFromPub(pubFilePath, odgData) {
                 opacity,
                 zIndex,
                 recoveredFromPub: true,
-                msospt,
                 msosptName: rebuilt.msosptName
             };
+            if (eligiblePreset) {
+                newShape.msospt = msospt;
+                newShape.escherAdjusts = escherAdjusts;
+                result.presetMetaTagged++;
+            } else {
+                newShape.isCustomPath = true;
+            }
             if (extractedShadow) {
                 newShape.shadow = extractedShadow;
                 newShape.shadowPatchedFromPub = true;
@@ -3507,5 +3709,7 @@ module.exports = {
     parseContentsChunks,
     buildCustomEscherGeometry,
     summarizeUnhandledMsospt,
+    extractEscherAdjusts,
+    isEligibleAutoShapePreset,
     SHAPE_GENERATORS
 };
