@@ -322,6 +322,7 @@ function computeMultiDragBounds(els) {
             const isHfLocked = el.getAttribute('data-hf-locked') === 'true' || el.classList.contains('op-hf-box');
             if (existing && existing._boundEl === el && !el.classList.contains('editing-shape') && !el.classList.contains('cropping')) {
                 existing.classList.toggle('is-transforming', isTransforming);
+                existing.classList.toggle('is-adjusting-shape', typeof state !== 'undefined' && state.dragMode === 'shape-adjust');
                 existing.classList.toggle('is-locked', el.getAttribute('data-locked') === 'true' || isHfLocked);
                 existing.classList.toggle('is-hf-locked', isHfLocked);
                 existing.style.left = el.style.left;
@@ -353,6 +354,41 @@ function computeMultiDragBounds(els) {
                         window.renderSmartArrowTipControls(existing, el);
                     }
                 }
+                if (el.hasAttribute('data-shape-id') && window.AutoShapes) {
+                    const curShapeId = el.getAttribute('data-shape-id');
+                    if (existing.querySelector('.shape-adjust-container') && existing._boundAutoShapeId === curShapeId) {
+                        if (typeof window.updateShapeAdjustOverlay === 'function') {
+                            window.updateShapeAdjustOverlay(existing, el);
+                        }
+                    } else if (typeof window.renderShapeAdjustControls === 'function') {
+                        window.renderShapeAdjustControls(existing, el);
+                    }
+                    if (window.AutoShapes.isConnectorElement && window.AutoShapes.isConnectorElement(el)) {
+                        if (typeof window.updateConnectorEndHandles === 'function') window.updateConnectorEndHandles(existing, el);
+                    } else {
+                        existing.querySelectorAll('.connector-end-handle-container').forEach(n => n.remove());
+                    }
+                } else {
+                    const oldAdj = existing.querySelector('.shape-adjust-container');
+                    if (oldAdj) oldAdj.remove();
+                    existing.querySelectorAll('.connector-end-handle-container').forEach(n => n.remove());
+                    existing._boundAutoShapeId = null;
+                }
+                if (typeof window.isQuickShapeControlTarget === 'function' && window.isQuickShapeControlTarget(el)) {
+                    const curControlKey = el.getAttribute('data-shape-id') || '__legacy__';
+                    if (existing.querySelector('.shape-control-overlay') && existing._boundShapeControlEl === el && existing._boundShapeControlKey === curControlKey) {
+                        if (typeof window.updateShapeControlOverlay === 'function') {
+                            window.updateShapeControlOverlay(existing, el);
+                        }
+                    } else if (typeof window.renderShapeControlOverlay === 'function') {
+                        window.renderShapeControlOverlay(existing, el);
+                    }
+                } else {
+                    const oldShapeCtrl = existing.querySelector('.shape-control-overlay');
+                    if (oldShapeCtrl) oldShapeCtrl.remove();
+                    existing._boundShapeControlEl = null;
+                    existing._boundShapeControlKey = null;
+                }
                 if (typeof window.renderTextMarginControls === 'function') {
                     window.renderTextMarginControls(existing, el);
                 }
@@ -373,7 +409,16 @@ function computeMultiDragBounds(els) {
                 }
 
                 let csPill = existing.querySelector('.op-floating-css-color-pill');
-                if (el.getAttribute('data-is-theme') !== 'true' && el.getAttribute('data-is-border') !== 'true' && el.id !== 'native-border-art-border' && el.id !== 'native-blueprint-border') {
+                const suppressCssPillOnShape = typeof window.shouldSuppressFloatingCssColorPill === 'function'
+                    ? window.shouldSuppressFloatingCssColorPill(el)
+                    : ((el.getAttribute('data-type') === 'shape' && el.hasAttribute('data-shape-id')) ||
+                        el.getAttribute('data-type') === 'smart-arrow' ||
+                        (typeof window.isQuickShapeControlTarget === 'function' && window.isQuickShapeControlTarget(el)));
+                existing.classList.toggle('is-shape-control-target', !!suppressCssPillOnShape);
+                if (suppressCssPillOnShape) {
+                    if (csPill) csPill.remove();
+                    existing.querySelectorAll('.op-floating-css-color-pill').forEach(p => p.remove());
+                } else if (el.getAttribute('data-is-theme') !== 'true' && el.getAttribute('data-is-border') !== 'true' && el.id !== 'native-border-art-border' && el.id !== 'native-blueprint-border') {
                     if (!csPill) {
                         if (window.TemplateCSSColorEngine && typeof window.TemplateCSSColorEngine.renderFloatingPill === 'function') {
                             window.TemplateCSSColorEngine.renderFloatingPill(existing, el);
@@ -422,7 +467,7 @@ function computeMultiDragBounds(els) {
         if (els.length === 1) {
             const el = els[0];
             const overlay = document.createElement('div');
-            overlay.className = 'selected-overlay' + (isTransforming ? ' is-transforming' : '') + (el.classList.contains('cropping') ? ' is-cropping' : '') + (el.getAttribute('data-locked') === 'true' ? ' is-locked' : ''); 
+            overlay.className = 'selected-overlay' + (isTransforming ? ' is-transforming' : '') + (typeof state !== 'undefined' && state.dragMode === 'shape-adjust' ? ' is-adjusting-shape' : '') + (el.classList.contains('cropping') ? ' is-cropping' : '') + (el.getAttribute('data-locked') === 'true' ? ' is-locked' : ''); 
             overlay._boundEl = el;
             overlay._lastRot = el.style.transform; 
             overlay.style.cssText = `
@@ -483,6 +528,23 @@ function computeMultiDragBounds(els) {
                     }
                 }
 
+                // --- PARAMETRIC AUTOSHAPE YELLOW DIAMOND HANDLES ---
+                if (el.hasAttribute('data-shape-id') && window.AutoShapes) {
+                    if (typeof window.renderShapeAdjustControls === 'function') {
+                        window.renderShapeAdjustControls(overlay, el);
+                    }
+                    if (window.AutoShapes.isConnectorElement && window.AutoShapes.isConnectorElement(el) && typeof window.renderConnectorEndHandles === 'function') {
+                        window.renderConnectorEndHandles(overlay, el);
+                    }
+                }
+
+                // --- FLOATING QUICK SHAPE ADJUSTMENT BOX ---
+                if (typeof window.isQuickShapeControlTarget === 'function' && window.isQuickShapeControlTarget(el)) {
+                    if (typeof window.renderShapeControlOverlay === 'function') {
+                        window.renderShapeControlOverlay(overlay, el);
+                    }
+                }
+
                 // --- TEXT BOX MARGIN & INSET CONTROLS (v5.17.1) ---
                 if (typeof window.renderTextMarginControls === 'function') {
                     window.renderTextMarginControls(overlay, el);
@@ -496,7 +558,13 @@ function computeMultiDragBounds(els) {
                 }
 
                 // --- FLOATING COLORS & STYLE TOOLBAR (Top-Left) ---
-                if (el.getAttribute('data-is-theme') !== 'true' && el.getAttribute('data-is-border') !== 'true' && el.id !== 'native-border-art-border' && el.id !== 'native-blueprint-border') {
+                const skipCssPill = typeof window.shouldSuppressFloatingCssColorPill === 'function'
+                    ? window.shouldSuppressFloatingCssColorPill(el)
+                    : ((el.getAttribute('data-type') === 'shape' && el.hasAttribute('data-shape-id')) ||
+                        el.getAttribute('data-type') === 'smart-arrow' ||
+                        (typeof window.isQuickShapeControlTarget === 'function' && window.isQuickShapeControlTarget(el)));
+                overlay.classList.toggle('is-shape-control-target', !!skipCssPill);
+                if (!skipCssPill && el.getAttribute('data-is-theme') !== 'true' && el.getAttribute('data-is-border') !== 'true' && el.id !== 'native-border-art-border' && el.id !== 'native-blueprint-border') {
                     if (window.TemplateCSSColorEngine && typeof window.TemplateCSSColorEngine.renderFloatingPill === 'function') {
                         window.TemplateCSSColorEngine.renderFloatingPill(overlay, el);
                     }
@@ -989,6 +1057,828 @@ function computeMultiDragBounds(els) {
         overlay.appendChild(container);
     };
 
+    window.renderShapeAdjustControls = function(overlay, el) {
+        if (!overlay || !el || !el.hasAttribute('data-shape-id') || !window.AutoShapes) return;
+        const oldCont = overlay.querySelector('.shape-adjust-container');
+        if (oldCont) oldCont.remove();
+
+        const handles = window.AutoShapes.getHandlesForElement(el);
+        const shapeId = el.getAttribute('data-shape-id') || '';
+        overlay._boundAutoShapeId = shapeId;
+        if (!handles || handles.length === 0) return;
+
+        const container = document.createElement('div');
+        container.className = 'shape-adjust-container';
+
+        handles.forEach((h, idx) => {
+            const handle = document.createElement('div');
+            handle.className = 'shape-adjust-handle';
+            handle.dataset.adjustIndex = String(idx);
+            handle.style.left = h.x + 'px';
+            handle.style.top = h.y + 'px';
+            handle.style.cursor = h.cursor || 'pointer';
+            const tr = (str) => (typeof window.t === 'function' ? window.t(str) : str);
+            handle.title = tr(h.label ? h.label : 'Adjust Shape') + ' (' + tr('Double-click to reset') + ')';
+
+            handle.addEventListener('mousedown', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                const targetEl = state.selectedEl || el;
+                if (!targetEl || targetEl.getAttribute('data-locked') === 'true') return;
+                const w = parseFloat(targetEl.style.width) || targetEl.offsetWidth || 100;
+                const hDim = parseFloat(targetEl.style.height) || targetEl.offsetHeight || 100;
+                const latestHandles = window.AutoShapes.getHandlesForElement(targetEl, w, hDim);
+                const curH = latestHandles[idx] || h;
+                state.dragMode = 'shape-adjust';
+                state.dragData = {
+                    startX: e.clientX,
+                    startY: e.clientY,
+                    handleIndex: idx,
+                    startLx: curH.x,
+                    startLy: curH.y,
+                    w: w,
+                    h: hDim,
+                    el: targetEl,
+                    handle: handle,
+                    _hasMoved: false
+                };
+                handle.classList.add('dragging');
+                if (overlay) overlay.classList.add('is-adjusting-shape');
+                if (typeof window.syncActiveShapeAdjustHandle === 'function') {
+                    window.syncActiveShapeAdjustHandle(targetEl, idx, overlay);
+                }
+            });
+
+            handle.addEventListener('dblclick', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                const targetEl = state.selectedEl || el;
+                if (!targetEl || targetEl.getAttribute('data-locked') === 'true') return;
+                window.AutoShapes.resetHandleToDefault(targetEl, idx);
+                window.updateShapeAdjustOverlay(overlay, targetEl);
+                if (typeof updateThumbnails === 'function') updateThumbnails();
+                if (typeof pushHistory === 'function') pushHistory();
+            });
+
+            container.appendChild(handle);
+        });
+
+        overlay.appendChild(container);
+    };
+
+    window.renderConnectorEndHandles = function(overlay, el) {
+        if (!overlay || !el || !window.AutoShapes || !window.AutoShapes.isConnectorElement(el)) return;
+        overlay.querySelectorAll('.connector-end-handle-container').forEach(n => n.remove());
+        const loc = window.AutoShapes.getConnectorEndpointsLocal(el);
+        const container = document.createElement('div');
+        container.className = 'connector-end-handle-container';
+        const tr = (str) => (typeof window.t === 'function' ? window.t(str) : str);
+
+        [
+            { end: 'start', x: loc.x1, y: loc.y1, bound: !!el.getAttribute('data-shape-conn-start'), title: tr('Drag Start Point (Snaps to shapes)') },
+            { end: 'end', x: loc.x2, y: loc.y2, bound: !!el.getAttribute('data-shape-conn-end'), title: tr('Drag End Point (Snaps to shapes)') }
+        ].forEach((ep) => {
+            const h = document.createElement('div');
+            h.className = 'connector-end-handle' + (ep.bound ? ' is-snapped' : '');
+            h.dataset.connEnd = ep.end;
+            h.style.left = ep.x + 'px';
+            h.style.top = ep.y + 'px';
+            h.title = ep.title;
+
+            h.addEventListener('mousedown', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                const targetEl = (typeof state !== 'undefined' && state.selectedEl) || el;
+                if (!targetEl || targetEl.getAttribute('data-locked') === 'true') return;
+                const world = window.AutoShapes.getConnectorEndpointsWorld(targetEl);
+                state.dragMode = 'connector-end';
+                state.dragData = {
+                    el: targetEl,
+                    end: ep.end,
+                    origWorld: world,
+                    snappedAnchor: null,
+                    _hasMoved: false,
+                    handle: h
+                };
+                h.classList.add('dragging');
+                overlay.classList.add('is-adjusting-shape');
+            });
+
+            container.appendChild(h);
+        });
+        overlay.appendChild(container);
+    };
+
+    window.updateConnectorEndHandles = function(overlay, el) {
+        const targetOverlay = overlay || (el && (el.querySelector('.selected-overlay') || el.querySelector('.selection-overlay'))) || document.querySelector('.selected-overlay') || document.querySelector('.selection-overlay');
+        if (!targetOverlay || !el || !window.AutoShapes || !window.AutoShapes.isConnectorElement(el)) return;
+        const container = targetOverlay.querySelector('.connector-end-handle-container');
+        if (!container) {
+            window.renderConnectorEndHandles(targetOverlay, el);
+            return;
+        }
+        const loc = window.AutoShapes.getConnectorEndpointsLocal(el);
+        const startH = container.querySelector('.connector-end-handle[data-conn-end="start"]');
+        const endH = container.querySelector('.connector-end-handle[data-conn-end="end"]');
+        if (startH) {
+            startH.style.left = loc.x1 + 'px';
+            startH.style.top = loc.y1 + 'px';
+            startH.classList.toggle('is-snapped', !!el.getAttribute('data-shape-conn-start'));
+        }
+        if (endH) {
+            endH.style.left = loc.x2 + 'px';
+            endH.style.top = loc.y2 + 'px';
+            endH.classList.toggle('is-snapped', !!el.getAttribute('data-shape-conn-end'));
+        }
+    };
+
+    window.syncActiveShapeAdjustHandle = function(el, handleIndex, overlay) {
+        if (!el || !window.AutoShapes || typeof window.AutoShapes.getAdjustSpecs !== 'function') return;
+        const specs = window.AutoShapes.getAdjustSpecs(el);
+        if (!specs.length) return;
+        const curIdx = Number.isInteger(el._activeShapeAdjustSpecIdx) ? el._activeShapeAdjustSpecIdx : 0;
+        const curSpec = specs[curIdx];
+        if (!curSpec || curSpec.handleIndex !== handleIndex) {
+            const match = specs.find(s => s.handleIndex === handleIndex);
+            if (match) {
+                el._activeShapeAdjustSpecIdx = match.index;
+            }
+        }
+        if (typeof window.updateShapeControlOverlay === 'function') {
+            window.updateShapeControlOverlay(overlay || null, el);
+        }
+    };
+
+    window.isQuickShapeControlTarget = function(el) {
+        if (!el || !el.getAttribute) return false;
+        if (el.getAttribute('data-type') !== 'shape') return false;
+        if (el.getAttribute('data-locked') === 'true' || el.getAttribute('data-hf-locked') === 'true') return false;
+        if (el.getAttribute('data-is-theme') === 'true' || el.getAttribute('data-is-border') === 'true') return false;
+        if (el.id === 'native-border-art-border' || el.id === 'native-blueprint-border') return false;
+        if (el.classList && (el.classList.contains('op-hf-box') || el.classList.contains('editing-shape') || el.classList.contains('cropping'))) return false;
+        if (el.querySelector('svg.smart-arrow-svg, .progress-bar-widget')) return false;
+        if (el.hasAttribute('data-dot-to-dot') || el.hasAttribute('data-bingo-raffle') || el.hasAttribute('data-wordsearch') || el.hasAttribute('data-crossword') || el.hasAttribute('data-codebreaker') || el.hasAttribute('data-cryptogram') || el.hasAttribute('data-chart')) return false;
+        if (window.isChartElement && window.isChartElement(el)) return false;
+        const content = el.querySelector('.element-content') || el;
+        const svg = content.querySelector('svg');
+        if (!svg) return false;
+        if (!el.hasAttribute('data-shape-id') && typeof window.isCompositeSvgElement === 'function' && window.isCompositeSvgElement(el)) {
+            return false;
+        }
+        return true;
+    };
+
+    window.shouldSuppressFloatingCssColorPill = function(el) {
+        if (!el || !el.getAttribute) return false;
+        const dtype = el.getAttribute('data-type') || '';
+        const isShapeLike = (typeof el.matches === 'function' && (el.matches('[data-shape-id]') || el.matches('[data-type="smart-arrow"]'))) ||
+            el.hasAttribute('data-shape-id') ||
+            dtype === 'smart-arrow' ||
+            (typeof window.isQuickShapeControlTarget === 'function' && window.isQuickShapeControlTarget(el));
+        if (!isShapeLike) return false;
+
+        const builtinVarRe = /^--(ui-theme-|zoom-|handle-|rotate-|crop-|shape-|arrow-|arrow-ui-|op-ref-|slider-)/i;
+        const hasCustomCssVarDecl = (node) => {
+            if (!node || !node.getAttribute) return false;
+            const st = node.getAttribute('style') || '';
+            if (!st) return false;
+            const declMatches = st.match(/--[a-z0-9_-]+\s*:/gi) || [];
+            for (let i = 0; i < declMatches.length; i++) {
+                const name = declMatches[i].replace(/\s*:$/, '').trim();
+                if (!builtinVarRe.test(name)) return true;
+            }
+            const varMatches = st.match(/var\(\s*(--[a-z0-9_-]+)/gi) || [];
+            for (let i = 0; i < varMatches.length; i++) {
+                const name = varMatches[i].replace(/^var\(\s*/i, '').trim();
+                if (!builtinVarRe.test(name)) return true;
+            }
+            return false;
+        };
+        if (hasCustomCssVarDecl(el)) return false;
+        if (typeof el.querySelectorAll === 'function') {
+            const styledNodes = el.querySelectorAll('[style]');
+            for (let i = 0; i < styledNodes.length; i++) {
+                if (hasCustomCssVarDecl(styledNodes[i])) return false;
+            }
+        }
+        return true;
+    };
+
+    function formatShapeAdjustReadout(spec, val) {
+        if (!spec) return '';
+        if (spec.unit === 'deg') {
+            return Math.round(val) + '°';
+        }
+        const span = spec.max - spec.min;
+        const pct = span > 0 ? Math.round(((val - spec.min) / span) * 100) : 0;
+        return Math.max(0, Math.min(100, pct)) + '%';
+    }
+
+    function specValueToSliderPos(spec, val) {
+        if (!spec) return 0;
+        const span = spec.max - spec.min;
+        if (span <= 0) return 0;
+        const norm = (val - spec.min) / span;
+        return Math.max(0, Math.min(1000, Math.round(norm * 1000)));
+    }
+
+    function sliderPosToSpecValue(spec, pos) {
+        if (!spec) return 0;
+        const norm = Math.max(0, Math.min(1, (parseFloat(pos) || 0) / 1000));
+        return spec.min + norm * (spec.max - spec.min);
+    }
+
+    function buildShapeDashSvg(mode) {
+        if (mode === 'dashed') {
+            return '<svg viewBox="0 0 22 6" width="22" height="6" aria-hidden="true"><line x1="1" y1="3" x2="21" y2="3" stroke="currentColor" stroke-width="2" stroke-dasharray="5 3" stroke-linecap="butt"/></svg>';
+        }
+        if (mode === 'dotted') {
+            return '<svg viewBox="0 0 22 6" width="22" height="6" aria-hidden="true"><line x1="2" y1="3" x2="21" y2="3" stroke="currentColor" stroke-width="2" stroke-dasharray="2 3" stroke-linecap="round"/></svg>';
+        }
+        return '<svg viewBox="0 0 22 6" width="22" height="6" aria-hidden="true"><line x1="1" y1="3" x2="21" y2="3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+    }
+
+    function openQuickShapeColorPicker(anchorBtn, initialHex, onPick) {
+        if (window.CustomColorPicker && typeof window.CustomColorPicker.open === 'function') {
+            window.CustomColorPicker.open(anchorBtn, initialHex, onPick);
+            return;
+        }
+        const fallback = document.createElement('input');
+        fallback.type = 'color';
+        fallback.value = /^#[0-9a-f]{6}$/i.test(initialHex) ? initialHex : '#3498db';
+        fallback.style.cssText = 'position:fixed;left:-9999px;top:-9999px;opacity:0;';
+        document.body.appendChild(fallback);
+        fallback.addEventListener('input', () => onPick(fallback.value, true));
+        fallback.addEventListener('change', () => {
+            onPick(fallback.value, false);
+            fallback.remove();
+        });
+        fallback.click();
+    }
+
+    window.renderShapeControlOverlay = function(overlay, el) {
+        if (!overlay || !el || !window.AutoShapes) return;
+        const oldBox = overlay.querySelector('.shape-control-overlay');
+        if (oldBox) oldBox.remove();
+        if (!window.isQuickShapeControlTarget(el)) {
+            overlay._boundShapeControlEl = null;
+            overlay._boundShapeControlKey = null;
+            return;
+        }
+
+        const tr = (str) => (typeof window.t === 'function' ? window.t(str) : str);
+        const specs = window.AutoShapes.getAdjustSpecs(el);
+        const styleState = window.AutoShapes.getShapeStyleState(el);
+        const curShapeKey = el.getAttribute('data-shape-id') || '__legacy__';
+        overlay._boundShapeControlEl = el;
+        overlay._boundShapeControlKey = curShapeKey;
+
+        if (!Number.isInteger(el._activeShapeAdjustSpecIdx) || el._activeShapeAdjustSpecIdx < 0 || el._activeShapeAdjustSpecIdx >= specs.length) {
+            el._activeShapeAdjustSpecIdx = 0;
+        }
+
+        const box = document.createElement('div');
+        box.className = 'shape-control-overlay';
+        box.setAttribute('role', 'toolbar');
+        box.setAttribute('aria-label', tr('Quick Shape Controls'));
+
+        // Prevent canvas drag/deselect/double-click modal when interacting with controls
+        ['mousedown', 'pointerdown', 'mouseup', 'click', 'dblclick', 'touchstart'].forEach(evtName => {
+            box.addEventListener(evtName, (e) => {
+                e.stopPropagation();
+            });
+        });
+
+        // ---------------------------------------------------------------------
+        // ROW 1: Contextual Yellow-Diamond Adjust Row (parametric shapes only)
+        // ---------------------------------------------------------------------
+        if (specs.length > 0) {
+            const adjustSection = document.createElement('div');
+            adjustSection.className = 'shape-control-adjust-section';
+
+            if (specs.length > 1) {
+                const tabsRow = document.createElement('div');
+                tabsRow.className = 'shape-adjust-tabs';
+                specs.forEach((sp) => {
+                    const tabBtn = document.createElement('button');
+                    tabBtn.type = 'button';
+                    tabBtn.className = 'shape-adjust-tab' + (sp.index === el._activeShapeAdjustSpecIdx ? ' active' : '');
+                    tabBtn.dataset.specIndex = String(sp.index);
+                    tabBtn.textContent = tr(sp.shortLabel);
+                    tabBtn.title = tr(sp.label);
+                    tabBtn.addEventListener('click', (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        el._activeShapeAdjustSpecIdx = sp.index;
+                        window.updateShapeControlOverlay(overlay, el);
+                        const hEls = overlay.querySelectorAll('.shape-adjust-handle');
+                        hEls.forEach((he, hIdx) => {
+                            he.classList.toggle('active-spec-pulse', hIdx === sp.handleIndex);
+                        });
+                        setTimeout(() => {
+                            overlay.querySelectorAll('.shape-adjust-handle.active-spec-pulse').forEach(he => he.classList.remove('active-spec-pulse'));
+                        }, 420);
+                    });
+                    tabsRow.appendChild(tabBtn);
+                });
+                adjustSection.appendChild(tabsRow);
+            }
+
+            const activeSpec = specs[el._activeShapeAdjustSpecIdx] || specs[0];
+            const sliderRow = document.createElement('div');
+            sliderRow.className = 'shape-control-adjust-row';
+
+            const diamondIcon = document.createElement('span');
+            diamondIcon.className = 'shape-adjust-diamond-icon';
+            diamondIcon.setAttribute('aria-hidden', 'true');
+
+            const labelEl = document.createElement('span');
+            labelEl.className = 'shape-adjust-active-label';
+            labelEl.textContent = tr(specs.length > 1 ? activeSpec.shortLabel : activeSpec.label);
+            labelEl.title = tr(activeSpec.label);
+
+            const rangeInput = document.createElement('input');
+            rangeInput.type = 'range';
+            rangeInput.className = 'shape-adjust-range-input';
+            rangeInput.min = '0';
+            rangeInput.max = '1000';
+            rangeInput.step = '1';
+            rangeInput.value = String(specValueToSliderPos(activeSpec, activeSpec.value));
+            rangeInput.setAttribute('aria-label', tr(activeSpec.label));
+
+            const readoutEl = document.createElement('span');
+            readoutEl.className = 'shape-adjust-range-val';
+            readoutEl.textContent = formatShapeAdjustReadout(activeSpec, activeSpec.value);
+
+            const resetBtn = document.createElement('button');
+            resetBtn.type = 'button';
+            resetBtn.className = 'shape-adjust-reset-btn';
+            resetBtn.title = tr('Reset');
+            resetBtn.setAttribute('aria-label', tr('Reset'));
+            resetBtn.innerHTML = '<i class="fas fa-undo-alt"></i>';
+
+            rangeInput.addEventListener('input', (e) => {
+                e.stopPropagation();
+                const latestSpecs = window.AutoShapes.getAdjustSpecs(el);
+                const curIdx = Math.max(0, Math.min(latestSpecs.length - 1, el._activeShapeAdjustSpecIdx || 0));
+                const sp = latestSpecs[curIdx];
+                if (!sp) return;
+                const nextVal = sliderPosToSpecValue(sp, rangeInput.value);
+                window.AutoShapes.setAdjustValue(el, curIdx, nextVal);
+                readoutEl.textContent = formatShapeAdjustReadout(sp, nextVal);
+            });
+            rangeInput.addEventListener('change', (e) => {
+                e.stopPropagation();
+                if (typeof window.updateThumbnails === 'function') window.updateThumbnails();
+                if (typeof window.pushHistory === 'function') window.pushHistory();
+            });
+            rangeInput.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const latestSpecs = window.AutoShapes.getAdjustSpecs(el);
+                const curIdx = Math.max(0, Math.min(latestSpecs.length - 1, el._activeShapeAdjustSpecIdx || 0));
+                const sp = latestSpecs[curIdx];
+                if (!sp) return;
+                const step = sp.unit === 'deg' ? 5 : (sp.max - sp.min) * 0.02;
+                const dir = e.deltaY < 0 ? 1 : -1;
+                const nextVal = Math.max(sp.min, Math.min(sp.max, sp.value + dir * step));
+                window.AutoShapes.setAdjustValue(el, curIdx, nextVal);
+                if (typeof window.updateThumbnails === 'function') window.updateThumbnails();
+                if (typeof window.pushHistory === 'function') window.pushHistory();
+            }, { passive: false });
+
+            resetBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const curIdx = el._activeShapeAdjustSpecIdx || 0;
+                window.AutoShapes.resetAdjustSpec(el, curIdx);
+                window.updateShapeControlOverlay(overlay, el);
+                if (typeof window.updateThumbnails === 'function') window.updateThumbnails();
+                if (typeof window.pushHistory === 'function') window.pushHistory();
+            });
+
+            sliderRow.appendChild(diamondIcon);
+            sliderRow.appendChild(labelEl);
+            sliderRow.appendChild(rangeInput);
+            sliderRow.appendChild(readoutEl);
+            sliderRow.appendChild(resetBtn);
+            adjustSection.appendChild(sliderRow);
+            box.appendChild(adjustSection);
+
+            const hDiv1 = document.createElement('div');
+            hDiv1.className = 'arrow-tip-h-divider';
+            box.appendChild(hDiv1);
+        }
+
+        // ---------------------------------------------------------------------
+        // ROW 2: Colors (Fill & Outline), Dash Toggle & Format Properties
+        // ---------------------------------------------------------------------
+        const styleRow = document.createElement('div');
+        styleRow.className = 'shape-control-style-row';
+
+        if (!styleState.isOpenLine) {
+            const fillWrap = document.createElement('div');
+            fillWrap.className = 'shape-color-control';
+
+            const fillBtn = document.createElement('button');
+            fillBtn.type = 'button';
+            fillBtn.className = 'arrow-color-btn shape-fill-btn';
+            const fillLabelText = tr('Fill');
+            fillBtn.title = tr('Shape Fill') + ' (' + tr('Right-click for None') + ')';
+            fillBtn.innerHTML = `<span class="arrow-color-swatch-wrap"><span class="arrow-color-swatch shape-fill-swatch"></span></span><span>${fillLabelText}</span>`;
+
+            fillBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const st = window.AutoShapes.getShapeStyleState(el);
+                openQuickShapeColorPicker(fillBtn, st.fillHex, (newColor, isLiveInput) => {
+                    window.AutoShapes.setShapeFill(el, newColor);
+                    window.updateShapeControlOverlay(overlay, el);
+                    if (!isLiveInput) {
+                        if (typeof window.updateThumbnails === 'function') window.updateThumbnails();
+                        if (typeof window.pushHistory === 'function') window.pushHistory();
+                    }
+                });
+            });
+            fillBtn.addEventListener('contextmenu', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const st = window.AutoShapes.getShapeStyleState(el);
+                const nextFill = st.fillIsNone ? (el.dataset.prevShapeFill || '#3498db') : 'none';
+                window.AutoShapes.setShapeFill(el, nextFill);
+                window.updateShapeControlOverlay(overlay, el);
+                if (typeof window.updateThumbnails === 'function') window.updateThumbnails();
+                if (typeof window.pushHistory === 'function') window.pushHistory();
+            });
+
+            const fillClearBtn = document.createElement('button');
+            fillClearBtn.type = 'button';
+            fillClearBtn.className = 'shape-color-clear-btn shape-fill-clear-btn';
+            fillClearBtn.title = tr('Clear Fill');
+            fillClearBtn.setAttribute('aria-label', tr('Clear Fill'));
+            fillClearBtn.innerHTML = '&times;';
+            fillClearBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                window.AutoShapes.setShapeFill(el, 'none');
+                window.updateShapeControlOverlay(overlay, el);
+                if (typeof window.updateThumbnails === 'function') window.updateThumbnails();
+                if (typeof window.pushHistory === 'function') window.pushHistory();
+            });
+
+            fillWrap.appendChild(fillBtn);
+            fillWrap.appendChild(fillClearBtn);
+            styleRow.appendChild(fillWrap);
+        }
+
+        const strokeWrap = document.createElement('div');
+        strokeWrap.className = 'shape-color-control';
+
+        const strokeBtn = document.createElement('button');
+        strokeBtn.type = 'button';
+        strokeBtn.className = 'arrow-color-btn shape-stroke-btn';
+        const outlineLabelText = tr('Outline');
+        strokeBtn.title = tr('Shape Outline') + ' (' + tr('Right-click for None') + ')';
+        strokeBtn.innerHTML = `<span class="arrow-color-swatch-wrap"><span class="arrow-color-swatch shape-stroke-swatch"></span></span><span>${outlineLabelText}</span>`;
+
+        strokeBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const st = window.AutoShapes.getShapeStyleState(el);
+            openQuickShapeColorPicker(strokeBtn, st.strokeHex, (newColor, isLiveInput) => {
+                window.AutoShapes.setShapeOutline(el, newColor);
+                window.updateShapeControlOverlay(overlay, el);
+                if (!isLiveInput) {
+                    if (typeof window.updateThumbnails === 'function') window.updateThumbnails();
+                    if (typeof window.pushHistory === 'function') window.pushHistory();
+                }
+            });
+        });
+        strokeBtn.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const st = window.AutoShapes.getShapeStyleState(el);
+            const nextStroke = st.strokeIsNone ? (el.dataset.prevShapeStroke || '#2c3e50') : 'none';
+            window.AutoShapes.setShapeOutline(el, nextStroke);
+            window.updateShapeControlOverlay(overlay, el);
+            if (typeof window.updateThumbnails === 'function') window.updateThumbnails();
+            if (typeof window.pushHistory === 'function') window.pushHistory();
+        });
+
+        const strokeClearBtn = document.createElement('button');
+        strokeClearBtn.type = 'button';
+        strokeClearBtn.className = 'shape-color-clear-btn shape-stroke-clear-btn';
+        strokeClearBtn.title = tr('Clear Outline');
+        strokeClearBtn.setAttribute('aria-label', tr('Clear Outline'));
+        strokeClearBtn.innerHTML = '&times;';
+        strokeClearBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            window.AutoShapes.setShapeOutline(el, 'none');
+            window.updateShapeControlOverlay(overlay, el);
+            if (typeof window.updateThumbnails === 'function') window.updateThumbnails();
+            if (typeof window.pushHistory === 'function') window.pushHistory();
+        });
+
+        strokeWrap.appendChild(strokeBtn);
+        strokeWrap.appendChild(strokeClearBtn);
+        styleRow.appendChild(strokeWrap);
+
+        // Connector Start / End Arrowhead Selectors (rendered inline inside Row 2 when Fill is hidden)
+        if (window.AutoShapes && typeof window.AutoShapes.isConnectorElement === 'function' && window.AutoShapes.isConnectorElement(el)) {
+            const curArrows = window.AutoShapes.getConnectorArrowheads(el);
+            const arrowOpts = [
+                { v: 'none', label: 'None' },
+                { v: 'triangle', label: 'Triangle' },
+                { v: 'open', label: 'Open' },
+                { v: 'diamond', label: 'Diamond' },
+                { v: 'circle', label: 'Circle' }
+            ];
+            const makeArrowSelect = (which, curVal, shortLbl, ariaLbl) => {
+                const wrap = document.createElement('label');
+                wrap.className = 'shape-conn-arrow-ctrl';
+                wrap.title = tr(ariaLbl);
+                const lblSpan = document.createElement('span');
+                lblSpan.textContent = tr(shortLbl);
+                const sel = document.createElement('select');
+                sel.className = 'shape-conn-arrow-select';
+                sel.dataset.connArrowSide = which;
+                sel.setAttribute('aria-label', tr(ariaLbl));
+                arrowOpts.forEach(o => {
+                    const optEl = document.createElement('option');
+                    optEl.value = o.v;
+                    optEl.textContent = tr(o.label);
+                    if (o.v === curVal) optEl.selected = true;
+                    sel.appendChild(optEl);
+                });
+                sel.addEventListener('change', (ev) => {
+                    ev.stopPropagation();
+                    window.AutoShapes.setConnectorArrowhead(el, which, sel.value);
+                    window.updateShapeControlOverlay(overlay, el);
+                    if (typeof window.updateThumbnails === 'function') window.updateThumbnails();
+                    if (typeof window.pushHistory === 'function') window.pushHistory();
+                });
+                wrap.appendChild(lblSpan);
+                wrap.appendChild(sel);
+                return wrap;
+            };
+            styleRow.appendChild(makeArrowSelect('start', curArrows.start, 'Start', 'Start Arrowhead'));
+            styleRow.appendChild(makeArrowSelect('end', curArrows.end, 'End', 'End Arrowhead'));
+        }
+
+        // Dash segmented toggle: Solid / Dashed / Dotted
+        const dashGroup = document.createElement('div');
+        dashGroup.className = 'shape-dash-group';
+        dashGroup.setAttribute('role', 'group');
+        dashGroup.setAttribute('aria-label', tr('Outline Style'));
+        [
+            { mode: 'solid', label: 'Solid' },
+            { mode: 'dashed', label: 'Dashed' },
+            { mode: 'dotted', label: 'Dotted' }
+        ].forEach((opt) => {
+            const dBtn = document.createElement('button');
+            dBtn.type = 'button';
+            dBtn.className = 'shape-dash-btn' + (styleState.dashMode === opt.mode ? ' active' : '');
+            dBtn.dataset.dash = opt.mode;
+            dBtn.title = tr(opt.label);
+            dBtn.setAttribute('aria-label', tr(opt.label));
+            dBtn.innerHTML = buildShapeDashSvg(opt.mode);
+            dBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                window.AutoShapes.setShapeDash(el, opt.mode);
+                window.updateShapeControlOverlay(overlay, el);
+                if (typeof window.updateThumbnails === 'function') window.updateThumbnails();
+                if (typeof window.pushHistory === 'function') window.pushHistory();
+            });
+            dashGroup.appendChild(dBtn);
+        });
+        styleRow.appendChild(dashGroup);
+
+        // Compact More / Format Properties button
+        const moreBtn = document.createElement('button');
+        moreBtn.type = 'button';
+        moreBtn.className = 'shape-more-btn';
+        moreBtn.title = tr('Format Properties');
+        moreBtn.setAttribute('aria-label', tr('Format Properties'));
+        moreBtn.innerHTML = '<i class="fas fa-sliders-h"></i>';
+        moreBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (typeof state !== 'undefined') state.selectedEl = el;
+            if (window.ContextMenuActions && typeof window.ContextMenuActions.formatTextBox === 'function') {
+                window.ContextMenuActions.formatTextBox();
+            }
+        });
+        styleRow.appendChild(moreBtn);
+        box.appendChild(styleRow);
+
+        const hDiv2 = document.createElement('div');
+        hDiv2.className = 'arrow-tip-h-divider';
+        box.appendChild(hDiv2);
+
+        // ---------------------------------------------------------------------
+        // ROW 3: Outline Width (matching .arrow-tip-slider-overlay Width row)
+        // ---------------------------------------------------------------------
+        const widthRow = document.createElement('div');
+        widthRow.className = 'arrow-thickness-section shape-width-row';
+
+        const widthLabel = document.createElement('span');
+        widthLabel.className = 'arrow-thickness-label';
+        const widthLabelText = tr('Width:');
+        widthLabel.innerHTML = `<i class="fas fa-minus"></i> <span>${widthLabelText}</span>`;
+
+        const minusBtn = document.createElement('button');
+        minusBtn.type = 'button';
+        minusBtn.className = 'arrow-thickness-step-btn';
+        minusBtn.textContent = '-';
+        minusBtn.title = tr('Decrease Width');
+
+        const widthSlider = document.createElement('input');
+        widthSlider.type = 'range';
+        widthSlider.className = 'arrow-stroke-width-input shape-stroke-width-input';
+        widthSlider.min = '0';
+        widthSlider.max = '24';
+        widthSlider.step = '1';
+        widthSlider.value = String(styleState.strokeWidth);
+        widthSlider.setAttribute('aria-label', tr('Outline Width'));
+
+        const plusBtn = document.createElement('button');
+        plusBtn.type = 'button';
+        plusBtn.className = 'arrow-thickness-step-btn';
+        plusBtn.textContent = '+';
+        plusBtn.title = tr('Increase Width');
+
+        const widthVal = document.createElement('span');
+        widthVal.className = 'arrow-stroke-width-val shape-stroke-width-val';
+        widthVal.textContent = styleState.strokeWidth + 'px';
+
+        const applyWidthLive = (val, commitHistory) => {
+            const clamped = Math.max(0, Math.min(24, Math.round(parseFloat(val) || 0)));
+            window.AutoShapes.setShapeStrokeWidth(el, clamped);
+            window.updateShapeControlOverlay(overlay, el);
+            if (commitHistory) {
+                if (typeof window.updateThumbnails === 'function') window.updateThumbnails();
+                if (typeof window.pushHistory === 'function') window.pushHistory();
+            }
+        };
+
+        widthSlider.addEventListener('input', (e) => {
+            e.stopPropagation();
+            applyWidthLive(widthSlider.value, false);
+        });
+        widthSlider.addEventListener('change', (e) => {
+            e.stopPropagation();
+            if (typeof window.updateThumbnails === 'function') window.updateThumbnails();
+            if (typeof window.pushHistory === 'function') window.pushHistory();
+        });
+        minusBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const cur = window.AutoShapes.getShapeStyleState(el).strokeWidth;
+            applyWidthLive(cur - 1, true);
+        });
+        plusBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const cur = window.AutoShapes.getShapeStyleState(el).strokeWidth;
+            applyWidthLive(cur + 1, true);
+        });
+        widthRow.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const cur = window.AutoShapes.getShapeStyleState(el).strokeWidth;
+            const delta = e.deltaY < 0 ? 1 : -1;
+            applyWidthLive(cur + delta, true);
+        }, { passive: false });
+
+        widthRow.appendChild(widthLabel);
+        widthRow.appendChild(minusBtn);
+        widthRow.appendChild(widthSlider);
+        widthRow.appendChild(plusBtn);
+        widthRow.appendChild(widthVal);
+        box.appendChild(widthRow);
+
+        overlay.appendChild(box);
+        window.updateShapeControlOverlay(overlay, el);
+    };
+
+    window.updateShapeControlOverlay = function(overlay, el) {
+        const targetOverlay = overlay || (el && (el.querySelector('.selected-overlay') || el.querySelector('.selection-overlay'))) || document.querySelector('.selected-overlay') || document.querySelector('.selection-overlay');
+        if (!targetOverlay || !el || !window.AutoShapes) return;
+        const box = targetOverlay.querySelector('.shape-control-overlay');
+        if (!box) return;
+
+        const tr = (str) => (typeof window.t === 'function' ? window.t(str) : str);
+        const specs = window.AutoShapes.getAdjustSpecs(el);
+        const styleState = window.AutoShapes.getShapeStyleState(el);
+
+        // Update Row 1 (Contextual Yellow-Diamond Adjust Row)
+        if (specs.length > 0) {
+            if (!Number.isInteger(el._activeShapeAdjustSpecIdx) || el._activeShapeAdjustSpecIdx < 0 || el._activeShapeAdjustSpecIdx >= specs.length) {
+                el._activeShapeAdjustSpecIdx = 0;
+            }
+            const activeSpec = specs[el._activeShapeAdjustSpecIdx] || specs[0];
+            box.querySelectorAll('.shape-adjust-tab').forEach(tb => {
+                tb.classList.toggle('active', parseInt(tb.dataset.specIndex, 10) === activeSpec.index);
+            });
+            const labelEl = box.querySelector('.shape-adjust-active-label');
+            if (labelEl) {
+                labelEl.textContent = tr(specs.length > 1 ? activeSpec.shortLabel : activeSpec.label);
+                labelEl.title = tr(activeSpec.label);
+            }
+            const rangeInput = box.querySelector('.shape-adjust-range-input');
+            if (rangeInput && document.activeElement !== rangeInput) {
+                rangeInput.value = String(specValueToSliderPos(activeSpec, activeSpec.value));
+            }
+            const readoutEl = box.querySelector('.shape-adjust-range-val');
+            if (readoutEl) {
+                readoutEl.textContent = formatShapeAdjustReadout(activeSpec, activeSpec.value);
+            }
+        }
+
+        // Update Row 2 Swatches & Clear buttons
+        const fillSwatch = box.querySelector('.shape-fill-swatch');
+        if (fillSwatch) {
+            fillSwatch.classList.toggle('is-none', styleState.fillIsNone);
+            fillSwatch.classList.toggle('is-gradient', styleState.fillIsGradient);
+            fillSwatch.style.background = (styleState.fillIsNone || styleState.fillIsGradient) ? '' : styleState.fillHex;
+        }
+        const fillClearBtn = box.querySelector('.shape-fill-clear-btn');
+        if (fillClearBtn) {
+            fillClearBtn.style.display = styleState.fillIsNone ? 'none' : '';
+        }
+
+        const strokeSwatch = box.querySelector('.shape-stroke-swatch');
+        if (strokeSwatch) {
+            strokeSwatch.classList.toggle('is-none', styleState.strokeIsNone);
+            strokeSwatch.style.background = styleState.strokeIsNone ? '' : styleState.strokeHex;
+        }
+        const strokeClearBtn = box.querySelector('.shape-stroke-clear-btn');
+        if (strokeClearBtn) {
+            strokeClearBtn.style.display = styleState.strokeIsNone ? 'none' : '';
+        }
+
+        box.querySelectorAll('.shape-dash-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.dash === styleState.dashMode);
+        });
+
+        if (window.AutoShapes && typeof window.AutoShapes.isConnectorElement === 'function' && window.AutoShapes.isConnectorElement(el)) {
+            const curArrows = window.AutoShapes.getConnectorArrowheads(el);
+            const sSel = box.querySelector('.shape-conn-arrow-select[data-conn-arrow-side="start"]');
+            const eSel = box.querySelector('.shape-conn-arrow-select[data-conn-arrow-side="end"]');
+            if (sSel && document.activeElement !== sSel) sSel.value = curArrows.start;
+            if (eSel && document.activeElement !== eSel) eSel.value = curArrows.end;
+        }
+
+        // Update Row 3 Width slider & readout
+        const widthSlider = box.querySelector('.shape-stroke-width-input');
+        if (widthSlider && document.activeElement !== widthSlider) {
+            widthSlider.value = String(styleState.strokeWidth);
+        }
+        const widthVal = box.querySelector('.shape-stroke-width-val');
+        if (widthVal) {
+            widthVal.textContent = styleState.strokeWidth + 'px';
+        }
+
+        // Flip above element (dock-top) when near the bottom edge of #paper
+        const topPos = parseFloat(el.style.top) || 0;
+        const elH = parseFloat(el.style.height) || el.offsetHeight || 100;
+        const paperEl = document.getElementById('paper');
+        const paperH = (paperEl && parseFloat(paperEl.style.height)) || 1123;
+        const zoom = (typeof state !== 'undefined' && parseFloat(state.zoom)) || 0.6;
+        const uiScale = Math.min(3.5, Math.max(0.5, 1 / zoom));
+        const estHeight = specs.length > 1 ? 132 : (specs.length === 1 ? 106 : 82);
+        const isNearBottom = (topPos + elH + (estHeight * uiScale) > paperH);
+        box.classList.toggle('dock-top', isNearBottom);
+    };
+
+    window.updateShapeAdjustOverlay = function(overlay, el) {
+        const targetOverlay = overlay || (el && (el.querySelector('.selected-overlay') || el.querySelector('.selection-overlay'))) || document.querySelector('.selected-overlay') || document.querySelector('.selection-overlay');
+        if (!targetOverlay || !el || !el.hasAttribute('data-shape-id') || !window.AutoShapes) return;
+        const shapeId = el.getAttribute('data-shape-id') || '';
+        const handles = window.AutoShapes.getHandlesForElement(el);
+        const existing = targetOverlay.querySelectorAll('.shape-adjust-handle');
+        if (targetOverlay._boundAutoShapeId !== shapeId || existing.length !== handles.length) {
+            window.renderShapeAdjustControls(targetOverlay, el);
+        } else {
+            handles.forEach((h, idx) => {
+                const hEl = existing[idx];
+                if (hEl) {
+                    hEl.style.left = h.x + 'px';
+                    hEl.style.top = h.y + 'px';
+                    hEl.style.cursor = h.cursor || 'pointer';
+                }
+            });
+        }
+        if (typeof window.updateShapeControlOverlay === 'function') {
+            window.updateShapeControlOverlay(targetOverlay, el);
+        }
+        if (typeof window.updateConnectorEndHandles === 'function') {
+            window.updateConnectorEndHandles(targetOverlay, el);
+        }
+    };
+
     /**
      * Synchronously update the position and values of the Tip subbox, handle, and slider.
      */
@@ -1098,7 +1988,7 @@ function computeMultiDragBounds(els) {
         if (el.querySelector('table')) return false;
         if (el.getAttribute('data-type') === 'smart-arrow' || el.querySelector('.smart-arrow-svg') || el.querySelector('.smart-arrow-baked-img')) return false;
         if (el.getAttribute('data-type') === 'progress-bar' || el.getAttribute('data-type') === 'chart') return false;
-        if (el.getAttribute('data-type') === 'shape' && !el.querySelector('[contenteditable="true"]')) return false;
+        if (el.getAttribute('data-type') === 'shape') return false;
         if (el.getAttribute('data-is-border') === 'true' || el.id === 'native-border-art-border') return false;
         if (el.getAttribute('data-type') === 'advertisement' || el.classList.contains('has-advertisement') || el.hasAttribute('data-ad-preset') || el.querySelector('.element-advertisement')) {
             return true;
@@ -1764,6 +2654,10 @@ function computeMultiDragBounds(els) {
 
     window.updateColorStylePillPosition = function(pill, el) {
         if (!pill || !el) return;
+        if (typeof window.shouldSuppressFloatingCssColorPill === 'function' && window.shouldSuppressFloatingCssColorPill(el)) {
+            if (pill.parentNode) pill.parentNode.removeChild(pill);
+            return;
+        }
         if (typeof window.ensureColorStylePillStyles === 'function') window.ensureColorStylePillStyles();
         pill.style.display = '';
         const zoom = (typeof state !== 'undefined' && parseFloat(state.zoom)) || 0.6;
@@ -5401,10 +6295,20 @@ window.decryptDocumentData = async function(encryptedObj, password) {
         
         leftGroup.appendChild(panBtn);
 
+        window.disablePanMode = function() {
+            if (!panModeEnabled) return;
+            panModeEnabled = false;
+            panBtn.classList.remove('active');
+            viewport.classList.remove('pan-mode');
+        };
+
         // Click event to toggle Pan Mode
         panBtn.addEventListener('click', () => {
             panModeEnabled = !panModeEnabled;
             if (panModeEnabled) {
+                if (window.ShapeDrawMode && typeof window.ShapeDrawMode.isActive === 'function' && window.ShapeDrawMode.isActive()) {
+                    window.ShapeDrawMode.cancel();
+                }
                 panBtn.classList.add('active');
                 viewport.classList.add('pan-mode');
                 if (typeof deselect === 'function') deselect(); 
@@ -5803,6 +6707,13 @@ window.decryptDocumentData = async function(encryptedObj, password) {
     window.handleMouseDown = function(e) {
         if (e.button !== 0) return;
         if (e.target && e.target.closest && e.target.closest('.op-textflow-pill')) return;
+        if (window.ShapeDrawMode && typeof window.ShapeDrawMode.isActive === 'function' && window.ShapeDrawMode.isActive()) {
+            if (window.ShapeDrawMode.beginDrag(e)) {
+                e.preventDefault();
+                e.stopPropagation();
+                return;
+            }
+        }
         if(e.target === paper || e.target.classList.contains('margin-guides') || e.target.id === 'viewport' || e.target.classList.contains('viewport')) {
             if(state.shapeEditMode) window.exitShapeEditMode();
             if(typeof window.deselect === 'function') window.deselect();
@@ -6409,6 +7320,14 @@ window.decryptDocumentData = async function(encryptedObj, password) {
         
         if(!state.dragMode) return;
         
+        if (state.dragMode === 'shape-draw') {
+            if (window.ShapeDrawMode && typeof window.ShapeDrawMode.updateDrag === 'function') {
+                window.ShapeDrawMode.updateDrag(e);
+            }
+            return;
+        }
+        if (typeof state.dragData === 'undefined' || !state.dragData) return;
+        
         if(state.dragMode === 'marquee') {
             const box = document.getElementById('marquee-box');
             if(box) {
@@ -6501,6 +7420,96 @@ window.decryptDocumentData = async function(encryptedObj, password) {
             const overlay = document.querySelector('.selected-overlay');
             if (overlay && typeof window.updateArrowTipOverlay === 'function') {
                 window.updateArrowTipOverlay(overlay, d.el, newHead);
+            }
+            return;
+        }
+
+        if (state.dragMode === 'connector-end') {
+            const d = state.dragData;
+            const paperEl = document.getElementById('paper');
+            const pRect = paperEl ? paperEl.getBoundingClientRect() : null;
+            if (pRect && d && d.el && window.AutoShapes) {
+                const z = (typeof state !== 'undefined' && parseFloat(state.zoom)) || 1;
+                let px = (e.clientX - pRect.left) / z;
+                let py = (e.clientY - pRect.top) / z;
+                const ow = d.origWorld;
+                const otherX = d.end === 'start' ? ow.wx2 : ow.wx1;
+                const otherY = d.end === 'start' ? ow.wy2 : ow.wy1;
+
+                const sid = d.el.getAttribute('data-shape-id') || '';
+                const isStraightLike = sid === 'line-straight' || sid === 'line-arrow' || sid === 'line-double-arrow' || sid === 'line-diagonal';
+                let snapAnchor = null;
+                if (e.shiftKey && isStraightLike) {
+                    const adx = px - otherX;
+                    const ady = py - otherY;
+                    const len = Math.hypot(adx, ady);
+                    if (len > 1) {
+                        const ang = Math.round(Math.atan2(ady, adx) / (Math.PI / 12)) * (Math.PI / 12);
+                        px = otherX + Math.cos(ang) * len;
+                        py = otherY + Math.sin(ang) * len;
+                    }
+                    window.AutoShapes.clearSnapAnchorsOverlay();
+                } else {
+                    snapAnchor = window.AutoShapes.renderSnapAnchorsOverlay(px, py, d.el, z);
+                    if (snapAnchor) {
+                        px = snapAnchor.x;
+                        py = snapAnchor.y;
+                    }
+                }
+                d.snappedAnchor = snapAnchor;
+                d._hasMoved = true;
+
+                const wx1 = d.end === 'start' ? px : otherX;
+                const wy1 = d.end === 'start' ? py : otherY;
+                const wx2 = d.end === 'end' ? px : otherX;
+                const wy2 = d.end === 'end' ? py : otherY;
+                window.AutoShapes.setConnectorEndpointsWorld(d.el, wx1, wy1, wx2, wy2);
+                const overlay = document.querySelector('.selected-overlay');
+                if (overlay) {
+                    overlay.style.left = d.el.style.left;
+                    overlay.style.top = d.el.style.top;
+                    overlay.style.width = d.el.style.width;
+                    overlay.style.height = d.el.style.height;
+                    overlay.style.transform = d.el.style.transform;
+                    if (typeof window.updateConnectorEndHandles === 'function') window.updateConnectorEndHandles(overlay, d.el);
+                    if (typeof window.updateShapeAdjustOverlay === 'function') window.updateShapeAdjustOverlay(overlay, d.el);
+                }
+            }
+            return;
+        }
+
+        if (state.dragMode === 'shape-adjust') {
+            const d = state.dragData;
+            let curDx = dx;
+            let curDy = dy;
+            if (d.el && d.el.style && d.el.style.transform) {
+                const rotMatch = d.el.style.transform.match(/rotate\(([-\d.]+)deg\)/);
+                if (rotMatch) {
+                    const rotDeg = parseFloat(rotMatch[1]) || 0;
+                    const rad = rotDeg * (Math.PI / 180);
+                    const cos = Math.cos(rad);
+                    const sin = Math.sin(rad);
+                    curDx = dx * cos + dy * sin;
+                    curDy = -dx * sin + dy * cos;
+                }
+            }
+            if (d.el) {
+                const sxAttr = d.el.getAttribute('data-scaleX');
+                const syAttr = d.el.getAttribute('data-scaleY');
+                const isFlipX = (sxAttr === '-1') || (d.el.style && d.el.style.transform && (d.el.style.transform.includes('scaleX(-1)') || d.el.style.transform.includes('scale(-1')));
+                const isFlipY = (syAttr === '-1') || (d.el.style && d.el.style.transform && (d.el.style.transform.includes('scaleY(-1)') || d.el.style.transform.includes(', -1)')));
+                if (isFlipX) curDx = -curDx;
+                if (isFlipY) curDy = -curDy;
+            }
+            d._hasMoved = true;
+            const lx = d.startLx + curDx;
+            const ly = d.startLy + curDy;
+            if (window.AutoShapes && d.el) {
+                window.AutoShapes.applyHandleForElement(d.el, d.handleIndex, lx, ly, d.w, d.h);
+            }
+            const overlay = document.querySelector('.selected-overlay');
+            if (overlay && typeof window.updateShapeAdjustOverlay === 'function') {
+                window.updateShapeAdjustOverlay(overlay, d.el);
             }
             return;
         }
@@ -6671,6 +7680,12 @@ window.decryptDocumentData = async function(encryptedObj, password) {
                 }
             }
             if(typeof floatToolbar !== 'undefined' && floatToolbar) { floatToolbar.style.display = 'none'; const _wa = document.getElementById('wa-float-toolbar'); if(_wa) _wa.style.display = 'none'; }
+            if (window.AutoShapes && typeof window.AutoShapes.updateConnectedConnectors === 'function') {
+                const movedList = (state.dragData.multi && state.dragData.multi.length > 0)
+                    ? state.dragData.multi.map(it => it.el)
+                    : (state.selectedEl ? [state.selectedEl] : null);
+                window.AutoShapes.updateConnectedConnectors(movedList);
+            }
         }
         else if(state.dragMode === 'pan-image') {
             const img = state.selectedEl.querySelector('img'); 
@@ -6706,6 +7721,12 @@ window.decryptDocumentData = async function(encryptedObj, password) {
                 if (typeof window.renderSelectionOverlays === 'function') {
                     window.renderSelectionOverlays();
                 }
+            }
+            if (window.AutoShapes && typeof window.AutoShapes.updateConnectedConnectors === 'function') {
+                const movedList = (state.dragData && state.dragData.items)
+                    ? state.dragData.items.map(it => it.el)
+                    : (state.selectedEl ? [state.selectedEl] : null);
+                window.AutoShapes.updateConnectedConnectors(movedList);
             }
         }
         else if(state.dragMode === 'resize') {
@@ -6814,10 +7835,16 @@ window.decryptDocumentData = async function(encryptedObj, password) {
                     if ((item.el.getAttribute('data-type') === 'smart-arrow' || item.el.querySelector('.smart-arrow-svg')) && typeof window.refreshSmartArrow === 'function') {
                         window.refreshSmartArrow(item.el, itemNewW, itemNewH);
                     }
+                    if (item.el.hasAttribute('data-shape-id') && typeof window.refreshAutoShape === 'function') {
+                        window.refreshAutoShape(item.el, itemNewW, itemNewH);
+                    }
                 });
 
                 if (typeof window.renderSelectionOverlays === 'function') {
                     window.renderSelectionOverlays();
+                }
+                if (window.AutoShapes && typeof window.AutoShapes.updateConnectedConnectors === 'function') {
+                    window.AutoShapes.updateConnectedConnectors(d.items.map(it => it.el));
                 }
 
                 if (typeof floatToolbar !== 'undefined' && floatToolbar) { 
@@ -7002,12 +8029,22 @@ window.decryptDocumentData = async function(encryptedObj, password) {
                         window.updateArrowTipOverlay(overlay, state.selectedEl);
                     }
                 }
+                if (state.selectedEl && state.selectedEl.hasAttribute('data-shape-id') && typeof window.refreshAutoShape === 'function') {
+                    window.refreshAutoShape(state.selectedEl, finalW, finalH);
+                    const overlay = document.querySelector('.selected-overlay');
+                    if (overlay && typeof window.updateShapeAdjustOverlay === 'function') {
+                        window.updateShapeAdjustOverlay(overlay, state.selectedEl);
+                    }
+                }
                 if(state.selectedEl && state.selectedEl.hasAttribute('data-border-art') && window.BorderArtEngine) {
                     window.BorderArtEngine.refreshElement(state.selectedEl, finalW, finalH);
                 }
             }
             if (typeof window.renderSelectionOverlays === 'function') {
                 window.renderSelectionOverlays();
+            }
+            if (window.AutoShapes && typeof window.AutoShapes.updateConnectedConnectors === 'function' && state.selectedEl) {
+                window.AutoShapes.updateConnectedConnectors([state.selectedEl]);
             }
             if(typeof floatToolbar !== 'undefined' && floatToolbar) { floatToolbar.style.display = 'none'; const _wa = document.getElementById('wa-float-toolbar'); if(_wa) _wa.style.display = 'none'; }
         }
@@ -7024,6 +8061,30 @@ window.decryptDocumentData = async function(encryptedObj, password) {
             if (badge) badge.style.display = 'none';
             if (typeof pushHistory === 'function') pushHistory();
             if (typeof updateThumbnails === 'function') updateThumbnails();
+            state.dragMode = null;
+        }
+        if (typeof state !== 'undefined' && state.dragMode === 'connector-end') {
+            const d = state.dragData;
+            document.querySelectorAll('.connector-end-handle.dragging').forEach(h => h.classList.remove('dragging'));
+            document.querySelectorAll('.selected-overlay.is-adjusting-shape').forEach(o => o.classList.remove('is-adjusting-shape'));
+            if (window.AutoShapes) {
+                if (d && d.el && d._hasMoved) {
+                    window.AutoShapes.bindConnectorEndpoint(d.el, d.end, d.snappedAnchor || null);
+                    window.AutoShapes.refresh(d.el);
+                }
+                window.AutoShapes.clearSnapAnchorsOverlay();
+            }
+            if (d && d._hasMoved && typeof pushHistory === 'function') pushHistory();
+            if (d && d._hasMoved && typeof updateThumbnails === 'function') updateThumbnails();
+            state.dragMode = null;
+            if (typeof window.renderSelectionOverlays === 'function') window.renderSelectionOverlays();
+        }
+        if (typeof state !== 'undefined' && state.dragMode === 'shape-adjust') {
+            const hadMoved = !!(state.dragData && state.dragData._hasMoved);
+            document.querySelectorAll('.shape-adjust-handle.dragging').forEach(h => h.classList.remove('dragging'));
+            document.querySelectorAll('.selected-overlay.is-adjusting-shape').forEach(o => o.classList.remove('is-adjusting-shape'));
+            if (hadMoved && typeof pushHistory === 'function') pushHistory();
+            if (hadMoved && typeof updateThumbnails === 'function') updateThumbnails();
             state.dragMode = null;
         }
     }, true);

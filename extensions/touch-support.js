@@ -11,7 +11,7 @@
     const GHOST_MOUSE_MS = 650;
     const GHOST_MOUSE_DIST_PX = 30;
 
-    const HANDLE_SELECTOR = '.resize-handle, .rotate-handle, .selection-edge-drag, .arrow-tip-handle, .text-margin-handle, .shape-edit-handle';
+    const HANDLE_SELECTOR = '.resize-handle, .rotate-handle, .selection-edge-drag, .arrow-tip-handle, .shape-adjust-handle, .connector-end-handle, .text-margin-handle, .shape-edit-handle';
     const UI_CHROME_BAILOUT_SELECTOR = [
         '#native-3d-overlay',
         '#drawing-overlay-canvas',
@@ -39,6 +39,8 @@
         '#op-touch-multiselect-btn',
         '#op-phone-ribbon-toggle',
         '.element-quick-actions',
+        '.shape-control-overlay',
+        '.arrow-tip-slider-overlay',
         '#float-toolbar',
         '#wa-float-toolbar',
         '.op-textflow-pill',

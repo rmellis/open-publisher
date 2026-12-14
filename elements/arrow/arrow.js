@@ -196,7 +196,7 @@
                 break;
             }
             case 'block-left-right': {
-                const maxHead = Math.max(8, Math.floor((w - 10) / 2));
+                const maxHead = Math.max(8, Math.min(Math.floor((w - 10) / 2), Math.floor(w * 0.42)));
                 headLength = resolveHead(customHead, Math.round(h * 0.6), maxHead);
                 const stemThick = Math.min(Math.round(h * 0.35), Math.max(4, h - 4));
                 const stemTop = Math.round((h - stemThick) / 2);
@@ -207,7 +207,7 @@
                 break;
             }
             case 'block-up-down': {
-                const maxHead = Math.max(8, Math.floor((h - 10) / 2));
+                const maxHead = Math.max(8, Math.min(Math.floor((h - 10) / 2), Math.floor(h * 0.42)));
                 headLength = resolveHead(customHead, Math.round(w * 0.6), maxHead);
                 const stemThick = Math.min(Math.round(w * 0.35), Math.max(4, w - 4));
                 const stemLeft = Math.round((w - stemThick) / 2);
@@ -219,9 +219,9 @@
             }
             case 'quad-arrow': {
                 const minDim = Math.min(w, h);
-                const maxHead = Math.max(8, Math.floor((minDim - 10) / 2));
-                headLength = resolveHead(customHead, Math.round(minDim * 0.3), maxHead);
-                const stemThick = Math.min(Math.round(minDim * 0.28), Math.max(4, minDim - 8));
+                const maxHead = Math.max(8, Math.floor(minDim * 0.28));
+                headLength = resolveHead(customHead, Math.min(30, Math.round(minDim * 0.22)), maxHead);
+                const stemThick = Math.min(Math.round(minDim * 0.26), Math.max(4, minDim - headLength * 2 - 4));
                 const cx = Math.round(w / 2);
                 const cy = Math.round(h / 2);
                 const halfStem = Math.round(stemThick / 2);
@@ -375,44 +375,102 @@
                 break;
             }
             case 'curved-down-right': {
-                const maxHead = Math.max(10, Math.min(w, h) - 8);
-                headLength = resolveHead(customHead, Math.round(h * 0.5), maxHead);
-                const stemThick = Math.min(Math.round(w * 0.3), Math.max(6, Math.round(h * 0.3)));
-                const r = Math.max(10, Math.min(w, h) - headLength);
-                d = `M 0,0 L ${stemThick},0 C ${stemThick + r},0 ${w - headLength},${h - stemThick - r} ${w - headLength},${h - stemThick} ` +
-                    `L ${w - headLength},${h - stemThick - 10} L ${w},${Math.round(h - stemThick / 2)} L ${w - headLength},${h + 10} L ${w - headLength},${h} ` +
-                    `C ${r},${h} 0,${stemThick + r} 0,${stemThick} Z`;
+                const minD = Math.min(w, h);
+                const maxHead = Math.max(12, Math.min(Math.floor(minD * 0.45), Math.floor(w * 0.45)));
+                headLength = resolveHead(customHead, Math.round(minD * 0.30), maxHead);
+                const headBaseX = Math.max(8, w - headLength);
+                const band = Math.max(6, Math.min(minD * 0.22, headBaseX * 0.55));
+                const flare = Math.min(band * 0.52, Math.max(4, h * 0.14));
+                const headHalfH = Math.min(band * 0.5 + flare, h * 0.31);
+                const effBand = Math.min(band, headHalfH * 1.45);
+                const tipY = h - headHalfH;
+                const headTopY = h - 2 * headHalfH;
+                const innerY = Math.max(4, tipY - effBand / 2);
+                const outerY = Math.min(h - 1, tipY + effBand / 2);
+                const bandX = Math.min(effBand, headBaseX * 0.55);
+                const rxOuter = headBaseX;
+                const ryOuter = outerY;
+                const rxInner = Math.max(2, headBaseX - bandX);
+                const ryInner = Math.max(2, innerY);
+                d = `M 0,0 A ${rxOuter.toFixed(1)},${ryOuter.toFixed(1)} 0 0,0 ${headBaseX.toFixed(1)},${outerY.toFixed(1)} ` +
+                    `L ${headBaseX.toFixed(1)},${h.toFixed(1)} L ${w.toFixed(1)},${tipY.toFixed(1)} L ${headBaseX.toFixed(1)},${headTopY.toFixed(1)} ` +
+                    `L ${headBaseX.toFixed(1)},${innerY.toFixed(1)} ` +
+                    `A ${rxInner.toFixed(1)},${ryInner.toFixed(1)} 0 0,1 ${bandX.toFixed(1)},0 Z`;
                 break;
             }
             case 'curved-up-right': {
-                const maxHead = Math.max(10, Math.min(w, h) - 8);
-                headLength = resolveHead(customHead, Math.round(h * 0.5), maxHead);
-                const stemThick = Math.min(Math.round(w * 0.3), Math.max(6, Math.round(h * 0.3)));
-                const r = Math.max(10, Math.min(w, h) - headLength);
-                d = `M 0,${h} L ${stemThick},${h} C ${stemThick + r},${h} ${w - headLength},${stemThick + r} ${w - headLength},${stemThick} ` +
-                    `L ${w - headLength},${stemThick + 10} L ${w},${Math.round(stemThick / 2)} L ${w - headLength},${-10} L ${w - headLength},0 ` +
-                    `C ${r},0 0,${h - stemThick - r} 0,${h - stemThick} Z`;
+                const minD = Math.min(w, h);
+                const maxHead = Math.max(12, Math.min(Math.floor(minD * 0.45), Math.floor(w * 0.45)));
+                headLength = resolveHead(customHead, Math.round(minD * 0.30), maxHead);
+                const headBaseX = Math.max(8, w - headLength);
+                const band = Math.max(6, Math.min(minD * 0.22, headBaseX * 0.55));
+                const flare = Math.min(band * 0.52, Math.max(4, h * 0.14));
+                const headHalfH = Math.min(band * 0.5 + flare, h * 0.31);
+                const effBand = Math.min(band, headHalfH * 1.45);
+                const tipY = headHalfH;
+                const headBotY = 2 * headHalfH;
+                const innerY = Math.min(h - 4, tipY + effBand / 2);
+                const outerY = Math.max(1, tipY - effBand / 2);
+                const bandX = Math.min(effBand, headBaseX * 0.55);
+                const rxOuter = headBaseX;
+                const ryOuter = h - outerY;
+                const rxInner = Math.max(2, headBaseX - bandX);
+                const ryInner = Math.max(2, h - innerY);
+                d = `M 0,${h.toFixed(1)} A ${rxOuter.toFixed(1)},${ryOuter.toFixed(1)} 0 0,1 ${headBaseX.toFixed(1)},${outerY.toFixed(1)} ` +
+                    `L ${headBaseX.toFixed(1)},0 L ${w.toFixed(1)},${tipY.toFixed(1)} L ${headBaseX.toFixed(1)},${headBotY.toFixed(1)} ` +
+                    `L ${headBaseX.toFixed(1)},${innerY.toFixed(1)} ` +
+                    `A ${rxInner.toFixed(1)},${ryInner.toFixed(1)} 0 0,0 ${bandX.toFixed(1)},${h.toFixed(1)} Z`;
                 break;
             }
             case 'u-turn-down': {
-                const maxHead = Math.max(10, h - 8);
-                headLength = resolveHead(customHead, Math.round(h * 0.4), maxHead);
-                const stemW = Math.max(6, Math.round(w * 0.25));
-                const innerGap = Math.max(8, w - (stemW * 2));
-                const topCurve = Math.round(h * 0.4);
-                d = `M 0,${h} L ${stemW},${h} L ${stemW},${topCurve} C ${stemW},${topCurve * 0.3} ${w - stemW},${topCurve * 0.3} ${w - stemW},${topCurve} ` +
-                    `L ${w - stemW},${h - headLength} L ${w - stemW - 8},${h - headLength} L ${w - Math.round(stemW / 2)},${h} L ${w + 8},${h - headLength} L ${w},${h - headLength} ` +
-                    `L ${w},${topCurve} C ${w},0 0,0 0,${topCurve} Z`;
+                const minD = Math.min(w, h);
+                const maxHead = Math.max(12, Math.floor(minD * 0.45));
+                headLength = resolveHead(customHead, Math.round(minD * 0.30), maxHead);
+                const stemW = Math.max(6, Math.min(w * 0.24, Math.floor((w - 12) * 0.30)));
+                const arrowFlare = Math.min(stemW * 0.45, Math.max(4, w * 0.08));
+                const outerRightX = Math.max(stemW * 2 + 8, w - arrowFlare);
+                const rxOuter = outerRightX / 2;
+                const rxInner = Math.max(2, rxOuter - stemW);
+                const bendY = Math.max(stemW + 6, Math.min(Math.round(h * 0.46), h - headLength - 4));
+                const ryOuter = bendY;
+                const ryInner = Math.max(2, bendY - stemW);
+                const headBaseY = Math.max(bendY + 2, h - headLength);
+                const tipX = outerRightX - stemW / 2;
+                const leftWingX = Math.max(0, outerRightX - stemW - arrowFlare);
+                const rightWingX = Math.min(w, outerRightX + arrowFlare);
+                d = `M 0,${h.toFixed(1)} L 0,${bendY.toFixed(1)} ` +
+                    `A ${rxOuter.toFixed(1)},${ryOuter.toFixed(1)} 0 0,1 ${outerRightX.toFixed(1)},${bendY.toFixed(1)} ` +
+                    `L ${outerRightX.toFixed(1)},${headBaseY.toFixed(1)} L ${rightWingX.toFixed(1)},${headBaseY.toFixed(1)} ` +
+                    `L ${tipX.toFixed(1)},${h.toFixed(1)} L ${leftWingX.toFixed(1)},${headBaseY.toFixed(1)} ` +
+                    `L ${(outerRightX - stemW).toFixed(1)},${headBaseY.toFixed(1)} L ${(outerRightX - stemW).toFixed(1)},${bendY.toFixed(1)} ` +
+                    `A ${rxInner.toFixed(1)},${ryInner.toFixed(1)} 0 0,0 ${stemW.toFixed(1)},${bendY.toFixed(1)} ` +
+                    `L ${stemW.toFixed(1)},${h.toFixed(1)} Z`;
                 break;
             }
             case 'u-turn-up': {
-                const maxHead = Math.max(10, h - 8);
-                headLength = resolveHead(customHead, Math.round(h * 0.4), maxHead);
-                const stemW = Math.max(6, Math.round(w * 0.25));
-                const bottomCurve = Math.round(h * 0.6);
-                d = `M 0,0 L ${stemW},0 L ${stemW},${bottomCurve} C ${stemW},${h - (h - bottomCurve) * 0.3} ${w - stemW},${h - (h - bottomCurve) * 0.3} ${w - stemW},${bottomCurve} ` +
-                    `L ${w - stemW},${headLength} L ${w - stemW - 8},${headLength} L ${w - Math.round(stemW / 2)},0 L ${w + 8},${headLength} L ${w},${headLength} ` +
-                    `L ${w},${bottomCurve} C ${w},${h} 0,${h} 0,${bottomCurve} Z`;
+                const minD = Math.min(w, h);
+                const maxHead = Math.max(12, Math.floor(minD * 0.45));
+                headLength = resolveHead(customHead, Math.round(minD * 0.30), maxHead);
+                const stemW = Math.max(6, Math.min(w * 0.24, Math.floor((w - 12) * 0.30)));
+                const arrowFlare = Math.min(stemW * 0.45, Math.max(4, w * 0.08));
+                const outerRightX = Math.max(stemW * 2 + 8, w - arrowFlare);
+                const rxOuter = outerRightX / 2;
+                const rxInner = Math.max(2, rxOuter - stemW);
+                const bendDist = Math.max(stemW + 6, Math.min(Math.round(h * 0.46), h - headLength - 4));
+                const bendY = h - bendDist;
+                const ryOuter = bendDist;
+                const ryInner = Math.max(2, bendDist - stemW);
+                const headBaseY = Math.min(bendY - 2, headLength);
+                const tipX = outerRightX - stemW / 2;
+                const leftWingX = Math.max(0, outerRightX - stemW - arrowFlare);
+                const rightWingX = Math.min(w, outerRightX + arrowFlare);
+                d = `M 0,0 L 0,${bendY.toFixed(1)} ` +
+                    `A ${rxOuter.toFixed(1)},${ryOuter.toFixed(1)} 0 0,0 ${outerRightX.toFixed(1)},${bendY.toFixed(1)} ` +
+                    `L ${outerRightX.toFixed(1)},${headBaseY.toFixed(1)} L ${rightWingX.toFixed(1)},${headBaseY.toFixed(1)} ` +
+                    `L ${tipX.toFixed(1)},0 L ${leftWingX.toFixed(1)},${headBaseY.toFixed(1)} ` +
+                    `L ${(outerRightX - stemW).toFixed(1)},${headBaseY.toFixed(1)} L ${(outerRightX - stemW).toFixed(1)},${bendY.toFixed(1)} ` +
+                    `A ${rxInner.toFixed(1)},${ryInner.toFixed(1)} 0 0,1 ${stemW.toFixed(1)},${bendY.toFixed(1)} ` +
+                    `L ${stemW.toFixed(1)},0 Z`;
                 break;
             }
             case 'dovetail-right': {
@@ -1110,7 +1168,7 @@
                 break;
             }
             case 'hollow-double-right-left': {
-                const maxHead = Math.max(8, Math.floor((w - 10) / 2));
+                const maxHead = Math.max(8, Math.min(Math.floor((w - 10) / 2), Math.floor(w * 0.42)));
                 headLength = resolveHead(customHead, Math.round(h * 0.6), maxHead);
                 const stemThick = Math.min(Math.round(h * 0.35), Math.max(4, h - 4));
                 const stemTop = Math.round((h - stemThick) / 2);
@@ -1151,7 +1209,7 @@
                 break;
             }
             case 'open-barb-double': {
-                const maxHead = Math.max(8, Math.floor((w - 10) / 2));
+                const maxHead = Math.max(8, Math.min(Math.floor((w - 10) / 2), Math.floor(w * 0.42)));
                 headLength = resolveHead(customHead, Math.round(h * 0.5), maxHead);
                 isStrokeOnly = true;
                 const cy = Math.round(h / 2);
@@ -1175,7 +1233,7 @@
                 break;
             }
             case 'dimension-arrow': {
-                const maxHead = Math.max(8, Math.floor((w - 10) / 2));
+                const maxHead = Math.max(8, Math.min(Math.floor((w - 10) / 2), Math.floor(w * 0.42)));
                 headLength = resolveHead(customHead, Math.round(h * 0.5), maxHead);
                 isStrokeOnly = true;
                 const cy = Math.round(h / 2);
@@ -1183,7 +1241,7 @@
                 break;
             }
             case 'dimension-dual-right': {
-                const maxHead = Math.max(8, Math.floor((w - 10) / 2));
+                const maxHead = Math.max(8, Math.min(Math.floor((w - 10) / 2), Math.floor(w * 0.42)));
                 headLength = resolveHead(customHead, Math.round(h * 0.5), maxHead);
                 isStrokeOnly = true;
                 const cy = Math.round(h / 2);
@@ -1236,8 +1294,8 @@
         'chevron-up': `<polygon points="18,90 18,45 50,10 82,45 82,90 50,55" />`,
         'chevron-down': `<polygon points="18,10 18,55 50,90 82,55 82,10 50,45" />`,
         'stealth-right': `<polygon points="10,40 50,40 35,16 90,50 35,84 50,60 10,60" />`,
-        'curved-down-right': `<path d="M 20,15 L 42,15 C 64,15 72,40 72,55 L 62,55 L 85,82 L 95,55 L 85,55 C 85,30 65,15 42,15 Z" />`,
-        'curved-up-right': `<path d="M 20,85 L 42,85 C 64,85 72,60 72,45 L 62,45 L 85,18 L 95,45 L 85,45 C 85,70 65,85 42,85 Z" />`,
+        'curved-down-right': `<path d="M 10,12 A 54,56 0 0,0 64,68 L 64,86 L 92,62 L 64,38 L 64,54 A 38,44 0 0,1 26,12 Z" />`,
+        'curved-up-right': `<path d="M 10,88 A 54,56 0 0,1 64,32 L 64,14 L 92,38 L 64,62 L 64,46 A 38,44 0 0,0 26,88 Z" />`,
         'u-turn-down': `<path d="M 20,85 L 36,85 L 36,40 C 36,25 64,25 64,40 L 64,60 L 52,60 L 72,85 L 92,60 L 80,60 L 80,40 C 80,10 20,10 20,40 Z" />`,
         'u-turn-up': `<path d="M 20,15 L 36,15 L 36,60 C 36,75 64,75 64,60 L 64,40 L 52,40 L 72,15 L 92,40 L 80,40 L 80,60 C 80,90 20,90 20,60 Z" />`,
         'dovetail-right': `<polygon points="10,35 22,50 10,65 55,65 55,82 90,50 55,18 55,35" />`,
@@ -1369,7 +1427,7 @@
 
         const svgString = `
             <svg class="smart-arrow-svg" data-arrow-style="${styleId}" data-arrow-head="${pathData.headLength || 36}" data-arrow-head-px="${pathData.headLength || 36}" data-arrow-head-length="${pathData.headLength || 36}" data-arrow-stroke-width="${effectiveStrokeWidth}" viewBox="0 0 ${initW} ${initH}" style="width:100%; height:100%; overflow:visible; position:absolute; top:0; left:0;" preserveAspectRatio="none">
-                <path class="shape-path smart-arrow-path" d="${pathData.d}" fill="${effectiveFill}" stroke="${effectiveStroke}" stroke-width="${effectiveStrokeWidth}" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round" />
+                <path class="shape-path smart-arrow-path" d="${pathData.d}" fill="${effectiveFill}" stroke="${effectiveStroke}" stroke-width="${effectiveStrokeWidth}" stroke-linejoin="round" stroke-linecap="round" />
             </svg>
         `.trim();
 
@@ -1467,6 +1525,8 @@
         const isDoubleH = styleId.includes('left-right') || styleId.includes('double-right-left') || styleId === 'open-barb-double' || styleId === 'dimension-arrow' || styleId === 'dimension-dual-right';
         const isDoubleV = styleId.includes('up-down');
         const isQuad = styleId === 'quad-arrow';
+        const isCurved = styleId === 'curved-down-right' || styleId === 'curved-up-right';
+        const isUTurn = styleId === 'u-turn-down' || styleId === 'u-turn-up';
         const isLeft = (styleId.includes('left') || styleId.endsWith('-left')) && !styleId.includes('right');
         const isUp = (styleId.includes('up') || styleId.endsWith('-up')) && !styleId.includes('down') && !styleId.includes('right');
         const isDown = styleId.includes('down') && !styleId.includes('up') && !styleId.includes('right');
@@ -1477,10 +1537,43 @@
         let subBoxes = [];
         let handles = [];
 
-        if (isDoubleH) {
+        if (isCurved) {
+            orientation = 'right';
+            const minDim = Math.min(w, h);
+            maxHead = Math.max(12, Math.min(Math.floor(minDim * 0.45), Math.floor(w * 0.45)));
+            headLength = Math.max(minHead, Math.min(headLength, maxHead));
+            const headBaseX = Math.max(8, w - headLength);
+            const band = Math.max(6, Math.min(minDim * 0.22, headBaseX * 0.55));
+            const flare = Math.min(band * 0.52, Math.max(4, h * 0.14));
+            const headHalfH = Math.min(band * 0.5 + flare, h * 0.31);
+            const tipY = styleId === 'curved-up-right' ? headHalfH : (h - headHalfH);
+            subBoxes = [
+                { left: Math.max(0, w - headLength), top: 0, width: headLength, height: h, label: 'Tip' }
+            ];
+            handles = [
+                { x: w - headLength, y: Math.round(tipY), dir: 'right', cursor: 'ew-resize' }
+            ];
+        } else if (isUTurn) {
+            const minDim = Math.min(w, h);
+            maxHead = Math.max(12, Math.floor(minDim * 0.45));
+            headLength = Math.max(minHead, Math.min(headLength, maxHead));
+            const stemW = Math.max(6, Math.min(w * 0.24, Math.floor((w - 12) * 0.30)));
+            const arrowFlare = Math.min(stemW * 0.45, Math.max(4, w * 0.08));
+            const outerRightX = Math.max(stemW * 2 + 8, w - arrowFlare);
+            const tipX = outerRightX - stemW / 2;
+            if (styleId === 'u-turn-up') {
+                orientation = 'up';
+                subBoxes = [{ left: 0, top: 0, width: w, height: headLength, label: 'Tip' }];
+                handles = [{ x: Math.round(tipX), y: headLength, dir: 'up', cursor: 'ns-resize' }];
+            } else {
+                orientation = 'down';
+                subBoxes = [{ left: 0, top: Math.max(0, h - headLength), width: w, height: headLength, label: 'Tip' }];
+                handles = [{ x: Math.round(tipX), y: h - headLength, dir: 'down', cursor: 'ns-resize' }];
+            }
+        } else if (isDoubleH) {
             orientation = 'double-h';
-            maxHead = Math.max(12, Math.floor((w - 16) / 2));
-            headLength = Math.min(headLength, maxHead);
+            maxHead = Math.max(8, Math.min(Math.floor((w - 16) / 2), Math.floor(w * 0.42)));
+            headLength = Math.max(minHead, Math.min(headLength, maxHead));
             subBoxes = [
                 { left: 0, top: 0, width: headLength, height: h, label: 'Tip' },
                 { left: Math.max(0, w - headLength), top: 0, width: headLength, height: h, label: 'Tip' }
@@ -1491,8 +1584,8 @@
             ];
         } else if (isDoubleV) {
             orientation = 'double-v';
-            maxHead = Math.max(12, Math.floor((h - 16) / 2));
-            headLength = Math.min(headLength, maxHead);
+            maxHead = Math.max(8, Math.min(Math.floor((h - 16) / 2), Math.floor(h * 0.42)));
+            headLength = Math.max(minHead, Math.min(headLength, maxHead));
             subBoxes = [
                 { left: 0, top: 0, width: w, height: headLength, label: 'Tip' },
                 { left: 0, top: Math.max(0, h - headLength), width: w, height: headLength, label: 'Tip' }
@@ -1504,8 +1597,8 @@
         } else if (isQuad) {
             orientation = 'quad';
             const minDim = Math.min(w, h);
-            maxHead = Math.max(10, Math.floor((minDim - 16) / 2));
-            headLength = Math.min(headLength, maxHead);
+            maxHead = Math.max(8, Math.floor(minDim * 0.28));
+            headLength = Math.max(minHead, Math.min(headLength, maxHead));
             subBoxes = [
                 { left: Math.max(0, w - headLength), top: 0, width: headLength, height: h, label: 'Tip' }
             ];
@@ -1592,6 +1685,7 @@
 
         const path = el.querySelector('path.smart-arrow-path') || el.querySelector('path');
         if (path) {
+            path.removeAttribute('vector-effect');
             path.setAttribute('d', arrowInfo.d);
         }
 
@@ -1608,9 +1702,13 @@
         }
 
         // Keep quick pill slider in sync if selected
+        const tipInfo = getArrowTipInfo(el, arrowInfo.headLength);
         const tipInputs = document.querySelectorAll('.arrow-tip-range-input');
         const tipVals = document.querySelectorAll('.arrow-tip-range-val');
-        tipInputs.forEach(ti => { ti.value = arrowInfo.headLength; });
+        tipInputs.forEach(ti => {
+            if (tipInfo && tipInfo.maxHead) ti.max = String(tipInfo.maxHead);
+            ti.value = arrowInfo.headLength;
+        });
         tipVals.forEach(tv => { tv.innerText = arrowInfo.headLength + 'px'; });
     }
 

@@ -179,8 +179,22 @@ function applyColorScheme(schemeName) {
     document.querySelectorAll('.pub-element').forEach(el => {
         applySingleElementScheme(el, schemeName);
     });
+
+    syncSelectedFloatingColorOverlays();
     
     pushHistory();
+}
+
+function syncSelectedFloatingColorOverlays() {
+    const selEl = (typeof state !== 'undefined' && state.selectedEl) ? state.selectedEl : null;
+    const overlay = document.querySelector('.selected-overlay');
+    if (!selEl || !overlay) return;
+    if ((selEl.getAttribute('data-type') === 'smart-arrow' || selEl.querySelector('.smart-arrow-svg')) && typeof window.updateArrowTipOverlay === 'function') {
+        window.updateArrowTipOverlay(overlay, selEl);
+    }
+    if (overlay.querySelector('.shape-control-overlay') && typeof window.updateShapeControlOverlay === 'function') {
+        window.updateShapeControlOverlay(overlay, selEl);
+    }
 }
 
 function applySingleElementScheme(el, schemeName) {
@@ -208,10 +222,15 @@ function applySingleElementScheme(el, schemeName) {
         const idx = parseInt(el.getAttribute('data-scheme-fill'));
         if (!isNaN(idx) && colors[idx]) {
             if (isShape && svgOuter && svgOuter.querySelector) {
-                // If the shape has explicit paths
+                svgOuter.setAttribute('fill', colors[idx]);
                 const paths = svgOuter.querySelectorAll('*');
-                if (paths.length) paths.forEach(p => p.setAttribute('fill', colors[idx]));
-                else svgOuter.setAttribute('fill', colors[idx]);
+                if (paths.length) {
+                    paths.forEach(p => {
+                        if (p.getAttribute('data-shape-overlay') === 'shade') return;
+                        if (p.getAttribute('fill') === 'none' || p.getAttribute('fill') === 'transparent') return;
+                        p.setAttribute('fill', colors[idx]);
+                    });
+                }
             } else if (isShape && cssShape) {
                 cssShape.style.background = colors[idx];
             } else if (content) {
@@ -224,9 +243,15 @@ function applySingleElementScheme(el, schemeName) {
         const idx = parseInt(el.getAttribute('data-scheme-stroke'));
         if (!isNaN(idx) && colors[idx]) {
             if (isShape && svgOuter && svgOuter.querySelector) {
+                svgOuter.setAttribute('stroke', colors[idx]);
                 const paths = svgOuter.querySelectorAll('*');
-                if (paths.length) paths.forEach(p => { if(p.getAttribute('stroke')!=='none') p.setAttribute('stroke', colors[idx]); });
-                else svgOuter.setAttribute('stroke', colors[idx]);
+                if (paths.length) {
+                    paths.forEach(p => {
+                        if (p.getAttribute('data-shape-overlay') === 'shade') return;
+                        if (p.getAttribute('stroke') === 'none') return;
+                        p.setAttribute('stroke', colors[idx]);
+                    });
+                }
             } else if (isShape && cssShape) {
                 cssShape.style.border = `2px solid ${colors[idx]}`;
             } else if (content) {
@@ -237,6 +262,10 @@ function applySingleElementScheme(el, schemeName) {
                 }
             }
         }
+    }
+
+    if (typeof state !== 'undefined' && state.selectedEl === el) {
+        syncSelectedFloatingColorOverlays();
     }
 }
 

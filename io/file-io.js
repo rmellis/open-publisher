@@ -4954,6 +4954,97 @@ window.OpenPubImporter = (function() {
 
         let svgViewBox = '0 0 100 100';
         let shapeGeo = '';
+        let matchedAutoShape = null;
+
+        // Milestone 3B: Bridge standard MS-ODRAW / simple preset shapes into Parametric AutoShapes
+        const hasComplexCustomGeo = !!(
+            shape.isCustomPath ||
+            shape.hasCustomVertices ||
+            shape.clipPolygon ||
+            shape.flipX ||
+            shape.flipY ||
+            (Array.isArray(shape.subpaths) && shape.subpaths.length > 1) ||
+            kind === 'polygon' ||
+            kind === 'polyline'
+        );
+        if (!hasComplexCustomGeo && typeof window !== 'undefined' && window.AutoShapes && typeof window.AutoShapes.fromMsospt === 'function') {
+            const rawMsospt = shape.msospt != null ? shape.msospt : shape.escherMsospt;
+            if (rawMsospt != null) {
+                const adjList = Array.isArray(shape.escherAdjusts) ? shape.escherAdjusts : (Array.isArray(shape.adjusts) ? shape.adjusts : null);
+                matchedAutoShape = window.AutoShapes.fromMsospt(rawMsospt, adjList);
+            } else if (!shape.d && !shape.svgPath) {
+                if (kind === 'ellipse' || kind === 'circle') {
+                    matchedAutoShape = window.AutoShapes.fromMsospt(3, null);
+                } else if (kind === 'rectangle' || kind === 'rect' || kind === 'round-rectangle') {
+                    const maxCornerR = Math.min(Math.max(2, boxW) / 2, Math.max(2, boxH) / 2);
+                    let rxTest = shape.rx != null ? Number(shape.rx)
+                        : (shape.cornerRadiusPx != null ? Number(shape.cornerRadiusPx)
+                            : (shape.rxPt != null ? Number(shape.rxPt) * ODG_PT_TO_PX : 0));
+                    if (Number.isFinite(rxTest) && rxTest > 0.5 && maxCornerR > 0) {
+                        const rNorm = Math.max(0, Math.min(1, rxTest / maxCornerR));
+                        matchedAutoShape = { shapeId: 'rounded-rect', msospt: 2, adjusts: [Number(rNorm.toFixed(4))] };
+                    } else {
+                        matchedAutoShape = window.AutoShapes.fromMsospt(1, null);
+                    }
+                }
+            }
+        }
+
+        const autoSpec = matchedAutoShape ? window.AutoShapes.getShape(matchedAutoShape.shapeId) : null;
+        if (matchedAutoShape && autoSpec && !autoSpec.isConnector) {
+            boxW = Math.max(2, boxW);
+            boxH = Math.max(2, boxH);
+            const rot = Number(shape.rotationDeg) || 0;
+            const opStyle = (typeof shape.opacity === 'number' && shape.opacity < 1) ? `opacity: ${shape.opacity};` : '';
+            const strokeAttr = strokeColor || 'none';
+            const swAttr = strokeColor ? Number(strokeWidthPx.toFixed(2)) : 0;
+            const dashAttrVal = shape.strokeDash ? String(shape.strokeDash) : '';
+            const shParts = resolveOdgShapeShadowParts(shape, '', boxW, boxH, pageIdx, shapeIdx, 0, 0);
+            let innerSvg = window.AutoShapes.buildSvgMarkup(autoSpec, boxW, boxH, matchedAutoShape.adjusts, {
+                fill: autoSpec.isOpenLine ? 'none' : effectiveFill,
+                stroke: strokeAttr,
+                strokeWidth: swAttr,
+                dasharray: dashAttrVal,
+                defsHtml: gradDefsHtml + (shParts && shParts.defsHtml ? shParts.defsHtml : '')
+            });
+            if (opStyle || (shParts && shParts.svgStyle)) {
+                innerSvg = innerSvg.replace(
+                    'position:absolute; top:0; left:0;',
+                    `position:absolute; top:0; left:0; ${opStyle}${shParts ? shParts.svgStyle : ''}`
+                );
+            }
+            let inner = innerSvg;
+            if (Array.isArray(shape.paragraphs) && shape.paragraphs.length > 0 && shape.paragraphs.some(p => p && !p.isEmpty)) {
+                inner += `<div class="shape-text" style="position:relative; width:100%; height:100%; display:table; table-layout:fixed; padding:4px; box-sizing:border-box; z-index:2;"><div style="display:table-cell; vertical-align:middle; text-align:center; outline:none;" contenteditable="true" spellcheck="false">${buildOdgParagraphsHtml(shape.paragraphs, 'center')}</div></div>`;
+            } else if (shape.text) {
+                inner += `<div class="shape-text" style="position:relative; width:100%; height:100%; display:table; table-layout:fixed; padding:4px; box-sizing:border-box; z-index:2;"><div style="display:table-cell; vertical-align:middle; text-align:center; outline:none;" contenteditable="true" spellcheck="false">${escapeOdgTextWithSpacing(shape.text)}</div></div>`;
+            }
+            const fAttrs = {
+                'data-shape-id': matchedAutoShape.shapeId,
+                'data-shape-msospt': String(matchedAutoShape.msospt),
+                'data-shape-adjusts': JSON.stringify(matchedAutoShape.adjusts)
+            };
+            if (dashAttrVal) {
+                const dashNums = dashAttrVal.split(/[\s,]+/).map(Number).filter(Number.isFinite);
+                if (dashNums.length >= 4) fAttrs['data-shape-dash'] = 'dash-dot';
+                else if (dashNums.length >= 2) fAttrs['data-shape-dash'] = (dashNums[0] <= dashNums[1] * 0.75) ? 'dotted' : 'dashed';
+                else fAttrs['data-shape-dash'] = 'dashed';
+            }
+            return {
+                left: `${boxX.toFixed(2)}px`,
+                top: `${boxY.toFixed(2)}px`,
+                width: `${boxW.toFixed(2)}px`,
+                height: `${boxH.toFixed(2)}px`,
+                transform: rot !== 0 ? `rotate(${rot}deg)` : 'none',
+                zIndex: String(zValue),
+                type: 'shape',
+                innerHTML: inner,
+                clipPath: '',
+                bg: '',
+                cropMode: false,
+                filterAttributes: fAttrs
+            };
+        }
 
         if (kind === 'line') {
             if (boxH < minLineBox) {
@@ -6017,7 +6108,7 @@ function uploadAndConvertPub(file) {
             </style>
             <div style="text-align:center; padding: 10px;">
                 <div id="convert-doodle-wrap-pub">
-                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.27.2" alt="" />
+                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.28.0" alt="" />
                 </div>
                 <p id="convert-status-pub">Processing Publisher Document...</p>
                 <div style="display:flex; align-items:center; gap:10px; width:100%;">
@@ -6044,18 +6135,18 @@ function uploadAndConvertPub(file) {
         };
 
         const PUB_WAIT_STATUS_STEPS = [
-            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.27.2" },
-            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.27.2" },
-            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.27.2" },
-            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.27.2" },
-            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.27.2" },
-            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.27.2" },
-            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.27.2" },
-            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.27.2" },
-            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.27.2" },
-            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.27.2" },
-            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.27.2" },
-            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.27.2" }
+            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.28.0" },
+            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.28.0" },
+            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.28.0" },
+            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.28.0" },
+            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.28.0" },
+            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.28.0" },
+            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.28.0" },
+            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.28.0" },
+            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.28.0" },
+            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.28.0" },
+            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.28.0" },
+            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.28.0" }
         ];
 
         // Preload doodle webp frames so transitions swap cleanly without flash

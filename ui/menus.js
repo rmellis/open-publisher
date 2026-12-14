@@ -263,7 +263,7 @@ const ContextMenuSystem = {
                 const isAdvertisement = el.getAttribute('data-type') === 'advertisement' || el.classList.contains('has-advertisement') || el.hasAttribute('data-ad-preset');
                 const isShape = !isProgressBar && !isChart && !isAdvertisement && (el.getAttribute('data-type') === 'shape' || el.getAttribute('data-type') === 'smart-arrow');
                 const isWordArt = !isProgressBar && !isChart && !isAdvertisement && el.querySelector('.wa-text') !== null;
-                const isText = !isProgressBar && !isChart && !isAdvertisement && ((el.querySelector('[contenteditable="true"]') !== null && !isTable) || (!contentImg && !isShape && !isWordArt && !isTable));
+                const isText = !isProgressBar && !isChart && !isAdvertisement && !isShape && ((el.querySelector('[contenteditable="true"]') !== null && !isTable) || (!contentImg && !isWordArt && !isTable));
                 const isImage = !isProgressBar && !isChart && !isAdvertisement && !isText && !!contentImg;
 
                 let clickedWord = "";
@@ -491,7 +491,28 @@ const ContextMenuSystem = {
                 }
                 // 4. SHAPE CONTEXT MENU
                 else if (isShape) {
+                    const shapeTextTarget = e.target && e.target.closest ? e.target.closest('.shape-text') : null;
+                    const resolvedEditable = getEditableFromContext(e.target, el);
+                    if (shapeTextTarget || (sel && sel.toString().trim().length > 0 && el.querySelector('.shape-text'))) {
+                        if (clickedWord || clickedPointRange || resolvedEditable) {
+                            window._currentSpellCheckWord = clickedWord || "";
+                            window._currentSpellCheckRange = clickedWordRange || clickedPointRange;
+                            window._currentSpellCheckPointRange = clickedPointRange;
+                            window._currentSpellCheckEditable = resolvedEditable;
+                            html += '<div id="spell-check-results"></div>';
+                        }
+                        html += this.buildItem('Change Case', 'fa-font', 'ContextMenuActions.changeCase()');
+                        if (window._contextTargetLink) {
+                            html += this.buildItem('Remove Hyperlink', 'fa-unlink', 'ContextMenuActions.removeHyperlink()');
+                        } else if (sel && sel.toString().trim().length > 0) {
+                            html += this.buildItem('Add Hyperlink', 'fa-link', 'ContextMenuActions.addHyperlink()');
+                        }
+                        html += this.buildDivider();
+                    }
                     const isCompositeSvg = typeof window.isCompositeSvgElement === 'function' && window.isCompositeSvgElement(el);
+                    if (el.getAttribute('data-type') === 'shape') {
+                        html += this.buildItem('Change Shape...', 'fa-exchange-alt', 'if(window.openChangeShapeMenu) window.openChangeShapeMenu(null, { clientX: ' + Math.round(e.clientX) + ', clientY: ' + Math.round(e.clientY) + ' }, state.selectedEl)');
+                    }
                     if (el.hasAttribute('data-bingo-raffle') && el.getAttribute('data-bingo-raffle') !== 'cut-guides') {
                         html += this.buildItem('Edit Bingo / Raffle...', 'fa-ticket-alt', 'if(window.BingoRaffleStudio) window.BingoRaffleStudio.showModal({ editEl: state.selectedEl })');
                         html += this.buildDivider();
@@ -511,7 +532,8 @@ const ContextMenuSystem = {
                     html += this.buildItem('Add/Edit Text', 'fa-font', 'ContextMenuActions.addShapeText()');
                     html += this.buildItem('Set as Default Shape', 'fa-check-circle', 'ContextMenuActions.setDefaultShape()');
                     html += this.buildDivider();
-                    html += this.buildItem('Format AutoShape', 'fa-border-style', 'ContextMenuActions.formatTextBox()');
+                    html += this.buildItem('Format Shape & 3D Effects...', 'fa-border-style', 'ContextMenuActions.formatTextBox()');
+                    html += this.buildItem('CSS Colors & Style...', 'fa-palette', 'if(window.TemplateCSSColorEngine) window.TemplateCSSColorEngine.openStudio((window.state && window.state.selectedEl) || null);');
                     html += this.buildItem('Border Art...', 'fa-palette', 'if(window.ContextMenuActions && ContextMenuActions.openBorderArt) ContextMenuActions.openBorderArt(); else if(window.BorderArtEngine) BorderArtEngine.openForElement(state.selectedEl);');
                 }
                 // 4.5. PROGRESS BAR CONTEXT MENU

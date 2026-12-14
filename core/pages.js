@@ -602,6 +602,7 @@ function renderPage(pageData) {
         if (data.growFit && !isLinkedFlowEl) applyGrowFit(el);
         if (data.type === 'emoji') applyEmojiStretch(el.querySelector('.element-content'));
         if (data.type === 'smart-arrow' && typeof window.refreshSmartArrow === 'function') window.refreshSmartArrow(el);
+        if (el.hasAttribute('data-shape-id') && typeof window.refreshAutoShape === 'function') window.refreshAutoShape(el);
         if (data.pictureFrame || (data.filterAttributes && data.filterAttributes['data-picture-frame'])) {
             const pfVal = data.pictureFrame || data.filterAttributes['data-picture-frame'];
             el.setAttribute('data-picture-frame', pfVal);
@@ -644,6 +645,9 @@ function renderPage(pageData) {
     if (window.AdvertisementEngine && typeof window.AdvertisementEngine.init === 'function') window.AdvertisementEngine.init();
     if (typeof window.ensureTemplateElementsEditable === 'function') window.ensureTemplateElementsEditable(paper);
     if (typeof window.initTextFlowLinks === 'function') window.initTextFlowLinks(paper);
+    if (window.AutoShapes && typeof window.AutoShapes.updateConnectedConnectors === 'function') {
+        window.AutoShapes.updateConnectedConnectors(null);
+    }
     if (window.OpenPubImporter && typeof window.OpenPubImporter.refreshPageTextWrap === 'function') {
         window.OpenPubImporter.refreshPageTextWrap(paper);
     }
@@ -720,6 +724,9 @@ function renderPage(pageData) {
                 if (!loadedAny) return;
                 if (typeof window.forceRepaint === 'function') window.forceRepaint();
                 if (typeof window.initTextFlowLinks === 'function') window.initTextFlowLinks(paper);
+    if (window.AutoShapes && typeof window.AutoShapes.updateConnectedConnectors === 'function') {
+        window.AutoShapes.updateConnectedConnectors(null);
+    }
                 if (typeof window.upgradeAllCanvasWordArt === 'function') window.upgradeAllCanvasWordArt(paper);
                 if (typeof window.updateThumbnails === 'function') window.updateThumbnails();
                 if (window.VariableFontsEngine && typeof window.VariableFontsEngine.syncRibbonUI === 'function') {

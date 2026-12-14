@@ -99,14 +99,15 @@ const DialogSystem = {
             }
         }
         selects.forEach(sel => {
-            if (sel.dataset.noCustom === 'true' || sel.classList.contains('no-custom-select') || sel.closest('.format-properties-modal')) return;
+            if (sel.dataset.noCustom === 'true' || sel.dataset.customConverted === 'true' || sel.classList.contains('no-custom-select')) return;
+            sel.dataset.customConverted = 'true';
             const wrapper = document.createElement('div');
             wrapper.className = 'custom-dom-select';
             
             // Inherit the width from the original select, fallback to 100%
             const w = sel.style.width || '100%';
             
-            wrapper.style.cssText = `position:relative; width:${w}; border:1px solid #ccc; border-radius:4px; cursor:pointer; background:#fff; font-family:inherit; font-size:13px; color:var(--ui-theme-dark); display:flex; justify-content:space-between; align-items:center; user-select:none; min-height: 26px;`;
+            wrapper.style.cssText = `position:relative; width:${w}; border:1px solid #ccc; border-radius:4px; cursor:pointer; background:#fff; font-family:inherit; font-size:13px; color:var(--ui-theme-dark); display:flex; justify-content:space-between; align-items:center; user-select:none; min-height: 26px; box-sizing:border-box;`;
             wrapper.onmouseover = () => wrapper.style.borderColor = 'var(--ui-theme-dark)';
             wrapper.onmouseout = () => wrapper.style.borderColor = '#ccc';
             
@@ -118,6 +119,7 @@ const DialogSystem = {
             display.style.whiteSpace = 'nowrap';
             display.style.fontWeight = '500';
             display.style.paddingLeft = '8px';
+            display.style.paddingRight = '6px';
             
             const arrowBox = document.createElement('div');
             arrowBox.style.cssText = 'background:var(--ui-theme-dark); color:white; width:26px; align-self:stretch; display:flex; align-items:center; justify-content:center; pointer-events:none; flex-shrink:0; border-radius:0 3px 3px 0;';
@@ -128,23 +130,20 @@ const DialogSystem = {
             arrowBox.appendChild(arrow);
             
             const optionsList = document.createElement('div');
-            optionsList.style.cssText = 'display:none; position:absolute; top:calc(100% + 2px); left:0; right:0; background:#fff; border:1px solid var(--ui-theme-dark); border-radius:4px; z-index:99999; max-height:220px; overflow-y:auto; box-shadow:0 8px 16px rgba(0,0,0,0.18);';
+            optionsList.style.cssText = 'display:none; position:absolute; top:calc(100% + 2px); left:0; right:0; background:#fff; border:1px solid var(--ui-theme-dark); border-radius:4px; z-index:100005; max-height:220px; overflow-y:auto; box-shadow:0 8px 16px rgba(0,0,0,0.18);';
             
             Array.from(sel.options).forEach((opt, idx) => {
                 const optDiv = document.createElement('div');
+                optDiv.className = 'custom-dom-select-option' + (idx === sel.selectedIndex ? ' is-selected' : '');
                 optDiv.innerText = opt.text;
-                // Change dropdown option text color to dark teal green
                 optDiv.style.cssText = 'padding:6px 8px; cursor:pointer; color:var(--ui-theme-dark); font-size:13px; font-weight:500; transition:background 0.1s;';
-                if (idx === sel.selectedIndex) optDiv.style.background = 'rgba(0,118,112,0.1)';
-                optDiv.onmouseover = () => optDiv.style.background = 'rgba(0,118,112,0.15)';
-                optDiv.onmouseout = () => optDiv.style.background = idx === sel.selectedIndex ? 'rgba(0,118,112,0.1)' : '#fff';
                 optDiv.onclick = (e) => {
                     e.stopPropagation();
                     sel.selectedIndex = idx;
                     display.innerText = opt.text;
                     optionsList.style.display = 'none';
-                    Array.from(optionsList.children).forEach(c => c.style.background = '#fff');
-                    optDiv.style.background = 'rgba(0,118,112,0.1)';
+                    Array.from(optionsList.children).forEach(c => c.classList.remove('is-selected'));
+                    optDiv.classList.add('is-selected');
                     sel.dispatchEvent(new Event('change', { bubbles: true }));
                 };
                 optionsList.appendChild(optDiv);
@@ -185,6 +184,15 @@ const DialogSystem = {
             document.addEventListener('click', () => {
                 document.querySelectorAll('.custom-dom-select-list').forEach(l => l.style.display = 'none');
             });
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    const openLists = Array.from(document.querySelectorAll('.custom-dom-select-list')).filter(l => l.style.display === 'block');
+                    if (openLists.length > 0) {
+                        openLists.forEach(l => { l.style.display = 'none'; });
+                        e.stopPropagation();
+                    }
+                }
+            }, true);
             window._patchedDialogSelectsClick = true;
         }
     },
@@ -1078,35 +1086,131 @@ window.ContextMenuActions = {
 
     // -- Shape Features --
     addShapeText: function() {
-        if(!state.selectedEl) return;
-        const content = state.selectedEl.querySelector('.element-content');
+        const el = typeof state !== 'undefined' ? state.selectedEl : null;
+        if (!el) return;
+        const shapeId = el.getAttribute('data-shape-id');
+        const spec = (shapeId && window.AutoShapes && typeof window.AutoShapes.getShape === 'function')
+            ? window.AutoShapes.getShape(shapeId)
+            : null;
+        if (spec && spec.isOpenLine) {
+            if (typeof ContextMenuActions.formatTextBox === 'function') ContextMenuActions.formatTextBox();
+            return;
+        }
+        const content = el.querySelector('.element-content');
         if (!content) return;
         const svg = content.querySelector('svg');
         if (svg) svg.style.pointerEvents = 'none';
-        // Overlay a transparent flexbox text area perfectly over the shape
+
         let shapeText = content.querySelector('.shape-text');
+        const wasNewlyCreated = !shapeText;
         if (!shapeText) {
-            content.insertAdjacentHTML('beforeend', `<div class="shape-text" contenteditable="true" spellcheck="false" style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:white; font-family:Arial; font-weight:bold; text-align:center; z-index:2; user-select:text; -webkit-user-select:text; cursor:text; outline:none;">Edit Text</div>`);
+            let textColor = '#1e293b';
+            if (window.AutoShapes && typeof window.AutoShapes.getShapeStyleState === 'function') {
+                const st = window.AutoShapes.getShapeStyleState(el);
+                if (!st.fillIsNone && st.fillHex && /^#[0-9a-f]{6}$/i.test(st.fillHex)) {
+                    const hex = st.fillHex.slice(1);
+                    const r = parseInt(hex.slice(0, 2), 16);
+                    const g = parseInt(hex.slice(2, 4), 16);
+                    const b = parseInt(hex.slice(4, 6), 16);
+                    const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+                    textColor = luminance < 0.58 ? '#ffffff' : '#1e293b';
+                }
+            }
+            content.insertAdjacentHTML('beforeend', `<div class="shape-text" contenteditable="true" spellcheck="false" style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; flex-direction:column; color:${textColor}; font-family:Arial, sans-serif; font-size:14px; font-weight:600; text-align:center; z-index:2; user-select:text; -webkit-user-select:text; cursor:text; outline:none; padding:4px 6px; box-sizing:border-box; overflow:hidden; word-break:break-word; overflow-wrap:anywhere;">Edit Text</div>`);
             shapeText = content.querySelector('.shape-text');
         } else {
+            shapeText.setAttribute('contenteditable', 'true');
             shapeText.style.zIndex = '2';
             shapeText.style.userSelect = 'text';
             shapeText.style.webkitUserSelect = 'text';
             shapeText.style.cursor = 'text';
         }
+
+        if (window.AutoShapes && typeof window.AutoShapes.syncShapeTextBounds === 'function') {
+            window.AutoShapes.syncShapeTextBounds(el);
+        }
+
+        if (shapeText && !shapeText._shapeTextEventsBound) {
+            shapeText._shapeTextEventsBound = true;
+            shapeText.addEventListener('focus', () => {
+                shapeText._beforeEditHtml = shapeText.innerHTML;
+            });
+            shapeText.addEventListener('keydown', (ev) => {
+                if (ev.key === 'Escape') {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    shapeText.blur();
+                }
+            });
+            shapeText.addEventListener('blur', () => {
+                const txt = (shapeText.textContent || '').trim();
+                const changed = shapeText._beforeEditHtml !== undefined && shapeText.innerHTML !== shapeText._beforeEditHtml;
+                if (!txt) {
+                    shapeText.remove();
+                    if (svg) svg.style.pointerEvents = '';
+                    if (typeof updateThumbnails === 'function') updateThumbnails();
+                    if (typeof pushHistory === 'function') pushHistory();
+                    return;
+                }
+                if (changed) {
+                    if (typeof updateThumbnails === 'function') updateThumbnails();
+                    if (typeof pushHistory === 'function') pushHistory();
+                }
+            });
+        }
+
         if (shapeText && typeof shapeText.focus === 'function') {
+            shapeText._beforeEditHtml = shapeText.innerHTML;
             shapeText.focus();
+            if (wasNewlyCreated && window.getSelection && document.createRange) {
+                try {
+                    const range = document.createRange();
+                    range.selectNodeContents(shapeText);
+                    const sel = window.getSelection();
+                    sel.removeAllRanges();
+                    sel.addRange(range);
+                } catch (_) {}
+            }
         }
     },
     setDefaultShape: function() {
-        if(!state.selectedEl) return;
-        const shape = state.selectedEl.querySelector('.element-content div');
-        if(shape) {
+        const el = typeof state !== 'undefined' ? state.selectedEl : null;
+        if (!el) return;
+        const tr = (s) => (typeof window.t === 'function' ? window.t(s) : s);
+        const showQuickToast = (msg) => {
+            const old = document.getElementById('op-quick-toast');
+            if (old) old.remove();
+            const toast = document.createElement('div');
+            toast.id = 'op-quick-toast';
+            toast.className = 'op-quick-toast';
+            toast.innerHTML = `<i class="fas fa-check-circle"></i> <span>${msg}</span>`;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.classList.add('visible'), 10);
+            setTimeout(() => {
+                toast.classList.remove('visible');
+                setTimeout(() => toast.remove(), 220);
+            }, 2200);
+        };
+
+        if (el.querySelector('.element-content svg') && window.AutoShapes && typeof window.AutoShapes.saveDefaultShapeStyle === 'function') {
+            window.AutoShapes.saveDefaultShapeStyle(el);
+            const msg = tr('Default shape style saved');
+            const status = document.getElementById('status-msg');
+            if (status) status.innerText = msg;
+            showQuickToast(msg);
+            return;
+        }
+
+        const shape = el.querySelector('.element-content div');
+        if (shape) {
             state.defaultShapeStyle = {
                 bg: shape.style.background,
                 clip: shape.style.clipPath
             };
-            DialogSystem.alert('Saved', 'Current color and shape saved as Default AutoShape.');
+            const msg = tr('Default shape style saved');
+            const status = document.getElementById('status-msg');
+            if (status) status.innerText = msg;
+            showQuickToast(msg);
         }
     },
 
@@ -1216,6 +1320,13 @@ window.ContextMenuActions = {
         
         // 2. Render flat 2D state using an offscreen unscaled clone attached directly to document.body
         // This eliminates canvas zoom scaling issues (where html2canvas calculated squashed/overlapping text ranges inside transformed #paper)
+        let flatLeftOffset = 0;
+        let flatTopOffset = 0;
+        let flatBoxW = w;
+        let flatBoxH = h;
+        let originX = w / 2;
+        let originY = h / 2;
+
         const clone = content.cloneNode(true);
         clone.style.position = 'fixed';
         clone.style.left = '-10000px';
@@ -1226,6 +1337,75 @@ window.ContextMenuActions = {
         clone.style.transformStyle = 'flat';
         clone.style.zIndex = '-9999';
         clone.style.visibility = 'visible';
+
+        // Parametric AutoShapes: pre-rasterize SVG with resolved vars, explicit xmlns, and zero non-scaling-stroke
+        let preBakedAutoShapeUrl = null;
+        if (el.hasAttribute('data-shape-id') && window.AutoShapes && typeof window.AutoShapes.buildBakedSvgData === 'function') {
+            try {
+                const bakedData = window.AutoShapes.buildBakedSvgData(el, 3.0);
+                if (bakedData && bakedData.svgText) {
+                    let b64 = '';
+                    try {
+                        if (typeof TextEncoder === 'function') {
+                            const bytes = new TextEncoder().encode(bakedData.svgText);
+                            let bin = '';
+                            for (let bi = 0; bi < bytes.length; bi++) bin += String.fromCharCode(bytes[bi]);
+                            b64 = btoa(bin);
+                        } else {
+                            b64 = btoa(unescape(encodeURIComponent(bakedData.svgText)));
+                        }
+                    } catch (_) {
+                        b64 = btoa(unescape(encodeURIComponent(bakedData.svgText)));
+                    }
+                    const svgImg = await new Promise((resolve) => {
+                        const probe = new Image();
+                        probe.onload = () => resolve(probe);
+                        probe.onerror = () => resolve(null);
+                        probe.src = 'data:image/svg+xml;base64,' + b64;
+                    });
+                    if (svgImg) {
+                        const offCanvas = document.createElement('canvas');
+                        offCanvas.width = bakedData.targetW;
+                        offCanvas.height = bakedData.targetH;
+                        const octx = offCanvas.getContext('2d');
+                        if (octx) {
+                            if (bakedData.hasShadow && (bakedData.shadowBlur > 0 || bakedData.shadowOx !== 0 || bakedData.shadowOy !== 0)) {
+                                octx.filter = `drop-shadow(${bakedData.shadowOx * bakedData.effScale}px ${bakedData.shadowOy * bakedData.effScale}px ${bakedData.shadowBlur * bakedData.effScale}px ${bakedData.shadowColor})`;
+                            }
+                            octx.drawImage(svgImg, 0, 0, bakedData.targetW, bakedData.targetH);
+                            preBakedAutoShapeUrl = offCanvas.toDataURL('image/png');
+                            flatLeftOffset = bakedData.vx;
+                            flatTopOffset = bakedData.vy;
+                            flatBoxW = bakedData.vw;
+                            flatBoxH = bakedData.vh;
+                            originX = -bakedData.vx + (w / 2);
+                            originY = -bakedData.vy + (h / 2);
+                        }
+                    }
+                }
+            } catch (bakeErr) {
+                console.warn('[AutoShapes] Flatten pre-bake fallback:', bakeErr);
+            }
+        }
+
+        if (preBakedAutoShapeUrl) {
+            clone.style.width = flatBoxW + 'px';
+            clone.style.height = flatBoxH + 'px';
+            clone.style.overflow = 'visible';
+            clone.style.filter = 'none';
+            const cloneSvg = clone.querySelector('svg');
+            if (cloneSvg) cloneSvg.remove();
+            const remainingChildren = Array.from(clone.childNodes);
+            const innerShift = document.createElement('div');
+            innerShift.style.cssText = `position:absolute; left:${-flatLeftOffset}px; top:${-flatTopOffset}px; width:${w}px; height:${h}px; overflow:visible; pointer-events:none;`;
+            remainingChildren.forEach(ch => innerShift.appendChild(ch));
+            const bakedNode = document.createElement('img');
+            bakedNode.src = preBakedAutoShapeUrl;
+            bakedNode.style.cssText = `position:absolute; left:0; top:0; width:${flatBoxW}px; height:${flatBoxH}px; max-width:none; max-height:none; object-fit:fill; display:block;`;
+            clone.appendChild(bakedNode);
+            clone.appendChild(innerShift);
+        }
+
         document.body.appendChild(clone);
         
         // --- CLIP-PATH INTERCEPT FOR HTML2CANVAS ---
@@ -1270,7 +1450,7 @@ window.ContextMenuActions = {
             const flatBase64 = flatCanvas.toDataURL('image/png');
             
             // 4. Project the 2D image into 3D using foreignObject
-            const pad = Math.max(w, h, 200); 
+            const pad = Math.max(w, h, Math.ceil(flatBoxW), Math.ceil(flatBoxH), 200);
             const svgW = w + pad * 2;
             const svgH = h + pad * 2;
             
@@ -1280,12 +1460,12 @@ window.ContextMenuActions = {
                         <div xmlns="http://www.w3.org/1999/xhtml" style="width:100%; height:100%; position:relative;">
                             <img src="${flatBase64}" style="
                                 position: absolute;
-                                left: ${pad}px;
-                                top: ${pad}px;
-                                width: ${w}px;
-                                height: ${h}px;
+                                left: ${pad + flatLeftOffset}px;
+                                top: ${pad + flatTopOffset}px;
+                                width: ${flatBoxW}px;
+                                height: ${flatBoxH}px;
                                 transform: ${originalTransform};
-                                transform-origin: center;
+                                transform-origin: ${originX}px ${originY}px;
                                 transform-style: preserve-3d;
                                 object-fit: fill;
                             "/>
@@ -1378,15 +1558,23 @@ window.ContextMenuActions = {
                     content.removeAttribute('data-3d-rz');
                     content.removeAttribute('data-3d-p');
                     
-                    // Save the original state so we can un-flatten it later
+                    // Save the original state (including parametric AutoShape attributes) so we can un-flatten it later
+                    const shapeAttrs = {};
+                    Array.from(el.attributes).forEach(attr => {
+                        if (attr && attr.name && attr.name.startsWith('data-shape-')) {
+                            shapeAttrs[attr.name] = attr.value;
+                        }
+                    });
                     const originalState = {
                         html: originalHtml, 
                         w: el.style.width,
                         h: el.style.height,
                         l: el.style.left,
                         t: el.style.top,
-                        type: el.getAttribute('data-type')
+                        type: el.getAttribute('data-type'),
+                        shapeAttrs: Object.keys(shapeAttrs).length > 0 ? shapeAttrs : undefined
                     };
+                    Object.keys(shapeAttrs).forEach(attrName => el.removeAttribute(attrName));
                     el.setAttribute('data-original-state', encodeURIComponent(JSON.stringify(originalState)));
                     el.setAttribute('data-type', 'image');
                     el.setAttribute('data-scaleX', '1');
@@ -1400,6 +1588,12 @@ window.ContextMenuActions = {
                     
                     if (typeof selectElement === 'function') {
                         selectElement(el); // Refresh handles
+                    }
+                    if (typeof window.renderSelectionOverlays === 'function') {
+                        window.renderSelectionOverlays();
+                    }
+                    if (window.ContextRibbonSystem && typeof window.ContextRibbonSystem.updateTabs === 'function') {
+                        window.ContextRibbonSystem.updateTabs(el);
                     }
                     
                     serializeCurrentPage();
@@ -1810,6 +2004,7 @@ window.ContextRibbonActions = {
         if (newH >= 10) el.style.height = newH + 'px';
         if (typeof window.refreshBetaWordArt === 'function') window.refreshBetaWordArt(el);
         if (typeof window.refreshSmartArrow === 'function') window.refreshSmartArrow(el);
+        if (el.hasAttribute('data-shape-id') && typeof window.refreshAutoShape === 'function') window.refreshAutoShape(el);
         
         if (typeof updateThumbnails === 'function') updateThumbnails();
         pushHistory();
@@ -2301,7 +2496,7 @@ window.ContextRibbonSystem = {
                 <div class="ribbon-toolbar contextual-toolbar" id="ribbon-format-text">${clipGroup}<div class="group" id="group-format-textbox-styles"><div style="display:flex; align-items:center; height:100%; gap:5px; padding:0 2px;"><div style="display:flex; align-items:center; height:100%; gap:4px;"><div class="styled-textbox-gallery-strip" id="textbox-quick-styles-strip"></div><div class="tool-btn" onclick="if(window.TextBoxStylesSystem) TextBoxStylesSystem.toggleMenu(this, 'format'); event.stopPropagation();" title="More Text Box Styles" style="min-width:34px; padding:2px 4px; height:100%; display:flex; flex-direction:column; justify-content:center; align-items:center; cursor:pointer;"><i class="fas fa-chevron-down" style="font-size:11px; color:var(--ui-theme-color);"></i><span style="font-size:10px; margin-top:2px;">More</span></div></div><div style="width:1px; height:70%; background:var(--ui-border, #e2e8f0); margin:0 2px;"></div><div class="tool-btn" id="btn-textbox-fill" onclick="if(window.TextBoxStylesSystem) TextBoxStylesSystem.toggleFillMenu(this); event.stopPropagation();" title="Change Text Box Fill Color or Gradient"><div style="display:flex; flex-direction:column; align-items:center; margin-bottom: 2px;"><i class="fas fa-fill-drip" style="color:var(--ui-theme-color);"></i><div id="ribbon-box-fill-indicator" style="height: 3px; width: 22px; background: var(--ui-theme-color); margin-top: 2px; border-radius:1px;"></div></div><span style="font-size:11px;">Box Fill <i class="fas fa-caret-down" style="font-size:9px;"></i></span></div><div class="tool-btn" id="btn-textbox-border" onclick="if(window.TextBoxStylesSystem) TextBoxStylesSystem.toggleBorderMenu(this); event.stopPropagation();" title="Change Text Box Border Color & Weight"><div style="display:flex; flex-direction:column; align-items:center; margin-bottom: 2px;"><i class="fas fa-border-style" style="color:var(--ui-theme-color);"></i><div id="ribbon-box-border-indicator" style="height: 3px; width: 22px; background: #334155; margin-top: 2px; border-radius:1px;"></div></div><span style="font-size:11px;">Outline <i class="fas fa-caret-down" style="font-size:9px;"></i></span></div><div class="tool-btn" onclick="if(window.TextBoxStylesSystem) TextBoxStylesSystem.openFormatDialog();" title="Full Format Properties (Gradients, Patterns, Opacity, Rounded Corners)"><i class="fas fa-sliders-h" style="color:var(--ui-theme-color);"></i><span style="font-size:11px;">Format</span></div></div><div class="group-label">Text Box Styles & Colors</div></div><div class="group"><div class="tool-btn" id="btn-quick-add-textbox" onclick="if(typeof addTextBox==='function') addTextBox()" title="Insert New Text Box (Cascaded from Selected)"><i class="fas fa-plus-square" style="color:var(--ui-theme-color)"></i> New<br>Text Box</div><div class="tool-btn" id="btn-link-textbox" onclick="ContextRibbonActions.linkTextBox()" title="Create Text Flow Link to Another Box"><i class="fas fa-link" style="color:var(--ui-theme-color)"></i> Link</div><div class="tool-btn" id="btn-unlink-textbox" onclick="ContextRibbonActions.unlinkTextBox()" title="Break Text Flow Link" style="opacity:0.45; pointer-events:none;"><i class="fas fa-unlink" style="color:var(--ui-theme-color)"></i> Unlink</div><div class="tool-btn" onclick="if(typeof ContextMenuActions !== 'undefined') ContextMenuActions.bestFitText()"><i class="fas fa-compress-arrows-alt" style="color:var(--ui-theme-color)"></i> Fit</div><div class="tool-btn" id="btn-shrink-overflow" onclick="if(typeof ContextMenuActions !== 'undefined') ContextMenuActions.toggleShrinkOverflow()"><i class="fas fa-compress" style="color:var(--ui-theme-color)"></i> Shrink Text<br>on Overflow</div><div class="tool-btn" id="btn-grow-fit" onclick="if(typeof ContextMenuActions !== 'undefined') ContextMenuActions.toggleGrowFit()"><i class="fas fa-text-height" style="color:var(--ui-theme-color)"></i> Grow Box<br>to Fit</div><div class="group-label">Text Flow</div></div><div class="group"><div class="tool-btn" onclick="if(typeof ContextMenuActions !== 'undefined') ContextMenuActions.alignTextVertical('top')"><i class="fas fa-align-left" style="transform: rotate(90deg); color:var(--ui-theme-color)"></i> Top</div><div class="tool-btn" onclick="if(typeof ContextMenuActions !== 'undefined') ContextMenuActions.alignTextVertical('center')"><i class="fas fa-align-center" style="transform: rotate(90deg); color:var(--ui-theme-color)"></i> Middle</div><div class="tool-btn" onclick="if(typeof ContextMenuActions !== 'undefined') ContextMenuActions.alignTextVertical('bottom')"><i class="fas fa-align-right" style="transform: rotate(90deg); color:var(--ui-theme-color)"></i> Bottom</div><div class="group-label">Alignment</div></div><div class="group"><div class="tool-btn" onclick="if(typeof ContextMenuActions !== 'undefined') ContextMenuActions.changeCase()"><i class="fas fa-font" style="color:var(--ui-theme-color)"></i> Change Case</div><div class="tool-btn" onclick="if(typeof ContextMenuActions !== 'undefined') ContextMenuActions.dropCap()"><i class="fas fa-heading" style="color:var(--ui-theme-color)"></i> Drop Cap</div><div class="tool-btn" onclick="ContextRibbonActions.setColumns()"><i class="fas fa-columns" style="color:var(--ui-theme-color)"></i> Columns</div><div class="tool-btn" onclick="showLineSpacingModal()"><i class="fas fa-arrows-alt-v" style="color:var(--ui-theme-color)"></i> Line<br>Spacing</div><div class="group-label">Typography</div></div><div class="group" id="group-format-references"><div class="op-heading-grid" role="group" aria-label="Heading Levels"><button type="button" class="tool-btn op-heading-level-btn" data-heading-level="1" onclick="window.applyHeadingLevel(1)" title="Heading 1 (H1)" aria-label="Heading 1 (H1)" aria-pressed="false">H1</button><button type="button" class="tool-btn op-heading-level-btn" data-heading-level="2" onclick="window.applyHeadingLevel(2)" title="Heading 2 (H2)" aria-label="Heading 2 (H2)" aria-pressed="false">H2</button><button type="button" class="tool-btn op-heading-level-btn" data-heading-level="3" onclick="window.applyHeadingLevel(3)" title="Heading 3 (H3)" aria-label="Heading 3 (H3)" aria-pressed="false">H3</button><button type="button" class="tool-btn op-heading-level-btn op-heading-body-btn" data-heading-level="0" onclick="window.applyHeadingLevel(0)" title="Normal Body Text" aria-label="Normal Body Text" aria-pressed="false">Body</button></div><button type="button" class="tool-btn op-ref-ribbon-btn" id="ribbon-format-footnote-btn" onclick="window.showInsertNoteModal('footnote')" title="Insert Footnote at caret" aria-label="Insert Footnote"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" style="color:var(--ui-theme-color,#007670);"><path d="M4 3C4 2.45 4.45 2 5 2H14L19 7V21C19 21.55 18.55 22 18 22H5C4.45 22 4 21.55 4 21V3Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M14 2V7H19" fill="none" stroke="currentColor" stroke-width="1.6"/><text x="6" y="14" font-family="'Segoe UI', Arial, sans-serif" font-size="8.5" font-weight="bold" fill="currentColor">AB</text><text x="14" y="10.5" font-family="'Segoe UI', Arial, sans-serif" font-size="7" font-weight="900" fill="var(--ui-theme-dark,#004d49)">1</text><line x1="6.5" y1="17.5" x2="11.5" y2="17.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><line x1="6.5" y1="19.5" x2="15.5" y2="19.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg><span>Footnote</span></button><button type="button" class="tool-btn op-ref-ribbon-btn" id="ribbon-format-endnote-btn" onclick="window.showInsertNoteModal('endnote')" title="Insert Endnote at caret" aria-label="Insert Endnote"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" style="color:var(--ui-theme-color,#007670);"><path d="M4 3C4 2.45 4.45 2 5 2H14L19 7V21C19 21.55 18.55 22 18 22H5C4.45 22 4 21.55 4 21V3Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M14 2V7H19" fill="none" stroke="currentColor" stroke-width="1.6"/><text x="6" y="14" font-family="'Segoe UI', Arial, sans-serif" font-size="8.5" font-weight="bold" fill="currentColor">AB</text><text x="14" y="10.5" font-family="'Segoe UI', Arial, sans-serif" font-size="7" font-weight="900" fill="var(--ui-theme-dark,#004d49)">i</text><line x1="6.5" y1="17.5" x2="16.5" y2="17.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><line x1="6.5" y1="19.5" x2="13.5" y2="19.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg><span>Endnote</span></button><button type="button" class="tool-btn op-ref-ribbon-btn" id="ribbon-format-toc-btn" onclick="window.showTOCModal()" title="Table of Contents" aria-label="Table of Contents"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="color:var(--ui-theme-color,#007670);"><rect x="3" y="2" width="18" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><line x1="6.5" y1="6.5" x2="11.5" y2="6.5" stroke-width="1.8"/><line x1="13.5" y1="6.5" x2="14" y2="6.5" stroke-width="1.5" stroke-dasharray="0.1 2"/><line x1="17.5" y1="6.5" x2="17.5" y2="6.5" stroke-width="2.2"/><line x1="8.5" y1="11" x2="12.5" y2="11" stroke-width="1.5"/><line x1="14.5" y1="11" x2="15" y2="11" stroke-width="1.5" stroke-dasharray="0.1 2"/><line x1="17.5" y1="11" x2="17.5" y2="11" stroke-width="2.2"/><line x1="8.5" y1="15.5" x2="12.5" y2="15.5" stroke-width="1.5"/><line x1="14.5" y1="15.5" x2="15" y2="15.5" stroke-width="1.5" stroke-dasharray="0.1 2"/><line x1="17.5" y1="15.5" x2="17.5" y2="15.5" stroke-width="2.2"/></svg><span>TOC</span></button><div class="group-label">Headings &amp; Notes</div></div>${arrGroup}<div class="group"><div class="tool-btn" onclick="document.getElementById('paper').classList.toggle('show-text-blocks')"><i class="fas fa-paragraph" style="color:var(--ui-theme-color)"></i> ¶ Blocks</div><div class="tool-btn" onclick="toggleSnapMenu(this); event.stopPropagation();"><i class="fas fa-magnet" style="color:var(--ui-theme-color)"></i> Snap To <i class="fas fa-caret-down"></i></div><div class="group-label">Layout</div></div>${sizeGroup}</div>
                 <div class="ribbon-toolbar contextual-toolbar" id="ribbon-format-wordart">${clipGroup}<div class="group"><div class="tool-btn" onclick="if(typeof ContextMenuActions !== 'undefined') ContextMenuActions.bestFitText()"><i class="fas fa-expand-arrows-alt" style="color:var(--ui-theme-color)"></i> Fit to Box</div><div class="tool-btn" onclick="ContextRibbonActions.openWordArtModal()"><i class="fas fa-font" style="color:var(--ui-theme-color)"></i> Change Style</div><div class="group-label">WordArt Options</div></div>${arrGroup}${sizeGroup}</div>
                 <div class="ribbon-toolbar contextual-toolbar" id="ribbon-format-pic">${clipGroup}<div class="group"><div class="tool-btn" onclick="if(typeof editSelectedImageDrawing === 'function') editSelectedImageDrawing()"><i class="fas fa-paint-brush" style="color:var(--ui-theme-color)"></i> Edit</div><div class="group-label">Draw</div></div><div class="group"><div class="tool-btn" onclick="toggleRecolorMenu(this); event.stopPropagation();"><i class="fas fa-tint" style="color:var(--ui-theme-color)"></i> Recolor</div><div class="tool-btn" onclick="if(typeof ContextMenuActions !== 'undefined') ContextMenuActions.changePicture()"><i class="fas fa-exchange-alt" style="color:var(--ui-theme-color)"></i> Swap</div><div class="tool-btn" onclick="if(typeof compressSelectedPicture === 'function') compressSelectedPicture()"><i class="fas fa-compress-arrows-alt" style="color:var(--ui-theme-color)"></i> Compress<br>Pictures</div><div class="group-label">Adjust</div></div><div class="group"><div class="tool-btn" onclick="if(typeof showPictureFrameModal === 'function') showPictureFrameModal()" title="Picture Frame & Borders"><i class="fas fa-border-style" style="color:var(--ui-theme-color)"></i> Picture<br>Frame</div><div class="tool-btn" onclick="ContextRibbonActions.addDropShadow()"><i class="fas fa-clone" style="color:var(--ui-theme-color)"></i> Shadow</div><div class="tool-btn" onclick="ContextRibbonActions.addGlow()"><i class="fas fa-sun" style="color:var(--ui-theme-color)"></i> Glow</div><div class="tool-btn" onclick="if(typeof toggleCrop === 'function') toggleCrop()"><i class="fas fa-crop" style="color:var(--ui-theme-color)"></i> Crop</div><div class="tool-btn" onclick="ContextRibbonActions.cropToShape()"><i class="fas fa-draw-polygon" style="color:var(--ui-theme-color)"></i> Shape Crop</div><div class="group-label">Picture Styles</div></div><div class="group op-image-fit-group" role="group" aria-label="Image Fit"><div class="tool-btn op-image-fit-btn" role="button" tabindex="0" data-fit-mode="cover" onclick="if(window.setImageFitMode && state.selectedEl) window.setImageFitMode(state.selectedEl, 'cover')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" title="Fill Frame (No Squish)" aria-pressed="false"><i class="fas fa-expand" style="color:var(--ui-theme-color)"></i>Fill</div><div class="tool-btn op-image-fit-btn" role="button" tabindex="0" data-fit-mode="contain" onclick="if(window.setImageFitMode && state.selectedEl) window.setImageFitMode(state.selectedEl, 'contain')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" title="Fit Whole Image" aria-pressed="false"><i class="fas fa-compress" style="color:var(--ui-theme-color)"></i>Fit</div><div class="tool-btn op-image-fit-btn" role="button" tabindex="0" data-fit-mode="stretch" onclick="if(window.setImageFitMode && state.selectedEl) window.setImageFitMode(state.selectedEl, 'stretch')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" title="Stretch to Box (Legacy)" aria-pressed="false"><i class="fas fa-arrows-alt" style="color:var(--ui-theme-color)"></i>Stretch</div><div class="group-label">Image Fit</div></div>${arrGroup}<div class="group"><div class="tool-btn" onclick="toggleSnapMenu(this); event.stopPropagation();"><i class="fas fa-magnet" style="color:var(--ui-theme-color)"></i> Snap To <i class="fas fa-caret-down"></i></div><div class="group-label">Layout</div></div>${sizeGroup}</div>
-                <div class="ribbon-toolbar contextual-toolbar" id="ribbon-format-shape">${clipGroup}<div class="group"><div class="tool-btn" id="btn-ribbon-pb-designer" onclick="if(window.ProgressBarEngine) window.ProgressBarEngine.showModal((window.state && window.state.selectedEl) || null);" title="Open Progress Bar Designer" style="display:none;"><i class="fas fa-sliders-h" style="color:var(--ui-theme-color)"></i> Bar Designer</div><div class="tool-btn" onclick="document.getElementById('shape-dropdown').style.display='block'"><i class="fas fa-shapes" style="color:var(--ui-theme-color)"></i> Shapes</div><div class="tool-btn" onclick="if(typeof ContextMenuActions !== 'undefined') ContextMenuActions.formatTextBox()"><div style="display:flex; flex-direction:column; align-items:center; margin-bottom: 2px;"><i class="fas fa-fill-drip"></i><div style="height: 4px; width: 20px; background: var(--ui-theme-color); margin-top: 2px;"></div></div>Shape Fill</div><div class="tool-btn" onclick="ContextRibbonActions.addDropShadow()"><i class="fas fa-clone" style="color:var(--ui-theme-color)"></i> Shadow</div><div class="tool-btn" onclick="ContextRibbonActions.addGlow()"><i class="fas fa-sun" style="color:var(--ui-theme-color)"></i> Glow</div><div class="group-label">Shape Styles</div></div>${drawGroup}${arrGroup}${sizeGroup}</div>
+                <div class="ribbon-toolbar contextual-toolbar" id="ribbon-format-shape">${clipGroup}<div class="group"><div class="tool-btn" id="btn-ribbon-pb-designer" onclick="if(window.ProgressBarEngine) window.ProgressBarEngine.showModal((window.state && window.state.selectedEl) || null);" title="Open Progress Bar Designer" style="display:none;"><i class="fas fa-sliders-h" style="color:var(--ui-theme-color)"></i> Bar Designer</div><div class="tool-btn" onclick="if(typeof toggleShapeMenu==='function') toggleShapeMenu(this); event.stopPropagation();"><i class="fas fa-shapes" style="color:var(--ui-theme-color)"></i> Shapes</div><div class="tool-btn" id="btn-ribbon-change-shape" onclick="if(typeof window.openChangeShapeMenu==='function') window.openChangeShapeMenu(this, event, (window.state && window.state.selectedEl) || null); event.stopPropagation();" title="Change the shape of this drawing while keeping its text and formatting"><i class="fas fa-exchange-alt" style="color:var(--ui-theme-color)"></i> Change<br>Shape</div><div class="tool-btn" onclick="if(typeof ContextMenuActions !== 'undefined') ContextMenuActions.formatTextBox()"><div style="display:flex; flex-direction:column; align-items:center; margin-bottom: 2px;"><i class="fas fa-fill-drip"></i><div style="height: 4px; width: 20px; background: var(--ui-theme-color); margin-top: 2px;"></div></div>Shape Fill</div><div class="tool-btn" onclick="ContextRibbonActions.addDropShadow()"><i class="fas fa-clone" style="color:var(--ui-theme-color)"></i> Shadow</div><div class="tool-btn" onclick="ContextRibbonActions.addGlow()"><i class="fas fa-sun" style="color:var(--ui-theme-color)"></i> Glow</div><div class="group-label">Shape Styles</div></div>${drawGroup}${arrGroup}${sizeGroup}</div>
                 <div class="ribbon-toolbar contextual-toolbar" id="ribbon-table-design">${clipGroup}<div class="group"><div class="tool-btn" onclick="if(window.openTableTemplatesModal) window.openTableTemplatesModal({mode:'apply'})"><i class="fas fa-table" style="color:var(--ui-theme-color)"></i> Styles</div><div class="tool-btn" onclick="ContextRibbonActions.tableBorders()"><i class="fas fa-border-all" style="color:var(--ui-theme-color)"></i> Borders</div><div class="tool-btn" onclick="showLineSpacingModal()"><i class="fas fa-arrows-alt-v" style="color:var(--ui-theme-color)"></i> Line<br>Spacing</div><div class="tool-btn" onclick="ContextRibbonActions.convertTableToText()"><i class="fas fa-align-left" style="color:var(--ui-theme-color)"></i> Convert<br>to Text</div><div class="group-label">Table Formats</div></div>${arrGroup}${sizeGroup}</div>
             `);
             initRibbonResponsiveness();

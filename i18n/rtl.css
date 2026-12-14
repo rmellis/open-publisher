@@ -778,3 +778,84 @@ html[dir="rtl"] #protected-indicator {
     margin-right: 0;
     margin-left: 6px;
 }
+
+/* Quick Shape Adjustment Box (.shape-control-overlay) RTL polish */
+html[dir="rtl"] .shape-control-overlay {
+    direction: rtl;
+}
+html[dir="rtl"] .shape-adjust-range-input,
+html[dir="rtl"] .shape-stroke-width-input {
+    direction: ltr;
+}
+html[dir="rtl"] .shape-adjust-range-val,
+html[dir="rtl"] .shape-stroke-width-val {
+    direction: ltr;
+    unicode-bidi: isolate;
+    text-align: left;
+}
+html[dir="rtl"] .shape-dash-btn {
+    border-right: none;
+    border-left: 1px solid #e2e8f0;
+}
+html[dir="rtl"] .shape-dash-btn:last-child {
+    border-left: none;
+}
+html[dir="rtl"] body.dark-mode .shape-dash-btn {
+    border-left-color: #475569;
+}
+html[dir="rtl"] .shape-adjust-reset-btn i,
+html[dir="rtl"] .shape-more-btn i {
+    margin: 0 !important;
+}
+html[dir="rtl"] .shape-width-row .arrow-thickness-label i {
+    margin-right: 0 !important;
+    margin-left: 4px !important;
+}
+
+/* Milestone 2: Draw Mode badge & Change Shape banner RTL polish */
+html[dir="rtl"] .op-shape-draw-dim-badge {
+    direction: ltr;
+    unicode-bidi: isolate;
+}
+html[dir="rtl"] .shape-dropdown-mode-banner i {
+    margin-right: 0 !important;
+    margin-left: 0 !important;
+}
+html[dir="rtl"] .op-quick-toast i {
+    margin-right: 0 !important;
+    margin-left: 0 !important;
+}
+
+/* Milestone 3A: Connector arrowhead controls RTL polish */
+html[dir="rtl"] .shape-conn-arrow-ctrl {
+    direction: rtl;
+}
+html[dir="rtl"] .shape-conn-arrow-select {
+    text-align: right;
+}
+
+/* Format Properties modal RTL polish */
+html[dir="rtl"] .custom-dialog.format-properties-modal .custom-dialog-header {
+    padding: 8px 20px 8px 14px !important;
+}
+html[dir="rtl"] .fp-right-col {
+    padding-left: 0;
+    border-left: none;
+    padding-right: 16px;
+    border-right: 1px solid #e5e7eb;
+}
+html[dir="rtl"] body.dark-mode .custom-dialog.format-properties-modal .fp-right-col {
+    border-left-color: transparent !important;
+    border-right-color: rgba(255, 255, 255, 0.08) !important;
+}
+html[dir="rtl"] .fp-readout {
+    text-align: left;
+    direction: ltr;
+    unicode-bidi: isolate;
+}
+html[dir="rtl"] .fp-corner-icon {
+    border-left: none;
+    border-right: 2.5px solid #007670;
+    border-top-left-radius: 0;
+    border-top-right-radius: 8px;
+}

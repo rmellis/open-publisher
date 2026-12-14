@@ -431,6 +431,9 @@ function handleMouseMove(e) {
                     window.refreshSmartArrow(state.selectedEl, rawW, rawH);
                 }
             }
+            if(state.selectedEl && state.selectedEl.hasAttribute('data-shape-id') && typeof window.refreshAutoShape === 'function') {
+                window.refreshAutoShape(state.selectedEl, rawW, rawH);
+            }
             if(state.selectedEl && state.selectedEl.hasAttribute('data-border-art') && window.BorderArtEngine) {
                 window.BorderArtEngine.refreshElement(state.selectedEl, rawW, rawH);
             }
@@ -442,6 +445,13 @@ function handleMouseMove(e) {
 }
 
 function handleMouseUp() {
+    if (state.dragMode === 'shape-draw') {
+        if (window.ShapeDrawMode && typeof window.ShapeDrawMode.endDrag === 'function') {
+            window.ShapeDrawMode.endDrag();
+        }
+        state.dragMode = null;
+        return;
+    }
     if (state.dragMode === 'drag-guide' && state.dragData.guide) {
         // If dragged outside the paper area, delete it
         const paperRect = paper.getBoundingClientRect();
@@ -468,6 +478,9 @@ function handleMouseUp() {
             }
             if (state.selectedEl && (state.selectedEl.getAttribute('data-type') === 'smart-arrow' || state.selectedEl.querySelector('.smart-arrow-svg')) && typeof window.refreshSmartArrow === 'function') {
                 window.refreshSmartArrow(state.selectedEl);
+            }
+            if (state.selectedEl && state.selectedEl.hasAttribute('data-shape-id') && typeof window.refreshAutoShape === 'function') {
+                window.refreshAutoShape(state.selectedEl);
             }
         }
         setTimeout(() => updateThumbnails(), 50);
@@ -861,9 +874,22 @@ document.addEventListener('dblclick', (e) => {
             return;
         }
 
-        if (isShape && typeof ContextMenuActions !== 'undefined' && typeof ContextMenuActions.formatTextBox === 'function') {
-            ContextMenuActions.formatTextBox();
-            return;
+        if (isShape) {
+            const shapeId = el.getAttribute('data-shape-id');
+            const shapeSpec = (shapeId && window.AutoShapes && typeof window.AutoShapes.getShape === 'function')
+                ? window.AutoShapes.getShape(shapeId)
+                : null;
+            const isOpenLine = !!(shapeSpec && shapeSpec.isOpenLine) || (window.AutoShapes && typeof window.AutoShapes.getShapeStyleState === 'function' && window.AutoShapes.getShapeStyleState(el).isOpenLine);
+            const isCompositeSvg = typeof window.isCompositeSvgElement === 'function' && window.isCompositeSvgElement(el);
+            const isSpecialWidget = el.hasAttribute('data-dot-to-dot') || el.hasAttribute('data-bingo-raffle') || el.getAttribute('data-is-border') === 'true';
+            if (!isOpenLine && !isCompositeSvg && !isSpecialWidget && typeof ContextMenuActions !== 'undefined' && typeof ContextMenuActions.addShapeText === 'function') {
+                ContextMenuActions.addShapeText();
+                return;
+            }
+            if (typeof ContextMenuActions !== 'undefined' && typeof ContextMenuActions.formatTextBox === 'function') {
+                ContextMenuActions.formatTextBox();
+                return;
+            }
         }
         
         const content = el.querySelector('.element-content div, .element-content table');

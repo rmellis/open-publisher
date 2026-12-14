@@ -156,6 +156,16 @@ window.capturePageAsCanvasWithFilters = async function(paper, scaleMultiplier) {
         }
     });
 
+    // High-resolution Parametric AutoShape baking for canvas capture
+    if (typeof window.bakeAutoShapeForPrint === 'function') {
+        const autoShapeTargets = Array.from(clone.querySelectorAll('.pub-element[data-shape-id]'));
+        for (const shapeEl of autoShapeTargets) {
+            try {
+                await window.bakeAutoShapeForPrint(shapeEl, Math.max(3.0, (scaleMultiplier || 2) * 1.5));
+            } catch (e) {}
+        }
+    }
+
     // Hoist custom WordArt colors onto .wa-text with !important before baking
     clone.querySelectorAll('.wa-text').forEach(wa => {
         let col = wa.style.color;

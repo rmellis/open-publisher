@@ -1,5 +1,8 @@
 window.isCompositeSvgElement = function(el) {
     if (!el || !el.querySelector) return false;
+    if (el.hasAttribute && el.hasAttribute('data-shape-id')) {
+        return false;
+    }
     if ((el.dataset && el.dataset.compositeSvg === 'true') ||
         (el.getAttribute && el.getAttribute('data-composite-svg') === 'true')) {
         return true;
@@ -379,15 +382,538 @@ window.exitShapeEditMode = function() {
     }
 };
 
+function insertLegacyShapeElement(shapeCfg, opts) {
+    if (!shapeCfg || !shapeCfg.markup || typeof createWrapper !== 'function') return null;
+    const options = opts || {};
+    const w = options.width || (shapeCfg.defaultSize ? shapeCfg.defaultSize.w : 100);
+    const h = options.height || (shapeCfg.defaultSize ? shapeCfg.defaultSize.h : 100);
+    const insFill = (typeof colorSchemes !== 'undefined' && colorSchemes[state.currentScheme]) ? colorSchemes[state.currentScheme][3] : 'var(--ui-theme-color)';
+    const insStroke = (typeof colorSchemes !== 'undefined' && colorSchemes[state.currentScheme]) ? colorSchemes[state.currentScheme][0] : 'var(--ui-theme-dark)';
+    const svgString = `<svg preserveAspectRatio="none" viewBox="0 0 100 100" style="width:100%; height:100%; overflow:visible; position:absolute; top:0; left:0;"><g class="shape-path" vector-effect="non-scaling-stroke" fill="${insFill}" stroke="${insStroke}" stroke-width="2">${shapeCfg.markup}</g></svg>`;
+    const el = createWrapper(svgString);
+    if (!el) return null;
+    el.setAttribute('data-type', 'shape');
+    el.setAttribute('data-scheme-fill', '3');
+    el.setAttribute('data-scheme-stroke', '0');
+    el.style.width = Math.round(w) + 'px';
+    el.style.height = Math.round(h) + 'px';
+    if (typeof options.left === 'number') el.style.left = Math.round(options.left) + 'px';
+    if (typeof options.top === 'number') el.style.top = Math.round(options.top) + 'px';
+    if (options.scaleX === -1 || options.scaleY === -1) {
+        const sx = options.scaleX === -1 ? -1 : 1;
+        const sy = options.scaleY === -1 ? -1 : 1;
+        el.setAttribute('data-scaleX', String(sx));
+        el.setAttribute('data-scaleY', String(sy));
+        const content = el.querySelector('.element-content');
+        if (content) {
+            content.style.transform = `scale(${sx}, ${sy})`;
+        }
+    }
+    if (window.AutoShapes && typeof window.AutoShapes.applyDefaultShapeStyleToElement === 'function') {
+        window.AutoShapes.applyDefaultShapeStyleToElement(el, false);
+    }
+    if (typeof applySingleElementScheme === 'function' && typeof state !== 'undefined' && state.currentScheme) {
+        applySingleElementScheme(el, state.currentScheme);
+    }
+    if (typeof selectElement === 'function') selectElement(el);
+    if (typeof window.renderSelectionOverlays === 'function') window.renderSelectionOverlays();
+    if (typeof window.ContextRibbonSystem !== 'undefined' && typeof window.ContextRibbonSystem.updateTabs === 'function') {
+        window.ContextRibbonSystem.updateTabs(el);
+    }
+    if (typeof updateThumbnails === 'function') updateThumbnails();
+    if (typeof pushHistory === 'function') pushHistory();
+    return el;
+}
+
+window.ShapeDrawMode = (function() {
+    let activeConfig = null;
+    const tr = (s) => (typeof window.t === 'function' ? window.t(s) : s);
+
+    function clearDropdownUi() {
+        const dropdown = document.getElementById('shape-dropdown');
+        if (dropdown) {
+            const sIn = dropdown.querySelector('.shape-search-input');
+            if (sIn) sIn.value = '';
+            filterShapeDropdownItems('');
+            dropdown.style.display = 'none';
+        }
+    }
+
+    function getPaperLocalCoords(clientX, clientY) {
+        const paper = document.getElementById('paper');
+        if (!paper) return { x: 0, y: 0, pw: 794, ph: 1123 };
+        const rect = paper.getBoundingClientRect();
+        const zoom = (typeof state !== 'undefined' && state.zoom) ? parseFloat(state.zoom) : 1;
+        const z = zoom > 0 ? zoom : 1;
+        const pw = parseFloat(paper.style.width) || paper.offsetWidth || 794;
+        const ph = parseFloat(paper.style.height) || paper.offsetHeight || 1123;
+        return {
+            x: (clientX - rect.left) / z,
+            y: (clientY - rect.top) / z,
+            pw: pw,
+            ph: ph
+        };
+    }
+
+    function removePreview() {
+        const prev = document.getElementById('op-shape-draw-preview');
+        if (prev) prev.remove();
+    }
+
+    function updatePreviewVisual(d) {
+        const prev = d.previewEl || document.getElementById('op-shape-draw-preview');
+        if (!prev || !d.rect) return;
+        const r = d.rect;
+        prev.style.left = Math.round(r.left) + 'px';
+        prev.style.top = Math.round(r.top) + 'px';
+        prev.style.width = Math.max(1, Math.round(r.width)) + 'px';
+        prev.style.height = Math.max(1, Math.round(r.height)) + 'px';
+
+        const svgHost = prev.querySelector('.op-shape-draw-preview-svg');
+        if (svgHost) {
+            const w = Math.max(8, Math.round(r.width));
+            const h = Math.max(8, Math.round(r.height));
+            const sx = d.scaleX === -1 ? -1 : 1;
+            const sy = d.scaleY === -1 ? -1 : 1;
+            svgHost.style.transform = (sx === -1 || sy === -1) ? `scale(${sx}, ${sy})` : '';
+            if (d.config.kind === 'parametric' && window.AutoShapes) {
+                const spec = window.AutoShapes.getShape(d.config.shapeId);
+                if (spec) {
+                    const fill = spec.isOpenLine ? 'none' : 'rgba(0, 118, 112, 0.16)';
+                    const extraOpts = spec.isConnector ? {
+                        p1: d.p1Norm,
+                        p2: d.p2Norm,
+                        connStartSide: d.connStart ? d.connStart.side : null,
+                        connEndSide: d.connEnd ? d.connEnd.side : null
+                    } : {};
+                    svgHost.innerHTML = window.AutoShapes.buildSvgMarkup(spec, w, h, spec.defaults, Object.assign({
+                        fill: fill,
+                        stroke: '#007670',
+                        strokeWidth: spec.isOpenLine ? 2.5 : 1.5
+                    }, extraOpts));
+                }
+            } else if (d.config.markup) {
+                svgHost.innerHTML = `<svg preserveAspectRatio="none" viewBox="0 0 100 100" style="width:100%; height:100%; overflow:visible;"><g vector-effect="non-scaling-stroke" fill="rgba(0, 118, 112, 0.16)" stroke="#007670" stroke-width="1.5">${d.config.markup}</g></svg>`;
+            }
+        }
+
+        const badge = prev.querySelector('.op-shape-draw-dim-badge');
+        if (badge) {
+            badge.textContent = `${Math.max(1, Math.round(r.width))} × ${Math.max(1, Math.round(r.height))}`;
+        }
+    }
+
+    function start(config) {
+        if (!config) return;
+        if (window.isDrawingModeActive && window.isDrawingModeActive() && typeof window.finishDrawing === 'function') {
+            window.finishDrawing();
+        }
+        if (typeof window.disablePanMode === 'function') {
+            window.disablePanMode();
+        }
+        if (typeof window.deselect === 'function') {
+            window.deselect();
+        }
+        clearDropdownUi();
+        removePreview();
+        activeConfig = config;
+        document.body.classList.add('op-shape-draw-mode');
+        const paper = document.getElementById('paper');
+        if (paper) paper.classList.add('op-shape-draw-mode');
+        const status = document.getElementById('status-msg');
+        if (status) {
+            const drawHintPrefix = tr('Click and drag to draw');
+            const drawHintSuffix = tr('Shift to constrain, Esc to cancel');
+            const shapeLabel = tr(config.name || 'Shape');
+            status.innerText = drawHintPrefix + ' ' + shapeLabel + ' - ' + drawHintSuffix;
+        }
+    }
+
+    function cancel(silent) {
+        activeConfig = null;
+        document.body.classList.remove('op-shape-draw-mode');
+        const paper = document.getElementById('paper');
+        if (paper) paper.classList.remove('op-shape-draw-mode');
+        removePreview();
+        if (window.AutoShapes && typeof window.AutoShapes.clearSnapAnchorsOverlay === 'function') {
+            window.AutoShapes.clearSnapAnchorsOverlay();
+        }
+        if (typeof state !== 'undefined' && state.dragMode === 'shape-draw') {
+            state.dragMode = null;
+            state.dragData = null;
+        }
+        if (!silent) {
+            const status = document.getElementById('status-msg');
+            if (status) status.innerText = tr('Ready');
+        }
+    }
+
+    function beginDrag(e) {
+        if (!activeConfig || !e || e.button !== 0) return false;
+        const paper = document.getElementById('paper');
+        if (!paper || (e.target !== paper && !paper.contains(e.target))) return false;
+        const coords = getPaperLocalCoords(e.clientX, e.clientY);
+        let startPx = Math.max(0, Math.min(coords.pw, coords.x));
+        let startPy = Math.max(0, Math.min(coords.ph, coords.y));
+        const spec = (activeConfig.kind === 'parametric' && window.AutoShapes) ? window.AutoShapes.getShape(activeConfig.shapeId) : null;
+        const zoom = (typeof state !== 'undefined' && state.zoom) ? parseFloat(state.zoom) : 1;
+        let connStart = null;
+        if (spec && spec.isConnector && window.AutoShapes && typeof window.AutoShapes.renderSnapAnchorsOverlay === 'function') {
+            connStart = window.AutoShapes.renderSnapAnchorsOverlay(startPx, startPy, null, zoom);
+            if (connStart) {
+                startPx = connStart.x;
+                startPy = connStart.y;
+            }
+        }
+
+        removePreview();
+        const prev = document.createElement('div');
+        prev.id = 'op-shape-draw-preview';
+        prev.innerHTML = '<div class="op-shape-draw-preview-svg"></div><div class="op-shape-draw-dim-badge"></div>';
+        paper.appendChild(prev);
+
+        state.dragMode = 'shape-draw';
+        state.dragData = {
+            startClientX: e.clientX,
+            startClientY: e.clientY,
+            startPx: startPx,
+            startPy: startPy,
+            curPx: startPx,
+            curPy: startPy,
+            config: activeConfig,
+            connStart: connStart,
+            connEnd: null,
+            p1Norm: [0, 0.5],
+            p2Norm: [1, 0.5],
+            moved: false,
+            rect: { left: startPx, top: startPy, width: 1, height: 1 },
+            scaleX: 1,
+            scaleY: 1,
+            previewEl: prev
+        };
+        updatePreviewVisual(state.dragData);
+        return true;
+    }
+
+    function updateDrag(e) {
+        if (typeof state === 'undefined' || state.dragMode !== 'shape-draw' || !state.dragData) return false;
+        const d = state.dragData;
+        const coords = getPaperLocalCoords(e.clientX, e.clientY);
+        let rawCurX = Math.max(0, Math.min(coords.pw, coords.x));
+        let rawCurY = Math.max(0, Math.min(coords.ph, coords.y));
+        const spec = (d.config.kind === 'parametric' && window.AutoShapes) ? window.AutoShapes.getShape(d.config.shapeId) : null;
+        const isLine = !!(spec && (spec.isOpenLine || spec.category === 'Lines'));
+        const zoom = (typeof state !== 'undefined' && state.zoom) ? parseFloat(state.zoom) : 1;
+
+        if (!d.moved && Math.hypot(e.clientX - d.startClientX, e.clientY - d.startClientY) >= 6) {
+            d.moved = true;
+        }
+
+        let endAnchor = null;
+        if (spec && spec.isConnector && !e.shiftKey && window.AutoShapes && typeof window.AutoShapes.renderSnapAnchorsOverlay === 'function') {
+            endAnchor = window.AutoShapes.renderSnapAnchorsOverlay(rawCurX, rawCurY, null, zoom);
+            if (endAnchor) {
+                rawCurX = endAnchor.x;
+                rawCurY = endAnchor.y;
+            }
+        }
+        d.connEnd = endAnchor;
+
+        let dx = rawCurX - d.startPx;
+        let dy = rawCurY - d.startPy;
+
+        if (e.shiftKey) {
+            if (isLine) {
+                const len = Math.hypot(dx, dy);
+                if (len > 0.5) {
+                    const angle = Math.atan2(dy, dx);
+                    const snap = Math.round(angle / (Math.PI / 12)) * (Math.PI / 12);
+                    dx = Math.cos(snap) * len;
+                    dy = Math.sin(snap) * len;
+                }
+            } else {
+                const side = Math.max(Math.abs(dx), Math.abs(dy));
+                dx = dx < 0 ? -side : side;
+                dy = dy < 0 ? -side : side;
+            }
+        }
+
+        const endPx = d.startPx + dx;
+        const endPy = d.startPy + dy;
+        const sx = (isLine && !spec?.isConnector && dx < 0) ? -1 : 1;
+        const sy = (isLine && !spec?.isConnector && dy < 0) ? -1 : 1;
+        let left = Math.min(d.startPx, endPx);
+        let top = Math.min(d.startPy, endPy);
+        let width = Math.abs(dx);
+        let height = Math.abs(dy);
+
+        if (isLine) {
+            const minLineBox = 20;
+            if (width < minLineBox && d.moved) {
+                const cx = left + width / 2;
+                left = Math.max(0, Math.min(coords.pw - minLineBox, cx - minLineBox / 2));
+                width = minLineBox;
+            }
+            if (height < minLineBox && d.moved) {
+                const cy = top + height / 2;
+                top = Math.max(0, Math.min(coords.ph - minLineBox, cy - minLineBox / 2));
+                height = minLineBox;
+            }
+        }
+
+        d.curPx = endPx;
+        d.curPy = endPy;
+        d.scaleX = sx;
+        d.scaleY = sy;
+        d.rect = {
+            left: Math.max(0, left),
+            top: Math.max(0, top),
+            width: Math.max(1, width),
+            height: Math.max(1, height)
+        };
+        if (spec && spec.isConnector) {
+            d.p1Norm = [(d.startPx - d.rect.left) / d.rect.width, (d.startPy - d.rect.top) / d.rect.height];
+            d.p2Norm = [(endPx - d.rect.left) / d.rect.width, (endPy - d.rect.top) / d.rect.height];
+        }
+        if (d.moved) {
+            updatePreviewVisual(d);
+        }
+        return true;
+    }
+
+    function endDrag() {
+        if (typeof state === 'undefined' || state.dragMode !== 'shape-draw' || !state.dragData) return false;
+        const d = state.dragData;
+        const cfg = d.config;
+        const spec = (cfg.kind === 'parametric' && window.AutoShapes) ? window.AutoShapes.getShape(cfg.shapeId) : null;
+        const paper = document.getElementById('paper');
+        const pw = (paper && parseFloat(paper.style.width)) || (paper && paper.offsetWidth) || 794;
+        const ph = (paper && parseFloat(paper.style.height)) || (paper && paper.offsetHeight) || 1123;
+
+        let finalRect;
+        let sx = 1;
+        let sy = 1;
+        let p1World = null;
+        let p2World = null;
+        if (!d.moved || !d.rect || (d.rect.width < 6 && d.rect.height < 6)) {
+            const defW = (spec && spec.defaultSize ? spec.defaultSize.w : (cfg.defaultSize ? cfg.defaultSize.w : 120));
+            const defH = (spec && spec.defaultSize ? spec.defaultSize.h : (cfg.defaultSize ? cfg.defaultSize.h : 100));
+            finalRect = {
+                left: Math.max(0, Math.min(pw - defW, Math.round(d.startPx - defW / 2))),
+                top: Math.max(0, Math.min(ph - defH, Math.round(d.startPy - defH / 2))),
+                width: defW,
+                height: defH
+            };
+        } else {
+            finalRect = {
+                left: Math.round(d.rect.left),
+                top: Math.round(d.rect.top),
+                width: Math.max(12, Math.round(d.rect.width)),
+                height: Math.max(12, Math.round(d.rect.height))
+            };
+            sx = d.scaleX === -1 ? -1 : 1;
+            sy = d.scaleY === -1 ? -1 : 1;
+            if (spec && spec.isConnector) {
+                p1World = { x: d.startPx, y: d.startPy };
+                p2World = { x: d.curPx, y: d.curPy };
+            }
+        }
+
+        const cStart = (d.moved && d.connStart) ? d.connStart : null;
+        const cEnd = (d.moved && d.connEnd) ? d.connEnd : null;
+
+        cancel(true);
+        state.dragMode = null;
+        state.dragData = null;
+
+        if (cfg.kind === 'parametric' && window.AutoShapes) {
+            window.AutoShapes.insertShape(cfg.shapeId, {
+                left: finalRect.left,
+                top: finalRect.top,
+                width: finalRect.width,
+                height: finalRect.height,
+                scaleX: sx,
+                scaleY: sy,
+                p1World: p1World,
+                p2World: p2World,
+                connStart: cStart,
+                connEnd: cEnd
+            });
+        } else if (cfg.kind === 'legacy') {
+            insertLegacyShapeElement(cfg, {
+                left: finalRect.left,
+                top: finalRect.top,
+                width: finalRect.width,
+                height: finalRect.height,
+                scaleX: sx,
+                scaleY: sy
+            });
+        }
+        return true;
+    }
+
+    return {
+        start,
+        cancel,
+        beginDrag,
+        updateDrag,
+        endDrag,
+        isActive: () => !!activeConfig,
+        getConfig: () => activeConfig
+    };
+})();
+
+function handleShapeDropdownPick(payload) {
+    const dropdown = document.getElementById('shape-dropdown');
+    const mode = (dropdown && dropdown.dataset.mode) || 'insert';
+    const targetEl = (dropdown && dropdown._changeTargetEl) || (typeof state !== 'undefined' ? state.selectedEl : null);
+    if (dropdown) {
+        const sIn = dropdown.querySelector('.shape-search-input');
+        if (sIn) sIn.value = '';
+        filterShapeDropdownItems('');
+        dropdown.style.display = 'none';
+        dropdown.dataset.mode = 'insert';
+        dropdown._changeTargetEl = null;
+    }
+
+    if (mode === 'change' && targetEl && targetEl.getAttribute('data-type') === 'shape') {
+        if (payload.kind === 'parametric' && window.AutoShapes) {
+            window.AutoShapes.changeShape(targetEl, payload.shapeId);
+        } else if (payload.kind === 'legacy' && window.AutoShapes) {
+            window.AutoShapes.changeShapeToLegacy(targetEl, payload);
+        }
+        return;
+    }
+
+    if (window.ShapeDrawMode) {
+        window.ShapeDrawMode.start(payload);
+    }
+}
+
+function updateShapeDropdownModeUI(mode, targetEl) {
+    const dropdown = document.getElementById('shape-dropdown');
+    if (!dropdown) return;
+    const isChange = mode === 'change' && targetEl && targetEl.getAttribute('data-type') === 'shape';
+    dropdown.dataset.mode = isChange ? 'change' : 'insert';
+    dropdown._changeTargetEl = isChange ? targetEl : null;
+
+    const banner = dropdown.querySelector('.shape-dropdown-mode-banner');
+    if (banner) {
+        banner.style.display = isChange ? 'flex' : 'none';
+    }
+    const curShapeId = isChange ? (targetEl.getAttribute('data-shape-id') || '') : '';
+    dropdown.querySelectorAll('.shape-dropdown-item').forEach(it => {
+        const isCur = !!(isChange && curShapeId && it.getAttribute('data-shape-id') === curShapeId);
+        it.classList.toggle('is-current-shape', isCur);
+    });
+}
+
+function positionAndShowShapeDropdown(btn, e, mode, targetEl) {
+    const m = document.getElementById('shape-dropdown');
+    if (!m) return;
+    document.querySelectorAll('.dropdown-menu').forEach(d => { if (d !== m) d.style.display = 'none'; });
+    refreshShapeDropdownRecentSection();
+    const searchInput = m.querySelector('.shape-search-input');
+    if (searchInput) {
+        searchInput.value = '';
+        filterShapeDropdownItems('');
+    }
+    updateShapeDropdownModeUI(mode, targetEl);
+    m.style.display = 'block';
+    const vw = window.innerWidth || document.documentElement.clientWidth || 1200;
+    const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+    const menuW = m.offsetWidth || 380;
+    const menuH = Math.min(m.offsetHeight || 450, vh - 20);
+    let left = 50;
+    let top = 120;
+    if (btn && btn.getBoundingClientRect) {
+        const r = btn.getBoundingClientRect();
+        left = r.left;
+        top = r.bottom + 5;
+    } else if (e && typeof e.clientX === 'number') {
+        left = e.clientX;
+        top = e.clientY;
+    } else if (targetEl && targetEl.getBoundingClientRect) {
+        const r = targetEl.getBoundingClientRect();
+        left = r.right + 10;
+        top = r.top;
+    }
+    if (left + menuW > vw - 10) left = Math.max(10, vw - menuW - 10);
+    if (left < 10) left = 10;
+    if (top + menuH > vh - 10) top = Math.max(10, vh - menuH - 10);
+    m.style.left = Math.round(left) + 'px';
+    m.style.top = Math.round(top) + 'px';
+}
+
+window.openChangeShapeMenu = function(btn, e, targetEl) {
+    const el = targetEl || (typeof state !== 'undefined' ? state.selectedEl : null);
+    if (!el || el.getAttribute('data-type') !== 'shape') return;
+    positionAndShowShapeDropdown(btn || null, e || null, 'change', el);
+};
+
+function refreshShapeDropdownRecentSection() {
+    const recentWrap = document.getElementById('shape-recent-section');
+    const recentGrid = document.getElementById('shape-recent-grid');
+    if (!recentWrap || !recentGrid || !window.AutoShapes) return;
+    const recentIds = window.AutoShapes.getRecentIds();
+    recentGrid.innerHTML = '';
+    if (!recentIds || recentIds.length === 0) {
+        recentWrap.style.display = 'none';
+        return;
+    }
+    recentIds.forEach(id => {
+        const shape = window.AutoShapes.getShape(id);
+        if (!shape) return;
+        const item = document.createElement('div');
+        item.title = shape.name;
+        item.className = 'shape-dropdown-item shape-recent-item';
+        item.setAttribute('data-shape-id', shape.id);
+        item.setAttribute('data-shape-name', shape.name);
+        item.innerHTML = window.AutoShapes.buildPreviewSvg(shape, 100);
+        item.onclick = () => {
+            handleShapeDropdownPick({ kind: 'parametric', shapeId: shape.id, name: shape.name });
+        };
+        recentGrid.appendChild(item);
+    });
+    recentWrap.style.display = 'block';
+}
+window.refreshShapeDropdownRecentSection = refreshShapeDropdownRecentSection;
+
+function filterShapeDropdownItems(query) {
+    const dropdown = document.getElementById('shape-dropdown');
+    if (!dropdown) return;
+    const q = String(query || '').trim().toLowerCase();
+    const recentWrap = document.getElementById('shape-recent-section');
+    if (recentWrap) {
+        if (q) {
+            recentWrap.style.display = 'none';
+        } else {
+            refreshShapeDropdownRecentSection();
+        }
+    }
+    const sections = dropdown.querySelectorAll('.shape-category-section');
+    sections.forEach(sec => {
+        let visibleCount = 0;
+        sec.querySelectorAll('.shape-dropdown-item').forEach(item => {
+            const name = (item.getAttribute('data-shape-name') || item.title || '').toLowerCase();
+            const match = !q || name.includes(q);
+            item.style.display = match ? '' : 'none';
+            if (match) visibleCount++;
+        });
+        sec.style.display = visibleCount > 0 ? '' : 'none';
+    });
+}
+
 function toggleShapeMenu(btn, e) {
     const m = document.getElementById('shape-dropdown');
-    if (btn) {
-        const r = btn.getBoundingClientRect();
-        m.style.left = r.left + 'px'; m.style.top = (r.bottom+5) + 'px';
-    } else if (e) {
-        m.style.left = e.clientX + 'px'; m.style.top = e.clientY + 'px';
+    if (!m) return;
+    const wasOpen = m.style.display === 'block' && m.dataset.mode !== 'change';
+    if (wasOpen) {
+        document.querySelectorAll('.dropdown-menu').forEach(d => { if (d !== m) d.style.display = 'none'; });
+        m.style.display = 'none';
+        return;
     }
-    m.style.display = 'block';
+    positionAndShowShapeDropdown(btn, e, 'insert', null);
 }
 /* =========================================================================
    FEATURE: Advanced Vector Shapes Engine (Hollow Variants Added)
@@ -619,48 +1145,135 @@ window.initShapes = function() {
     };
 
     // --- RENDER THE UI ---
-    Object.keys(shapeLibrary).forEach(category => {
+    const createSearchHeader = () => {
+        const tr = (s) => (typeof window.t === 'function' ? window.t(s) : s);
+        const modeBanner = document.createElement('div');
+        modeBanner.className = 'shape-dropdown-mode-banner';
+        modeBanner.style.display = 'none';
+        const modeTitle = tr('Change Shape');
+        const modeSubtitle = tr('Click any shape to replace selected');
+        modeBanner.innerHTML = '<i class="fas fa-exchange-alt"></i><div class="shape-dropdown-mode-text"><strong>' + modeTitle + '</strong><span>' + modeSubtitle + '</span></div>';
+        modeBanner.onclick = (ev) => ev.stopPropagation();
+        dropdown.appendChild(modeBanner);
+
+        const searchWrap = document.createElement('div');
+        searchWrap.className = 'shape-search-wrap';
+        searchWrap.onclick = (ev) => ev.stopPropagation();
+        const searchInput = document.createElement('input');
+        searchInput.type = 'text';
+        searchInput.className = 'shape-search-input';
+        searchInput.placeholder = 'Search shapes...';
+        searchInput.addEventListener('input', (ev) => {
+            filterShapeDropdownItems(ev.target.value);
+        });
+        searchInput.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Escape') {
+                searchInput.value = '';
+                filterShapeDropdownItems('');
+                dropdown.style.display = 'none';
+            }
+            ev.stopPropagation();
+        });
+        searchWrap.appendChild(searchInput);
+        dropdown.appendChild(searchWrap);
+
+        const recentWrap = document.createElement('div');
+        recentWrap.id = 'shape-recent-section';
+        recentWrap.style.display = 'none';
+        const recentHdr = document.createElement('div');
+        recentHdr.className = 'dropdown-category-header';
+        recentHdr.innerText = 'Recently Used Shapes';
+        recentWrap.appendChild(recentHdr);
+        const recentGrid = document.createElement('div');
+        recentGrid.id = 'shape-recent-grid';
+        recentGrid.className = 'shape-dropdown-grid';
+        recentWrap.appendChild(recentGrid);
+        dropdown.appendChild(recentWrap);
+    };
+
+    createSearchHeader();
+
+    let totalLoadedCount = 0;
+
+    // 1. Parametric Publisher AutoShapes Categories
+    if (window.AutoShapes && Array.isArray(window.AutoShapes.CATEGORIES)) {
+        window.AutoShapes.CATEGORIES.forEach(category => {
+            const catShapes = window.AutoShapes.getShapesByCategory(category);
+            if (!catShapes || catShapes.length === 0) return;
+
+            const sec = document.createElement('div');
+            sec.className = 'shape-category-section';
+
+            const header = document.createElement('div');
+            header.className = 'dropdown-category-header';
+            header.innerText = category;
+            sec.appendChild(header);
+
+            const grid = document.createElement('div');
+            grid.className = 'shape-dropdown-grid';
+            sec.appendChild(grid);
+
+            catShapes.forEach(shape => {
+                const item = document.createElement('div');
+                item.title = shape.name;
+                item.className = 'shape-dropdown-item';
+                item.setAttribute('data-shape-id', shape.id);
+                item.setAttribute('data-shape-name', shape.name);
+                item.innerHTML = window.AutoShapes.buildPreviewSvg(shape, 100);
+                item.onclick = () => {
+                    handleShapeDropdownPick({ kind: 'parametric', shapeId: shape.id, name: shape.name });
+                };
+                grid.appendChild(item);
+                totalLoadedCount++;
+            });
+
+            dropdown.appendChild(sec);
+        });
+    }
+
+    // 2. Specialty & Hollow Legacy Categories (preserve all legacy shapes; avoid duplicating core Publisher categories)
+    const legacySpecialtyCategories = (window.AutoShapes)
+        ? ['Symbols & Icons', 'Polygons', 'Gears', 'Sunbursts & Badges', 'Equation Shapes', 'Hollow Basic Shapes', 'Hollow Arrows', 'Hollow Polygons', 'Hollow Stars']
+        : Object.keys(shapeLibrary);
+
+    legacySpecialtyCategories.forEach(category => {
+        const list = shapeLibrary[category];
+        if (!list || list.length === 0) return;
+
+        const sec = document.createElement('div');
+        sec.className = 'shape-category-section';
+
         const header = document.createElement('div');
-        header.className = "dropdown-category-header";
-        dropdown.appendChild(header);
+        header.className = 'dropdown-category-header';
         header.innerText = category;
+        sec.appendChild(header);
 
         const grid = document.createElement('div');
-        grid.style.display = "grid";
-        grid.style.gridTemplateColumns = "repeat(8, 1fr)";
-        grid.style.gap = "4px";
-        grid.style.padding = "8px";
-        dropdown.appendChild(grid);
+        grid.className = 'shape-dropdown-grid';
+        sec.appendChild(grid);
 
-        shapeLibrary[category].forEach(shape => {
+        list.forEach(shape => {
             const item = document.createElement('div');
             item.title = shape.name;
-            item.className = "shape-dropdown-item";
-            
+            item.className = 'shape-dropdown-item';
+            item.setAttribute('data-shape-name', shape.name);
+
             item.innerHTML = `<svg class="shape-preview-vector" viewBox="0 0 100 100" style="width:100%; height:100%; overflow:visible;"><g fill="var(--ui-theme-color)" stroke="var(--ui-theme-dark)" stroke-width="2">${shape.markup}</g></svg>`;
-            
+
             item.onclick = () => {
-                const insFill = (colorSchemes && colorSchemes[state.currentScheme]) ? colorSchemes[state.currentScheme][3] : 'var(--ui-theme-color)';
-                const insStroke = (colorSchemes && colorSchemes[state.currentScheme]) ? colorSchemes[state.currentScheme][0] : 'var(--ui-theme-dark)';
-                const svgString = `<svg preserveAspectRatio="none" viewBox="0 0 100 100" style="width:100%; height:100%; overflow:visible; position:absolute; top:0; left:0;"><g class="shape-path" vector-effect="non-scaling-stroke" fill="${insFill}" stroke="${insStroke}" stroke-width="2">${shape.markup}</g></svg>`;
-                
-                if (typeof createWrapper === 'function') {
-                    const el = createWrapper(svgString);
-                    el.setAttribute('data-type', 'shape');
-                    el.setAttribute('data-scheme-fill', '3');
-                    el.setAttribute('data-scheme-stroke', '0');
-                    el.style.width = '100px'; 
-                    el.style.height = '100px';
-                    if (typeof applySingleElementScheme === 'function') applySingleElementScheme(el, state.currentScheme);
-                }
-                dropdown.style.display = 'none';
+                handleShapeDropdownPick({ kind: 'legacy', name: shape.name, markup: shape.markup, defaultSize: { w: 100, h: 100 } });
             };
-            
+
             grid.appendChild(item);
+            totalLoadedCount++;
         });
+
+        dropdown.appendChild(sec);
     });
 
-    console.log(`✅ Loaded ${Object.values(shapeLibrary).reduce((acc, cat) => acc + cat.length, 0)} Vector Shapes successfully.`);
+    refreshShapeDropdownRecentSection();
+
+    console.log(`✅ Loaded ${totalLoadedCount} Vector & Parametric Shapes successfully.`);
 };
 /* =========================================================================
    BUG FIX: Shape Color Inheritance & Contextual Ribbon Routing
@@ -722,6 +1335,7 @@ window.initShapes = function() {
             let currentPatScale = 1.0;
             let currentOpacity = 1.0;
             let currentRadius = 0;
+            let currentDashMode = 'solid';
             
             const isShape = state.selectedEl.getAttribute('data-type') === 'shape';
             const svgOuter = state.selectedEl.querySelector('svg .shape-path') || state.selectedEl.querySelector('svg g') || state.selectedEl.querySelector('svg rect') || state.selectedEl.querySelector('svg polygon') || state.selectedEl.querySelector('svg path');
@@ -753,6 +1367,16 @@ window.initShapes = function() {
                     } catch(e) {}
                 }
             }
+            const hasShapeId = state.selectedEl.hasAttribute('data-shape-id');
+            const autoShapeId = hasShapeId ? state.selectedEl.getAttribute('data-shape-id') : '';
+            const originalShapeAdjusts = hasShapeId ? state.selectedEl.getAttribute('data-shape-adjusts') : null;
+            if (!currentRadius && hasShapeId && (autoShapeId === 'rounded-rect' || autoShapeId === 'callout-rounded') && window.AutoShapes) {
+                const elW = parseFloat(state.selectedEl.style.width) || state.selectedEl.offsetWidth || 100;
+                const elH = parseFloat(state.selectedEl.style.height) || state.selectedEl.offsetHeight || 100;
+                const maxR = autoShapeId === 'callout-rounded' ? Math.min(elW, elH) * 0.42 : Math.min(elW, elH) / 2;
+                const adjs = window.AutoShapes.getAdjusts(state.selectedEl);
+                if (adjs.length > 0) currentRadius = Math.round(adjs[0] * maxR);
+            }
             if (!currentRadius && state.selectedEl.getAttribute('data-rounded-corners')) {
                 currentRadius = parseInt(state.selectedEl.getAttribute('data-rounded-corners')) || 0;
             } else if (!currentRadius && state.selectedEl.style.borderRadius) {
@@ -775,6 +1399,13 @@ window.initShapes = function() {
                 
                 const strokeWidth = svgOuter.getAttribute('stroke-width');
                 if (strokeWidth) currentBt = parseInt(strokeWidth);
+                if (window.AutoShapes && typeof window.AutoShapes.getShapeStyleState === 'function') {
+                    const st = window.AutoShapes.getShapeStyleState(state.selectedEl);
+                    currentDashMode = st.dashMode || 'solid';
+                    if (!st.fillIsNone && !st.fillIsGradient && st.fillHex) currentBg = st.fillHex;
+                    if (!st.strokeIsNone && st.strokeHex) currentBc = st.strokeHex;
+                    currentBt = st.strokeWidth;
+                }
             } else if (content) {
                 const bg = content.style.background;
                 if (bg === 'transparent' || bg === 'rgba(0, 0, 0, 0)') {
@@ -797,6 +1428,8 @@ window.initShapes = function() {
             let originalSvgFill = '';
             let originalSvgStroke = '';
             let originalSvgStrokeWidth = '';
+            let originalSvgDasharray = '';
+            let originalDataShapeDash = state.selectedEl.getAttribute('data-shape-dash') || '';
             let originalCssBackground = '';
             let originalCssBackgroundImage = '';
             let originalCssBackgroundColor = '';
@@ -837,6 +1470,7 @@ window.initShapes = function() {
                 originalSvgFill = svgOuter.getAttribute('fill') || '';
                 originalSvgStroke = svgOuter.getAttribute('stroke') || '';
                 originalSvgStrokeWidth = svgOuter.getAttribute('stroke-width') || '';
+                originalSvgDasharray = svgOuter.getAttribute('stroke-dasharray') || '';
             } else if (content) {
                 originalCssBackground = content.style.background || '';
                 originalCssBackgroundImage = content.style.backgroundImage || '';
@@ -870,6 +1504,13 @@ window.initShapes = function() {
                 if (originalElDataCorners) state.selectedEl.setAttribute('data-rounded-corners', originalElDataCorners);
                 else state.selectedEl.removeAttribute('data-rounded-corners');
 
+                if (hasShapeId) {
+                    if (originalShapeAdjusts !== null) state.selectedEl.setAttribute('data-shape-adjusts', originalShapeAdjusts);
+                    else state.selectedEl.removeAttribute('data-shape-adjusts');
+                    if (typeof window.refreshAutoShape === 'function') window.refreshAutoShape(state.selectedEl);
+                    if (typeof window.renderSelectionOverlays === 'function') window.renderSelectionOverlays();
+                }
+
                 if (svgOuter && svgOuter.tagName && svgOuter.tagName.toLowerCase() === 'rect') {
                     if (originalSvgRx !== null) svgOuter.setAttribute('rx', originalSvgRx);
                     else svgOuter.removeAttribute('rx');
@@ -886,6 +1527,9 @@ window.initShapes = function() {
                     if (originalSvgFill) svgOuter.setAttribute('fill', originalSvgFill); else svgOuter.removeAttribute('fill');
                     if (originalSvgStroke) svgOuter.setAttribute('stroke', originalSvgStroke); else svgOuter.removeAttribute('stroke');
                     if (originalSvgStrokeWidth) svgOuter.setAttribute('stroke-width', originalSvgStrokeWidth); else svgOuter.removeAttribute('stroke-width');
+                    if (originalSvgDasharray) svgOuter.setAttribute('stroke-dasharray', originalSvgDasharray); else svgOuter.removeAttribute('stroke-dasharray');
+                    if (originalDataShapeDash) state.selectedEl.setAttribute('data-shape-dash', originalDataShapeDash);
+                    else state.selectedEl.removeAttribute('data-shape-dash');
                     
                     svgOuter.style.transform = '';
                 } else if (content) {
@@ -902,7 +1546,23 @@ window.initShapes = function() {
                 
                 if (originalDataSchemeStroke) state.selectedEl.setAttribute('data-scheme-stroke', originalDataSchemeStroke);
                 else state.selectedEl.removeAttribute('data-scheme-stroke');
+                if (typeof window.updateShapeControlOverlay === 'function') {
+                    window.updateShapeControlOverlay(null, state.selectedEl);
+                }
             };
+
+            const tr = (s) => (typeof window.t === 'function' ? window.t(s) : s);
+            const dashFieldHtml = isShape ? (
+                '<div class="fp-row">' +
+                    '<label class="fp-label">' + tr('Outline Dash:') + '</label>' +
+                    '<select id="ctx-box-dash" class="fp-select" style="width:160px;" onchange="window._applyFormatPreview && window._applyFormatPreview();">' +
+                        '<option value="solid"' + (currentDashMode === 'solid' ? ' selected' : '') + '>' + tr('Solid') + '</option>' +
+                        '<option value="dashed"' + (currentDashMode === 'dashed' ? ' selected' : '') + '>' + tr('Dashed') + '</option>' +
+                        '<option value="dotted"' + (currentDashMode === 'dotted' ? ' selected' : '') + '>' + tr('Dotted') + '</option>' +
+                        '<option value="dash-dot"' + (currentDashMode === 'dash-dot' ? ' selected' : '') + '>' + tr('Dash-Dot') + '</option>' +
+                    '</select>' +
+                '</div>'
+            ) : '';
 
             const form = `
                 <div class="fp-container">
@@ -911,20 +1571,17 @@ window.initShapes = function() {
                         <!-- Fill Type -->
                         <div class="fp-row">
                             <label class="fp-label">Fill Type:</label>
-                            <div class="fp-select-box" style="width:180px;">
-                                <select id="ctx-box-fill-type" class="fp-select" data-no-custom="true" onchange="
-                                    document.getElementById('ctx-box-solid-panel').style.display = this.value==='solid' ? 'block' : 'none';
-                                    document.getElementById('ctx-box-gradient-panel').style.display = this.value==='gradient' ? 'flex' : 'none';
-                                    document.getElementById('ctx-box-pattern-panel').style.display = this.value==='pattern' ? 'flex' : 'none';
-                                    window._applyFormatPreview();
-                                ">
-                                    <option value="none" ${currentFillType==='none'?'selected':''}>No Fill (Transparent)</option>
-                                    <option value="solid" ${currentFillType==='solid'?'selected':''}>Solid Color</option>
-                                    <option value="gradient" ${currentFillType==='gradient'?'selected':''}>Gradient Fill</option>
-                                    <option value="pattern" ${currentFillType==='pattern'?'selected':''}>Pattern Fill</option>
-                                </select>
-                                <div class="arrow-box"><i class="fas fa-chevron-down"></i></div>
-                            </div>
+                            <select id="ctx-box-fill-type" class="fp-select" style="width:185px;" onchange="
+                                document.getElementById('ctx-box-solid-panel').style.display = this.value==='solid' ? 'block' : 'none';
+                                document.getElementById('ctx-box-gradient-panel').style.display = this.value==='gradient' ? 'flex' : 'none';
+                                document.getElementById('ctx-box-pattern-panel').style.display = this.value==='pattern' ? 'flex' : 'none';
+                                window._applyFormatPreview();
+                            ">
+                                <option value="none" ${currentFillType==='none'?'selected':''}>No Fill (Transparent)</option>
+                                <option value="solid" ${currentFillType==='solid'?'selected':''}>Solid Color</option>
+                                <option value="gradient" ${currentFillType==='gradient'?'selected':''}>Gradient Fill</option>
+                                <option value="pattern" ${currentFillType==='pattern'?'selected':''}>Pattern Fill</option>
+                            </select>
                         </div>
 
                         <!-- Fill Color (Solid) -->
@@ -942,21 +1599,18 @@ window.initShapes = function() {
                         </div>
 
                         <!-- Gradient Fill Panel -->
-                        <div id="ctx-box-gradient-panel" style="display:${currentFillType==='gradient'?'flex':'none'}; flex-direction:column; gap:8px; padding:10px 12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px;">
+                        <div id="ctx-box-gradient-panel" class="fp-subpanel" style="display:${currentFillType==='gradient'?'flex':'none'};">
                             <div class="fp-row">
                                 <label class="fp-label" style="font-size:12.5px;">Gradient Preset:</label>
-                                <div class="fp-select-box" style="width:140px;">
-                                    <select id="ctx-box-grad-preset" class="fp-select" data-no-custom="true" onchange="document.getElementById('ctx-custom-grad').style.display = this.value==='custom' ? 'block' : 'none'; window._applyFormatPreview();">
-                                        <option value="custom" ${currentGradPreset==='custom'?'selected':''}>Custom 2-Color</option>
-                                        <option value="gold" ${currentGradPreset==='gold'?'selected':''}>Metallic Gold</option>
-                                        <option value="silver" ${currentGradPreset==='silver'?'selected':''}>Metallic Silver</option>
-                                        <option value="chrome" ${currentGradPreset==='chrome'?'selected':''}>Metallic Chrome</option>
-                                        <option value="bronze" ${currentGradPreset==='bronze'?'selected':''}>Metallic Bronze</option>
-                                        <option value="sunset" ${currentGradPreset==='sunset'?'selected':''}>Sunset Glow</option>
-                                        <option value="ocean" ${currentGradPreset==='ocean'?'selected':''}>Ocean Blue</option>
-                                    </select>
-                                    <div class="arrow-box"><i class="fas fa-chevron-down"></i></div>
-                                </div>
+                                <select id="ctx-box-grad-preset" class="fp-select" style="width:165px;" onchange="document.getElementById('ctx-custom-grad').style.display = this.value==='custom' ? 'block' : 'none'; window._applyFormatPreview();">
+                                    <option value="custom" ${currentGradPreset==='custom'?'selected':''}>Custom 2-Color</option>
+                                    <option value="gold" ${currentGradPreset==='gold'?'selected':''}>Metallic Gold</option>
+                                    <option value="silver" ${currentGradPreset==='silver'?'selected':''}>Metallic Silver</option>
+                                    <option value="chrome" ${currentGradPreset==='chrome'?'selected':''}>Metallic Chrome</option>
+                                    <option value="bronze" ${currentGradPreset==='bronze'?'selected':''}>Metallic Bronze</option>
+                                    <option value="sunset" ${currentGradPreset==='sunset'?'selected':''}>Sunset Glow</option>
+                                    <option value="ocean" ${currentGradPreset==='ocean'?'selected':''}>Ocean Blue</option>
+                                </select>
                             </div>
                             <div id="ctx-custom-grad" style="display:${currentGradPreset==='custom'?'block':'none'};">
                                 <div class="fp-row">
@@ -971,35 +1625,29 @@ window.initShapes = function() {
                             </div>
                             <div class="fp-row">
                                 <label class="fp-label" style="font-size:12.5px;">Gradient Style:</label>
-                                <div class="fp-select-box" style="width:140px;">
-                                    <select id="ctx-box-grad-style" class="fp-select" data-no-custom="true" onchange="window._applyFormatPreview();">
-                                        <option value="linear_90" ${currentGradStyle==='linear_90'?'selected':''}>Linear (Left-Right)</option>
-                                        <option value="linear_180" ${currentGradStyle==='linear_180'?'selected':''}>Linear (Top-Down)</option>
-                                        <option value="linear_45" ${currentGradStyle==='linear_45'?'selected':''}>Linear (Diagonal)</option>
-                                        <option value="radial" ${currentGradStyle==='radial'?'selected':''}>Radial (Center Out)</option>
-                                    </select>
-                                    <div class="arrow-box"><i class="fas fa-chevron-down"></i></div>
-                                </div>
+                                <select id="ctx-box-grad-style" class="fp-select" style="width:165px;" onchange="window._applyFormatPreview();">
+                                    <option value="linear_90" ${currentGradStyle==='linear_90'?'selected':''}>Linear (Left-Right)</option>
+                                    <option value="linear_180" ${currentGradStyle==='linear_180'?'selected':''}>Linear (Top-Down)</option>
+                                    <option value="linear_45" ${currentGradStyle==='linear_45'?'selected':''}>Linear (Diagonal)</option>
+                                    <option value="radial" ${currentGradStyle==='radial'?'selected':''}>Radial (Center Out)</option>
+                                </select>
                             </div>
                         </div>
 
                         <!-- Pattern Fill Panel -->
-                        <div id="ctx-box-pattern-panel" style="display:${currentFillType==='pattern'?'flex':'none'}; flex-direction:column; gap:8px; padding:10px 12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px;">
+                        <div id="ctx-box-pattern-panel" class="fp-subpanel" style="display:${currentFillType==='pattern'?'flex':'none'};">
                             <div class="fp-row">
                                 <label class="fp-label" style="font-size:12.5px;">Pattern Style:</label>
-                                <div class="fp-select-box" style="width:140px;">
-                                    <select id="ctx-box-pat-style" class="fp-select" data-no-custom="true" onchange="window._applyFormatPreview();">
-                                        <option value="dots" ${currentPatStyle==='dots'?'selected':''}>Tiny Dots</option>
-                                        <option value="lines_diag" ${currentPatStyle==='lines_diag'?'selected':''}>Diagonal Lines</option>
-                                        <option value="crosshatch" ${currentPatStyle==='crosshatch'?'selected':''}>Crosshatch</option>
-                                        <option value="checker" ${currentPatStyle==='checker'?'selected':''}>Checkerboard</option>
-                                        <option value="lines_v" ${currentPatStyle==='lines_v'?'selected':''}>Vertical Lines</option>
-                                        <option value="lines_h" ${currentPatStyle==='lines_h'?'selected':''}>Horizontal Lines</option>
-                                        <option value="grid" ${currentPatStyle==='grid'?'selected':''}>Square Grid</option>
-                                        <option value="polka" ${currentPatStyle==='polka'?'selected':''}>Polka Dots</option>
-                                    </select>
-                                    <div class="arrow-box"><i class="fas fa-chevron-down"></i></div>
-                                </div>
+                                <select id="ctx-box-pat-style" class="fp-select" style="width:165px;" onchange="window._applyFormatPreview();">
+                                    <option value="dots" ${currentPatStyle==='dots'?'selected':''}>Tiny Dots</option>
+                                    <option value="lines_diag" ${currentPatStyle==='lines_diag'?'selected':''}>Diagonal Lines</option>
+                                    <option value="crosshatch" ${currentPatStyle==='crosshatch'?'selected':''}>Crosshatch</option>
+                                    <option value="checker" ${currentPatStyle==='checker'?'selected':''}>Checkerboard</option>
+                                    <option value="lines_v" ${currentPatStyle==='lines_v'?'selected':''}>Vertical Lines</option>
+                                    <option value="lines_h" ${currentPatStyle==='lines_h'?'selected':''}>Horizontal Lines</option>
+                                    <option value="grid" ${currentPatStyle==='grid'?'selected':''}>Square Grid</option>
+                                    <option value="polka" ${currentPatStyle==='polka'?'selected':''}>Polka Dots</option>
+                                </select>
                             </div>
                             <div class="fp-row">
                                 <label class="fp-label" style="font-size:12px;">Pattern / BG:</label>
@@ -1010,22 +1658,18 @@ window.initShapes = function() {
                                     <div style="background-color:${currentPatBg}; width:34px; height:24px; border:1px solid #ccc; border-radius:4px; cursor:pointer;" onclick="CustomColorPicker.open(this, document.getElementById('ctx-box-pat-bg').value, (c) => { document.getElementById('ctx-box-pat-bg').value = c; this.style.backgroundColor = c; window._applyFormatPreview(); })" title="Background Color"></div>
                                 </div>
                             </div>
-                            <div class="fp-row">
+                            <div class="fp-row fp-row-slider">
                                 <label class="fp-label" style="font-size:12px;">Scale:</label>
-                                <div style="display:flex; align-items:center; gap:8px;">
-                                    <input type="range" class="fp-slider" style="width:90px;" id="ctx-box-pat-scale" min="0.2" max="3" step="0.1" value="${currentPatScale}" oninput="document.getElementById('ctx-box-pat-scale-val').innerText = this.value + 'x'; window._applyFormatPreview();">
-                                    <span id="ctx-box-pat-scale-val" class="fp-readout" style="min-width:30px;">${currentPatScale}x</span>
-                                </div>
+                                <input type="range" class="fp-slider" id="ctx-box-pat-scale" min="0.2" max="3" step="0.1" value="${currentPatScale}" oninput="document.getElementById('ctx-box-pat-scale-val').innerText = this.value + 'x'; window._applyFormatPreview();">
+                                <span id="ctx-box-pat-scale-val" class="fp-readout">${currentPatScale}x</span>
                             </div>
                         </div>
 
                         <!-- Object Opacity -->
-                        <div class="fp-row">
+                        <div class="fp-row fp-row-slider">
                             <label class="fp-label">Object Opacity:</label>
-                            <div class="fp-slider-group">
-                                <input type="range" class="fp-slider" id="ctx-box-opacity" min="0" max="100" step="1" value="${Math.round(currentOpacity * 100)}" oninput="document.getElementById('ctx-box-opacity-val').innerText = this.value + '%'; window._applyFormatPreview && window._applyFormatPreview();">
-                                <span id="ctx-box-opacity-val" class="fp-readout">${Math.round(currentOpacity * 100)}%</span>
-                            </div>
+                            <input type="range" class="fp-slider" id="ctx-box-opacity" min="0" max="100" step="1" value="${Math.round(currentOpacity * 100)}" oninput="document.getElementById('ctx-box-opacity-val').innerText = this.value + '%'; window._applyFormatPreview && window._applyFormatPreview();">
+                            <span id="ctx-box-opacity-val" class="fp-readout">${Math.round(currentOpacity * 100)}%</span>
                         </div>
 
                         <!-- Border / Stroke Color -->
@@ -1053,14 +1697,14 @@ window.initShapes = function() {
                         </div>
                         <div class="fp-tip">Tip: Set thickness to 0 to remove the border.</div>
 
+                        ${dashFieldHtml}
+
                         <!-- Rounded Corners (NEW) -->
-                        <div class="fp-row">
+                        <div class="fp-row fp-row-corner">
                             <label class="fp-label">Rounded Corners:</label>
-                            <div class="fp-slider-group">
-                                <div class="fp-corner-icon" title="Corner Radius"></div>
-                                <input type="range" class="fp-slider" id="ctx-box-radius" min="0" max="100" step="1" value="${currentRadius}" oninput="document.getElementById('ctx-box-radius-val').innerText = this.value + 'px'; window._applyFormatPreview && window._applyFormatPreview();">
-                                <span id="ctx-box-radius-val" class="fp-readout">${currentRadius}px</span>
-                            </div>
+                            <div class="fp-corner-icon" title="Corner Radius"></div>
+                            <input type="range" class="fp-slider" id="ctx-box-radius" min="0" max="100" step="1" value="${currentRadius}" oninput="document.getElementById('ctx-box-radius-val').innerText = this.value + 'px'; window._applyFormatPreview && window._applyFormatPreview();">
+                            <span id="ctx-box-radius-val" class="fp-readout">${currentRadius}px</span>
                         </div>
 
                         <!-- Clipart Border Art Card -->
@@ -1091,36 +1735,28 @@ window.initShapes = function() {
                             </button>
                         </div>
 
-                        <div class="fp-row">
+                        <div class="fp-row fp-row-slider">
                             <label class="fp-label-3d">Perspective (Depth):</label>
-                            <div class="fp-slider-group">
-                                <input type="range" class="fp-slider" id="ctx-box-3d-p" min="100" max="2000" step="50" value="${current3dP}" oninput="document.getElementById('ctx-val-3d-p').innerText = this.value + 'px'; window._applyFormatPreview && window._applyFormatPreview();">
-                                <span id="ctx-val-3d-p" class="fp-readout">${current3dP}px</span>
-                            </div>
+                            <input type="range" class="fp-slider" id="ctx-box-3d-p" min="100" max="2000" step="50" value="${current3dP}" oninput="document.getElementById('ctx-val-3d-p').innerText = this.value + 'px'; window._applyFormatPreview && window._applyFormatPreview();">
+                            <span id="ctx-val-3d-p" class="fp-readout">${current3dP}px</span>
                         </div>
 
-                        <div class="fp-row">
+                        <div class="fp-row fp-row-slider">
                             <label class="fp-label-3d">X Rotation (Pitch):</label>
-                            <div class="fp-slider-group">
-                                <input type="range" class="fp-slider" id="ctx-box-3d-rx" min="-180" max="180" step="1" value="${current3dRx}" oninput="document.getElementById('ctx-val-3d-rx').innerText = this.value + '°'; window._applyFormatPreview && window._applyFormatPreview();">
-                                <span id="ctx-val-3d-rx" class="fp-readout">${current3dRx}°</span>
-                            </div>
+                            <input type="range" class="fp-slider" id="ctx-box-3d-rx" min="-180" max="180" step="1" value="${current3dRx}" oninput="document.getElementById('ctx-val-3d-rx').innerText = this.value + '°'; window._applyFormatPreview && window._applyFormatPreview();">
+                            <span id="ctx-val-3d-rx" class="fp-readout">${current3dRx}°</span>
                         </div>
 
-                        <div class="fp-row">
+                        <div class="fp-row fp-row-slider">
                             <label class="fp-label-3d">Y Rotation (Yaw):</label>
-                            <div class="fp-slider-group">
-                                <input type="range" class="fp-slider" id="ctx-box-3d-ry" min="-180" max="180" step="1" value="${current3dRy}" oninput="document.getElementById('ctx-val-3d-ry').innerText = this.value + '°'; window._applyFormatPreview && window._applyFormatPreview();">
-                                <span id="ctx-val-3d-ry" class="fp-readout">${current3dRy}°</span>
-                            </div>
+                            <input type="range" class="fp-slider" id="ctx-box-3d-ry" min="-180" max="180" step="1" value="${current3dRy}" oninput="document.getElementById('ctx-val-3d-ry').innerText = this.value + '°'; window._applyFormatPreview && window._applyFormatPreview();">
+                            <span id="ctx-val-3d-ry" class="fp-readout">${current3dRy}°</span>
                         </div>
 
-                        <div class="fp-row">
+                        <div class="fp-row fp-row-slider">
                             <label class="fp-label-3d">Z Rotation (Roll):</label>
-                            <div class="fp-slider-group">
-                                <input type="range" class="fp-slider" id="ctx-box-3d-rz" min="-180" max="180" step="1" value="${current3dRz}" oninput="document.getElementById('ctx-val-3d-rz').innerText = this.value + '°'; window._applyFormatPreview && window._applyFormatPreview();">
-                                <span id="ctx-val-3d-rz" class="fp-readout">${current3dRz}°</span>
-                            </div>
+                            <input type="range" class="fp-slider" id="ctx-box-3d-rz" min="-180" max="180" step="1" value="${current3dRz}" oninput="document.getElementById('ctx-val-3d-rz').innerText = this.value + '°'; window._applyFormatPreview && window._applyFormatPreview();">
+                            <span id="ctx-val-3d-rz" class="fp-readout">${current3dRz}°</span>
                         </div>
 
                         ${isTextBox ? `
@@ -1227,8 +1863,9 @@ window.initShapes = function() {
                     if (oldDefs) oldDefs.remove();
 
                     const cleanChildren = (attr) => {
-                        svgOuter.querySelectorAll('*').forEach(el => {
-                            if (el.getAttribute(attr) !== 'none') el.removeAttribute(attr);
+                        svgOuter.querySelectorAll('*').forEach(child => {
+                            if (child.getAttribute('data-shape-overlay') === 'shade') return;
+                            if (child.getAttribute(attr) !== 'none') child.removeAttribute(attr);
                         });
                     };
 
@@ -1242,7 +1879,9 @@ window.initShapes = function() {
                         } else {
                             svgOuter.setAttribute('fill', bg);
                             cleanChildren('fill');
-                            svgOuter.querySelectorAll('[fill="transparent"]').forEach(el => el.removeAttribute('fill'));
+                            svgOuter.querySelectorAll('[fill="transparent"]').forEach(child => {
+                                if (child.getAttribute('data-shape-overlay') !== 'shade') child.removeAttribute('fill');
+                            });
                         }
                     } else if (fillType === 'gradient') {
                         const gradId = 'grad-' + Math.random().toString(36).substr(2, 9);
@@ -1270,7 +1909,9 @@ window.initShapes = function() {
                         
                         svgOuter.setAttribute('fill', `url(#${gradId})`);
                         cleanChildren('fill');
-                        svgOuter.querySelectorAll('[fill="transparent"]').forEach(el => el.removeAttribute('fill'));
+                        svgOuter.querySelectorAll('[fill="transparent"]').forEach(child => {
+                            if (child.getAttribute('data-shape-overlay') !== 'shade') child.removeAttribute('fill');
+                        });
                     } else if (fillType === 'pattern') {
                         const patId = 'pat-' + Math.random().toString(36).substr(2, 9);
                         let defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
@@ -1351,18 +1992,38 @@ window.initShapes = function() {
                         
                         svgOuter.setAttribute('fill', `url(#${patId})`);
                         cleanChildren('fill');
-                        svgOuter.querySelectorAll('[fill="transparent"]').forEach(el => el.removeAttribute('fill'));
+                        svgOuter.querySelectorAll('[fill="transparent"]').forEach(child => {
+                            if (child.getAttribute('data-shape-overlay') !== 'shade') child.removeAttribute('fill');
+                        });
                     }
                     
-                    svgOuter.setAttribute('stroke', bc);
-                    svgOuter.setAttribute('stroke-width', bt);
+                    if (bt <= 0) {
+                        svgOuter.setAttribute('stroke', 'none');
+                        svgOuter.setAttribute('stroke-width', '0');
+                        svgOuter.removeAttribute('stroke-dasharray');
+                    } else {
+                        svgOuter.setAttribute('stroke', bc);
+                        svgOuter.setAttribute('stroke-width', bt);
+                    }
                     cleanChildren('stroke');
                     
                     svgOuter.style.transform = ''; // Clear legacy transform from SVG
                     
-                    svgOuter.querySelectorAll('[stroke-width]').forEach(el => {
-                        if (el !== svgOuter) el.removeAttribute('stroke-width');
+                    svgOuter.querySelectorAll('[stroke-width]').forEach(child => {
+                        if (child !== svgOuter && child.getAttribute('data-shape-overlay') !== 'shade') child.removeAttribute('stroke-width');
                     });
+
+                    const dashSel = document.getElementById('ctx-box-dash');
+                    if (dashSel && window.AutoShapes && typeof window.AutoShapes.setShapeDash === 'function') {
+                        if (bt > 0) {
+                            window.AutoShapes.setShapeDash(state.selectedEl, dashSel.value);
+                        } else {
+                            state.selectedEl.setAttribute('data-shape-dash', dashSel.value || 'solid');
+                        }
+                    }
+                    if (typeof window.updateShapeControlOverlay === 'function') {
+                        window.updateShapeControlOverlay(null, state.selectedEl);
+                    }
 
                     if (content) {
                         content.style.background = 'transparent';
@@ -1416,52 +2077,67 @@ window.initShapes = function() {
                 }
 
                 const currentImg = state.selectedEl ? state.selectedEl.querySelector('img') : null;
-                // Rounded Corners Handling
-                const radiusStr = radiusVal > 0 ? `${radiusVal}px` : '';
-                if (content) {
-                    content.style.borderRadius = radiusStr;
-                    if (radiusVal > 0 && !currentImg) {
-                        content.style.overflow = 'hidden';
-                    } else {
-                        content.style.overflow = 'visible';
-                        if (currentImg) {
-                            content.style.clipPath = '';
-                            content.style.webkitClipPath = '';
-                            state.selectedEl.style.overflow = 'visible';
+                // Rounded Corners Handling (skip CSS borderRadius/overflow clipping on parametric data-shape-id SVG elements)
+                if (hasShapeId) {
+                    if ((autoShapeId === 'rounded-rect' || autoShapeId === 'callout-rounded') && window.AutoShapes) {
+                        const elW = parseFloat(state.selectedEl.style.width) || state.selectedEl.offsetWidth || 100;
+                        const elH = parseFloat(state.selectedEl.style.height) || state.selectedEl.offsetHeight || 100;
+                        const maxR = Math.max(1, autoShapeId === 'callout-rounded' ? Math.min(elW, elH) * 0.42 : Math.min(elW, elH) / 2);
+                        const adjs = window.AutoShapes.getAdjusts(state.selectedEl);
+                        if (adjs.length > 0) {
+                            adjs[0] = Math.max(0, Math.min(1, radiusVal / maxR));
+                            window.AutoShapes.setAdjusts(state.selectedEl, adjs);
+                            window.AutoShapes.refresh(state.selectedEl);
+                            if (typeof window.renderSelectionOverlays === 'function') window.renderSelectionOverlays();
                         }
                     }
-                }
-
-                if (currentImg) {
-                    if (radiusVal > 0) {
-                        const clip = `inset(0 round ${radiusVal}px)`;
-                        currentImg.style.clipPath = clip;
-                        currentImg.style.webkitClipPath = clip;
-                        currentImg.style.borderRadius = `${radiusVal}px`;
-                        currentImg.setAttribute('data-rounded-corners', `${radiusVal}px`);
-                        state.selectedEl.setAttribute('data-rounded-corners', `${radiusVal}px`);
-                    } else {
-                        currentImg.style.clipPath = 'none';
-                        currentImg.style.webkitClipPath = 'none';
-                        currentImg.style.borderRadius = '';
-                        currentImg.removeAttribute('data-rounded-corners');
-                        state.selectedEl.removeAttribute('data-rounded-corners');
-                    }
                 } else {
-                    if (radiusVal > 0) {
-                        state.selectedEl.setAttribute('data-rounded-corners', `${radiusVal}px`);
-                    } else {
-                        state.selectedEl.removeAttribute('data-rounded-corners');
+                    const radiusStr = radiusVal > 0 ? `${radiusVal}px` : '';
+                    if (content) {
+                        content.style.borderRadius = radiusStr;
+                        if (radiusVal > 0 && !currentImg) {
+                            content.style.overflow = 'hidden';
+                        } else {
+                            content.style.overflow = 'visible';
+                            if (currentImg) {
+                                content.style.clipPath = '';
+                                content.style.webkitClipPath = '';
+                                state.selectedEl.style.overflow = 'visible';
+                            }
+                        }
                     }
-                }
 
-                if (isShape && svgOuter && svgOuter.tagName && svgOuter.tagName.toLowerCase() === 'rect') {
-                    if (radiusVal > 0) {
-                        svgOuter.setAttribute('rx', radiusVal);
-                        svgOuter.setAttribute('ry', radiusVal);
+                    if (currentImg) {
+                        if (radiusVal > 0) {
+                            const clip = `inset(0 round ${radiusVal}px)`;
+                            currentImg.style.clipPath = clip;
+                            currentImg.style.webkitClipPath = clip;
+                            currentImg.style.borderRadius = `${radiusVal}px`;
+                            currentImg.setAttribute('data-rounded-corners', `${radiusVal}px`);
+                            state.selectedEl.setAttribute('data-rounded-corners', `${radiusVal}px`);
+                        } else {
+                            currentImg.style.clipPath = 'none';
+                            currentImg.style.webkitClipPath = 'none';
+                            currentImg.style.borderRadius = '';
+                            currentImg.removeAttribute('data-rounded-corners');
+                            state.selectedEl.removeAttribute('data-rounded-corners');
+                        }
                     } else {
-                        svgOuter.removeAttribute('rx');
-                        svgOuter.removeAttribute('ry');
+                        if (radiusVal > 0) {
+                            state.selectedEl.setAttribute('data-rounded-corners', `${radiusVal}px`);
+                        } else {
+                            state.selectedEl.removeAttribute('data-rounded-corners');
+                        }
+                    }
+
+                    if (isShape && svgOuter && svgOuter.tagName && svgOuter.tagName.toLowerCase() === 'rect') {
+                        if (radiusVal > 0) {
+                            svgOuter.setAttribute('rx', radiusVal);
+                            svgOuter.setAttribute('ry', radiusVal);
+                        } else {
+                            svgOuter.removeAttribute('rx');
+                            svgOuter.removeAttribute('ry');
+                        }
                     }
                 }
                 
@@ -1564,6 +2240,7 @@ window.toggleShapeEditPoints = function(el) {
     let svgPolygon = el.querySelector('svg polygon');
     let points = [];
     
+    let svgViewBox = { x: 0, y: 0, w: 100, h: 100 };
     if(dataType === 'shape' && contentDiv && contentDiv.style.clipPath && contentDiv.style.clipPath.includes('polygon')) {
         type = 'clip-path';
         // Parse clip-path polygon(x% y%, x% y%, ...)
@@ -1580,17 +2257,16 @@ window.toggleShapeEditPoints = function(el) {
                 }
             });
         }
-    } else if(dataType === 'shape' && contentDiv && (!contentDiv.style.clipPath || contentDiv.style.clipPath.includes('inset'))) {
-        type = 'clip-path';
-        contentDiv.style.clipPath = 'polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)';
-        points = [
-            {x: 0, y: 0},
-            {x: 100, y: 0},
-            {x: 100, y: 100},
-            {x: 0, y: 100}
-        ];
     } else if(svgPolygon) {
         type = 'svg-polygon';
+        const svgParent = svgPolygon.closest('svg');
+        const vbAttr = svgParent ? (svgParent.getAttribute('viewBox') || '').trim() : '';
+        if (vbAttr) {
+            const vbParts = vbAttr.split(/[\s,]+/).map(Number);
+            if (vbParts.length === 4 && vbParts.every(Number.isFinite) && vbParts[2] > 0 && vbParts[3] > 0) {
+                svgViewBox = { x: vbParts[0], y: vbParts[1], w: vbParts[2], h: vbParts[3] };
+            }
+        }
         // Parse points="x,y x,y"
         const ptsAttr = svgPolygon.getAttribute('points');
         if(ptsAttr) {
@@ -1604,6 +2280,15 @@ window.toggleShapeEditPoints = function(el) {
                 }
             }
         }
+    } else if(dataType === 'shape' && contentDiv && (!contentDiv.style.clipPath || contentDiv.style.clipPath.includes('inset'))) {
+        type = 'clip-path';
+        contentDiv.style.clipPath = 'polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)';
+        points = [
+            {x: 0, y: 0},
+            {x: 100, y: 0},
+            {x: 100, y: 100},
+            {x: 0, y: 100}
+        ];
     } else {
         return; // Not a supported shape
     }
@@ -1614,17 +2299,18 @@ window.toggleShapeEditPoints = function(el) {
     el.classList.add('editing-shape');
     document.getElementById('status-msg').innerText = "Shape Edit Mode: Drag points to modify shape.";
     
-    window._shapeEditContext = { el, type, points, contentDiv, svgPolygon };
+    window._shapeEditContext = { el, type, points, contentDiv, svgPolygon, svgViewBox };
     window.renderShapeEditHandles();
 }
 
 window.renderShapeEditHandles = function() {
     if(!state.shapeEditMode || !window._shapeEditContext) return;
-    const { el, points, type } = window._shapeEditContext;
+    const { el, points, type, svgViewBox } = window._shapeEditContext;
     if (window.isCompositeSvgElement && window.isCompositeSvgElement(el)) return;
     
     // Remove existing handles
     el.querySelectorAll('.shape-edit-handle').forEach(h => h.remove());
+    const vb = svgViewBox || { x: 0, y: 0, w: 100, h: 100 };
     
     points.forEach((pt, index) => {
         const handle = document.createElement('div');
@@ -1635,8 +2321,8 @@ window.renderShapeEditHandles = function() {
             handle.style.left = pt.x + '%';
             handle.style.top = pt.y + '%';
         } else if(type === 'svg-polygon') {
-            handle.style.left = pt.x + '%';
-            handle.style.top = pt.y + '%';
+            handle.style.left = (((pt.x - vb.x) / vb.w) * 100) + '%';
+            handle.style.top = (((pt.y - vb.y) / vb.h) * 100) + '%';
         }
         el.appendChild(handle);
     });

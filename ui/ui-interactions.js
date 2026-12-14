@@ -310,9 +310,21 @@ document.addEventListener('dblclick', (e) => {
                 el.style.left = s.l;
                 el.style.top = s.t;
                 el.setAttribute('data-type', s.type);
+                if (s.shapeAttrs && typeof s.shapeAttrs === 'object') {
+                    Object.keys(s.shapeAttrs).forEach(attrName => {
+                        el.setAttribute(attrName, s.shapeAttrs[attrName]);
+                    });
+                }
                 el.removeAttribute('data-original-state');
+
+                if (el.hasAttribute('data-shape-id') && typeof window.refreshAutoShape === 'function') {
+                    window.refreshAutoShape(el);
+                }
                 
                 selectElement(el);
+                if (typeof window.renderSelectionOverlays === 'function') {
+                    window.renderSelectionOverlays();
+                }
                 
                 if (typeof ContextMenuActions !== 'undefined' && typeof ContextMenuActions.formatTextBox === 'function') {
                     ContextMenuActions.formatTextBox();
@@ -329,8 +341,16 @@ document.addEventListener('dblclick', (e) => {
                             el.style.left = pngLeft;
                             el.style.top = pngTop;
                             el.setAttribute('data-type', pngType);
+                            Array.from(el.attributes).forEach(attr => {
+                                if (attr && attr.name && attr.name.startsWith('data-shape-')) {
+                                    el.removeAttribute(attr.name);
+                                }
+                            });
                             el.setAttribute('data-original-state', pngOriginalState);
                             selectElement(el);
+                            if (typeof window.renderSelectionOverlays === 'function') {
+                                window.renderSelectionOverlays();
+                            }
                         };
                     }
                 }

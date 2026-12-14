@@ -14,6 +14,9 @@
     window.isDrawingModeActive = function() { return isDrawingMode; };
 
     window.startDrawing = function(tool) {
+        if (window.ShapeDrawMode && typeof window.ShapeDrawMode.isActive === 'function' && window.ShapeDrawMode.isActive()) {
+            window.ShapeDrawMode.cancel();
+        }
         currentTool = tool;
         if (!isDrawingMode) {
             enterDrawingMode();

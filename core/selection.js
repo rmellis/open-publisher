@@ -342,6 +342,9 @@ function executeDeleteElements(elsToRemove) {
     elsToRemove.forEach(el => {
         if (el && el.remove) el.remove();
     });
+    if (window.AutoShapes && typeof window.AutoShapes.updateConnectedConnectors === 'function') {
+        window.AutoShapes.updateConnectedConnectors(null);
+    }
     cleanupOrphanGroups();
     if (state.multiSelected && state.multiSelected.length > 0) {
         state.multiSelected = [];

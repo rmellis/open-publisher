@@ -302,7 +302,8 @@ function isValidUiPhrase(raw, knownFonts) {
     ]);
     if (SAMPLE_DATA_BLACKLIST.has(lower)) return false;
 
-    // Internal storage keys, event/action tokens, SQL/DOM/CSS fragments
+    // Internal storage keys, CSS custom properties, event/action tokens, SQL/DOM/CSS fragments
+    if (/^--[a-z0-9-]+$/i.test(s)) return false;
     if (/^(?:opub_|op_|vf_|ctx_|data-|aria-)/i.test(s)) return false;
     if (/^[A-Z0-9]+_[A-Z0-9_]+$/.test(s)) return false; // SCREAMING_SNAKE_CASE constants
     if (/^[a-z0-9_.-]+\s*=\s*/i.test(s)) return false;
@@ -589,7 +590,7 @@ function extractFromJsFile(jsSource, addCandidate) {
     }
 
     // 2. Extract targeted UI string literals based on preceding JS call/property context
-    const uiContextRe = /(?:\bDialogSystem\s*\.\s*(?:show|alert|confirm)\s*\(\s*$|\b(?:buildItem|buildItemRaw|buildFlyoutItem)\s*\(\s*$|\b(?:OPI18n\.t|window\.t|\bt)\s*\(\s*$|\bshowStatus\s*\(\s*['"][^'"]+['"]\s*,\s*$|\.(?:innerText|textContent|title|placeholder)\s*=\s*$|\?\s*$|\b(?:label|title|heading|subtitle|tooltip|placeholder|confirmText|cancelText|emptyText|btnText|statusText|groupLabel|tabLabel|headerTitle|reason)\s*:\s*$)/;
+    const uiContextRe = /(?:\bDialogSystem\s*\.\s*(?:show|alert|confirm)\s*\(\s*$|\b(?:buildItem|buildItemRaw|buildFlyoutItem)\s*\(\s*$|\b(?:OPI18n\.t|window\.t|\bt|\btr)\s*\(\s*$|\bshowStatus\s*\(\s*['"][^'"]+['"]\s*,\s*$|\.(?:innerText|textContent|title|placeholder)\s*=\s*$|\?\s*$|\b(?:label|shortLabel|title|heading|subtitle|tooltip|placeholder|confirmText|cancelText|emptyText|btnText|statusText|groupLabel|tabLabel|headerTitle|reason)\s*:\s*$)/;
 
     for (const item of plainStrings) {
         const ctx = item.prevContext;
@@ -624,6 +625,23 @@ function extractFromJsFile(jsSource, addCandidate) {
         while ((km = keyRe.exec(sm[1])) !== null) {
             addCandidate(km[1]);
         }
+    }
+
+    // 5. Extract Parametric AutoShapes categories, display names, and helper factories
+    if (jsSource.includes('installOpenPublisherAutoShapes')) {
+        const catArrMatch = jsSource.match(/\bconst\s+CATEGORIES\s*=\s*\[([\s\S]*?)\];/);
+        if (catArrMatch) {
+            const qRe = /['"]([^'"]+)['"]/g;
+            let qm;
+            while ((qm = qRe.exec(catArrMatch[1])) !== null) addCandidate(qm[1]);
+        }
+        const shapePropRe = /\b(?:name|category|shortLabel)\s*:\s*['"]([^'"]+)['"]/g;
+        let spm;
+        while ((spm = shapePropRe.exec(jsSource)) !== null) addCandidate(spm[1]);
+
+        const factoryRe = /\bmake(?:BlockArrow|Star)Spec\s*\(\s*['"][^'"]+['"]\s*,\s*['"]([^'"]+)['"]/g;
+        let fm;
+        while ((fm = factoryRe.exec(jsSource)) !== null) addCandidate(fm[1]);
     }
 }
 

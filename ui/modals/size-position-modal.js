@@ -277,6 +277,10 @@
             // Trigger element sub-components updates
             if (typeof window.refreshBetaWordArt === 'function') window.refreshBetaWordArt(el);
             if (typeof window.refreshSmartArrow === 'function') window.refreshSmartArrow(el);
+            if (el.hasAttribute('data-shape-id') && typeof window.refreshAutoShape === 'function') window.refreshAutoShape(el);
+            if (window.AutoShapes && typeof window.AutoShapes.updateConnectedConnectors === 'function') {
+                window.AutoShapes.updateConnectedConnectors([el]);
+            }
             if (el.getAttribute('data-type') === 'progress-bar' && window.ProgressBarEngine && typeof window.ProgressBarEngine.refreshElement === 'function') {
                 window.ProgressBarEngine.refreshElement(el);
             }

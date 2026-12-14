@@ -1,5 +1,5 @@
-// Open Publisher Service Worker (v5.27.2)
-const CACHE_NAME = 'open-publisher-v5-27-2-2';
+// Open Publisher Service Worker (v5.28.0)
+const CACHE_NAME = 'open-publisher-v5-28-0-1';
 
 self.addEventListener('install', (event) => {
     // Activate worker immediately once installed

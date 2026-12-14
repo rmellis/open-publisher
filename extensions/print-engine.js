@@ -506,6 +506,14 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
                     }
                 });
 
+                // Ensure pixel-space Parametric AutoShapes & Smart Arrows scale strokes natively in browser print
+                scaler.querySelectorAll('.pub-element[data-shape-id], .pub-element[data-type="smart-arrow"]').forEach(shapeEl => {
+                    shapeEl.style.overflow = 'visible';
+                    const contentEl = shapeEl.querySelector('.element-content');
+                    if (contentEl) contentEl.style.overflow = 'visible';
+                    shapeEl.querySelectorAll('[vector-effect]').forEach(node => node.removeAttribute('vector-effect'));
+                });
+
                 // ✨ HIGH-RES LEGACY WORDART PRINT BAKING (Native Browser Print Spooler) (v5.11.16) ✨
                 // 1. Immediately hoist any custom text colors directly onto .wa-text with !important
                 scaler.querySelectorAll('.wa-text').forEach(wa => {
@@ -2908,6 +2916,9 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
         for (const svg of svgs) {
             try {
                 const pubEl = svg.closest ? svg.closest('.pub-element') : null;
+                if (pubEl && pubEl.hasAttribute('data-shape-id') && (pubEl.querySelector('img.autoshape-baked-img') || svg.style.display === 'none')) {
+                    continue;
+                }
                 const contentEl = svg.closest ? svg.closest('.element-content') : svg.parentElement;
                 const elW = (pubEl && (parseFloat(pubEl.style.width) || pubEl.offsetWidth)) || svg.offsetWidth || 100;
                 const elH = (pubEl && (parseFloat(pubEl.style.height) || pubEl.offsetHeight)) || svg.offsetHeight || 100;
@@ -3209,7 +3220,14 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
                     const el = elementsToRender[elIdx];
                     let elDiv = document.createElement('div');
                     elDiv.className = 'pub-element';
+                    if (el.id) elDiv.id = el.id;
                     if (el.type) elDiv.setAttribute('data-type', el.type);
+                    if (el.type === 'advertisement') elDiv.classList.add('has-advertisement');
+                    if (el.filterAttributes) {
+                        for (const [attrName, attrVal] of Object.entries(el.filterAttributes)) {
+                            elDiv.setAttribute(attrName, attrVal);
+                        }
+                    }
                     if (el.arrowStyle) elDiv.setAttribute('data-arrow-style', el.arrowStyle);
                     if (el.arrowHead) {
                         elDiv.setAttribute('data-arrow-head', el.arrowHead);
@@ -3667,7 +3685,8 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
                         const elementScale = (masterDpi && Math.round(300 / masterDpi)) ? Math.max(1, Math.min(3, Math.round(300 / masterDpi))) : 2;
 
                         let underlay = null;
-                        if ((shadowInfo.boxShadow || shadowInfo.filter) && window.generateShadowUnderlayDataURL) {
+                        const skipRectUnderlay = elDiv.hasAttribute('data-shape-id') || el.type === 'smart-arrow' || elDiv.getAttribute('data-type') === 'smart-arrow';
+                        if (!skipRectUnderlay && (shadowInfo.boxShadow || shadowInfo.filter) && window.generateShadowUnderlayDataURL) {
                             underlay = window.generateShadowUnderlayDataURL(elW, elH, brPx, shadowInfo.boxShadow, shadowInfo.filter, elementScale);
                         }
 
@@ -3957,6 +3976,21 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
                             }
                         } catch (err) {
                             console.warn('[Print Engine] Failed to bake Smart Arrow for export:', err);
+                        }
+                    }
+                }
+
+                // High-resolution Parametric AutoShape baking (padded thick strokes, callout tails, connectors)
+                const printAutoShapes = Array.from(pageWrapper.querySelectorAll('.pub-element[data-shape-id]'));
+                if (printAutoShapes.length > 0 && typeof window.bakeAutoShapeForPrint === 'function') {
+                    for (const shapeEl of printAutoShapes) {
+                        try {
+                            const baked = await window.bakeAutoShapeForPrint(shapeEl, Math.max(2.0, targetScale || 3.0));
+                            if (baked && baked.img && typeof loadImageStrict === 'function') {
+                                await loadImageStrict(baked.img, baked.img.src);
+                            }
+                        } catch (err) {
+                            console.warn('[Print Engine] Failed to bake AutoShape for export:', err);
                         }
                     }
                 }

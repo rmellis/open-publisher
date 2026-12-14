@@ -252,6 +252,7 @@ function serializeElementNode(el, offsetX = 0) {
             attr.name === 'data-lock-aspect' ||
             attr.name.startsWith('data-waf-') ||
             attr.name.startsWith('data-pb-') ||
+            attr.name.startsWith('data-shape-') ||
             attr.name.startsWith('data-chart-') ||
             attr.name.startsWith('data-shadow-') ||
             attr.name.startsWith('data-border-') ||
@@ -270,6 +271,7 @@ function serializeElementNode(el, offsetX = 0) {
             attr.name === 'data-aspect-lock' ||
             attr.name === 'data-aspect-ratio' ||
             attr.name === 'data-group-id' ||
+            attr.name === 'data-el-uid' ||
             attr.name === 'data-pn-format' ||
             attr.name === 'data-rounded-corners' ||
             attr.name === 'data-next-box' ||

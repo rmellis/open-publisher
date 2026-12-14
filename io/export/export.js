@@ -273,6 +273,14 @@ window.exportAsHTML = async function(opts = {}) {
                         window.bakeSmartArrowForPrint(arrowEl, 3.0);
                     }
                 });
+                if (typeof window.bakeAutoShapeForPrint === 'function') {
+                    const autoShapeTargets = Array.from(pageWrapper.querySelectorAll('.pub-element[data-shape-id]'));
+                    for (const shapeEl of autoShapeTargets) {
+                        try {
+                            await window.bakeAutoShapeForPrint(shapeEl, 3.0);
+                        } catch (e) {}
+                    }
+                }
                 const waTargets = Array.from(pageWrapper.querySelectorAll('.wa-wrapper, .wa-text')).map(el => el.closest('.pub-element') || el.closest('.element-content') || el);
                 const uniqueWa = Array.from(new Set(waTargets)).filter(el => el && el.querySelector && el.querySelector('.wa-text') && !el.querySelector('img.wa-baked-img'));
                 for (const waEl of uniqueWa) {

@@ -368,6 +368,11 @@ document.addEventListener('keydown', (e) => {
             deleteSelected();
         }
         if(e.key === 'Escape') {
+            if (window.ShapeDrawMode && typeof window.ShapeDrawMode.isActive === 'function' && window.ShapeDrawMode.isActive()) {
+                e.preventDefault();
+                window.ShapeDrawMode.cancel();
+                return;
+            }
             if (window.isLinkingTextBox && typeof window.cancelTextBoxLinking === 'function') {
                 window.cancelTextBoxLinking();
                 return;
