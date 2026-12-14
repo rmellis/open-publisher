@@ -497,7 +497,21 @@
       "Zoom Out": "تصغير",
       "Change Shape...": "تغيير الشكل...",
       "CSS Colors & Style...": "ألوان وأنماط CSS...",
-      "Format Shape & 3D Effects...": "تنسيق الشكل والتأثيرات ثلاثية الأبعاد..."
+      "Format Shape & 3D Effects...": "تنسيق الشكل والتأثيرات ثلاثية الأبعاد...",
+      "About Clippy": "حول المساعد",
+      "Animate": "تحريك",
+      "Clippy": "المساعد",
+      "CRT Filter": "مرشح CRT",
+      "Double Size": "حجم مضاعف",
+      "Hide Clippy": "إخفاء المساعد",
+      "Medium Size": "حجم متوسط",
+      "Mute Sound": "كتم الصوت",
+      "Regular Size": "حجم عادي",
+      "Resume Tips": "استئناف النصائح",
+      "Silence Tips": "إيقاف النصائح",
+      "Summon Microsoft Agent Assistant (Clippy)": "استدعاء المساعد التفاعلي (Clippy)",
+      "Tell me a tip": "أعطني نصيحة",
+      "Unmute Sound": "إلغاء كتم الصوت"
     },
     "dashboard": {
       "➕ Insert as New Page (After Target)": "➕ إدراج كصفحة جديدة (بعد الهدف)",

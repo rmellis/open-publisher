@@ -233,7 +233,7 @@
 
     function isDesktopWrapperEnvironment() {
         if (typeof window === 'undefined') return false;
-        if (window._opBridgeActive || (window.desktopIPC && window.desktopIPC.isDesktop)) return true;
+        if (window.OP_Desktop_API || window._opBridgeActive || (window.desktopIPC && window.desktopIPC.isDesktop)) return true;
         if (typeof window.isDesktopApp === 'function') {
             try { return Boolean(window.isDesktopApp()); } catch (_) {}
         }
@@ -890,6 +890,24 @@
         const titleBar = document.querySelector('.title-bar');
         const ribbonTabs = document.querySelector('.ribbon-tabs');
         const fileTab = document.querySelector('.ribbon-tabs .file-tab, .ribbon-tabs .tab');
+        const isDesktop = isDesktopWrapperEnvironment();
+
+        if (isDesktop) {
+            if (document.documentElement) document.documentElement.classList.add('is-desktop-app');
+            if (document.body) document.body.classList.add('is-desktop-app');
+            if (ribbonTabs) {
+                const rRect = ribbonTabs.getBoundingClientRect();
+                const cRect = coord.getBoundingClientRect();
+                const cH = cRect.height || 16;
+                if (rRect.height > 0) {
+                    const topPx = Math.round(rRect.top + Math.max(0, (rRect.height - cH) / 2));
+                    coord.style.setProperty('--op-rtl-coord-top', topPx + 'px');
+                }
+            }
+            coord.classList.add('op-rtl-coord-dock-left');
+            return;
+        }
+
         if (!ribbonTabs || !fileTab) return;
 
         const cRect = coord.getBoundingClientRect();
@@ -901,11 +919,21 @@
         const droppedBelowTitleBar = tRect ? (cRect.bottom > tRect.bottom + 4) : false;
 
         if (overlapsFileTab || (droppedBelowTitleBar && cRect.right > window.innerWidth * 0.5)) {
+            if (document.documentElement) document.documentElement.classList.add('is-desktop-app');
+            if (document.body) document.body.classList.add('is-desktop-app');
             const rRect = ribbonTabs.getBoundingClientRect();
             const topPx = Math.round(rRect.top + Math.max(0, (rRect.height - cRect.height) / 2));
             coord.style.setProperty('--op-rtl-coord-top', topPx + 'px');
             coord.classList.add('op-rtl-coord-dock-left');
         }
+    }
+
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.addEventListener('resize', () => {
+            if (document.documentElement && document.documentElement.getAttribute('dir') === 'rtl') {
+                syncRtlCoordDisplayPosition();
+            }
+        }, { passive: true });
     }
 
     function applyDocumentDirectionAndLang(code) {
@@ -1315,6 +1343,7 @@
         t: translateKeyOrPhrase,
         openModal: showLanguageModal,
         closeModal: closeLanguageModal,
+        syncRtlLayout: syncRtlCoordDisplayPosition,
         onChange: (cb) => {
             if (typeof cb === 'function') {
                 changeListeners.add(cb);

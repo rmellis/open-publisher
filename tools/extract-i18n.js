@@ -819,10 +819,24 @@ function runExtraction() {
         }
     }
 
-    // Seed desktop-wrapper-injected ribbon labels and classic/non-brand UI Theme names
+    // Seed desktop-wrapper-injected ribbon labels, Clippy assistant UI, and classic/non-brand UI Theme names
     const PRESERVED_RIBBON_PHRASES = [
         'Scrapbook',
         'Clipboard',
+        'Clippy',
+        'Summon Microsoft Agent Assistant (Clippy)',
+        'Tell me a tip',
+        'Animate',
+        'Mute Sound',
+        'Unmute Sound',
+        'Silence Tips',
+        'Resume Tips',
+        'Regular Size',
+        'Medium Size',
+        'Double Size',
+        'CRT Filter',
+        'About Clippy',
+        'Hide Clippy',
         'Publisher / Classic (Teal)',
         'OneDrive / Ocean (Blue)',
         'Sunset (Orange)',

@@ -370,6 +370,31 @@ html[dir="rtl"] .title-bar * {
     direction: ltr !important;
 }
 
+/* Keep #doc-title cleanly bounded between NW.js host left controls (~430px) and right controls (~370px) in RTL */
+html[dir="rtl"].is-desktop-app .title-bar,
+html[dir="rtl"] body.is-desktop-app .title-bar,
+html[dir="rtl"] body.mac-theme .title-bar {
+    justify-content: flex-start !important;
+}
+
+html[dir="rtl"].is-desktop-app .title-bar .doc-name,
+html[dir="rtl"] body.is-desktop-app .title-bar .doc-name,
+html[dir="rtl"] body.mac-theme .title-bar .doc-name {
+    position: absolute !important;
+    left: 440px !important;
+    right: 385px !important;
+    top: 50% !important;
+    transform: translateY(-50%) !important;
+    margin: 0 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: min(360px, calc(100% - 825px)) !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+    box-sizing: border-box !important;
+}
+
 /* Lock canvas area, rulers, viewport, paper, coordinates, and selection geometry to strict LTR */
 html[dir="rtl"] #canvas-area,
 html[dir="rtl"] .canvas-area,
@@ -397,17 +422,10 @@ html[dir="rtl"] #op-format-indicator {
     left: 175px !important;
 }
 
-/* Keep desktop-wrapper fixed/absolute #coord-display clear of right-aligned File tab in RTL */
-html[dir="rtl"] #coord-display {
-    right: auto !important;
-    left: 16px !important;
-}
-
+/* Dock desktop-wrapper #coord-display cleanly to left of ribbon-tabs in RTL, clear of File tab and - [] x controls */
+html[dir="rtl"].is-desktop-app #coord-display,
 html[dir="rtl"] body.is-desktop-app #coord-display,
-html[dir="rtl"] body.mac-theme #coord-display {
-    text-align: left !important;
-}
-
+html[dir="rtl"] body.mac-theme #coord-display,
 html[dir="rtl"] #coord-display.op-rtl-coord-dock-left {
     position: fixed !important;
     top: var(--op-rtl-coord-top, 42px) !important;
@@ -415,7 +433,12 @@ html[dir="rtl"] #coord-display.op-rtl-coord-dock-left {
     right: auto !important;
     transform: none !important;
     text-align: left !important;
+    min-width: 0 !important;
+    width: auto !important;
+    white-space: nowrap !important;
+    overflow: visible !important;
     z-index: 999999 !important;
+    pointer-events: none !important;
 }
 
 html[dir="rtl"] .ribbon-tabs {
