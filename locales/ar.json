@@ -4590,7 +4590,8 @@
       "Drag End Point (Snaps to shapes)": "اسحب نقطة النهاية (تلتصق بالأشكال)",
       "Drag Start Point (Snaps to shapes)": "اسحب نقطة البداية (تلتصق بالأشكال)",
       "Start Arrowhead": "رأس السهم للبداية",
-      "End Arrowhead": "رأس السهم للنهاية"
+      "End Arrowhead": "رأس السهم للنهاية",
+      "Tap or drag to draw": "انقر أو اسحب للرسم:"
     }
   }
 }

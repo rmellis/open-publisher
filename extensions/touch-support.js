@@ -38,6 +38,7 @@
         '#sidebar-toggle-trigger',
         '#op-touch-multiselect-btn',
         '#op-phone-ribbon-toggle',
+        '#op-shape-draw-pill',
         '.element-quick-actions',
         '.shape-control-overlay',
         '.arrow-tip-slider-overlay',
@@ -255,6 +256,16 @@
         return document.getElementById('paper');
     }
 
+    function isShapeDrawModeActive() {
+        if (window.ShapeDrawMode && typeof window.ShapeDrawMode.isActive === 'function' && window.ShapeDrawMode.isActive()) {
+            return true;
+        }
+        if (window.AutoShapes && typeof window.AutoShapes.isDrawingMode === 'function' && window.AutoShapes.isDrawingMode()) {
+            return true;
+        }
+        return !!(document.body && (document.body.classList.contains('op-shape-draw-mode') || document.body.classList.contains('shape-draw-mode')));
+    }
+
     function shouldBailOut(e, viewport, paper) {
         const rawTarget = e.target;
         const target = (rawTarget && rawTarget.nodeType === 3) ? rawTarget.parentNode : rawTarget;
@@ -344,6 +355,9 @@
     function beginPinch(e, viewport, paper) {
         clearLongPressTimer();
         cancelActiveMouseBridgeGesture();
+        if (window.ShapeDrawMode && typeof window.ShapeDrawMode.abortActiveStroke === 'function') {
+            window.ShapeDrawMode.abortActiveStroke();
+        }
         if (pinchRafId) {
             cancelAnimationFrame(pinchRafId);
             pinchRafId = 0;
@@ -509,6 +523,7 @@
 
             if (e.touches.length !== 1) return;
             if (shouldBailOut(e, viewport, paper)) return;
+            if (isShapeDrawModeActive()) return;
 
             const t = e.touches[0];
             const rawTarget = e.target;
@@ -817,7 +832,7 @@
             if (e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents === false) return;
             const rawTarget = e.target;
             const target = (rawTarget && rawTarget.nodeType === 3) ? rawTarget.parentNode : rawTarget;
-            if (target && target.closest && target.closest('.element-quick-actions, button, input, select, textarea, #float-toolbar, #wa-float-toolbar')) {
+            if (target && target.closest && target.closest('.element-quick-actions, .shape-control-overlay, .arrow-tip-slider-overlay, #op-shape-draw-pill, button, input, select, textarea, #float-toolbar, #wa-float-toolbar')) {
                 return;
             }
             if (!lastHandledTouch.time) return;
@@ -896,6 +911,7 @@
         isMultiSelectMode: function() { return touchMultiSelectMode; },
         setMultiSelectMode: setMultiSelectMode,
         updateMultiSelectUI: updateMultiSelectButtonUI,
-        panViewportOrPaper: panViewportOrPaper
+        panViewportOrPaper: panViewportOrPaper,
+        recordHandledTouch: recordHandledTouch
     };
 })();

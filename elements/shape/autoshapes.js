@@ -5516,6 +5516,9 @@
         fromMsospt,
         buildBakedSvgData,
         bakeForPrint: bakeAutoShapeForPrint,
+        isDrawingMode: function() {
+            return !!(window.ShapeDrawMode && typeof window.ShapeDrawMode.isActive === 'function' && window.ShapeDrawMode.isActive());
+        },
         refresh
     };
     window.refreshAutoShape = refresh;

@@ -427,7 +427,113 @@ function insertLegacyShapeElement(shapeCfg, opts) {
 
 window.ShapeDrawMode = (function() {
     let activeConfig = null;
+    let activeTouchId = null;
+    let lastTouchInputTime = 0;
+    let lastTouchDrawEnd = { time: 0, x: 0, y: 0 };
     const tr = (s) => (typeof window.t === 'function' ? window.t(s) : s);
+
+    const TOUCH_UI_IGNORE_SELECTOR = [
+        '#op-shape-draw-pill',
+        '.ribbon-container',
+        '.title-bar',
+        '.status-bar',
+        '.dropdown-menu',
+        '.custom-dropdown',
+        '.pub-context-menu',
+        '.modal-overlay',
+        '.custom-dialog-overlay',
+        '#custom-dialog-overlay',
+        '.op-ref-modal-backdrop',
+        '.op-ref-modal-window',
+        '#dashboard-overlay',
+        '#splash-screen',
+        '.sidebar',
+        '#sidebar',
+        '.op-sidebar',
+        '.sidebar-panel',
+        '#op-table-sidebar',
+        '#op-touch-multiselect-btn',
+        '#op-phone-ribbon-toggle',
+        '#native-3d-overlay',
+        '#drawing-overlay-canvas'
+    ].join(', ');
+
+    function shouldShowTouchPill() {
+        if (document.body && document.body.classList.contains('op-touch-active')) return true;
+        if (lastTouchInputTime && (Date.now() - lastTouchInputTime) < 2000) return true;
+        try {
+            if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) return true;
+        } catch (_) {}
+        return false;
+    }
+
+    function positionTouchDrawPill(pill) {
+        const el = pill || document.getElementById('op-shape-draw-pill');
+        if (!el) return;
+        const viewport = document.getElementById('viewport');
+        let topPx = 12;
+        if (viewport) {
+            const vRect = viewport.getBoundingClientRect();
+            if (vRect && vRect.top > 0) {
+                topPx = Math.round(vRect.top + 10);
+            }
+        }
+        el.style.top = Math.max(10, topPx) + 'px';
+    }
+
+    function hideTouchDrawPill() {
+        const pill = document.getElementById('op-shape-draw-pill');
+        if (pill) pill.remove();
+    }
+
+    function showTouchDrawPill(config) {
+        if (!config || !document.body) return;
+        let pill = document.getElementById('op-shape-draw-pill');
+        if (!pill) {
+            pill = document.createElement('div');
+            pill.id = 'op-shape-draw-pill';
+            pill.setAttribute('role', 'status');
+            pill.setAttribute('aria-live', 'polite');
+            pill.innerHTML =
+                '<span class="op-shape-draw-pill-icon" aria-hidden="true"><i class="fas fa-shapes"></i></span>' +
+                '<span class="op-shape-draw-pill-text"><span class="op-shape-draw-pill-prefix"></span> <strong class="op-shape-draw-pill-name"></strong></span>' +
+                '<button type="button" class="op-shape-draw-pill-cancel"></button>';
+            ['mousedown', 'pointerdown', 'touchstart'].forEach((evtName) => {
+                pill.addEventListener(evtName, (e) => {
+                    e.stopPropagation();
+                });
+            });
+            const cancelBtn = pill.querySelector('.op-shape-draw-pill-cancel');
+            if (cancelBtn) {
+                cancelBtn.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    cancel(false);
+                });
+            }
+            document.body.appendChild(pill);
+        }
+
+        const prefixEl = pill.querySelector('.op-shape-draw-pill-prefix');
+        const nameEl = pill.querySelector('.op-shape-draw-pill-name');
+        const cancelBtn = pill.querySelector('.op-shape-draw-pill-cancel');
+        if (prefixEl) prefixEl.textContent = tr('Tap or drag to draw');
+        if (nameEl) nameEl.textContent = tr(config.name || 'Shape');
+        if (cancelBtn) cancelBtn.textContent = tr('Cancel');
+        positionTouchDrawPill(pill);
+    }
+
+    function abortActiveStroke() {
+        activeTouchId = null;
+        removePreview();
+        if (window.AutoShapes && typeof window.AutoShapes.clearSnapAnchorsOverlay === 'function') {
+            window.AutoShapes.clearSnapAnchorsOverlay();
+        }
+        if (typeof state !== 'undefined' && state.dragMode === 'shape-draw') {
+            state.dragMode = null;
+            state.dragData = null;
+        }
+    }
 
     function clearDropdownUi() {
         const dropdown = document.getElementById('shape-dropdown');
@@ -516,10 +622,16 @@ window.ShapeDrawMode = (function() {
         }
         clearDropdownUi();
         removePreview();
+        activeTouchId = null;
         activeConfig = config;
         document.body.classList.add('op-shape-draw-mode');
         const paper = document.getElementById('paper');
         if (paper) paper.classList.add('op-shape-draw-mode');
+        if (shouldShowTouchPill()) {
+            showTouchDrawPill(config);
+        } else {
+            hideTouchDrawPill();
+        }
         const status = document.getElementById('status-msg');
         if (status) {
             const drawHintPrefix = tr('Click and drag to draw');
@@ -531,9 +643,11 @@ window.ShapeDrawMode = (function() {
 
     function cancel(silent) {
         activeConfig = null;
+        activeTouchId = null;
         document.body.classList.remove('op-shape-draw-mode');
         const paper = document.getElementById('paper');
         if (paper) paper.classList.remove('op-shape-draw-mode');
+        hideTouchDrawPill();
         removePreview();
         if (window.AutoShapes && typeof window.AutoShapes.clearSnapAnchorsOverlay === 'function') {
             window.AutoShapes.clearSnapAnchorsOverlay();
@@ -550,6 +664,9 @@ window.ShapeDrawMode = (function() {
 
     function beginDrag(e) {
         if (!activeConfig || !e || e.button !== 0) return false;
+        if (!e._fromTouch && lastTouchDrawEnd.time && (Date.now() - lastTouchDrawEnd.time) < 650 && Math.hypot(e.clientX - lastTouchDrawEnd.x, e.clientY - lastTouchDrawEnd.y) < 30) {
+            return false;
+        }
         const paper = document.getElementById('paper');
         if (!paper || (e.target !== paper && !paper.contains(e.target))) return false;
         const coords = getPaperLocalCoords(e.clientX, e.clientY);
@@ -570,6 +687,9 @@ window.ShapeDrawMode = (function() {
         const prev = document.createElement('div');
         prev.id = 'op-shape-draw-preview';
         prev.innerHTML = '<div class="op-shape-draw-preview-svg"></div><div class="op-shape-draw-dim-badge"></div>';
+        if (e._fromTouch) {
+            prev.style.display = 'none';
+        }
         paper.appendChild(prev);
 
         state.dragMode = 'shape-draw';
@@ -586,12 +706,15 @@ window.ShapeDrawMode = (function() {
             p1Norm: [0, 0.5],
             p2Norm: [1, 0.5],
             moved: false,
+            isTouch: !!e._fromTouch,
             rect: { left: startPx, top: startPy, width: 1, height: 1 },
             scaleX: 1,
             scaleY: 1,
             previewEl: prev
         };
-        updatePreviewVisual(state.dragData);
+        if (!e._fromTouch) {
+            updatePreviewVisual(state.dragData);
+        }
         return true;
     }
 
@@ -605,8 +728,12 @@ window.ShapeDrawMode = (function() {
         const isLine = !!(spec && (spec.isOpenLine || spec.category === 'Lines'));
         const zoom = (typeof state !== 'undefined' && state.zoom) ? parseFloat(state.zoom) : 1;
 
-        if (!d.moved && Math.hypot(e.clientX - d.startClientX, e.clientY - d.startClientY) >= 6) {
+        const moveThreshold = d.isTouch ? 10 : 6;
+        if (!d.moved && Math.hypot(e.clientX - d.startClientX, e.clientY - d.startClientY) >= moveThreshold) {
             d.moved = true;
+            if (d.previewEl && d.previewEl.style.display === 'none') {
+                d.previewEl.style.display = '';
+            }
         }
 
         let endAnchor = null;
@@ -752,9 +879,118 @@ window.ShapeDrawMode = (function() {
         return true;
     }
 
+    function findTouchById(touchList, id) {
+        if (!touchList || id === null || id === undefined) return null;
+        for (let i = 0; i < touchList.length; i++) {
+            if (touchList[i].identifier === id) return touchList[i];
+        }
+        return null;
+    }
+
+    function installTouchDrawListeners() {
+        if (window._opShapeTouchDrawBound) return;
+        window._opShapeTouchDrawBound = true;
+
+        document.addEventListener('touchstart', () => {
+            lastTouchInputTime = Date.now();
+        }, { capture: true, passive: true });
+
+        document.addEventListener('pointerdown', (e) => {
+            if (e && e.pointerType === 'touch') {
+                lastTouchInputTime = Date.now();
+            }
+        }, { capture: true, passive: true });
+
+        window.addEventListener('touchstart', (e) => {
+            if (!activeConfig) return;
+            if (window.is3DViewActive) return;
+
+            if (e.touches && e.touches.length >= 2) {
+                if (activeTouchId !== null || (typeof state !== 'undefined' && state.dragMode === 'shape-draw')) {
+                    abortActiveStroke();
+                }
+                return;
+            }
+            if (!e.touches || e.touches.length !== 1) return;
+
+            const rawNode = e.target;
+            const target = (rawNode && rawNode.nodeType === 3) ? rawNode.parentNode : rawNode;
+            if (!target || !target.closest) return;
+            if (target.closest(TOUCH_UI_IGNORE_SELECTOR)) return;
+
+            const paper = document.getElementById('paper');
+            if (!paper || (target !== paper && !paper.contains(target))) return;
+
+            if (!document.getElementById('op-shape-draw-pill')) {
+                showTouchDrawPill(activeConfig);
+            }
+
+            const t = e.touches[0];
+            if (e.cancelable) e.preventDefault();
+            activeTouchId = t.identifier;
+            const started = beginDrag({
+                button: 0,
+                target: target,
+                clientX: t.clientX,
+                clientY: t.clientY,
+                shiftKey: false,
+                _fromTouch: true
+            });
+            if (!started) {
+                activeTouchId = null;
+            }
+        }, { passive: false });
+
+        window.addEventListener('touchmove', (e) => {
+            if (activeTouchId === null) return;
+            if (e.touches && e.touches.length >= 2) {
+                abortActiveStroke();
+                return;
+            }
+            const t = findTouchById(e.touches, activeTouchId);
+            if (!t) return;
+            if (e.cancelable) e.preventDefault();
+            updateDrag({
+                clientX: t.clientX,
+                clientY: t.clientY,
+                shiftKey: false
+            });
+        }, { passive: false });
+
+        window.addEventListener('touchend', (e) => {
+            if (activeTouchId === null) return;
+            if (findTouchById(e.touches, activeTouchId)) return;
+            const t = findTouchById(e.changedTouches, activeTouchId) || (e.changedTouches && e.changedTouches[0]) || null;
+            if (e.cancelable) e.preventDefault();
+            if (t) {
+                lastTouchDrawEnd = { time: Date.now(), x: t.clientX, y: t.clientY };
+                if (window.OpenPublisherTouch && typeof window.OpenPublisherTouch.recordHandledTouch === 'function') {
+                    window.OpenPublisherTouch.recordHandledTouch(t.clientX, t.clientY);
+                }
+            }
+            activeTouchId = null;
+            endDrag();
+        }, { passive: false });
+
+        window.addEventListener('touchcancel', () => {
+            if (activeTouchId !== null) {
+                abortActiveStroke();
+            }
+        }, { passive: false });
+
+        window.addEventListener('resize', () => {
+            if (activeConfig && document.getElementById('op-shape-draw-pill')) {
+                positionTouchDrawPill();
+            }
+        }, { passive: true });
+    }
+
+    installTouchDrawListeners();
+
     return {
         start,
         cancel,
+        abortActiveStroke,
         beginDrag,
         updateDrag,
         endDrag,

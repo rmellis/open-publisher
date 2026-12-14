@@ -8854,6 +8854,92 @@ body.op-shape-draw-mode #paper,
 #paper.op-shape-draw-mode,
 body.op-shape-draw-mode #paper * {
     cursor: crosshair !important;
+    touch-action: none !important;
+}
+body.op-shape-draw-mode #viewport {
+    touch-action: none !important;
+}
+#op-shape-draw-pill {
+    position: fixed;
+    left: 50%;
+    top: 12px;
+    transform: translateX(-50%);
+    z-index: 1000020;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    max-width: calc(100vw - 24px);
+    padding: 7px 10px 7px 13px;
+    padding-inline: 13px 10px;
+    border-radius: 999px;
+    border: 1.5px solid var(--ui-theme-color, #007670);
+    background: rgba(255, 255, 255, 0.95);
+    color: #0f172a;
+    font-family: 'Segoe UI Variable', 'Segoe UI', sans-serif;
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1.25;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+}
+.op-shape-draw-pill-icon {
+    color: var(--ui-theme-color, #007670);
+    font-size: 13px;
+    flex-shrink: 0;
+}
+.op-shape-draw-pill-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.op-shape-draw-pill-name {
+    font-weight: 700;
+    color: var(--ui-theme-dark, #0f766e);
+}
+.op-shape-draw-pill-cancel {
+    flex-shrink: 0;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(15, 23, 42, 0.16);
+    background: rgba(15, 23, 42, 0.06);
+    color: #0f172a;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+.op-shape-draw-pill-cancel:hover,
+.op-shape-draw-pill-cancel:active {
+    background: var(--ui-theme-color, #007670);
+    border-color: var(--ui-theme-color, #007670);
+    color: #ffffff;
+}
+body.dark-mode #op-shape-draw-pill,
+html.dark-mode #op-shape-draw-pill {
+    background: rgba(30, 41, 59, 0.95);
+    color: #f1f5f9;
+    border-color: var(--ui-theme-color, #14b8a6);
+}
+body.dark-mode .op-shape-draw-pill-name,
+html.dark-mode .op-shape-draw-pill-name {
+    color: #5eead4;
+}
+body.dark-mode .op-shape-draw-pill-cancel,
+html.dark-mode .op-shape-draw-pill-cancel {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.2);
+    color: #f8fafc;
+}
+@media print {
+    #op-shape-draw-pill {
+        display: none !important;
+    }
 }
 #op-shape-draw-preview {
     position: absolute;
@@ -15655,10 +15741,25 @@ body.dark-mode #group-format-references .tool-btn.op-ref-ribbon-btn svg text:nth
 
     .selected-overlay .resize-handle::after,
     .selected-overlay .rotate-handle::after,
-    .selected-overlay .shape-adjust-handle::after {
+    .selected-overlay .shape-adjust-handle::after,
+    .selected-overlay .connector-end-handle::after,
+    .selected-overlay .arrow-tip-handle::after {
         content: '';
         position: absolute;
         inset: -13px;
+    }
+
+    .selected-overlay .shape-adjust-handle,
+    .selected-overlay .connector-end-handle,
+    .selected-overlay .arrow-tip-handle {
+        touch-action: none;
+    }
+
+    .shape-control-overlay {
+        touch-action: manipulation;
+    }
+    .shape-control-overlay input[type="range"] {
+        touch-action: pan-x;
     }
 
     .selected-overlay .selection-edge-drag.sed-n {
@@ -15766,6 +15867,24 @@ body.dark-mode #group-format-references .tool-btn.op-ref-ribbon-btn svg text:nth
 }
 body.op-touch-active #op-touch-multiselect-btn {
     display: inline-flex;
+}
+body.op-touch-active .selected-overlay .shape-adjust-handle,
+body.op-touch-active .selected-overlay .connector-end-handle,
+body.op-touch-active .selected-overlay .arrow-tip-handle {
+    touch-action: none;
+}
+body.op-touch-active .selected-overlay .shape-adjust-handle::after,
+body.op-touch-active .selected-overlay .connector-end-handle::after,
+body.op-touch-active .selected-overlay .arrow-tip-handle::after {
+    content: '';
+    position: absolute;
+    inset: -13px;
+}
+body.op-touch-active .shape-control-overlay {
+    touch-action: manipulation;
+}
+body.op-touch-active .shape-control-overlay input[type="range"] {
+    touch-action: pan-x;
 }
 #op-touch-multiselect-btn.active {
     background: var(--ui-theme-color, #007670);
