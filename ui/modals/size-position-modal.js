@@ -1510,6 +1510,8 @@
             'op-selection-sidebar',
             'op-shadow-sidebar',
             'op-a11y-sidebar',
+            'op-design-checker-sidebar',
+            'op-writing-analyzer-sidebar',
             'op-graphics-sidebar',
             'op-thesaurus-sidebar',
             'op-dimensions-sidebar'

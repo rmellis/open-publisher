@@ -843,7 +843,7 @@ window.saveGlobalOptions = function(closeDialog = true) {
 };
 
 // Render and show the Options Modal
-window.showOptionsModal = function() {
+window.showOptionsModal = function(initialTab) {
     const isDark = document.body.classList.contains('dark-mode');
     const autoHyphenate = localStorage.getItem('opub_autoHyphenate') === 'true';
     const username = localStorage.getItem('opub_username') || 'Publisher User';
@@ -881,6 +881,11 @@ window.showOptionsModal = function() {
     } catch(e) {}
 
     const tabs = ['General', 'Proofing', 'Save', 'Language', 'Advanced', 'Customize Ribbon', 'Trust Center'];
+    const validTabIds = tabs.map(t => t.toLowerCase().replace(' ', '-'));
+    const requestedTabId = (typeof initialTab === 'string' && initialTab.trim())
+        ? initialTab.trim().toLowerCase().replace(/\s+/g, '-')
+        : 'general';
+    const initialTabId = validTabIds.includes(requestedTabId) ? requestedTabId : 'general';
 
     let tabsHtml = '';
     let contentsHtml = '';
@@ -893,7 +898,7 @@ window.showOptionsModal = function() {
 
     tabs.forEach((tab) => {
         const id = tab.toLowerCase().replace(' ', '-');
-        const isActive = tab === 'General';
+        const isActive = id === initialTabId;
 
         tabsHtml += `
             <div id="opt-tab-${id}" class="opt-tab ${isActive ? 'active' : ''}" onclick="switchOptionsTab('${id}')" 
@@ -1127,8 +1132,10 @@ window.showOptionsModal = function() {
                 <div style="display: flex; align-items: center; gap: 15px;">
                     <span style="font-size: 12px; width: 120px;">Proofing language:</span>
                     <select id="opt-proofing-lang" style="padding: 6px 10px; border: 1px solid var(--ui-border, #ccc); border-radius: 4px; width: 240px; background: var(--ui-panel-bg, #fff); color: var(--ui-text, #222); cursor: pointer;">
+                        <option value="auto" ${proofingLang === 'auto' ? 'selected' : ''}>Auto-Detect</option>
                         <option value="en-US" ${proofingLang === 'en-US' ? 'selected' : ''}>English (United States)</option>
                         <option value="en-GB" ${proofingLang === 'en-GB' ? 'selected' : ''}>English (United Kingdom)</option>
+                        <option value="ar" ${proofingLang === 'ar' ? 'selected' : ''}>العربية (Arabic)</option>
                         <option value="es" ${proofingLang === 'es' ? 'selected' : ''}>Español (Spanish)</option>
                         <option value="fr" ${proofingLang === 'fr' ? 'selected' : ''}>Français (French)</option>
                         <option value="de" ${proofingLang === 'de' ? 'selected' : ''}>Deutsch (German)</option>

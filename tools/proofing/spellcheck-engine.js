@@ -772,22 +772,61 @@
         return result;
     }
 
+    function detectEditableLanguageMode(editable) {
+        const savedLang = (localStorage.getItem('opub_proofing_lang') || '').trim();
+        const uiLang = (window.OPI18n && typeof window.OPI18n.getLanguage === 'function')
+            ? String(window.OPI18n.getLanguage() || 'en').toLowerCase()
+            : 'en';
+        const text = (editable && (editable.innerText || editable.textContent)) ? (editable.innerText || editable.textContent) : '';
+
+        const arabicMatches = text.match(/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/g) || [];
+        const latinMatches = text.match(/[A-Za-z]/g) || [];
+        const totalScriptLetters = arabicMatches.length + latinMatches.length;
+        const hasPrimarilyArabic = arabicMatches.length >= 2 && (totalScriptLetters === 0 || (arabicMatches.length / totalScriptLetters) >= 0.3);
+
+        if (hasPrimarilyArabic) {
+            return { useNativeBrowser: true, langCode: 'ar', ltLang: 'ar' };
+        }
+
+        if (savedLang && savedLang !== 'auto') {
+            const lowerSaved = savedLang.toLowerCase();
+            if (!lowerSaved.startsWith('en')) {
+                return { useNativeBrowser: true, langCode: savedLang, ltLang: savedLang };
+            }
+            return { useNativeBrowser: false, langCode: savedLang, ltLang: savedLang };
+        }
+
+        if (uiLang && !uiLang.startsWith('en')) {
+            const nonAsciiLetters = text.match(/[^\x00-\x7F]/g) || [];
+            if (nonAsciiLetters.length > 0 || latinMatches.length === 0) {
+                return { useNativeBrowser: true, langCode: uiLang, ltLang: uiLang === 'ar' ? 'ar' : 'auto' };
+            }
+        }
+
+        const defaultEn = (typeof navigator !== 'undefined' && navigator.language && navigator.language.toLowerCase() === 'en-gb')
+            ? 'en-GB'
+            : 'en-US';
+        return { useNativeBrowser: false, langCode: defaultEn, ltLang: savedLang === 'auto' ? 'auto' : defaultEn };
+    }
+
     /**
      * Paints both red (spelling) and green (grammar) squiggly underlines.
      * Uses direct text-node token scanning so spelling error ranges NEVER drift,
      * never underline half-words, and never span across block elements.
      */
     function paintHighlights() {
-        if (typeof CSS === 'undefined' || !('highlights' in CSS)) return;
+        const highlightsSupported = (typeof CSS !== 'undefined' && 'highlights' in CSS);
 
         if (typeof state !== 'undefined' && state.spellCheck === false) {
-            try { CSS.highlights.delete('spelling-error'); } catch(e) {}
-            try { CSS.highlights.delete('grammar-error'); } catch(e) {}
+            if (highlightsSupported) {
+                try { CSS.highlights.delete('spelling-error'); } catch(e) {}
+                try { CSS.highlights.delete('grammar-error'); } catch(e) {}
+            }
             return;
         }
 
         const grammarEnabled = isGrammarEnabled();
-        if (!grammarEnabled) {
+        if (!grammarEnabled && highlightsSupported) {
             try { CSS.highlights.delete('grammar-error'); } catch(e) {}
         }
 
@@ -802,10 +841,23 @@
             if (editable.classList.contains('wa-text') || editable.getAttribute('data-spellcheck') === 'false') {
                 return;
             }
-            // Keep native browser spellcheck disabled so only custom SpellCheckEngine highlights render
+
+            const langMode = detectEditableLanguageMode(editable);
+            if (langMode.useNativeBrowser) {
+                if (editable.getAttribute('spellcheck') !== 'true') {
+                    editable.setAttribute('spellcheck', 'true');
+                }
+                if (langMode.langCode && editable.getAttribute('lang') !== langMode.langCode) {
+                    editable.setAttribute('lang', langMode.langCode);
+                }
+                return;
+            }
+
+            // English editable: keep native browser spellcheck disabled so custom SpellCheckEngine highlights render
             if (editable.getAttribute('spellcheck') !== 'false') {
                 editable.setAttribute('spellcheck', 'false');
             }
+            if (!highlightsSupported) return;
 
             // 1. Direct text node token scanning for spelling errors
             // Walks DOM text nodes directly; attaches Range strictly to (textNode, match.index, match.index + len)
@@ -863,6 +915,7 @@
         });
 
         // Register highlights in CSS.highlights
+        if (!highlightsSupported) return;
         try {
             if (spellingRanges.length > 0) {
                 CSS.highlights.set('spelling-error', new Highlight(...spellingRanges));
@@ -903,10 +956,8 @@
             return;
         }
 
-        const savedLang = localStorage.getItem('opub_proofing_lang');
-        const userLang = savedLang || ((typeof navigator !== 'undefined' && navigator.language && navigator.language.startsWith('en'))
-            ? (navigator.language.toLowerCase() === 'en-gb' ? 'en-GB' : 'en-US')
-            : 'en-US');
+        const langMode = detectEditableLanguageMode(rootEditable);
+        const userLang = langMode.ltLang || 'en-US';
 
         if (localStorage.getItem('opub_online_proofing_enabled') === 'false') {
             paintHighlights();
@@ -1256,27 +1307,44 @@
         }
     }
 
+    function isPaperEditableTarget(node) {
+        if (!node) return false;
+        const el = node.nodeType === 3 ? node.parentElement : node;
+        if (!el || !el.closest) return false;
+        const paper = document.getElementById('paper');
+        if (!paper || !paper.contains(el)) return false;
+        return !!(el.isContentEditable || el.closest('[contenteditable="true"]'));
+    }
+
     function init() {
         document.addEventListener('input', function(e) {
-            if (e.target && e.target.isContentEditable) {
+            if (isPaperEditableTarget(e.target)) {
                 triggerDebounced(250);
             }
         }, true);
 
         document.addEventListener('keydown', function(e) {
-            if ((e.key === ' ' || e.key === 'Enter') && e.target && e.target.isContentEditable) {
+            if ((e.key === ' ' || e.key === 'Enter') && isPaperEditableTarget(e.target)) {
                 applyAutoCorrect(e.target);
             }
         }, true);
 
-        document.addEventListener('selectionchange', function() {
-            if (document.activeElement && document.activeElement.isContentEditable) {
-                triggerDebounced(300);
+        document.addEventListener('focusin', function(e) {
+            if (isPaperEditableTarget(e.target)) {
+                triggerDebounced(200);
             }
-        });
+        }, true);
 
-        window.addEventListener('mouseup', function() {
-            triggerDebounced(150);
+        document.addEventListener('focusout', function(e) {
+            if (isPaperEditableTarget(e.target)) {
+                triggerDebounced(200);
+            }
+        }, true);
+
+        document.addEventListener('selectionchange', function() {
+            if (isPaperEditableTarget(document.activeElement)) {
+                triggerDebounced(350);
+            }
         });
 
         setTimeout(run, 300);

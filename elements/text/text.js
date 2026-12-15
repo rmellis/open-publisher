@@ -124,7 +124,7 @@ function initFontDropdownKeyNav() {
     fontKeyNavInitialized = true;
 }
 
-// --- UNIFIED PRESERVED PARTIAL-TEXT SELECTION & GHOST HIGHLIGHT (v5.28.2) ---
+// --- UNIFIED PRESERVED PARTIAL-TEXT SELECTION & GHOST HIGHLIGHT (v5.29.0) ---
 (function installTextSelectionKeeper() {
     if (typeof window === 'undefined' || window.TextSelectionKeeper) return;
 
@@ -149,7 +149,8 @@ function initFontDropdownKeyNav() {
         '#float-size-list',
         '.font-picker-container',
         '.op-vf-popover',
-        '.op-vf-modal-window'
+        '.op-vf-modal-window',
+        '#op-thesaurus-sidebar'
     ].join(', ');
 
     let savedRange = null;
@@ -2449,26 +2450,50 @@ function execFloatCmd(cmd, val) {
 }
 
 
+function syncSpellCheckRibbonButton() {
+    const btn = document.getElementById('review-spellcheck-btn');
+    if (!btn) return;
+    const isOn = (typeof state !== 'undefined' && state.spellCheck !== undefined)
+        ? !!state.spellCheck
+        : (localStorage.getItem('opub_spellcheck') !== 'false');
+    btn.classList.toggle('active-tool', isOn);
+    btn.setAttribute('aria-pressed', isOn ? 'true' : 'false');
+}
+
 function toggleSpellCheck() {
-    state.spellCheck = !state.spellCheck;
+    const currentlyOn = (typeof state !== 'undefined' && state.spellCheck !== undefined)
+        ? !!state.spellCheck
+        : (localStorage.getItem('opub_spellcheck') !== 'false');
+    state.spellCheck = !currentlyOn;
     try { localStorage.setItem('opub_spellcheck', state.spellCheck ? 'true' : 'false'); } catch(e) {}
     document.body.setAttribute('spellcheck', 'false');
-    const userLang = navigator.language || 'en';
-    
-    document.querySelectorAll('.pub-element [contenteditable="true"], [contenteditable="true"]').forEach(el => {
-        if (el.classList.contains('wa-text')) return;
-        el.setAttribute('spellcheck', 'false');
-        if (state.spellCheck) {
-            el.setAttribute('lang', userLang);
-        }
-    });
 
-    if (window.SpellCheckEngine) {
+    if (!state.spellCheck) {
+        document.querySelectorAll('.pub-element [contenteditable="true"], [contenteditable="true"]').forEach(el => {
+            if (el.classList.contains('wa-text')) return;
+            el.setAttribute('spellcheck', 'false');
+        });
+    }
+
+    if (window.SpellCheckEngine && typeof window.SpellCheckEngine.run === 'function') {
         window.SpellCheckEngine.run();
     }
-    
-    const status = state.spellCheck ? "ON" : "OFF";
-    DialogSystem.alert('Spell Check', "Spell check toggled " + status);
+
+    syncSpellCheckRibbonButton();
+
+    const statusEl = document.getElementById('status-msg');
+    if (statusEl) {
+        const msg = state.spellCheck ? 'Spell Check: ON' : 'Spell Check: OFF';
+        statusEl.innerText = (typeof window.t === 'function') ? window.t(msg) : msg;
+    }
+}
+
+if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', syncSpellCheckRibbonButton);
+    } else {
+        setTimeout(syncSpellCheckRibbonButton, 0);
+    }
 }
 
 function openThesaurus() { 

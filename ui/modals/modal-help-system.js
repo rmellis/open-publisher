@@ -1038,35 +1038,35 @@
         },
 
         'document-info': {
-            title: 'Document Info, Properties & Inspector Help',
-            buttonTitle: 'Document Info & Inspector Help',
+            title: 'Document Info, Design Checker & Inspector Help',
+            buttonTitle: 'Document Info & Preflight Help',
             topics: [
                 {
                     id: 'info-checker',
-                    title: 'Document Info & Integrated Design Checker',
-                    body: '<p>The <strong>Document Info</strong> modal summarizes your publication specifications and runs the <strong>Design Checker</strong>:</p><ul><li><strong>Publication Summary:</strong> Displays page count, paper format, orientation, element count, and security status.</li><li><strong>Design Checker Diagnostics:</strong> Automatically scans all pages for <em>Text Overflow</em>, <em>Low-Resolution Stretched Pictures</em>, and <em>Off-Page Objects</em>, with one-click <strong>Locate Element</strong> buttons.</li></ul>'
+                    title: 'All-Page Design Checker (Preflight Sidebar)',
+                    body: '<p>Launch the live <strong>Design Checker</strong> sidebar from <strong>Review -&gt; Inspect</strong> or <strong>File -&gt; Info</strong> to preflight every page before printing or exporting:</p><ul><li><strong>Text Overflow:</strong> Checks text boxes (skipping non-terminal linked flow frames), text inside Parametric AutoShapes, and table cells across all pages.</li><li><strong>Print Image DPI &amp; Broken Images:</strong> Computes effective print DPI for raster photos (skipping vector SVGs), flags broken images separately, and warns below 150 DPI.</li><li><strong>Page Edge Clipping &amp; Scratch Area:</strong> Separates elements partially clipped past page edges from items parked in the off-page scratch area, with non-destructive <strong>Locate</strong> and <strong>Ignore</strong> controls.</li></ul>'
                 },
                 {
                     id: 'properties-inspector',
-                    title: 'Document Properties & Privacy Inspector',
-                    body: '<p>Manage publication metadata and inspect hidden data before sharing:</p><ul><li><strong>Document Properties:</strong> Edit the publication <em>Title</em>, <em>Author</em>, <em>Subject</em>, <em>Keywords / Tags</em>, and <em>Comments</em> embedded inside saved files and PDF exports.</li><li><strong>Document Inspector:</strong> Scans for and optionally scrubs hidden metadata, page notes, off-canvas scratch elements, and author properties before publishing.</li></ul>'
+                    title: 'Document Properties, Accessibility & Privacy Inspector',
+                    body: '<p>Inspect accessibility and scrub hidden metadata before sharing:</p><ul><li><strong>Accessibility Checker:</strong> Scans all pages for missing Alt Text (images and charts), WCAG 2.1 color contrast (normal and large text) with smart black/white auto-fix, and visual reading-order heading hierarchy.</li><li><strong>Document Inspector:</strong> Finds and safely removes document properties, off-canvas items, and empty text boxes with full Undo/Redo support.</li></ul>'
                 }
             ]
         },
 
         'writers-suite': {
-            title: "Writer's Suite & Word Count Help",
+            title: "Review Tab, Writing Analyzer & Proofing Help",
             buttonTitle: "Writer's Suite & Proofing Help",
             topics: [
                 {
                     id: 'word-count',
-                    title: 'Word Count & Document Statistics',
-                    body: '<p><strong>Word Count</strong> and <strong>Text Statistics</strong> analyze text across your selected text box or entire publication:</p><ul><li><strong>Detailed Counts:</strong> Reports total <em>Words</em>, <em>Characters (with and without spaces)</em>, <em>Sentences</em>, <em>Paragraphs</em>, and <em>Estimated Reading / Speaking Time</em>.</li></ul>'
+                    title: 'Word Count, Proofing & Thesaurus',
+                    body: '<p>The <strong>Review -&gt; Proofing</strong> group keeps everyday copyediting fast and distraction-free:</p><ul><li><strong>Spelling &amp; Proofing Options:</strong> Toggle live spelling and grammar underlines directly from the ribbon (with automatic native browser fallback for Arabic and non-English text), or open <strong>Proofing</strong> to manage your custom dictionary, grammar rules, and AutoCorrect shortcuts.</li><li><strong>Multi-Scope Word Count:</strong> View Unicode-aware word, character, paragraph, and line counts side by side for your <em>Selection</em> (including tables, groups, and AutoShape text), <em>Current Page</em>, and <em>All Pages</em>.</li><li><strong>Thesaurus:</strong> Look up synonyms and click any chip to replace your highlighted word in place with full Undo support.</li></ul>'
                 },
                 {
                     id: 'readability-style',
-                    title: 'Readability, Tone, Passive Voice & Conciseness',
-                    body: '<p>The <strong>Review -&gt; Analysis Suite</strong> provides 11 editorial diagnostics for copywriters and students:</p><ul><li><strong>Readability &amp; Jargon:</strong> Calculates Flesch-Kincaid reading grade level and flags overly complex multi-syllable jargon.</li><li><strong>Passive Voice, Conciseness &amp; Echoes:</strong> Highlights passive verb constructions, wordy phrases, and repeated words in close proximity.</li><li><strong>Tone, Sentiment, Keywords &amp; Cadence:</strong> Evaluates emotional polarity, top SEO keyword density, and sentence length rhythm.</li></ul>'
+                    title: 'Unified Writing Analyzer Sidebar',
+                    body: '<p>Click any button in <strong>Review -&gt; Analysis Suite</strong> (<em>Readability</em>, <em>Style</em>, <em>Tone</em>, <em>Keywords</em>, or <em>Statistics</em>) to open the live <strong>Writing Analyzer</strong> sidebar:</p><ul><li><strong>Flexible Scope:</strong> Switch seamlessly between <em>Selection</em>, <em>Page</em>, and <em>All Pages</em> at the top of the panel.</li><li><strong>Readability &amp; Style:</strong> Measures Flesch-Kincaid Grade, reading and speaking time, sentence cadence, conciseness, passive voice, and complex words with one-click <strong>Locate</strong> buttons.</li><li><strong>Tone, Keywords &amp; Statistics:</strong> Tracks tone markers, sentiment polarity, Unicode-aware keyword density (with English and Arabic stop-word filtering), word echoes, and detailed text metrics.</li></ul>'
                 }
             ]
         },

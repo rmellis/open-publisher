@@ -660,33 +660,63 @@ window.ContextMenuActions = {
             }
         }
     },
-    setAltText: function() {
+    setAltText: function(opts) {
         if (!state.selectedEl) return;
-        const img = state.selectedEl.querySelector('img');
-        if (!img) return;
-        const currentAlt = img.alt || '';
+        const options = opts || {};
+        const targetEl = state.selectedEl;
+        const img = targetEl.querySelector('img');
+        const svg = !img ? targetEl.querySelector('svg') : null;
+        const elType = (targetEl.getAttribute('data-type') || '').toLowerCase();
+        if (!img && !svg && elType !== 'image' && elType !== 'shape' && elType !== 'chart' && elType !== 'emoji') return;
+
+        const escapeAttr = (s) => String(s || '')
+            .replace(/&/g, '&amp;')
+            .replace(/"/g, '&quot;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+
+        const currentAlt = (img && img.alt) || targetEl.getAttribute('data-alt') || targetEl.getAttribute('aria-label') || '';
+        const previewHtml = img
+            ? `<img src="${escapeAttr(img.src)}" style="max-width:100%; max-height:100%; object-fit:contain;">`
+            : `<i class="fas ${elType === 'chart' ? 'fa-chart-bar' : 'fa-shapes'}" style="font-size:34px; color:var(--ui-theme-color, #007670);"></i>`;
+
         const html = `
             <div style="display:flex; gap:15px; margin-bottom:15px; align-items:flex-start;">
-                <div style="flex-shrink:0; width:100px; height:100px; background:#f0f0f0; border:1px solid #ccc; border-radius:4px; overflow:hidden; display:flex; align-items:center; justify-content:center;">
-                    <img src="${img.src}" style="max-width:100%; max-height:100%; object-fit:contain;">
+                <div style="flex-shrink:0; width:100px; height:100px; background:var(--ui-hover-bg, #f0f0f0); border:1px solid var(--ui-border, #ccc); border-radius:6px; overflow:hidden; display:flex; align-items:center; justify-content:center;">
+                    ${previewHtml}
                 </div>
-                <div style="flex-grow:1; display:flex; flex-direction:column; justify-content:center; height:100px;">
-                    <label style="display:block; margin-bottom:5px; font-weight:bold;">Description for screen readers:</label>
-                    <input type="text" id="op-alt-text-input" value="${currentAlt.replace(/"/g, '&quot;')}" style="width:100%; padding:8px; border:1px solid #ccc; border-radius:4px;" autocomplete="off" placeholder="e.g. A brown dog jumping over a log">
-                    <p style="font-size:12px; color:#666; margin:8px 0 0 0; line-height:1.3;">Alt text helps users who use screen readers understand the content of images.</p>
+                <div style="flex-grow:1; display:flex; flex-direction:column; justify-content:center; min-height:100px;">
+                    <label for="op-alt-text-input" style="display:block; margin-bottom:5px; font-weight:bold; color:var(--ui-text, inherit);">Description for screen readers:</label>
+                    <input type="text" id="op-alt-text-input" value="${escapeAttr(currentAlt)}" style="width:100%; padding:8px; border:1px solid var(--ui-border, #ccc); border-radius:4px; background:var(--ui-input-bg, var(--ui-panel-bg, #fff)); color:var(--ui-text, inherit); box-sizing:border-box;" autocomplete="off" placeholder="e.g. A brown dog jumping over a log">
+                    <p style="font-size:12px; color:var(--ui-text-muted, #666); margin:8px 0 0 0; line-height:1.35;">Alt text helps users who use screen readers understand the content of images, charts, and shapes.</p>
                 </div>
             </div>
         `;
-        
+
         DialogSystem.show('Alt Text', html, () => {
             const input = document.getElementById('op-alt-text-input');
             if (input) {
-                img.alt = input.value.trim();
+                const nextAlt = input.value.trim();
+                if (img) img.alt = nextAlt;
+                if (nextAlt) {
+                    targetEl.setAttribute('data-alt', nextAlt);
+                    targetEl.setAttribute('aria-label', nextAlt);
+                } else {
+                    targetEl.removeAttribute('data-alt');
+                    targetEl.removeAttribute('aria-label');
+                }
                 if (window.pushHistory) pushHistory();
-                if (window.AccessibilityScanner) setTimeout(() => window.AccessibilityScanner.scanDocument(), 100);
+                if (typeof options.onSave === 'function') {
+                    options.onSave(nextAlt);
+                } else if (!options.skipAutoRescan) {
+                    const a11yBar = document.getElementById('op-a11y-sidebar');
+                    if (window.AccessibilityScanner && a11yBar && a11yBar.classList.contains('visible')) {
+                        setTimeout(() => window.AccessibilityScanner.scanDocument(), 100);
+                    }
+                }
             }
         });
-        
+
         setTimeout(() => {
             const input = document.getElementById('op-alt-text-input');
             if (input) {
@@ -2700,30 +2730,96 @@ window.ContextRibbonSystem = {
 // ACCESSIBILITY HIGHLIGHTER
 // ==========================================
 
-window.highlightIssueElement = function(elementId) {
-    const el = document.getElementById(elementId);
-    if (!el) return;
-    
-    if (typeof DialogSystem !== 'undefined') DialogSystem.close();
-    
-    if (typeof selectElement === 'function') {
-        selectElement(el, new Event('click'));
+window.ensureElementUid = function(el) {
+    if (!el || el.nodeType !== 1) return '';
+    if (window.AutoShapes && typeof window.AutoShapes.ensureElementUid === 'function') {
+        return window.AutoShapes.ensureElementUid(el);
     }
-    
-    el.style.transition = 'box-shadow 0.2s, transform 0.2s';
-    el.style.boxShadow = '0 0 0 4px #ef4444';
-    el.style.transform = 'scale(1.02)';
-    el.style.zIndex = '9999';
-    
-    el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
-    
-    setTimeout(() => {
-        el.style.boxShadow = '';
-        el.style.transform = '';
-        el.style.zIndex = '';
-        setTimeout(() => { el.style.transition = ''; }, 200);
-    }, 1500);
+    let uid = el.getAttribute('data-el-uid');
+    if (!uid) {
+        const base = el.id ? el.id.replace(/^pub-el-/, '') : Math.random().toString(36).slice(2, 10);
+        uid = 'uid-' + base + '-' + Math.random().toString(36).slice(2, 6);
+        el.setAttribute('data-el-uid', uid);
+    }
+    return uid;
 };
+
+window.findElementOnPaperByRef = function(targetRef) {
+    const paperEl = document.getElementById('paper');
+    if (!paperEl || !targetRef) return null;
+    if (targetRef.nodeType === 1) {
+        return paperEl.contains(targetRef) ? targetRef : null;
+    }
+    const refStr = String(targetRef).trim();
+    if (!refStr) return null;
+
+    const nonMasterEls = paperEl.querySelectorAll('.pub-element:not(.master-page-element)');
+    for (let i = 0; i < nonMasterEls.length; i++) {
+        const node = nonMasterEls[i];
+        if (node.getAttribute('data-el-uid') === refStr || node.id === refStr) {
+            return node;
+        }
+    }
+    const byId = document.getElementById(refStr);
+    if (byId && paperEl.contains(byId)) return byId;
+    return null;
+};
+
+window._opHighlightIssueElementImpl = function(targetRef, pageIndex, opts) {
+    const options = opts || {};
+    const applyFocus = () => {
+        const el = window.findElementOnPaperByRef(targetRef);
+        if (!el) return null;
+
+        if (options.closeDialog !== false && typeof DialogSystem !== 'undefined' && typeof DialogSystem.close === 'function') {
+            const dlg = document.getElementById('custom-dialog-overlay');
+            if (dlg && dlg.style.display && dlg.style.display !== 'none') {
+                DialogSystem.close();
+            }
+        }
+
+        if (options.select !== false) {
+            if (typeof window.selectElement === 'function') {
+                window.selectElement(el, { stopPropagation: function() {} });
+            } else if (typeof selectElement === 'function') {
+                selectElement(el, { stopPropagation: function() {} });
+            }
+        }
+
+        try {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+        } catch (_) {
+            try { el.scrollIntoView(true); } catch (__) {}
+        }
+
+        const ringDuration = (typeof options.durationMs === 'number' && options.durationMs >= 400) ? options.durationMs : 1800;
+        el.classList.remove('op-issue-highlight-ring');
+        // Force reflow so repeated Locate clicks restart the pulse cleanly
+        void el.offsetWidth;
+        el.classList.add('op-issue-highlight-ring');
+        if (el._opHighlightRingTimer) clearTimeout(el._opHighlightRingTimer);
+        el._opHighlightRingTimer = setTimeout(() => {
+            el.classList.remove('op-issue-highlight-ring');
+            el._opHighlightRingTimer = null;
+        }, ringDuration);
+        return el;
+    };
+
+    const targetPageIdx = (typeof pageIndex === 'number' && Number.isFinite(pageIndex) && pageIndex >= 0) ? pageIndex : null;
+    if (targetPageIdx !== null && typeof state !== 'undefined' && state.pages && targetPageIdx < state.pages.length && state.currentPageIndex !== targetPageIdx) {
+        if (typeof window.switchPage === 'function') {
+            window.switchPage(targetPageIdx);
+        } else if (typeof switchPage === 'function') {
+            switchPage(targetPageIdx);
+        }
+        return new Promise((resolve) => {
+            setTimeout(() => resolve(applyFocus()), 120);
+        });
+    }
+    return applyFocus();
+};
+
+window.highlightIssueElement = window._opHighlightIssueElementImpl;
 
 window.toggleSnapOption = function(option, btn) {
     const isTurningOn = !state.snap[option];

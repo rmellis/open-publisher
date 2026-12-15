@@ -202,12 +202,18 @@ function serializeElementNode(el, offsetX = 0) {
     if (!el.id) {
         el.id = 'pub-el-' + Math.random().toString(36).substr(2, 9);
     }
+    let elUid = el.getAttribute('data-el-uid');
+    if (!elUid) {
+        elUid = 'uid-' + el.id.replace(/^pub-el-/, '') + '-' + Math.random().toString(36).substr(2, 4);
+        el.setAttribute('data-el-uid', elUid);
+    }
     const rawLeft = parseFloat(el.style.left);
     const computedLeft = (!Number.isNaN(rawLeft) && offsetX)
         ? ((rawLeft - offsetX) + 'px')
         : el.style.left;
     const data = {
         id: el.id,
+        uid: elUid,
         left: computedLeft,
         top: el.style.top,
         width: el.style.width,
@@ -272,6 +278,8 @@ function serializeElementNode(el, offsetX = 0) {
             attr.name === 'data-aspect-ratio' ||
             attr.name === 'data-group-id' ||
             attr.name === 'data-el-uid' ||
+            attr.name === 'data-alt' ||
+            attr.name === 'aria-label' ||
             attr.name === 'data-pn-format' ||
             attr.name === 'data-rounded-corners' ||
             attr.name === 'data-next-box' ||
@@ -342,7 +350,7 @@ function serializeElementNode(el, offsetX = 0) {
             const rawAnimFrame = parseInt((el.dataset && el.dataset.animFrame) || (img && img.dataset && img.dataset.animFrame) || '0', 10);
             data.animFrame = Number.isFinite(rawAnimFrame) && rawAnimFrame >= 0 ? rawAnimFrame : 0;
         }
-        data.altText = (img && img.alt) || (data.type === 'emoji' ? 'emoji' : '');
+        data.altText = (img && img.alt) || el.getAttribute('data-alt') || el.getAttribute('aria-label') || (data.type === 'emoji' ? 'emoji' : '');
         const targetEl = img || svg;
         const imgClipPath = (targetEl && (targetEl.style.clipPath || targetEl.style.webkitClipPath)) || '';
         const imgBorderRadius = (targetEl && targetEl.style.borderRadius) || (content && content.style.borderRadius) || el.getAttribute('data-rounded-corners') || '';
@@ -440,6 +448,11 @@ function serializeElementNode(el, offsetX = 0) {
         if (data.innerHTML.includes('<img') || data.innerHTML.includes('<IMG')) {
             data.isImageFallback = true;
         }
+    }
+
+    if (!data.altText) {
+        const directAlt = el.getAttribute('data-alt') || el.getAttribute('aria-label') || '';
+        if (directAlt) data.altText = directAlt;
     }
 
     const isLinkedFlow = !!(data.filterAttributes && (data.filterAttributes['data-next-box'] || data.filterAttributes['data-prev-box'] || data.filterAttributes['data-toc-box'] || data.filterAttributes['data-footnote-box'] || data.filterAttributes['data-endnote-box']));

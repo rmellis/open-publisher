@@ -5,7 +5,6 @@ window.GraphicsManager = {
             if (sidebar.classList.contains('visible')) {
                 sidebar.classList.remove('visible');
             } else {
-                // hide others
                 if (typeof window.retractOtherSidebars === 'function') {
                     window.retractOtherSidebars('op-graphics-sidebar');
                 } else {
@@ -13,6 +12,7 @@ window.GraphicsManager = {
                     document.getElementById('op-image-sidebar')?.classList.remove('visible');
                     document.getElementById('op-wordart-sidebar')?.classList.remove('visible');
                     document.getElementById('op-a11y-sidebar')?.classList.remove('visible');
+                    document.getElementById('op-design-checker-sidebar')?.classList.remove('visible');
                     document.getElementById('op-dimensions-sidebar')?.classList.remove('visible');
                 }
                 sidebar.classList.add('visible');
@@ -21,27 +21,35 @@ window.GraphicsManager = {
         }
     },
 
+    getElementUid: function(el) {
+        if (!el) return '';
+        return el.uid || (el.filterAttributes && el.filterAttributes['data-el-uid']) || el.id || '';
+    },
+
     scanImages: function() {
-        if (typeof serializeCurrentPage === 'function') {
+        if (typeof serializeCurrentPage === 'function' && typeof state !== 'undefined' && state.pages) {
             state.pages[state.currentPageIndex] = serializeCurrentPage();
         }
 
-        let imagesList = [];
+        const imagesList = [];
 
-        for (let i = 0; i < state.pages.length; i++) {
-            let p = state.pages[i];
-            if (!p || !p.elements) continue;
+        if (typeof state !== 'undefined' && Array.isArray(state.pages)) {
+            for (let i = 0; i < state.pages.length; i++) {
+                const p = state.pages[i];
+                if (!p || !Array.isArray(p.elements)) continue;
 
-            p.elements.forEach((el, index) => {
-                if (el.imgSrc || el.type === 'image' || (el.type === 'shape' && el.imgSrc)) {
-                    imagesList.push({
-                        pageIndex: i,
-                        elementIndex: index,
-                        src: el.imgSrc,
-                        element: el
-                    });
-                }
-            });
+                p.elements.forEach((el, index) => {
+                    if (el && (el.imgSrc || el.type === 'image' || (el.type === 'shape' && el.imgSrc))) {
+                        imagesList.push({
+                            pageIndex: i,
+                            elementIndex: index,
+                            uid: this.getElementUid(el),
+                            src: el.imgSrc || '',
+                            element: el
+                        });
+                    }
+                });
+            }
         }
         this.renderList(imagesList);
     },
@@ -55,41 +63,64 @@ window.GraphicsManager = {
         return `${parseFloat((bytes / Math.pow(k, i)).toFixed(dm))} ${sizes[i]}`;
     },
 
-    updateLinkedImage: function(pageIndex, elementIndex) {
-        if (!state.pages[pageIndex] || !state.pages[pageIndex].elements[elementIndex]) return;
-        const elData = state.pages[pageIndex].elements[elementIndex];
-        
-        const isEmbedded = elData.imgSrc && elData.imgSrc.startsWith('data:');
-        
+    _findSerializedElement: function(pageIndex, elementIndex, elUid) {
+        const page = (typeof state !== 'undefined' && state.pages) ? state.pages[pageIndex] : null;
+        if (!page || !Array.isArray(page.elements)) return null;
+        if (elUid) {
+            const match = page.elements.find(el => el && this.getElementUid(el) === elUid);
+            if (match) return match;
+        }
+        return page.elements[elementIndex] || null;
+    },
+
+    _findLiveDomElement: function(pageIndex, elementIndex, elUid) {
+        const paper = document.getElementById('paper');
+        if (!paper) return null;
+        const isLivePage = (typeof state !== 'undefined' && (
+            state.currentPageIndex === pageIndex ||
+            (paper.dataset && (
+                parseInt(paper.dataset.spreadLeftIndex, 10) === pageIndex ||
+                parseInt(paper.dataset.spreadRightIndex, 10) === pageIndex
+            ))
+        ));
+        if (!isLivePage) return null;
+
+        if (elUid && typeof window.findElementOnPaperByRef === 'function') {
+            const found = window.findElementOnPaperByRef(elUid);
+            if (found) return found;
+        }
+        const els = paper.querySelectorAll('.pub-element:not(.master-page-element)');
+        return els[elementIndex] || null;
+    },
+
+    updateLinkedImage: function(pageIndex, elementIndex, elUid) {
+        const elData = this._findSerializedElement(pageIndex, elementIndex, elUid);
+        if (!elData) return;
+
+        const isEmbedded = !elData.imgSrc || elData.imgSrc.startsWith('data:');
+
         if (!isEmbedded) {
             let url = elData.imgSrc;
             const qIdx = url.indexOf('?');
             if (qIdx !== -1) {
-                // Strip old timestamp but keep other query params if needed? 
-                // It's safer to just strip everything and append our own for cache busting
                 url = url.substring(0, qIdx);
             }
-            
+
             const newUrl = url + '?t=' + Date.now();
             elData.imgSrc = newUrl;
-            
-            if (state.currentPageIndex === pageIndex) {
-                const paper = document.getElementById('paper');
-                if (paper) {
-                    const els = paper.querySelectorAll('.element');
-                    if (els[elementIndex]) {
-                        const img = els[elementIndex].querySelector('img');
-                        if (img) img.src = newUrl;
-                    }
-                }
+
+            const domEl = this._findLiveDomElement(pageIndex, elementIndex, elUid);
+            if (domEl) {
+                const img = domEl.querySelector('img');
+                if (img) img.src = newUrl;
             }
-            
+
+            if (typeof updateThumbnails === 'function') updateThumbnails();
             if (typeof pushHistory === 'function') pushHistory();
             this.scanImages();
             return;
         }
 
-        // It's a Data URI (Embedded), we must prompt the user to select the updated file
         const input = document.createElement('input');
         input.type = 'file';
         input.accept = 'image/*';
@@ -99,17 +130,19 @@ window.GraphicsManager = {
                 reader.onload = (evt) => {
                     const newUrl = evt.target.result;
                     elData.imgSrc = newUrl;
-                    
-                    if (state.currentPageIndex === pageIndex) {
-                        const paper = document.getElementById('paper');
-                        if (paper) {
-                            const els = paper.querySelectorAll('.element');
-                            if (els[elementIndex]) {
-                                const img = els[elementIndex].querySelector('img');
-                                if (img) img.src = newUrl;
+
+                    const domEl = this._findLiveDomElement(pageIndex, elementIndex, elUid);
+                    if (domEl) {
+                        const img = domEl.querySelector('img');
+                        if (img) {
+                            img.src = newUrl;
+                            if (typeof window.applyProportionalCoverFit === 'function') {
+                                window.applyProportionalCoverFit(domEl, img);
                             }
                         }
                     }
+
+                    if (typeof updateThumbnails === 'function') updateThumbnails();
                     if (typeof pushHistory === 'function') pushHistory();
                     this.scanImages();
                 };
@@ -124,72 +157,46 @@ window.GraphicsManager = {
         if (!container) return;
 
         if (imagesList.length === 0) {
-            container.innerHTML = '<div style="text-align:center; padding:30px; color:var(--ui-text-muted, #666);"><i class="fas fa-image fa-3x" style="color:var(--ui-border, #ddd); margin-bottom:15px;"></i><br>No graphics found in this document.</div>';
+            container.innerHTML = '<div class="op-inspector-empty"><i class="fas fa-image op-inspector-empty-icon op-icon-muted"></i><p>No graphics found in this document.</p></div>';
             return;
         }
 
-        container.innerHTML = `<div style="font-size:12px; color:var(--ui-text-muted, #666); margin-bottom:15px; display:flex; justify-content:space-between; align-items:center;"><span>Total Graphics: <strong style="color:var(--ui-text)">${imagesList.length}</strong></span><button onclick="window.GraphicsManager.scanImages()" style="background:none; border:none; color:var(--ui-theme-color); cursor:pointer;"><i class="fas fa-sync-alt"></i> Refresh</button></div>`;
+        container.innerHTML = `<div class="op-inspector-toolbar"><span>Total Graphics: <strong style="color:var(--ui-text)">${imagesList.length}</strong></span><button type="button" class="op-inspector-rescan-btn" onclick="window.GraphicsManager.scanImages()"><i class="fas fa-sync-alt"></i> Refresh</button></div>`;
 
         const listDiv = document.createElement('div');
         listDiv.className = 'graphics-manager-list';
-        listDiv.style.display = 'flex';
-        listDiv.style.flexDirection = 'column';
-        listDiv.style.gap = '10px';
 
         imagesList.forEach((item, idx) => {
+            const safeUid = String(item.uid || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
             const card = document.createElement('div');
             card.className = 'graphics-card';
-            card.style.background = 'var(--ui-panel-bg, #fff)';
-            card.style.border = '1px solid var(--ui-border, #ddd)';
-            card.style.borderRadius = '6px';
-            card.style.padding = '10px';
-            card.style.display = 'flex';
-            card.style.color = 'var(--ui-text)';
-            card.style.gap = '15px';
-            card.style.boxShadow = '0 1px 3px rgba(0,0,0,0.05)';
-            card.style.transition = 'box-shadow 0.2s';
-            card.style.cursor = 'pointer';
-            card.onmouseover = () => card.style.boxShadow = '0 3px 6px rgba(0,0,0,0.1)';
-            card.onmouseout = () => card.style.boxShadow = '0 1px 3px rgba(0,0,0,0.05)';
-            
-            card.onclick = () => this.goToFileManagerImage(item.pageIndex, item.elementIndex);
+            card.onclick = () => this.goToFileManagerImage(item.pageIndex, item.elementIndex, item.uid);
 
             const thumbContainer = document.createElement('div');
-            thumbContainer.style.width = '60px';
-            thumbContainer.style.height = '60px';
-            thumbContainer.style.flexShrink = '0';
-            thumbContainer.style.backgroundColor = 'var(--ui-hover-bg, #eee)';
-            thumbContainer.style.borderRadius = '4px';
-            thumbContainer.style.display = 'flex';
-            thumbContainer.style.alignItems = 'center';
-            thumbContainer.style.justifyContent = 'center';
-            thumbContainer.style.overflow = 'hidden';
+            thumbContainer.className = 'graphics-card-thumb';
 
             const img = document.createElement('img');
             img.src = item.src;
-            img.style.maxWidth = '100%';
-            img.style.maxHeight = '100%';
-            img.style.objectFit = 'contain';
             thumbContainer.appendChild(img);
 
             const details = document.createElement('div');
-            details.style.flexGrow = '1';
-            details.style.fontSize = '12px';
-            details.style.lineHeight = '1.4';
-            details.style.color = '#333';
+            details.className = 'graphics-card-details';
 
-            const isEmbedded = item.src.startsWith('data:');
-            const typeBadge = isEmbedded ? 
-                `<span style="background:#e8f5e9; color:#2e7d32; padding:2px 6px; border-radius:10px; font-size:10px; font-weight:bold;"><i class="fas fa-file-archive"></i> Embedded</span>` : 
-                `<span style="background:#e3f2fd; color:#1565c0; padding:2px 6px; border-radius:10px; font-size:10px; font-weight:bold;"><i class="fas fa-link"></i> Linked</span>`;
+            const isEmbedded = !item.src || item.src.startsWith('data:');
+            const typeBadge = isEmbedded
+                ? `<span class="op-gm-badge op-gm-badge-embedded"><i class="fas fa-file-archive"></i> Embedded</span>`
+                : `<span class="op-gm-badge op-gm-badge-linked"><i class="fas fa-link"></i> Linked</span>`;
 
-            const updateBtnHtml = `<div style="margin-top:8px;"><button onclick="event.stopPropagation(); window.GraphicsManager.updateLinkedImage(${item.pageIndex}, ${item.elementIndex})" style="background:var(--ui-theme-color); color:#fff; border:none; padding:4px 10px; border-radius:4px; font-size:11px; cursor:pointer;"><i class="fas fa-sync-alt"></i> Update Image</button></div>`;
+            const updateBtnHtml = `<div class="op-issue-card-actions" style="margin-top:8px;">
+                <button type="button" class="op-issue-btn op-issue-btn-secondary" onclick="event.stopPropagation(); window.GraphicsManager.goToFileManagerImage(${item.pageIndex}, ${item.elementIndex}, '${safeUid}')"><i class="fas fa-crosshairs"></i> Locate</button>
+                <button type="button" class="op-issue-btn op-issue-btn-primary" onclick="event.stopPropagation(); window.GraphicsManager.updateLinkedImage(${item.pageIndex}, ${item.elementIndex}, '${safeUid}')"><i class="fas fa-sync-alt"></i> Update Image</button>
+            </div>`;
 
             details.innerHTML = `
-                <div style="font-weight:bold; font-size:13px; margin-bottom:4px;">Page ${item.pageIndex + 1}</div>
+                <div class="graphics-card-page">Page ${item.pageIndex + 1}</div>
                 <div style="margin-bottom:4px;">${typeBadge}</div>
-                <div id="res-${idx}" style="color:#666;"><i class="fas fa-spinner fa-spin"></i> Resizing...</div>
-                <div id="size-${idx}" style="color:#666;"><i class="fas fa-spinner fa-spin"></i> Calculating...</div>
+                <div id="res-${idx}" class="graphics-card-meta"><i class="fas fa-spinner fa-spin"></i> Measuring...</div>
+                <div id="size-${idx}" class="graphics-card-meta"><i class="fas fa-spinner fa-spin"></i> Calculating...</div>
                 ${updateBtnHtml}
             `;
 
@@ -197,24 +204,21 @@ window.GraphicsManager = {
             card.appendChild(details);
             listDiv.appendChild(card);
 
-            // Async resolve resolution
             const tempImg = new Image();
             tempImg.onload = function() {
                 const resEl = document.getElementById(`res-${idx}`);
-                if (resEl) resEl.innerHTML = `<i class="fas fa-crop-alt"></i> ${this.width} x ${this.height} px`;
+                if (resEl) resEl.innerHTML = `<i class="fas fa-crop-alt"></i> ${this.naturalWidth || this.width} x ${this.naturalHeight || this.height} px`;
             };
             tempImg.onerror = function() {
                 const resEl = document.getElementById(`res-${idx}`);
-                if (resEl) resEl.innerHTML = `<i class="fas fa-exclamation-triangle" style="color:#c00"></i> Error`;
+                if (resEl) resEl.innerHTML = `<i class="fas fa-exclamation-triangle" style="color:var(--ui-danger, #dc2626)"></i> Error`;
             };
             tempImg.src = item.src;
 
-            // Async resolve size
             if (isEmbedded) {
-                // Estimate base64 size: 
-                let base64str = item.src.split(',')[1];
+                const base64str = item.src ? item.src.split(',')[1] : '';
                 if (base64str) {
-                    let sizeBytes = Math.floor(base64str.length * 0.75);
+                    const sizeBytes = Math.floor(base64str.length * 0.75);
                     setTimeout(() => {
                         const sizeEl = document.getElementById(`size-${idx}`);
                         if (sizeEl) sizeEl.innerHTML = `<i class="fas fa-hdd"></i> ${window.GraphicsManager.formatBytes(sizeBytes)}`;
@@ -224,18 +228,17 @@ window.GraphicsManager = {
                     if (sizeEl) sizeEl.innerHTML = `<i class="fas fa-hdd"></i> Unknown`;
                 }
             } else {
-                // Try to fetch HEAD for linked file size
                 fetch(item.src, { method: 'HEAD', mode: 'cors' })
                     .then(response => {
                         const size = response.headers.get('content-length');
                         const sizeEl = document.getElementById(`size-${idx}`);
-                        if (size) {
-                            if (sizeEl) sizeEl.innerHTML = `<i class="fas fa-hdd"></i> ${window.GraphicsManager.formatBytes(size)}`;
-                        } else {
-                            if (sizeEl) sizeEl.innerHTML = `<i class="fas fa-hdd"></i> Unknown`;
+                        if (sizeEl) {
+                            sizeEl.innerHTML = size
+                                ? `<i class="fas fa-hdd"></i> ${window.GraphicsManager.formatBytes(size)}`
+                                : `<i class="fas fa-hdd"></i> Unknown`;
                         }
                     })
-                    .catch(e => {
+                    .catch(() => {
                         const sizeEl = document.getElementById(`size-${idx}`);
                         if (sizeEl) sizeEl.innerHTML = `<i class="fas fa-hdd"></i> Blocked (CORS/Network)`;
                     });
@@ -245,20 +248,29 @@ window.GraphicsManager = {
         container.appendChild(listDiv);
     },
 
-    goToFileManagerImage: function(pageIndex, elementIndex) {
-        if (state.currentPageIndex !== pageIndex) {
-            switchPage(pageIndex);
+    goToFileManagerImage: function(pageIndex, elementIndex, elUid) {
+        if (elUid && typeof window.highlightIssueElement === 'function') {
+            window.highlightIssueElement(elUid, pageIndex, { closeDialog: false });
+            return;
         }
-        
-        setTimeout(() => {
+        const focusByIndex = () => {
             const paper = document.getElementById('paper');
-            if (paper) {
-                const el = paper.children[elementIndex];
-                if (el && typeof selectElement === 'function') {
-                    selectElement(el, new Event('click'));
-                    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                }
+            if (!paper) return;
+            const els = paper.querySelectorAll('.pub-element:not(.master-page-element)');
+            const el = els[elementIndex];
+            if (el && typeof window.highlightIssueElement === 'function') {
+                window.highlightIssueElement(el, pageIndex, { closeDialog: false });
+            } else if (el && typeof selectElement === 'function') {
+                selectElement(el, { stopPropagation: function() {} });
+                el.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }
-        }, 300);
+        };
+
+        if (typeof state !== 'undefined' && state.currentPageIndex !== pageIndex && typeof switchPage === 'function') {
+            switchPage(pageIndex);
+            setTimeout(focusByIndex, 150);
+        } else {
+            focusByIndex();
+        }
     }
 };
