@@ -1342,6 +1342,7 @@ if (!window._sliderFillListenerInstalled) {
         if ((e.ctrlKey || e.metaKey) && (e.key === 'c' || e.key === 'C')) {
             if (typeof state !== 'undefined' && !state.selectedEl && (!state.multiSelected || state.multiSelected.length === 0)) {
                 state.copiedEl = null;
+                if (window._opDesktopImageClipboard) window._opDesktopImageClipboard.clear();
             }
         }
     });
@@ -1458,6 +1459,42 @@ if (!window._sliderFillListenerInstalled) {
         } catch (e) {}
     }
 
+    function writeInternalClipboardMarker() {
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText("openpublisher_internal_multi").catch(() => {
+                    writeInternalClipboardMarkerFallback();
+                });
+            } else {
+                writeInternalClipboardMarkerFallback();
+            }
+        } catch (e) {
+            writeInternalClipboardMarkerFallback();
+        }
+    }
+
+    function getSingleCopyableImageElement() {
+        if (typeof state === 'undefined') return null;
+        if (state.multiSelected && state.multiSelected.length > 0) return null;
+        const selected = state.selectedEl;
+        if (!selected) return null;
+        const isNonPictureWidget = Boolean(
+            selected.querySelector('[contenteditable="true"], table, .progress-bar-widget') ||
+            selected.getAttribute('data-type') === 'chart' ||
+            selected.getAttribute('data-type') === 'advertisement' ||
+            selected.hasAttribute('data-chart-config') ||
+            selected.hasAttribute('data-ad-preset')
+        );
+        if (isNonPictureWidget) return null;
+        const candidateImg = typeof window.getElementContentImage === 'function'
+            ? window.getElementContentImage(selected)
+            : Array.from(selected.querySelectorAll('img')).find(img => !img.closest('.element-border-art, .border-art-wrapper, #native-border-art-border'));
+        if (candidateImg && (candidateImg.currentSrc || candidateImg.src || candidateImg.getAttribute('src'))) {
+            return candidateImg;
+        }
+        return null;
+    }
+
     window.copyEl = function(isCut = false) {
         // Check up front whether the user has text highlighted inside a contenteditable.
         // We must do this BEFORE the recover-focus block below changes focus/selection.
@@ -1544,6 +1581,7 @@ if (!window._sliderFillListenerInstalled) {
             }
             
             state.copiedElements = [];
+            if (window._opDesktopImageClipboard) window._opDesktopImageClipboard.clear();
             
             try {
                 if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -1609,6 +1647,7 @@ if (!window._sliderFillListenerInstalled) {
         state.copiedEl = null; // Clear stale single-item copy fallback
         state.copiedText = ""; // Clear text clipboard
         window._leftWindowSinceInternalCopy = false;
+        if (window._opDesktopImageClipboard) window._opDesktopImageClipboard.clear();
 
         let copiedSingleImgEl = null;
 
@@ -1633,21 +1672,7 @@ if (!window._sliderFillListenerInstalled) {
             // Copy single selected item
             state.copiedElements.push(state.selectedEl.cloneNode(true));
             if (!isCut) {
-                const isNonPictureWidget = Boolean(
-                    state.selectedEl.querySelector('[contenteditable="true"], table, .progress-bar-widget') ||
-                    state.selectedEl.getAttribute('data-type') === 'chart' ||
-                    state.selectedEl.getAttribute('data-type') === 'advertisement' ||
-                    state.selectedEl.hasAttribute('data-chart-config') ||
-                    state.selectedEl.hasAttribute('data-ad-preset')
-                );
-                if (!isNonPictureWidget) {
-                    const candidateImg = typeof window.getElementContentImage === 'function'
-                        ? window.getElementContentImage(state.selectedEl)
-                        : Array.from(state.selectedEl.querySelectorAll('img')).find(img => !img.closest('.element-border-art, .border-art-wrapper, #native-border-art-border'));
-                    if (candidateImg && (candidateImg.currentSrc || candidateImg.src || candidateImg.getAttribute('src'))) {
-                        copiedSingleImgEl = candidateImg;
-                    }
-                }
+                copiedSingleImgEl = getSingleCopyableImageElement();
             }
             if (isCut) {
                 state.selectedEl.remove();
@@ -1663,27 +1688,38 @@ if (!window._sliderFillListenerInstalled) {
         }
 
         // Write single picture selection directly to OS clipboard as PNG inside the user gesture.
-        // On the NW.js desktop wrapper, handleClientPaste treats OS image/png as an external paste
-        // and clears state.copiedElements; keep the OS clipboard on 'openpublisher_internal_multi' instead.
-        if (!isDesktopBridgeActive() && copiedSingleImgEl && typeof window.copyImageToSystemClipboard === 'function') {
-            const wroteSystemImage = window.copyImageToSystemClipboard(copiedSingleImgEl);
-            if (wroteSystemImage) {
-                return;
+        if (copiedSingleImgEl && typeof window.copyImageToSystemClipboard === 'function') {
+            if (isDesktopBridgeActive()) {
+                const desktopClipboard = window._opDesktopImageClipboard;
+                const shadowSeq = desktopClipboard
+                    ? desktopClipboard.beginCopy(state.copiedElements, state.selectedEl)
+                    : 0;
+                const wroteSystemImage = window.copyImageToSystemClipboard(copiedSingleImgEl, {
+                    onFingerprint: (fp) => {
+                        if (desktopClipboard) desktopClipboard.setFingerprint(shadowSeq, fp);
+                    },
+                    onError: () => {
+                        if (desktopClipboard) {
+                            const stillCurrent = desktopClipboard.clearIfSeq(shadowSeq);
+                            if (!stillCurrent) return;
+                        }
+                        writeInternalClipboardMarker();
+                    }
+                });
+                if (wroteSystemImage) {
+                    return;
+                }
+                if (desktopClipboard) desktopClipboard.clearIfSeq(shadowSeq);
+            } else {
+                const wroteSystemImage = window.copyImageToSystemClipboard(copiedSingleImgEl);
+                if (wroteSystemImage) {
+                    return;
+                }
             }
         }
 
         // Overwrite OS clipboard with a dummy string to prevent the double-paste bug (Ghost Hook)
-        try {
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText("openpublisher_internal_multi").catch(() => {
-                    writeInternalClipboardMarkerFallback();
-                });
-            } else {
-                writeInternalClipboardMarkerFallback();
-            }
-        } catch(e) {
-            writeInternalClipboardMarkerFallback();
-        }
+        writeInternalClipboardMarker();
     };
 
     window.cutEl = function() {
@@ -1758,6 +1794,9 @@ if (!window._sliderFillListenerInstalled) {
 
             // Update the master copied elements to the NEW positions so if they paste AGAIN, it cascades!
             state.copiedElements = state.multiSelected.map(el => el.cloneNode(true));
+            if (isDesktopBridgeActive() && window._opDesktopImageClipboard) {
+                window._opDesktopImageClipboard.syncElements(state.copiedElements);
+            }
 
             // Update UI based on how many were pasted
             if (state.multiSelected.length === 1) {
@@ -1819,7 +1858,16 @@ if (!window._sliderFillListenerInstalled) {
             // with nothing selected) - copy the whole element.
             if (state.selectedEl || (state.multiSelected && state.multiSelected.length > 0)) {
                 if (isDesktopBridgeActive()) {
-                    // Yield Ctrl+C to wrapper.html so it runs window.copyEl() once and sends OP_ELEMENT_COPIED
+                    if (getSingleCopyableImageElement()) {
+                        // Handle single-image Ctrl+C before wrapper.html's listener so OP_ELEMENT_COPIED
+                        // does not overwrite the exported PNG with 'openpublisher_internal_multi'.
+                        e.preventDefault();
+                        e.stopImmediatePropagation();
+                        e._opCopyHandled = true;
+                        if (typeof window.copyEl === 'function') window.copyEl(false);
+                        return;
+                    }
+                    // Yield non-image Ctrl+C to wrapper.html so it runs window.copyEl() once and sends OP_ELEMENT_COPIED
                     e._opCopyHandled = true;
                     return;
                 }
@@ -1866,6 +1914,7 @@ if (!window._sliderFillListenerInstalled) {
                     }
                     
                     state.copiedElements = [];
+                    if (window._opDesktopImageClipboard) window._opDesktopImageClipboard.clear();
                 }
             }
         }
@@ -1904,27 +1953,179 @@ if (!window._sliderFillListenerInstalled) {
         } catch (e) {}
     }, 1000);
 
+    const isDesktopBridge = () => Boolean(window._opBridgeActive || (window.desktopIPC && window.desktopIPC.isDesktop));
+    const FINGERPRINT_SIZE = 32;
+    const FINGERPRINT_CHANNEL_TOLERANCE = 6;
+    const FINGERPRINT_MAX_MISMATCH_PIXELS = 4;
+    let desktopShadow = null;
+    let desktopShadowSeq = 0;
+    let lastDesktopPasteIntent = null;
+
+    function resolveShadowFingerprint(shadow, fp) {
+        if (!shadow || shadow.fingerprintResolved) return;
+        shadow.fingerprintResolved = true;
+        shadow.fingerprint = fp || null;
+        if (typeof shadow.resolveFingerprint === 'function') {
+            shadow.resolveFingerprint(fp || null);
+        }
+    }
+
+    const desktopImageClipboard = {
+        beginCopy(elements, selectedEl) {
+            if (desktopShadow) resolveShadowFingerprint(desktopShadow, null);
+            const seq = ++desktopShadowSeq;
+            let resolveFingerprint = null;
+            const fingerprintPromise = new Promise((resolve) => {
+                resolveFingerprint = resolve;
+            });
+            const clonedElements = Array.isArray(elements) ? elements.map(el => el.cloneNode(true)) : [];
+            const clonedSingle = selectedEl ? selectedEl.cloneNode(true) : (clonedElements[0] ? clonedElements[0].cloneNode(true) : null);
+            desktopShadow = {
+                seq,
+                elements: clonedElements,
+                copiedEl: clonedSingle,
+                fingerprint: null,
+                fingerprintPromise,
+                resolveFingerprint,
+                fingerprintResolved: false
+            };
+            return seq;
+        },
+        setFingerprint(seq, fp) {
+            if (!desktopShadow || desktopShadow.seq !== seq) return;
+            resolveShadowFingerprint(desktopShadow, fp);
+        },
+        syncElements(elements) {
+            if (!desktopShadow || !Array.isArray(elements) || elements.length === 0) return;
+            desktopShadow.elements = elements.map(el => el.cloneNode(true));
+            desktopShadow.copiedEl = elements[0] ? elements[0].cloneNode(true) : null;
+        },
+        clear() {
+            if (desktopShadow) {
+                resolveShadowFingerprint(desktopShadow, null);
+                desktopShadow = null;
+            }
+        },
+        clearIfSeq(seq) {
+            if (!desktopShadow || desktopShadow.seq !== seq) return false;
+            resolveShadowFingerprint(desktopShadow, null);
+            desktopShadow = null;
+            return true;
+        },
+        recordPasteIntent(inPlace) {
+            lastDesktopPasteIntent = {
+                inPlace: Boolean(inPlace),
+                ts: Date.now()
+            };
+        },
+        consumePasteInPlace() {
+            const intent = lastDesktopPasteIntent;
+            lastDesktopPasteIntent = null;
+            if (intent && (Date.now() - intent.ts) < 2000) {
+                return Boolean(intent.inPlace);
+            }
+            return false;
+        }
+    };
+    window._opDesktopImageClipboard = desktopImageClipboard;
+
+    function computeImageFingerprint(source, width, height) {
+        const w = width || source.naturalWidth || source.width || 0;
+        const h = height || source.naturalHeight || source.height || 0;
+        if (!w || !h) return null;
+        const sampleCanvas = document.createElement('canvas');
+        sampleCanvas.width = FINGERPRINT_SIZE;
+        sampleCanvas.height = FINGERPRINT_SIZE;
+        const sCtx = sampleCanvas.getContext('2d', { willReadFrequently: true });
+        if (!sCtx) return null;
+        sCtx.clearRect(0, 0, FINGERPRINT_SIZE, FINGERPRINT_SIZE);
+        sCtx.imageSmoothingEnabled = true;
+        sCtx.drawImage(source, 0, 0, FINGERPRINT_SIZE, FINGERPRINT_SIZE);
+        const data = sCtx.getImageData(0, 0, FINGERPRINT_SIZE, FINGERPRINT_SIZE).data;
+        return { width: w, height: h, size: FINGERPRINT_SIZE, data };
+    }
+
+    function computeDataUrlFingerprint(dataUrl) {
+        return new Promise((resolve) => {
+            if (!dataUrl || typeof dataUrl !== 'string') {
+                resolve(null);
+                return;
+            }
+            const img = new Image();
+            img.onload = () => {
+                try {
+                    resolve(computeImageFingerprint(img, img.naturalWidth || img.width, img.naturalHeight || img.height));
+                } catch (_) {
+                    resolve(null);
+                }
+            };
+            img.onerror = () => resolve(null);
+            img.src = dataUrl;
+        });
+    }
+
+    function fingerprintsMatch(fpA, fpB) {
+        if (!fpA || !fpB) return false;
+        if (fpA.width !== fpB.width || fpA.height !== fpB.height) return false;
+        if (fpA.size !== fpB.size || !fpA.data || !fpB.data || fpA.data.length !== fpB.data.length) return false;
+
+        const totalPixels = fpA.size * fpA.size;
+        let mismatchedPixels = 0;
+        let totalChannelDiff = 0;
+
+        for (let i = 0; i < totalPixels; i++) {
+            const o = i * 4;
+            const aA = fpA.data[o + 3];
+            const aB = fpB.data[o + 3];
+            const dA = Math.abs(aA - aB);
+            if (dA > FINGERPRINT_CHANNEL_TOLERANCE) {
+                mismatchedPixels++;
+                if (mismatchedPixels > FINGERPRINT_MAX_MISMATCH_PIXELS) return false;
+                continue;
+            }
+            if (aA <= 2 && aB <= 2) continue;
+
+            const paA = aA / 255;
+            const paB = aB / 255;
+            const dR = Math.abs(fpA.data[o] * paA - fpB.data[o] * paB);
+            const dG = Math.abs(fpA.data[o + 1] * paA - fpB.data[o + 1] * paB);
+            const dB = Math.abs(fpA.data[o + 2] * paA - fpB.data[o + 2] * paB);
+
+            totalChannelDiff += (dR + dG + dB + dA) * 0.25;
+            if (dR > FINGERPRINT_CHANNEL_TOLERANCE || dG > FINGERPRINT_CHANNEL_TOLERANCE || dB > FINGERPRINT_CHANNEL_TOLERANCE) {
+                mismatchedPixels++;
+                if (mismatchedPixels > FINGERPRINT_MAX_MISMATCH_PIXELS) return false;
+            }
+        }
+
+        return (totalChannelDiff / totalPixels) <= 2.5;
+    }
+
     window.addEventListener('keydown', function(e) {
         if ((e.ctrlKey || e.metaKey) && (e.key === 'v' || e.key === 'V')) {
             const activeEl = document.activeElement;
             const isTextEditing = activeEl && (activeEl.isContentEditable || activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.closest('[contenteditable="true"]'));
             if (isTextEditing) return; 
-            if (window._opBridgeActive || (window.desktopIPC && window.desktopIPC.isDesktop)) return;
+            if (isDesktopBridge()) {
+                // Passively record Shift (inPlace) while keeping wrapper.html's Ctrl+V suppression intact.
+                desktopImageClipboard.recordPasteIntent(Boolean(e.shiftKey));
+                return;
+            }
 
             const originalPrevent = e.preventDefault;
             e.preventDefault = function() { }; // Swallow the preventDefault to force a native paste
         }
     }, true); 
 
-    // Export a live DOM <img> element to an untainted PNG Blob (preserving CSS filters)
-    function imageElementToPngBlob(imgEl) {
+    // Render a live DOM <img> element to an untainted Canvas (preserving CSS filters)
+    function renderImageElementToCanvas(imgEl) {
         if (!imgEl) return Promise.reject(new Error('No image element provided'));
         const src = imgEl.currentSrc || imgEl.src || imgEl.getAttribute('src') || '';
         if (!src) return Promise.reject(new Error('Image element has no src'));
 
         const computedFilter = window.getComputedStyle ? window.getComputedStyle(imgEl).filter : (imgEl.style && imgEl.style.filter);
 
-        const renderToPngBlob = (sourceImg) => {
+        const drawToCanvas = (sourceImg) => {
             const w = sourceImg.naturalWidth || sourceImg.width || 0;
             const h = sourceImg.naturalHeight || sourceImg.height || 0;
             if (!w || !h) return Promise.reject(new Error('Image has zero dimensions'));
@@ -1939,13 +2140,7 @@ if (!window._sliderFillListenerInstalled) {
                 ctx.filter = computedFilter;
             }
             ctx.drawImage(sourceImg, 0, 0, w, h);
-
-            return new Promise((resolve, reject) => {
-                canvas.toBlob((blob) => {
-                    if (blob) resolve(blob);
-                    else reject(new Error('Canvas toBlob returned null'));
-                }, 'image/png');
-            });
+            return Promise.resolve(canvas);
         };
 
         const isLocalUri = src.startsWith('data:') || src.startsWith('blob:');
@@ -1953,7 +2148,7 @@ if (!window._sliderFillListenerInstalled) {
             return new Promise((resolve, reject) => {
                 const corsImg = new Image();
                 corsImg.crossOrigin = 'anonymous';
-                corsImg.onload = () => renderToPngBlob(corsImg).then(resolve, reject);
+                corsImg.onload = () => drawToCanvas(corsImg).then(resolve, reject);
                 corsImg.onerror = () => reject(new Error('CORS reload failed for image clipboard export'));
                 corsImg.src = src;
             });
@@ -1964,7 +2159,7 @@ if (!window._sliderFillListenerInstalled) {
                 const onLoad = () => {
                     imgEl.removeEventListener('load', onLoad);
                     imgEl.removeEventListener('error', onError);
-                    renderToPngBlob(imgEl).then(resolve, reject);
+                    drawToCanvas(imgEl).then(resolve, reject);
                 };
                 const onError = () => {
                     imgEl.removeEventListener('load', onLoad);
@@ -1976,19 +2171,48 @@ if (!window._sliderFillListenerInstalled) {
             });
         }
 
-        return renderToPngBlob(imgEl);
+        return drawToCanvas(imgEl);
     }
 
-    function copyImageToSystemClipboard(imgEl) {
+    function canvasToPngBlob(canvas) {
+        return new Promise((resolve, reject) => {
+            try {
+                canvas.toBlob((blob) => {
+                    if (blob) resolve(blob);
+                    else reject(new Error('Canvas toBlob returned null'));
+                }, 'image/png');
+            } catch (err) {
+                reject(err);
+            }
+        });
+    }
+
+    // Export a live DOM <img> element to an untainted PNG Blob (preserving CSS filters)
+    function imageElementToPngBlob(imgEl) {
+        return renderImageElementToCanvas(imgEl).then(canvasToPngBlob);
+    }
+
+    function copyImageToSystemClipboard(imgEl, options) {
         if (!imgEl) return false;
         if (typeof navigator === 'undefined' || !navigator.clipboard || typeof navigator.clipboard.write !== 'function' || typeof ClipboardItem === 'undefined') {
             console.warn('System image clipboard copy unavailable in this browser/context');
             return false;
         }
 
+        const onFingerprint = options && typeof options.onFingerprint === 'function' ? options.onFingerprint : null;
+        const onError = options && typeof options.onError === 'function' ? options.onError : null;
+
         let pngBlobPromise;
         try {
-            pngBlobPromise = imageElementToPngBlob(imgEl);
+            if (onFingerprint) {
+                pngBlobPromise = renderImageElementToCanvas(imgEl).then((canvas) => {
+                    const fp = computeImageFingerprint(canvas, canvas.width, canvas.height);
+                    if (fp) onFingerprint(fp);
+                    return canvasToPngBlob(canvas);
+                });
+            } else {
+                pngBlobPromise = imageElementToPngBlob(imgEl);
+            }
         } catch (err) {
             console.warn('Failed to prepare PNG blob for clipboard:', err);
             return false;
@@ -2001,6 +2225,7 @@ if (!window._sliderFillListenerInstalled) {
                 ]))
                 .catch((fallbackErr) => {
                     console.warn('Failed to copy image to system clipboard:', fallbackErr || initialErr);
+                    if (onError) onError(fallbackErr || initialErr);
                 });
         };
 
@@ -2012,10 +2237,60 @@ if (!window._sliderFillListenerInstalled) {
             Promise.resolve(writePromise).catch(writeResolvedFallback);
             return true;
         } catch (err) {
-            // Firefox compatibility fallback: await resolved Blob before calling ClipboardItem
+            // Firefox / older Chromium compatibility fallback: await resolved Blob before calling ClipboardItem
             writeResolvedFallback(err);
             return true;
         }
+    }
+
+    if (typeof window.insertSmartImage === 'function' && !window._opDesktopInsertSmartImageWrapped) {
+        const origInsertSmartImage = window.insertSmartImage;
+        window.insertSmartImage = function(imageSrc, fallbackSrc, dropCoords = null) {
+            const args = arguments;
+            const self = this;
+
+            if (
+                isDesktopBridge() &&
+                desktopShadow &&
+                args.length === 1 &&
+                typeof imageSrc === 'string' &&
+                imageSrc.startsWith('data:image/')
+            ) {
+                const shadow = desktopShadow;
+                const inPlace = desktopImageClipboard.consumePasteInPlace();
+
+                (async () => {
+                    let shadowFp = shadow.fingerprint;
+                    if (!shadowFp && shadow.fingerprintPromise) {
+                        try {
+                            shadowFp = await shadow.fingerprintPromise;
+                        } catch (_) {
+                            shadowFp = null;
+                        }
+                    }
+
+                    const pastedFp = shadowFp ? await computeDataUrlFingerprint(imageSrc) : null;
+                    if (shadowFp && pastedFp && fingerprintsMatch(shadowFp, pastedFp)) {
+                        if (typeof state !== 'undefined') {
+                            state.copiedElements = shadow.elements.map(el => el.cloneNode(true));
+                            state.copiedEl = shadow.copiedEl ? shadow.copiedEl.cloneNode(true) : null;
+                        }
+                        if (typeof window.pasteEl === 'function') {
+                            window.pasteEl(inPlace);
+                        }
+                        return;
+                    }
+
+                    // External image detected: clear stale shadow copy and insert normally
+                    desktopImageClipboard.clearIfSeq(shadow.seq);
+                    origInsertSmartImage.apply(self, args);
+                })();
+                return;
+            }
+
+            return origInsertSmartImage.apply(self, args);
+        };
+        window._opDesktopInsertSmartImageWrapped = true;
     }
 
     window.imageElementToPngBlob = imageElementToPngBlob;
@@ -2038,6 +2313,9 @@ if (!window._sliderFillListenerInstalled) {
             if (!isTextEditing && !window._leftWindowSinceInternalCopy && hasInternal && typeof window.pasteEl === 'function') {
                 window.pasteEl(inPlace);
                 return Promise.resolve();
+            }
+            if (!isTextEditing && isDesktopBridge()) {
+                desktopImageClipboard.recordPasteIntent(Boolean(inPlace));
             }
             return origPasteNormal.apply(this, arguments);
         };
