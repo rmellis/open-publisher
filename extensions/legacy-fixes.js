@@ -1445,6 +1445,25 @@ if (!window._sliderFillListenerInstalled) {
 
     // --- 2. MULTI-ITEM COPY / CUT ---
     const isDesktopBridgeActive = () => Boolean(window._opBridgeActive || (window.desktopIPC && window.desktopIPC.isDesktop));
+    const origConsoleLog = console.log.bind(console);
+    let suppressDesktopElementCopiedUntil = 0;
+
+    if (!console.log._opDesktopClipboardGuard) {
+        const wrappedConsoleLog = function(...args) {
+            if (
+                isDesktopBridgeActive() &&
+                suppressDesktopElementCopiedUntil > Date.now() &&
+                typeof args[0] === 'string' &&
+                args[0].startsWith('OP_IPC:') &&
+                args[0].includes('"OP_ELEMENT_COPIED"')
+            ) {
+                return;
+            }
+            return origConsoleLog(...args);
+        };
+        wrappedConsoleLog._opDesktopClipboardGuard = true;
+        console.log = wrappedConsoleLog;
+    }
 
     function writeInternalClipboardMarkerFallback() {
         try {
@@ -1460,6 +1479,11 @@ if (!window._sliderFillListenerInstalled) {
     }
 
     function writeInternalClipboardMarker() {
+        if (isDesktopBridgeActive()) {
+            suppressDesktopElementCopiedUntil = 0;
+            origConsoleLog('OP_IPC:' + JSON.stringify({ type: 'OP_ELEMENT_COPIED' }));
+            return;
+        }
         try {
             if (navigator.clipboard && navigator.clipboard.writeText) {
                 navigator.clipboard.writeText("openpublisher_internal_multi").catch(() => {
@@ -1690,6 +1714,7 @@ if (!window._sliderFillListenerInstalled) {
         // Write single picture selection directly to OS clipboard as PNG inside the user gesture.
         if (copiedSingleImgEl && typeof window.copyImageToSystemClipboard === 'function') {
             if (isDesktopBridgeActive()) {
+                suppressDesktopElementCopiedUntil = Date.now() + 1000;
                 const desktopClipboard = window._opDesktopImageClipboard;
                 const shadowSeq = desktopClipboard
                     ? desktopClipboard.beginCopy(state.copiedElements, state.selectedEl)
@@ -1721,6 +1746,9 @@ if (!window._sliderFillListenerInstalled) {
         // Overwrite OS clipboard with a dummy string to prevent the double-paste bug (Ghost Hook)
         writeInternalClipboardMarker();
     };
+    // Mark copyEl as already hooked so wrapper.html's 500ms initBridge timer does not
+    // re-wrap window.copyEl and unconditionally emit OP_ELEMENT_COPIED after PNG copies.
+    window.copyEl._opHooked = true;
 
     window.cutEl = function() {
         window.copyEl(true);
