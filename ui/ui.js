@@ -1245,91 +1245,644 @@ window.ContextMenuActions = {
     },
 
     // -- Universal Features --
-    saveAsPicture: async function() {
-        if(!state.selectedEl) return;
-        DialogSystem.alert('Exporting...', 'Generating high-resolution image of element...');
-        
-        const el = state.selectedEl;
-        const content = el.querySelector('.element-content');
-        
-        const clone = content.cloneNode(true);
-        
-        let cleanHTML = clone.innerHTML.replace(/contenteditable="true"/g, 'contenteditable="false"');
-        cleanHTML = cleanHTML.replace(/https:\/\/(www\.transparenttextures\.com[^'"]+)/g, 'https://wsrv.nl/?url=$1');
-        cleanHTML = cleanHTML.replace(/transform-style:\s*preserve-3d;?/gi, '').replace(/backface-visibility:\s*hidden;?/gi, '');
-        if (typeof fixWordArtSpacesInHtml === 'function') {
-            cleanHTML = fixWordArtSpacesInHtml(cleanHTML);
-        }
-        clone.innerHTML = cleanHTML;
+    _saveAsPicturePrefs: { format: 'png-transparent', scale: 3 },
 
-        const stagingArea = document.createElement('div');
-        stagingArea.style.cssText = 'position: fixed; top: -10000px; left: -10000px; z-index: -100; overflow: visible; display: block; opacity: 0.01; pointer-events: none;';
-        
-        clone.style.width = el.style.width || 'auto';
-        clone.style.height = el.style.height || 'auto';
-        
-        stagingArea.appendChild(clone);
-        document.body.appendChild(stagingArea);
-        
-        const arrowTargets = Array.from(clone.querySelectorAll('[data-type="smart-arrow"], .pub-element[data-type="smart-arrow"], svg.smart-arrow-svg'));
-        const smartArrows = Array.from(new Set(arrowTargets.map(el => (el.classList && el.classList.contains('smart-arrow-svg')) ? (el.closest('[data-type="smart-arrow"]') || el.closest('.pub-element') || el) : el)));
-        smartArrows.forEach(arrowEl => {
-            if (typeof window.bakeSmartArrowForPrint === 'function') {
-                window.bakeSmartArrowForPrint(arrowEl, 4.0);
+    _collectSaveAsPictureTargets: function() {
+        const paper = document.getElementById('paper');
+        let raw = [];
+        if (typeof state !== 'undefined' && Array.isArray(state.multiSelected) && state.multiSelected.length > 1) {
+            raw = state.multiSelected.filter(el => el && el.nodeType === 1 && el.isConnected);
+        } else if (typeof state !== 'undefined' && state.selectedEl && state.selectedEl.nodeType === 1 && state.selectedEl.isConnected) {
+            const sel = state.selectedEl;
+            const gid = sel.getAttribute('data-group-id');
+            if (gid && typeof window.getGroupMembers === 'function') {
+                const members = window.getGroupMembers(gid).filter(m => m && m.isConnected);
+                const isDeepEdit = members.length >= 2 && (
+                    members.some(m => m !== sel && !m.classList.contains('selected')) ||
+                    Boolean(document.activeElement && sel.contains(document.activeElement) && document.activeElement.isContentEditable)
+                );
+                raw = (!isDeepEdit && members.length >= 2) ? members : [sel];
+            } else {
+                raw = [sel];
             }
-        });
+        } else if (typeof state !== 'undefined' && Array.isArray(state.multiSelected) && state.multiSelected.length === 1) {
+            const only = state.multiSelected[0];
+            if (only && only.nodeType === 1 && only.isConnected) raw = [only];
+        }
 
-        clone.querySelectorAll('.wa-text').forEach(wa => {
-            let col = wa.style.color;
-            if (!col) {
-                const cChild = wa.querySelector('[style*="color"], font[color]');
-                if (cChild) {
-                    col = (cChild.style && cChild.style.color) ? cChild.style.color : (cChild.getAttribute && cChild.getAttribute('color'));
+        if (raw.length === 0) return [];
+
+        const unique = Array.from(new Set(raw));
+        const paperChildren = paper ? Array.from(paper.children) : [];
+        const indexed = unique.map((el, fallbackIdx) => {
+            const compZ = parseInt(window.getComputedStyle(el).zIndex, 10);
+            const inlineZ = parseInt(el.style.zIndex, 10);
+            const zNum = Number.isFinite(compZ) ? compZ : (Number.isFinite(inlineZ) ? inlineZ : 0);
+            const domIdx = paperChildren.indexOf(el);
+            return { el, zNum, domIdx: domIdx >= 0 ? domIdx : fallbackIdx };
+        });
+        indexed.sort((a, b) => (a.zNum - b.zNum) || (a.domIdx - b.domIdx));
+        return indexed.map(item => item.el);
+    },
+
+    _getDefaultPictureFilename: function(targets) {
+        if (!Array.isArray(targets) || targets.length === 0) return 'element';
+        if (targets.length > 1) return 'group';
+        const el = targets[0];
+        const dataType = (el.getAttribute('data-type') || '').toLowerCase();
+        if (dataType === 'beta-wordart' || el.querySelector('.wa-text, .beta-wa-img')) return 'wordart';
+        if (el.querySelector('table')) return 'table';
+        if (dataType === 'shape' || dataType === 'smart-arrow' || el.hasAttribute('data-shape-id')) return 'shape';
+        if (dataType === 'chart' || el.hasAttribute('data-chart-config')) return 'chart';
+        if (dataType === 'progress-bar' || el.querySelector('.progress-bar-widget')) return 'progress-bar';
+        if (dataType === 'advertisement' || el.hasAttribute('data-ad-preset')) return 'badge';
+        const contentImg = typeof window.getElementContentImage === 'function'
+            ? window.getElementContentImage(el)
+            : Array.from(el.querySelectorAll('img')).find(img => !img.closest('.element-border-art, .border-art-wrapper, #native-border-art-border'));
+        const isText = el.querySelector('[contenteditable="true"]') !== null || dataType === 'text' || dataType === 'box';
+        if (contentImg && !isText) return 'picture';
+        if (isText) return 'textbox';
+        return 'element';
+    },
+
+    _sanitizePictureFilename: function(rawName, fallbackName) {
+        let name = String(rawName || '').trim();
+        name = name.replace(/\.(png|jpe?g|webp)$/i, '');
+        name = name.replace(/[<>:"/\\|?*\x00-\x1F]+/g, '-').replace(/\s+/g, ' ').replace(/^[.\s-]+|[.\s-]+$/g, '');
+        return name || fallbackName || 'element';
+    },
+
+    saveAsPicture: function() {
+        const targets = this._collectSaveAsPictureTargets();
+        if (!targets || targets.length === 0) return;
+
+        const tr = (s) => (typeof window.t === 'function' ? window.t(s) : s);
+        const prefs = this._saveAsPicturePrefs || { format: 'png-transparent', scale: 3 };
+        const defaultName = this._getDefaultPictureFilename(targets);
+
+        const formatSpecs = {
+            'png-transparent': { ext: 'png', label: tr('PNG (Transparent)') },
+            'png-white': { ext: 'png', label: tr('PNG (White Background)') },
+            'jpeg-white': { ext: 'jpg', label: tr('JPEG (White Background)') },
+            'webp-transparent': { ext: 'webp', label: tr('WebP (Transparent)') }
+        };
+        const selectedFormat = formatSpecs[prefs.format] ? prefs.format : 'png-transparent';
+        const selectedScale = [1, 2, 3, 4].includes(Number(prefs.scale)) ? Number(prefs.scale) : 3;
+
+        const safeAttr = (str) => String(str || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const selectionMetaHtml = targets.length > 1
+            ? `<div style="display:flex; align-items:center; gap:6px; padding:6px 10px; margin-bottom:12px; border-radius:6px; background:rgba(15,118,110,0.08); border:1px solid rgba(15,118,110,0.22); font-size:12px; color:var(--text-main, #1e293b);"><i class="fas fa-layer-group" style="color:var(--ui-theme-color, #0f766e);"></i><span>${safeAttr(tr('Selected items:'))} <strong>${targets.length}</strong></span></div>`
+            : '';
+
+        const contentHtml = `
+            <div id="op-save-pic-modal-form" style="min-width:310px; max-width:380px; color:var(--text-main, #1e293b);">
+                ${selectionMetaHtml}
+                <div style="margin-bottom:12px;">
+                    <label for="op-save-pic-filename" style="display:block; margin-bottom:5px; font-size:12px; font-weight:600; color:var(--text-main, #1e293b);">${safeAttr(tr('Filename'))}</label>
+                    <div style="display:flex; align-items:center; gap:6px;">
+                        <input type="text" id="op-save-pic-filename" value="${safeAttr(defaultName)}" autocomplete="off" style="flex:1; min-width:0; padding:7px 10px; border:1px solid var(--border-color, #cbd5e1); border-radius:5px; font-size:13px; background:var(--bg-input, var(--bg-panel, #ffffff)); color:var(--text-main, #1e293b); box-sizing:border-box;">
+                        <span id="op-save-pic-ext-badge" dir="ltr" style="padding:6px 9px; border-radius:5px; border:1px solid var(--border-color, #cbd5e1); background:var(--bg-subtle, rgba(148,163,184,0.14)); font-size:12px; font-weight:600; font-family:monospace; color:var(--text-muted, #475569); flex-shrink:0;">.${formatSpecs[selectedFormat].ext}</span>
+                    </div>
+                </div>
+                <div style="margin-bottom:12px;">
+                    <label for="op-save-pic-format" style="display:block; margin-bottom:5px; font-size:12px; font-weight:600; color:var(--text-main, #1e293b);">${safeAttr(tr('Format'))}</label>
+                    <select id="op-save-pic-format" style="width:100%;">
+                        <option value="png-transparent"${selectedFormat === 'png-transparent' ? ' selected' : ''}>${safeAttr(formatSpecs['png-transparent'].label)}</option>
+                        <option value="png-white"${selectedFormat === 'png-white' ? ' selected' : ''}>${safeAttr(formatSpecs['png-white'].label)}</option>
+                        <option value="jpeg-white"${selectedFormat === 'jpeg-white' ? ' selected' : ''}>${safeAttr(formatSpecs['jpeg-white'].label)}</option>
+                        <option value="webp-transparent"${selectedFormat === 'webp-transparent' ? ' selected' : ''}>${safeAttr(formatSpecs['webp-transparent'].label)}</option>
+                    </select>
+                </div>
+                <div style="margin-bottom:4px;">
+                    <label for="op-save-pic-scale" style="display:block; margin-bottom:5px; font-size:12px; font-weight:600; color:var(--text-main, #1e293b);">${safeAttr(tr('Resolution'))}</label>
+                    <select id="op-save-pic-scale" style="width:100%;">
+                        <option value="1"${selectedScale === 1 ? ' selected' : ''}>${safeAttr(tr('1x (96 DPI - Web)'))}</option>
+                        <option value="2"${selectedScale === 2 ? ' selected' : ''}>${safeAttr(tr('2x (192 DPI - Crisp)'))}</option>
+                        <option value="3"${selectedScale === 3 ? ' selected' : ''}>${safeAttr(tr('3x (288 DPI - High)'))}</option>
+                        <option value="4"${selectedScale === 4 ? ' selected' : ''}>${safeAttr(tr('4x (384 DPI - Ultra / Print)'))}</option>
+                    </select>
+                </div>
+            </div>
+        `;
+
+        DialogSystem.show(tr('Save as Picture'), contentHtml, () => {
+            const filenameInput = document.getElementById('op-save-pic-filename');
+            const formatSelect = document.getElementById('op-save-pic-format');
+            const scaleSelect = document.getElementById('op-save-pic-scale');
+
+            const chosenFormat = (formatSelect && formatSpecs[formatSelect.value]) ? formatSelect.value : 'png-transparent';
+            const parsedScale = scaleSelect ? parseInt(scaleSelect.value, 10) : 3;
+            const chosenScale = [1, 2, 3, 4].includes(parsedScale) ? parsedScale : 3;
+            const safeFilename = this._sanitizePictureFilename(filenameInput ? filenameInput.value : defaultName, defaultName);
+
+            this._saveAsPicturePrefs = { format: chosenFormat, scale: chosenScale };
+
+            // Launch export right after DialogSystem.show finishes its synchronous close()
+            setTimeout(() => {
+                this._executeSaveAsPicture(targets, {
+                    filename: safeFilename,
+                    formatKey: chosenFormat,
+                    scale: chosenScale
+                });
+            }, 0);
+        }, false, tr('Save'));
+
+        const formatSelect = document.getElementById('op-save-pic-format');
+        const extBadge = document.getElementById('op-save-pic-ext-badge');
+        if (formatSelect && extBadge) {
+            formatSelect.addEventListener('change', () => {
+                const spec = formatSpecs[formatSelect.value] || formatSpecs['png-transparent'];
+                extBadge.textContent = '.' + spec.ext;
+            });
+        }
+
+        const dialogBox = document.getElementById('custom-dialog-box');
+        if (dialogBox) {
+            dialogBox.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && e.target && e.target.tagName && e.target.tagName.toLowerCase() !== 'input') {
+                    const openDrop = dialogBox.querySelector('.custom-dom-select-menu[style*="display: block"], .custom-dom-select-menu[style*="display:block"]');
+                    if (openDrop) return;
+                    const confirmBtn = document.getElementById('custom-dialog-confirm');
+                    if (confirmBtn) {
+                        e.preventDefault();
+                        confirmBtn.click();
+                    }
+                }
+            });
+        }
+
+        setTimeout(() => {
+            const input = document.getElementById('op-save-pic-filename');
+            if (input) {
+                input.focus();
+                input.select();
+            }
+        }, 30);
+    },
+
+    _executeSaveAsPicture: async function(targets, opts) {
+        if (!Array.isArray(targets) || targets.length === 0) return;
+
+        const tr = (s) => (typeof window.t === 'function' ? window.t(s) : s);
+        const formatMap = {
+            'png-transparent': { mime: 'image/png', ext: 'png', bg: null, quality: undefined },
+            'png-white': { mime: 'image/png', ext: 'png', bg: '#ffffff', quality: undefined },
+            'jpeg-white': { mime: 'image/jpeg', ext: 'jpg', bg: '#ffffff', quality: 0.94 },
+            'webp-transparent': { mime: 'image/webp', ext: 'webp', bg: null, quality: 0.94 }
+        };
+        const formatSpec = formatMap[opts && opts.formatKey] || formatMap['png-transparent'];
+        const scale = [1, 2, 3, 4].includes(Number(opts && opts.scale)) ? Number(opts.scale) : 3;
+        const safeFilename = (opts && opts.filename) ? opts.filename : 'element';
+
+        const parseRotationRad = (el) => {
+            const inlineTf = (el.style && el.style.transform) ? el.style.transform : '';
+            const degMatch = inlineTf.match(/rotate\(\s*([-+]?\d*\.?\d+)\s*deg\s*\)/i);
+            if (degMatch) return (parseFloat(degMatch[1]) || 0) * (Math.PI / 180);
+            const radMatch = inlineTf.match(/rotate\(\s*([-+]?\d*\.?\d+)\s*rad\s*\)/i);
+            if (radMatch) return parseFloat(radMatch[1]) || 0;
+            try {
+                const compTf = window.getComputedStyle(el).transform;
+                if (compTf && compTf !== 'none') {
+                    const m = compTf.match(/^matrix\(\s*([-+]?\d*\.?\d+)\s*,\s*([-+]?\d*\.?\d+)/i);
+                    if (m) return Math.atan2(parseFloat(m[2]) || 0, parseFloat(m[1]) || 0);
+                }
+            } catch (_) {}
+            return 0;
+        };
+
+        const isSameOriginOrLocalUrl = (rawUrl) => {
+            if (!rawUrl || typeof rawUrl !== 'string') return true;
+            const trimmed = rawUrl.trim();
+            if (!trimmed || trimmed.startsWith('data:') || trimmed.startsWith('blob:') || trimmed.startsWith('file:')) return true;
+            if (!/^https?:\/\//i.test(trimmed)) return true;
+            try {
+                const parsed = new URL(trimmed);
+                if (window.location && window.location.origin && window.location.origin !== 'null' && parsed.origin === window.location.origin) {
+                    return true;
+                }
+                const host = (parsed.hostname || '').toLowerCase();
+                if (host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]') {
+                    return true;
+                }
+            } catch (_) {
+                return true;
+            }
+            return false;
+        };
+
+        if (typeof DialogSystem !== 'undefined' && typeof DialogSystem.spinner === 'function') {
+            DialogSystem.spinner(tr('Generating high-resolution image of element...'));
+        }
+
+        let stagingArea = null;
+        let exportError = null;
+
+        try {
+            const paper = document.getElementById('paper');
+
+            // 1. Measure unified bounding box in #paper CSS coordinates (rotation-aware)
+            //    and pre-compute Parametric AutoShape baked SVG metadata so long callout tails expand bleed padding.
+            let minX = Infinity;
+            let minY = Infinity;
+            let maxX = -Infinity;
+            let maxY = -Infinity;
+            let extraBleed = 0;
+
+            const targetInfos = targets.map((origEl) => {
+                const left = parseFloat(origEl.style.left) || origEl.offsetLeft || 0;
+                const top = parseFloat(origEl.style.top) || origEl.offsetTop || 0;
+                const width = parseFloat(origEl.style.width) || origEl.offsetWidth || 100;
+                const height = parseFloat(origEl.style.height) || origEl.offsetHeight || 100;
+                const rad = parseRotationRad(origEl);
+                const cos = Math.cos(rad);
+                const sin = Math.sin(rad);
+                const cx = left + (width / 2);
+                const cy = top + (height / 2);
+                const rotHalfW = Math.abs((width / 2) * cos) + Math.abs((height / 2) * sin);
+                const rotHalfH = Math.abs((width / 2) * sin) + Math.abs((height / 2) * cos);
+
+                minX = Math.min(minX, cx - rotHalfW);
+                minY = Math.min(minY, cy - rotHalfH);
+                maxX = Math.max(maxX, cx + rotHalfW);
+                maxY = Math.max(maxY, cy + rotHalfH);
+
+                let bakedShapeData = null;
+                if (origEl.hasAttribute('data-shape-id') && window.AutoShapes && typeof window.AutoShapes.buildBakedSvgData === 'function') {
+                    try {
+                        bakedShapeData = window.AutoShapes.buildBakedSvgData(origEl, scale);
+                        if (bakedShapeData) {
+                            const overLeft = Math.max(0, -bakedShapeData.vx);
+                            const overTop = Math.max(0, -bakedShapeData.vy);
+                            const overRight = Math.max(0, (bakedShapeData.vx + bakedShapeData.vw) - width);
+                            const overBottom = Math.max(0, (bakedShapeData.vy + bakedShapeData.vh) - height);
+                            extraBleed = Math.max(extraBleed, overLeft, overTop, overRight, overBottom);
+                        }
+                    } catch (_) {
+                        bakedShapeData = null;
+                    }
+                }
+
+                return { origEl, left, top, width, height, bakedShapeData };
+            });
+
+            if (!Number.isFinite(minX) || !Number.isFinite(minY)) {
+                throw new Error('No valid target bounds');
+            }
+
+            const bleedPad = Math.ceil(Math.max(80, extraBleed + 32));
+            const originX = minX - bleedPad;
+            const originY = minY - bleedPad;
+            const rootW = Math.max(1, Math.ceil((maxX - minX) + (bleedPad * 2)));
+            const rootH = Math.max(1, Math.ceil((maxY - minY) + (bleedPad * 2)));
+
+            // 2. Build offscreen staging container at full opacity (opacity: 1)
+            stagingArea = document.createElement('div');
+            stagingArea.style.cssText = 'position: fixed; left: -10000px; top: 0; opacity: 1; pointer-events: none; overflow: visible; z-index: -100; background: transparent;';
+
+            const stagingRoot = document.createElement('div');
+            stagingRoot.style.cssText = `position: relative; width: ${rootW}px; height: ${rootH}px; overflow: visible; background: transparent; box-sizing: border-box;`;
+            stagingArea.appendChild(stagingRoot);
+            document.body.appendChild(stagingArea);
+
+            // 3. Clone full .pub-element nodes, strip interactive editor chrome, and position cleanly
+            const pairs = [];
+            targetInfos.forEach((info, idx) => {
+                const { origEl, left, top, width, height, bakedShapeData } = info;
+                const cloneEl = origEl.cloneNode(true);
+
+                // Strip interactive handles, overlays, and selection chrome
+                cloneEl.querySelectorAll(
+                    '.resize-handle, .rotate-stick, .rotate-handle, .crop-overlay, .op-crop-ui, ' +
+                    '.shape-adjust-handle, .op-shape-handle, .connector-handle, .element-quick-actions'
+                ).forEach(node => node.remove());
+
+                cloneEl.classList.remove('selected', 'multi-selected', 'op-selected-cell', 'cropping', 'op-issue-highlight-ring');
+                cloneEl.querySelectorAll('.selected, .multi-selected, .op-selected-cell, .op-issue-highlight-ring').forEach(node => {
+                    node.classList.remove('selected', 'multi-selected', 'op-selected-cell', 'op-issue-highlight-ring');
+                });
+                cloneEl.querySelectorAll('[contenteditable="true"]').forEach(node => {
+                    node.setAttribute('contenteditable', 'false');
+                });
+                if (cloneEl.getAttribute('contenteditable') === 'true') {
+                    cloneEl.setAttribute('contenteditable', 'false');
+                }
+
+                // Clear any selection-only outline and 3D-preserve rules that break html2canvas
+                cloneEl.style.outline = 'none';
+                cloneEl.style.outlineOffset = '0px';
+                cloneEl.style.boxSizing = 'border-box';
+                cloneEl.style.position = 'absolute';
+                cloneEl.style.left = (left - originX) + 'px';
+                cloneEl.style.top = (top - originY) + 'px';
+                cloneEl.style.width = width + 'px';
+                cloneEl.style.height = height + 'px';
+                cloneEl.style.zIndex = String(idx + 1);
+
+                const flatten3DStyles = (node) => {
+                    if (!node || !node.style) return;
+                    if (node.style.transformStyle && /preserve-3d/i.test(node.style.transformStyle)) {
+                        node.style.transformStyle = 'flat';
+                    }
+                    if (node.style.backfaceVisibility && /hidden/i.test(node.style.backfaceVisibility)) {
+                        node.style.backfaceVisibility = 'visible';
+                    }
+                };
+                flatten3DStyles(cloneEl);
+                cloneEl.querySelectorAll('*').forEach(flatten3DStyles);
+
+                if (typeof fixWordArtSpacesInHtml === 'function') {
+                    cloneEl.querySelectorAll('.wa-text').forEach(wa => {
+                        wa.innerHTML = fixWordArtSpacesInHtml(wa.innerHTML);
+                    });
+                }
+
+                // CORS guard for truly cross-origin remote images only (never rewrite same-origin/localhost/data/blob)
+                cloneEl.querySelectorAll('img').forEach(img => {
+                    const src = img.getAttribute('src') || img.src || '';
+                    if (!src || isSameOriginOrLocalUrl(src)) return;
+                    if (/^https:\/\/www\.transparenttextures\.com\//i.test(src)) {
+                        img.setAttribute('src', src.replace(/^https:\/\/(www\.transparenttextures\.com.+)$/i, 'https://wsrv.nl/?url=$1'));
+                    }
+                    if (!img.crossOrigin) {
+                        img.crossOrigin = 'anonymous';
+                    }
+                });
+                // Also proxy transparenttextures CSS background URLs only
+                const proxyBgIfNeeded = (node) => {
+                    if (!node || !node.style) return;
+                    const bgImg = node.style.backgroundImage || '';
+                    if (/https:\/\/www\.transparenttextures\.com\//i.test(bgImg)) {
+                        node.style.backgroundImage = bgImg.replace(/https:\/\/(www\.transparenttextures\.com[^'")\s]+)/gi, 'https://wsrv.nl/?url=$1');
+                    }
+                };
+                proxyBgIfNeeded(cloneEl);
+                cloneEl.querySelectorAll('[style*="transparenttextures.com"]').forEach(proxyBgIfNeeded);
+
+                stagingRoot.appendChild(cloneEl);
+                pairs.push({ origEl, cloneEl, bakedShapeData });
+            });
+
+            // 4. Pre-flight modern bakers
+            // 4a. Parametric AutoShapes pre-bake (resolved CSS vars, thick strokes, callout tails, shadows)
+            for (const pair of pairs) {
+                const { cloneEl, bakedShapeData } = pair;
+                if (!bakedShapeData || !bakedShapeData.svgText) continue;
+                try {
+                    let b64 = '';
+                    try {
+                        if (typeof TextEncoder === 'function') {
+                            const bytes = new TextEncoder().encode(bakedShapeData.svgText);
+                            let bin = '';
+                            for (let bi = 0; bi < bytes.length; bi++) bin += String.fromCharCode(bytes[bi]);
+                            b64 = btoa(bin);
+                        } else {
+                            b64 = btoa(unescape(encodeURIComponent(bakedShapeData.svgText)));
+                        }
+                    } catch (_) {
+                        b64 = btoa(unescape(encodeURIComponent(bakedShapeData.svgText)));
+                    }
+
+                    const svgImg = await new Promise((resolve) => {
+                        const probe = new Image();
+                        probe.onload = () => resolve(probe);
+                        probe.onerror = () => resolve(null);
+                        probe.src = 'data:image/svg+xml;base64,' + b64;
+                    });
+                    if (svgImg) {
+                        const offCanvas = document.createElement('canvas');
+                        offCanvas.width = bakedShapeData.targetW;
+                        offCanvas.height = bakedShapeData.targetH;
+                        const octx = offCanvas.getContext('2d');
+                        if (octx) {
+                            if (bakedShapeData.hasShadow && (bakedShapeData.shadowBlur > 0 || bakedShapeData.shadowOx !== 0 || bakedShapeData.shadowOy !== 0)) {
+                                octx.filter = `drop-shadow(${bakedShapeData.shadowOx * bakedShapeData.effScale}px ${bakedShapeData.shadowOy * bakedShapeData.effScale}px ${bakedShapeData.shadowBlur * bakedShapeData.effScale}px ${bakedShapeData.shadowColor})`;
+                            }
+                            octx.drawImage(svgImg, 0, 0, bakedShapeData.targetW, bakedShapeData.targetH);
+                            const bakedPngUrl = offCanvas.toDataURL('image/png');
+                            const contentBox = cloneEl.querySelector('.element-content') || cloneEl;
+                            const oldSvg = contentBox.querySelector('svg');
+                            if (oldSvg) oldSvg.remove();
+                            contentBox.style.overflow = 'visible';
+                            contentBox.style.filter = 'none';
+                            cloneEl.style.overflow = 'visible';
+
+                            const bakedNode = document.createElement('img');
+                            bakedNode.src = bakedPngUrl;
+                            bakedNode.setAttribute('data-op-prebaked-shape', 'true');
+                            bakedNode.style.cssText = `position:absolute; left:${bakedShapeData.vx}px; top:${bakedShapeData.vy}px; width:${bakedShapeData.vw}px; height:${bakedShapeData.vh}px; max-width:none; max-height:none; object-fit:fill; display:block; pointer-events:none; z-index:0;`;
+                            contentBox.insertBefore(bakedNode, contentBox.firstChild);
+
+                            const shapeText = contentBox.querySelector('.shape-text');
+                            if (shapeText) {
+                                shapeText.style.position = shapeText.style.position || 'relative';
+                                shapeText.style.zIndex = '1';
+                            }
+                        }
+                    }
+                } catch (shapeErr) {
+                    console.warn('[SaveAsPicture] AutoShape pre-bake fallback:', shapeErr);
                 }
             }
-            if (col) {
-                wa.style.setProperty('color', col, 'important');
-                wa.style.setProperty('-webkit-text-fill-color', col, 'important');
-            }
-        });
 
-        const waTargets = Array.from(clone.querySelectorAll('.wa-wrapper, .wa-text')).map(el => el.closest('.pub-element') || el.closest('.element-content') || el);
-        const uniqueWa = Array.from(new Set(waTargets)).filter(el => el && el.querySelector && el.querySelector('.wa-text') && !el.querySelector('img.wa-baked-img'));
-        for (const waEl of uniqueWa) {
-            if (typeof window.bakeLegacyWordArtForPrint === 'function') {
+            // 4b. Smart Arrows
+            const arrowTargets = Array.from(stagingRoot.querySelectorAll('[data-type="smart-arrow"], .pub-element[data-type="smart-arrow"], svg.smart-arrow-svg'));
+            const smartArrows = Array.from(new Set(arrowTargets.map(node => (node.classList && node.classList.contains('smart-arrow-svg')) ? (node.closest('[data-type="smart-arrow"]') || node.closest('.pub-element') || node) : node)));
+            smartArrows.forEach(arrowEl => {
+                if (typeof window.bakeSmartArrowForPrint === 'function') {
+                    window.bakeSmartArrowForPrint(arrowEl, Math.max(3, scale));
+                }
+            });
+
+            // 4c. Legacy WordArt
+            stagingRoot.querySelectorAll('.wa-text').forEach(wa => {
+                let col = wa.style.color;
+                if (!col) {
+                    const cChild = wa.querySelector('[style*="color"], font[color]');
+                    if (cChild) {
+                        col = (cChild.style && cChild.style.color) ? cChild.style.color : (cChild.getAttribute && cChild.getAttribute('color'));
+                    }
+                }
+                if (col) {
+                    wa.style.setProperty('color', col, 'important');
+                    wa.style.setProperty('-webkit-text-fill-color', col, 'important');
+                }
+            });
+            const waTargets = Array.from(stagingRoot.querySelectorAll('.wa-wrapper, .wa-text')).map(node => node.closest('.pub-element') || node.closest('.element-content') || node);
+            const uniqueWa = Array.from(new Set(waTargets)).filter(node => node && node.querySelector && node.querySelector('.wa-text') && !node.querySelector('img.wa-baked-img'));
+            for (const waEl of uniqueWa) {
+                if (typeof window.bakeLegacyWordArtForPrint === 'function') {
+                    try {
+                        await window.bakeLegacyWordArtForPrint(waEl, Math.max(3, scale));
+                    } catch (_) {}
+                }
+            }
+            if (typeof flattenWaTextForPrint === 'function') {
+                stagingRoot.querySelectorAll('.wa-text').forEach(node => flattenWaTextForPrint(node));
+            }
+
+            // 4d. Vector Advertisements
+            if (typeof window.prepareAdvertisementsForPrint === 'function') {
+                await window.prepareAdvertisementsForPrint(stagingRoot, Math.max(3, scale));
+            } else if (window.AdvertisementEngine && typeof window.AdvertisementEngine.prepareForPrint === 'function') {
+                await window.AdvertisementEngine.prepareForPrint(stagingRoot, Math.max(3, scale));
+            }
+
+            // 4e. SVG & Image Filters / ClipPath / Rounded Corners (paired per cloned element)
+            if (typeof window.bakeSVGFiltersForHtml2Canvas === 'function') {
+                for (const pair of pairs) {
+                    if (pair.origEl && pair.origEl.querySelector('img')) {
+                        await window.bakeSVGFiltersForHtml2Canvas(pair.cloneEl, pair.origEl);
+                    }
+                }
+            }
+
+            // 4f. Text background normalization
+            if (typeof window.normalizeTextBackgroundsForPrint === 'function') {
+                window.normalizeTextBackgroundsForPrint(stagingRoot);
+            }
+
+            // 4g. Progress bar stripe normalization
+            if (window.ProgressBarEngine && typeof window.ProgressBarEngine.createStripePatternDataURL === 'function') {
+                stagingRoot.querySelectorAll('.pb-fill, .pb-pip, [style*="repeating-linear-gradient"]').forEach(node => {
+                    const bg = node.style.backgroundImage || node.style.background || '';
+                    if (bg.includes('repeating-linear-gradient')) {
+                        const parsed = window.ProgressBarEngine.parseStripeGradient(bg);
+                        if (parsed) {
+                            const stripePng = window.ProgressBarEngine.createStripePatternDataURL(parsed.c1, parsed.c2, parsed.stripeWidth);
+                            if (stripePng) {
+                                node.style.backgroundImage = `url(${stripePng})`;
+                                node.style.backgroundRepeat = 'repeat';
+                                node.style.backgroundColor = parsed.c1;
+                            }
+                        }
+                    }
+                });
+            }
+
+            // 4h. Shadow underlays
+            if (typeof window.bakeElementShadowUnderlays === 'function') {
+                window.bakeElementShadowUnderlays(stagingRoot, paper, scale);
+            }
+
+            // 4i. Variable fonts
+            if (window.VariableFontsEngine && typeof window.VariableFontsEngine.bakeVariableFontElementsForCanvas === 'function') {
+                await window.VariableFontsEngine.bakeVariableFontElementsForCanvas(stagingRoot, scale);
+            }
+
+            // 4j. Object-fit & cropped/panned image normalization
+            if (typeof window.normalizeObjectFitImagesForPrint === 'function') {
+                await window.normalizeObjectFitImagesForPrint(stagingRoot, scale);
+            }
+
+            // 5. Capture transparent staging root with html2canvas
+            const rawCanvas = await html2canvas(stagingRoot, {
+                backgroundColor: null,
+                scale: scale,
+                useCORS: true,
+                logging: false
+            });
+
+            // 6. Smart Auto-Trim + Background Composite
+            const rw = rawCanvas.width;
+            const rh = rawCanvas.height;
+            const rCtx = rawCanvas.getContext('2d', { willReadFrequently: true });
+            const imgData = rCtx.getImageData(0, 0, rw, rh).data;
+
+            let trimMinX = rw;
+            let trimMinY = rh;
+            let trimMaxX = -1;
+            let trimMaxY = -1;
+
+            for (let y = 0; y < rh; y++) {
+                const rowOff = y * rw * 4;
+                for (let x = 0; x < rw; x++) {
+                    if (imgData[rowOff + (x * 4) + 3] > 0) {
+                        if (x < trimMinX) trimMinX = x;
+                        if (x > trimMaxX) trimMaxX = x;
+                        if (y < trimMinY) trimMinY = y;
+                        if (y > trimMaxY) trimMaxY = y;
+                    }
+                }
+            }
+
+            let cropX;
+            let cropY;
+            let cropW;
+            let cropH;
+            if (trimMaxX >= trimMinX && trimMaxY >= trimMinY) {
+                const margin = Math.max(2, Math.round(scale * 2));
+                cropX = Math.max(0, trimMinX - margin);
+                cropY = Math.max(0, trimMinY - margin);
+                cropW = Math.max(1, Math.min(rw, trimMaxX + margin + 1) - cropX);
+                cropH = Math.max(1, Math.min(rh, trimMaxY + margin + 1) - cropY);
+            } else {
+                cropX = Math.max(0, Math.round(bleedPad * scale));
+                cropY = Math.max(0, Math.round(bleedPad * scale));
+                cropW = Math.max(1, Math.min(rw - cropX, Math.round((maxX - minX) * scale)));
+                cropH = Math.max(1, Math.min(rh - cropY, Math.round((maxY - minY) * scale)));
+            }
+
+            const finalCanvas = document.createElement('canvas');
+            finalCanvas.width = cropW;
+            finalCanvas.height = cropH;
+            const fCtx = finalCanvas.getContext('2d');
+            if (!fCtx) throw new Error('Unable to acquire 2D canvas context');
+
+            if (formatSpec.bg) {
+                fCtx.fillStyle = formatSpec.bg;
+                fCtx.fillRect(0, 0, cropW, cropH);
+            }
+            fCtx.drawImage(rawCanvas, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
+
+            // 7. Reliable Blob-URL download (no OP_EXPORT_START / OP_EXPORT_COMPLETE IPC)
+            const blob = await new Promise((resolve) => {
                 try {
-                    await window.bakeLegacyWordArtForPrint(waEl, 4.0);
-                } catch (e) {}
+                    finalCanvas.toBlob((b) => resolve(b || null), formatSpec.mime, formatSpec.quality);
+                } catch (_) {
+                    resolve(null);
+                }
+            });
+
+            const a = document.createElement('a');
+            a.download = `${safeFilename}.${formatSpec.ext}`;
+            a.style.display = 'none';
+
+            if (blob) {
+                const blobUrl = URL.createObjectURL(blob);
+                a.href = blobUrl;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => {
+                    try { URL.revokeObjectURL(blobUrl); } catch (_) {}
+                }, 10000);
+            } else {
+                const dataUrl = finalCanvas.toDataURL(formatSpec.mime, formatSpec.quality);
+                a.href = dataUrl;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+            }
+        } catch (err) {
+            exportError = err;
+            console.error('[SaveAsPicture] Export failed:', err);
+        } finally {
+            if (stagingArea && stagingArea.parentNode) {
+                stagingArea.parentNode.removeChild(stagingArea);
+            }
+            if (typeof DialogSystem !== 'undefined' && typeof DialogSystem.close === 'function') {
+                DialogSystem.close();
             }
         }
 
-        if (typeof flattenWaTextForPrint === 'function') {
-            clone.querySelectorAll('.wa-text').forEach(node => flattenWaTextForPrint(node));
+        if (exportError && typeof DialogSystem !== 'undefined' && typeof DialogSystem.alert === 'function') {
+            const errStr = String(exportError && (exportError.name || exportError.message || exportError));
+            const isTainted = /SecurityError|tainted/i.test(errStr);
+            const msg = isTainted
+                ? tr('Could not export the selected element as an image. If it uses a remote image that blocks cross-origin access, try uploading the image directly from your device.')
+                : tr('Could not export the selected element as an image. Please try again.');
+            setTimeout(() => DialogSystem.alert(tr('Export Failed'), msg), 50);
         }
-
-        // Vector Advertisement Print Overflow Allowance (v5.19.1)
-        if (typeof window.prepareAdvertisementsForPrint === 'function') {
-            await window.prepareAdvertisementsForPrint(clone, 3.0);
-        } else if (window.AdvertisementEngine && typeof window.AdvertisementEngine.prepareForPrint === 'function') {
-            await window.AdvertisementEngine.prepareForPrint(clone, 3.0);
-        }
-
-        if (typeof window.bakeSVGFiltersForHtml2Canvas === 'function') {
-            await window.bakeSVGFiltersForHtml2Canvas(clone, content);
-        }
-        
-        html2canvas(clone, { backgroundColor: null, scale: 3, useCORS: true, logging: false }).then(canvas => {
-            const a = document.createElement('a');
-            a.href = canvas.toDataURL('image/png');
-            a.download = 'publisher-element.png';
-            a.click();
-            stagingArea.remove();
-            DialogSystem.close(); // Close the exporting alert
-        }).catch(err => {
-            stagingArea.remove();
-            DialogSystem.close();
-            console.error(err);
-        });
     },
     flattenToImage: async function() {
         if(!state.selectedEl) return;

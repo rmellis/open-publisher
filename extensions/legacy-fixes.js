@@ -1445,6 +1445,7 @@ if (!window._sliderFillListenerInstalled) {
 
     // --- 2. MULTI-ITEM COPY / CUT ---
     const isDesktopBridgeActive = () => Boolean(window._opBridgeActive || (window.desktopIPC && window.desktopIPC.isDesktop));
+    const desktopSupportsImageClipboard = () => Boolean(window.desktopIPC && window.desktopIPC.supportsImageClipboard === true);
     const origConsoleLog = console.log.bind(console);
     let suppressDesktopElementCopiedUntil = 0;
 
@@ -1712,30 +1713,28 @@ if (!window._sliderFillListenerInstalled) {
         }
 
         // Write single picture selection directly to OS clipboard as PNG inside the user gesture.
-        if (copiedSingleImgEl && typeof window.copyImageToSystemClipboard === 'function') {
+        if (copiedSingleImgEl) {
             if (isDesktopBridgeActive()) {
-                suppressDesktopElementCopiedUntil = Date.now() + 1000;
                 const desktopClipboard = window._opDesktopImageClipboard;
-                const shadowSeq = desktopClipboard
-                    ? desktopClipboard.beginCopy(state.copiedElements, state.selectedEl)
-                    : 0;
-                const wroteSystemImage = window.copyImageToSystemClipboard(copiedSingleImgEl, {
-                    onFingerprint: (fp) => {
-                        if (desktopClipboard) desktopClipboard.setFingerprint(shadowSeq, fp);
-                    },
-                    onError: () => {
-                        if (desktopClipboard) {
-                            const stillCurrent = desktopClipboard.clearIfSeq(shadowSeq);
-                            if (!stillCurrent) return;
-                        }
-                        writeInternalClipboardMarker();
-                    }
-                });
-                if (wroteSystemImage) {
+                if (desktopSupportsImageClipboard() && desktopClipboard && typeof desktopClipboard.exportImageToPngDataUrl === 'function') {
+                    suppressDesktopElementCopiedUntil = Date.now() + 1000;
+                    const shadowSeq = desktopClipboard.beginCopy(state.copiedElements, state.selectedEl);
+                    desktopClipboard.exportImageToPngDataUrl(copiedSingleImgEl)
+                        .then(({ dataUrl, fingerprint }) => {
+                            if (!desktopClipboard.isCurrentSeq(shadowSeq)) return;
+                            if (fingerprint) desktopClipboard.setFingerprint(shadowSeq, fingerprint);
+                            origConsoleLog('OP_IPC:' + JSON.stringify({ type: 'OP_COPY_IMAGE_PNG', dataUrl }));
+                        })
+                        .catch(() => {
+                            if (!desktopClipboard.clearIfSeq(shadowSeq)) return;
+                            writeInternalClipboardMarker();
+                        });
                     return;
                 }
-                if (desktopClipboard) desktopClipboard.clearIfSeq(shadowSeq);
-            } else {
+                // Current pinned 5.1.4 desktop wrapper denies navigator.clipboard.write in <webview>
+                // and has no PNG clipboard IPC; skip clipboard.write and use the internal marker cleanly.
+                if (desktopClipboard) desktopClipboard.clear();
+            } else if (typeof window.copyImageToSystemClipboard === 'function') {
                 const wroteSystemImage = window.copyImageToSystemClipboard(copiedSingleImgEl);
                 if (wroteSystemImage) {
                     return;
@@ -1886,7 +1885,7 @@ if (!window._sliderFillListenerInstalled) {
             // with nothing selected) - copy the whole element.
             if (state.selectedEl || (state.multiSelected && state.multiSelected.length > 0)) {
                 if (isDesktopBridgeActive()) {
-                    if (getSingleCopyableImageElement()) {
+                    if (desktopSupportsImageClipboard() && getSingleCopyableImageElement()) {
                         // Handle single-image Ctrl+C before wrapper.html's listener so OP_ELEMENT_COPIED
                         // does not overwrite the exported PNG with 'openpublisher_internal_multi'.
                         e.preventDefault();
@@ -1895,7 +1894,7 @@ if (!window._sliderFillListenerInstalled) {
                         if (typeof window.copyEl === 'function') window.copyEl(false);
                         return;
                     }
-                    // Yield non-image Ctrl+C to wrapper.html so it runs window.copyEl() once and sends OP_ELEMENT_COPIED
+                    // Yield Ctrl+C to wrapper.html so it runs window.copyEl() once and sends OP_ELEMENT_COPIED
                     e._opCopyHandled = true;
                     return;
                 }
@@ -2022,6 +2021,19 @@ if (!window._sliderFillListenerInstalled) {
         setFingerprint(seq, fp) {
             if (!desktopShadow || desktopShadow.seq !== seq) return;
             resolveShadowFingerprint(desktopShadow, fp);
+        },
+        isCurrentSeq(seq) {
+            return Boolean(desktopShadow && desktopShadow.seq === seq);
+        },
+        exportImageToPngDataUrl(imgEl) {
+            return renderImageElementToCanvas(imgEl).then((canvas) => {
+                const fingerprint = computeImageFingerprint(canvas, canvas.width, canvas.height);
+                const dataUrl = canvas.toDataURL('image/png');
+                if (!dataUrl || !dataUrl.startsWith('data:image/png')) {
+                    throw new Error('Canvas toDataURL failed for PNG export');
+                }
+                return { dataUrl, fingerprint };
+            });
         },
         syncElements(elements) {
             if (!desktopShadow || !Array.isArray(elements) || elements.length === 0) return;
