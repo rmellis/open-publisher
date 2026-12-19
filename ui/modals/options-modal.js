@@ -1056,7 +1056,7 @@ window.showOptionsModal = function(initialTab) {
                 <div style="margin-top: 12px; display: flex; align-items: center;">
                     <span style="margin-right: 15px; width: 100px;">UI Theme:</span>
                     <div class="modern-select" onclick="toggleThemeDropdown(this); event.stopPropagation();" style="width: 220px; height: 26px;">
-                        <span id="opt-theme">${_optEscapeHtml(localStorage.getItem('opub_ui_theme') || 'Publisher / Classic (Teal)')}</span>
+                        <span id="opt-theme">${typeof window.buildUiThemeLabelHtml === 'function' ? window.buildUiThemeLabelHtml(localStorage.getItem('opub_ui_theme') || 'Publisher / Classic (Teal)') : _optEscapeHtml(localStorage.getItem('opub_ui_theme') || 'Publisher / Classic (Teal)')}</span>
                         <div class="arrow-box"><i class="fas fa-chevron-down" style="font-size:10px;"></i></div>
                     </div>
                 </div>

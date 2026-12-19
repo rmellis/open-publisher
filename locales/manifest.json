@@ -44,6 +44,16 @@
       "contributors": [
         "OpenPublisher Community (Issue #19)"
       ]
+    },
+    {
+      "code": "ja",
+      "nativeName": "日本語",
+      "englishName": "Japanese",
+      "dir": "ltr",
+      "status": "community",
+      "contributors": [
+        "OpenPublisher Community (Issue #19)"
+      ]
     }
   ]
 }

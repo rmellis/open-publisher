@@ -633,6 +633,49 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
+const FULL_TRANSLATED_UI_THEMES = new Set([
+    'Publisher / Classic (Teal)',
+    'OneDrive / Ocean (Blue)',
+    'Sunset (Orange)',
+    'Midnight Dark',
+    'Forest Green'
+]);
+
+function escapeUiThemeHtml(str) {
+    return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+window.buildUiThemeLabelHtml = function(themeName) {
+    const raw = String(themeName || '');
+    if (FULL_TRANSLATED_UI_THEMES.has(raw)) {
+        return escapeUiThemeHtml(raw);
+    }
+    const m = raw.match(/^(.+?)\s+\(([^()]+)\)$/);
+    if (!m) {
+        return `<span data-no-i18n="true">${escapeUiThemeHtml(raw)}</span>`;
+    }
+    const brandPart = m[1];
+    const colorDesc = m[2].trim();
+    if (brandPart.endsWith(' Classic')) {
+        const prefix = brandPart.slice(0, -' Classic'.length);
+        return `<span data-no-i18n="true">${escapeUiThemeHtml(prefix)}</span> <span class="op-theme-classic-label">Classic</span> (<span class="op-theme-color-label">${escapeUiThemeHtml(colorDesc)}</span>)`;
+    }
+    return `<span data-no-i18n="true">${escapeUiThemeHtml(brandPart)}</span> (<span class="op-theme-color-label">${escapeUiThemeHtml(colorDesc)}</span>)`;
+};
+
+window.renderUiThemeLabelInto = function(el, themeName) {
+    if (!el) return;
+    el.innerHTML = window.buildUiThemeLabelHtml(themeName);
+    if (window.OPI18n && typeof window.OPI18n.translateSubtree === 'function') {
+        window.OPI18n.translateSubtree(el);
+    }
+};
+
 window.applyTheme = function(themeName) {
     // Legacy theme mapping
     if (themeName === 'Classic Teal' || themeName === 'Publisher (Teal)') themeName = 'Publisher / Classic (Teal)';
@@ -678,10 +721,10 @@ window.applyTheme = function(themeName) {
     
     // Update theme selectors if they exist
     const lbl = document.getElementById('ribbon-theme-label');
-    if (lbl) lbl.innerText = themeName;
+    if (lbl) window.renderUiThemeLabelInto(lbl, themeName);
     
     const optTheme = document.getElementById('opt-theme');
-    if (optTheme) optTheme.innerText = themeName;
+    if (optTheme) window.renderUiThemeLabelInto(optTheme, themeName);
     
     // Re-render dropdown to update selected state UI
     if (typeof window.renderThemeDropdown === 'function') {
@@ -707,14 +750,20 @@ window.renderThemeDropdown = function(activeTheme) {
         const selectedClass = isSelected ? ' theme-item-selected' : '';
         const checkIcon = isSelected ? '<span class="theme-item-check">&#10003;</span>' : '';
 
+        const safeJsArg = t.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        const labelHtml = window.buildUiThemeLabelHtml(t);
+
         return `
-            <div class="dropdown-item${selectedClass}" onclick="window.selectTheme('${t}')">
+            <div class="dropdown-item${selectedClass}" onclick="window.selectTheme('${safeJsArg}')">
                 <div style="${circleStyle}"></div>
-                <span class="theme-item-label" style="flex-grow: 1;">${t}</span>
+                <span class="theme-item-label" style="flex-grow: 1;">${labelHtml}</span>
                 ${checkIcon}
             </div>
         `;
     }).join('');
+    if (window.OPI18n && typeof window.OPI18n.translateSubtree === 'function') {
+        window.OPI18n.translateSubtree(themeDropdown);
+    }
 };
 
 // Apply saved theme on load

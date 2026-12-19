@@ -937,6 +937,42 @@ function runExtraction() {
         }
     }
 
+    // Auto-extract unique parenthetical color descriptors (and Classic modifier) from UI_THEMES in ui/themes.js
+    const themesJsPath = path.join(ROOT_DIR, 'ui', 'themes.js');
+    if (fs.existsSync(themesJsPath)) {
+        try {
+            const themesSrc = fs.readFileSync(themesJsPath, 'utf8');
+            const uiThemesMatch = themesSrc.match(/\bconst\s+UI_THEMES\s*=\s*\{([\s\S]*?)\};/);
+            if (uiThemesMatch) {
+                const fullTranslatedThemes = new Set([
+                    'Publisher / Classic (Teal)',
+                    'OneDrive / Ocean (Blue)',
+                    'Sunset (Orange)',
+                    'Midnight Dark',
+                    'Forest Green'
+                ]);
+                const themeKeyRe = /['"]([^'"]+)['"]\s*:\s*\{/g;
+                let tkm;
+                while ((tkm = themeKeyRe.exec(uiThemesMatch[1])) !== null) {
+                    const themeKey = tkm[1];
+                    if (fullTranslatedThemes.has(themeKey)) continue;
+                    const pm = themeKey.match(/^(.+?)\s+\(([^()]+)\)$/);
+                    if (!pm) continue;
+                    const candidates = [];
+                    if (pm[1].endsWith(' Classic')) candidates.push('Classic');
+                    candidates.push(pm[2].trim());
+                    for (const desc of candidates) {
+                        const clean = normalizePhraseKey(desc);
+                        if (clean && !globalSeen.has(clean)) {
+                            globalSeen.add(clean);
+                            groups.ribbon_and_menus.set(clean, clean);
+                        }
+                    }
+                }
+            }
+        } catch (_) {}
+    }
+
     // Preserve any existing custom ui/patterns if locales/en.json already exists
     let existingUi = {};
     let existingPatterns = {};

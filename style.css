@@ -18053,6 +18053,42 @@ body.dark-mode .op-wrap-edit-bar-done {
     display: none !important;
 }
 
+/* =========================================================================
+   Japanese (ja) UI Chrome Typography & Ribbon Line-Height Polish
+   Strictly scoped to UI chrome; never affects #paper, #viewport, or .pub-element
+   ========================================================================= */
+html[lang="ja"] .title-bar,
+html[lang="ja"] .ribbon-container,
+html[lang="ja"] #dashboard-overlay,
+html[lang="ja"] .sidebar,
+html[lang="ja"] .status-bar,
+html[lang="ja"] .dropdown-menu,
+html[lang="ja"] .pub-context-menu,
+html[lang="ja"] #minimap-context-menu,
+html[lang="ja"] .custom-dialog,
+html[lang="ja"] .modal,
+html[lang="ja"] .op-lang-modal-card,
+html[lang="ja"] .op-3d-hud,
+html[lang="ja"] #op-table-sidebar,
+html[lang="ja"] #op-image-sidebar,
+html[lang="ja"] #op-selection-sidebar,
+html[lang="ja"] #op-shadow-sidebar,
+html[lang="ja"] #op-a11y-sidebar,
+html[lang="ja"] #op-design-checker-sidebar,
+html[lang="ja"] #op-writing-analyzer-sidebar,
+html[lang="ja"] #op-graphics-sidebar,
+html[lang="ja"] #op-thesaurus-sidebar,
+html[lang="ja"] #op-dimensions-sidebar,
+html[lang="ja"] #op-wordart-sidebar,
+html[lang="ja"] .op-sidebar,
+html[lang="ja"] .sidebar-panel {
+    font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', 'Noto Sans JP', sans-serif;
+}
+
+html[lang="ja"] .ribbon-toolbar .group > .tool-btn {
+    line-height: 1.2;
+}
+
 
 
 

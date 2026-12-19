@@ -52,6 +52,14 @@
                 dir: 'ltr',
                 status: 'community',
                 contributors: ['OpenPublisher Community (Issue #19)']
+            },
+            {
+                code: 'ja',
+                nativeName: '日本語',
+                englishName: 'Japanese',
+                dir: 'ltr',
+                status: 'community',
+                contributors: ['OpenPublisher Community (Issue #19)']
             }
         ]
     };
@@ -456,48 +464,66 @@
     function tryProcessBrPairElement(el, handledTextNodes) {
         if (!el || TEXT_PROTECTED_TAG_NAMES.has(el.tagName) || !el.childNodes || el.childNodes.length < 3 || el.childNodes.length > 10) return;
 
-        // Detect elements containing [optional leading icon(s)] + Text + (<br> + Text)+ + [optional trailing icon(s)]
-        const textNodes = [];
-        const brNodes = [];
-        let seenFirstText = false;
-        let seenTrailingIcon = false;
+        let rec = brPairRecordMap.get(el);
+        const hasValidExistingRec = Boolean(
+            rec &&
+            rec.nodes.length >= 2 &&
+            rec.brs.length === rec.nodes.length - 1 &&
+            rec.nodes.every(n => n && n.parentNode === el) &&
+            rec.brs.every(b => b && b.parentNode === el)
+        );
 
-        for (let i = 0; i < el.childNodes.length; i++) {
-            const child = el.childNodes[i];
-            if (child.nodeType === 8) continue;
-            if (child.nodeType === 1) {
-                if (child.tagName === 'BR' && seenFirstText && !seenTrailingIcon && brNodes.length === textNodes.length - 1) {
-                    brNodes.push(child);
-                    continue;
+        let textNodes;
+        let brNodes;
+
+        if (hasValidExistingRec) {
+            textNodes = rec.nodes;
+            brNodes = rec.brs;
+            for (let i = 0; i < textNodes.length; i++) {
+                if (textNodes[i].nodeValue !== rec.applied[i]) {
+                    rec.origs[i] = textNodes[i].nodeValue;
                 }
-                if (child.tagName === 'I' || child.tagName === 'IMG' || child.tagName === 'SVG') {
-                    if (seenFirstText) {
-                        seenTrailingIcon = true;
-                    }
-                    continue;
-                }
-                return;
             }
-            if (child.nodeType === 3) {
-                const trimmed = child.nodeValue.trim();
-                if (!trimmed) continue;
-                if (seenTrailingIcon) return;
-                if (!seenFirstText) {
-                    seenFirstText = true;
-                    textNodes.push(child);
-                } else if (brNodes.length === textNodes.length) {
-                    textNodes.push(child);
-                } else {
+        } else {
+            // Detect elements containing [optional leading icon(s)] + Text + (<br> + Text)+ + [optional trailing icon(s)]
+            textNodes = [];
+            brNodes = [];
+            let seenFirstText = false;
+            let seenTrailingIcon = false;
+
+            for (let i = 0; i < el.childNodes.length; i++) {
+                const child = el.childNodes[i];
+                if (child.nodeType === 8) continue;
+                if (child.nodeType === 1) {
+                    if (child.tagName === 'BR' && seenFirstText && !seenTrailingIcon && brNodes.length === textNodes.length - 1) {
+                        brNodes.push(child);
+                        continue;
+                    }
+                    if (child.tagName === 'I' || child.tagName === 'IMG' || child.tagName === 'SVG') {
+                        if (seenFirstText) {
+                            seenTrailingIcon = true;
+                        }
+                        continue;
+                    }
                     return;
                 }
+                if (child.nodeType === 3) {
+                    const trimmed = child.nodeValue.trim();
+                    if (!trimmed) continue;
+                    if (seenTrailingIcon) return;
+                    if (!seenFirstText) {
+                        seenFirstText = true;
+                        textNodes.push(child);
+                    } else if (brNodes.length === textNodes.length) {
+                        textNodes.push(child);
+                    } else {
+                        return;
+                    }
+                }
             }
-        }
 
-        if (textNodes.length < 2 || brNodes.length !== textNodes.length - 1) return;
+            if (textNodes.length < 2 || brNodes.length !== textNodes.length - 1) return;
 
-        let rec = brPairRecordMap.get(el);
-        const sameNodes = rec && rec.nodes.length === textNodes.length && rec.nodes.every((n, idx) => n === textNodes[idx]);
-        if (!sameNodes) {
             rec = {
                 nodes: textNodes.slice(),
                 brs: brNodes.slice(),
@@ -505,15 +531,9 @@
                 applied: textNodes.map(n => n.nodeValue)
             };
             brPairRecordMap.set(el, rec);
-        } else {
-            for (let i = 0; i < textNodes.length; i++) {
-                if (textNodes[i].nodeValue !== rec.applied[i]) {
-                    rec.origs[i] = textNodes[i].nodeValue;
-                }
-            }
         }
 
-        if (activeLocaleCode === DEFAULT_LOCALE) {
+        const restoreOriginalBrLines = () => {
             for (let i = 0; i < textNodes.length; i++) {
                 if (textNodes[i].nodeValue !== rec.origs[i]) textNodes[i].nodeValue = rec.origs[i];
                 rec.applied[i] = rec.origs[i];
@@ -525,12 +545,19 @@
                     delete brEl.dataset.i18nBrHidden;
                 }
             });
+        };
+
+        if (activeLocaleCode === DEFAULT_LOCALE) {
+            restoreOriginalBrLines();
             return;
         }
 
         const combinedKey = normalizePhraseKey(rec.origs.join(' '));
         const tr = lookupPhraseTranslation(combinedKey);
-        if (!tr) return;
+        if (!tr) {
+            restoreOriginalBrLines();
+            return;
+        }
 
         const lines = splitTranslationAcrossLines(tr, textNodes.length);
         for (let i = 0; i < textNodes.length; i++) {
@@ -651,7 +678,7 @@
             richRecordMap.set(el, rec);
         }
 
-        if (activeLocaleCode === DEFAULT_LOCALE) {
+        const restoreOriginalRichNodes = () => {
             if (rec.appliedLocale !== DEFAULT_LOCALE) {
                 const frag = document.createDocumentFragment();
                 for (let i = 0; i < rec.origNodes.length; i++) {
@@ -663,11 +690,18 @@
                 rec.appliedTranslation = null;
             }
             markDescendantTextNodesHandled(el, handledTextNodes);
+        };
+
+        if (activeLocaleCode === DEFAULT_LOCALE) {
+            restoreOriginalRichNodes();
             return;
         }
 
         const tr = lookupPhraseTranslation(rec.key);
-        if (!tr) return;
+        if (!tr) {
+            restoreOriginalRichNodes();
+            return;
+        }
 
         if (rec.appliedLocale === activeLocaleCode && rec.appliedTranslation === tr) {
             markDescendantTextNodesHandled(el, handledTextNodes);
