@@ -388,6 +388,8 @@ window.exportAsHTML = async function(opts = {}) {
             margin-bottom: 0 !important;
         }
         img { border: 0; display: block; }
+        .op-wrap-spacer { display: block; pointer-events: none !important; user-select: none !important; background: transparent !important; border: 0 !important; margin: 0 !important; padding: 0 !important; box-sizing: border-box !important; }
+        .op-wrap-spacer.op-wrap-mid-gap { display: inline-block; vertical-align: baseline; }
         .no-print, .op-toc-update-badge { display: none !important; }
         @media print {
             body { background: white; padding: 0; }

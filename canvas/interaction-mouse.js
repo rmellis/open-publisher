@@ -1338,6 +1338,11 @@ window.handleMouseMove = function(e) {
         }
         if(typeof floatToolbar !== 'undefined') { floatToolbar.style.display = 'none'; const _wa = document.getElementById('wa-float-toolbar'); if(_wa) _wa.style.display = 'none'; }
     }
+    if (state.dragMode && (state.dragMode === 'drag' || state.dragMode === 'resize' || state.dragMode === 'rotate' || state.dragMode === 'shape-adjust')) {
+        if (window.TextWrapEngine && typeof window.TextWrapEngine.scheduleRefresh === 'function') {
+            window.TextWrapEngine.scheduleRefresh(document.getElementById('paper'));
+        }
+    }
     if (state.dragMode && typeof window.syncRealtimeThumbnailDrag === 'function') {
         window.syncRealtimeThumbnailDrag();
     }
@@ -1496,7 +1501,9 @@ window.handleMouseUp = function(e) {
             }
         }
         setTimeout(() => { if(typeof updateThumbnails === 'function') updateThumbnails(); }, 50);
-        if (window.OpenPubImporter && typeof window.OpenPubImporter.refreshPageTextWrap === 'function') {
+        if (window.TextWrapEngine && typeof window.TextWrapEngine.scheduleRefresh === 'function') {
+            window.TextWrapEngine.scheduleRefresh(paper, { immediate: true });
+        } else if (window.OpenPubImporter && typeof window.OpenPubImporter.refreshPageTextWrap === 'function') {
             window.OpenPubImporter.refreshPageTextWrap(paper);
         }
         const isTransformDrag = (state.dragMode === 'drag' || state.dragMode === 'resize' || state.dragMode === 'rotate');

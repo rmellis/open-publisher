@@ -11,7 +11,7 @@
     const GHOST_MOUSE_MS = 650;
     const GHOST_MOUSE_DIST_PX = 30;
 
-    const HANDLE_SELECTOR = '.resize-handle, .rotate-handle, .selection-edge-drag, .arrow-tip-handle, .shape-adjust-handle, .connector-end-handle, .text-margin-handle, .shape-edit-handle';
+    const HANDLE_SELECTOR = '.resize-handle, .rotate-handle, .selection-edge-drag, .arrow-tip-handle, .shape-adjust-handle, .connector-end-handle, .text-margin-handle, .shape-edit-handle, .op-wrap-point-handle, .op-wrap-edge-hit';
     const UI_CHROME_BAILOUT_SELECTOR = [
         '#native-3d-overlay',
         '#drawing-overlay-canvas',
@@ -763,6 +763,9 @@
                 if (endedGesture.mouseDownDispatched) {
                     getDispatchTarget(endedGesture).dispatchEvent(makeSyntheticMouse('mouseup', t, { shiftKey: !!endedGesture.shiftKey }));
                 }
+                if ((endedMode === 'handle-drag' || endedMode === 'object-drag') && window.TextWrapEngine && typeof window.TextWrapEngine.scheduleRefresh === 'function') {
+                    window.TextWrapEngine.scheduleRefresh(document.getElementById('paper'), { immediate: true });
+                }
                 if (touchMultiSelectMode) {
                     updateMultiSelectButtonUI();
                 }
@@ -832,7 +835,7 @@
             if (e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents === false) return;
             const rawTarget = e.target;
             const target = (rawTarget && rawTarget.nodeType === 3) ? rawTarget.parentNode : rawTarget;
-            if (target && target.closest && target.closest('.element-quick-actions, .shape-control-overlay, .arrow-tip-slider-overlay, #op-shape-draw-pill, button, input, select, textarea, #float-toolbar, #wa-float-toolbar')) {
+            if (target && target.closest && target.closest('.element-quick-actions, .shape-control-overlay, .arrow-tip-slider-overlay, .op-wrap-edit-bar, .op-wrap-menu, #op-shape-draw-pill, button, input, select, textarea, #float-toolbar, #wa-float-toolbar')) {
                 return;
             }
             if (!lastHandledTouch.time) return;

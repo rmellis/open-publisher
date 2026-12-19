@@ -317,10 +317,13 @@ function computeMultiDragBounds(els) {
 
         if (els.length === 1 && (!state.multiSelected || state.multiSelected.length === 0)) {
             const el = els[0];
+            if (typeof state !== 'undefined' && state.wrapPointsEditEl && state.wrapPointsEditEl !== el && window.TextWrapEngine && typeof window.TextWrapEngine.exitWrapPointsEdit === 'function') {
+                window.TextWrapEngine.exitWrapPointsEdit(true);
+            }
             const selectedOverlays = container.querySelectorAll(':scope > .selected-overlay');
             const existing = selectedOverlays.length === 1 ? selectedOverlays[0] : null;
             const isHfLocked = el.getAttribute('data-hf-locked') === 'true' || el.classList.contains('op-hf-box');
-            if (existing && existing._boundEl === el && !el.classList.contains('editing-shape') && !el.classList.contains('cropping')) {
+            if (existing && existing._boundEl === el && !el.classList.contains('editing-shape') && !el.classList.contains('cropping') && !el.classList.contains('editing-wrap-points') && !existing.classList.contains('is-editing-wrap-points')) {
                 existing.classList.toggle('is-transforming', isTransforming);
                 existing.classList.toggle('is-adjusting-shape', typeof state !== 'undefined' && state.dragMode === 'shape-adjust');
                 existing.classList.toggle('is-locked', el.getAttribute('data-locked') === 'true' || isHfLocked);
@@ -408,6 +411,9 @@ function computeMultiDragBounds(els) {
                         if (typeof window.syncAspectLockUI === 'function') {
                             window.syncAspectLockUI(el);
                         }
+                        if (window.TextWrapEngine && typeof window.TextWrapEngine.syncUI === 'function') {
+                            window.TextWrapEngine.syncUI(el);
+                        }
                     }
                 }
 
@@ -490,7 +496,9 @@ function computeMultiDragBounds(els) {
             overlay.classList.toggle('is-locked', el.getAttribute('data-locked') === 'true' || isHfLocked);
             overlay.classList.toggle('is-hf-locked', isHfLocked);
 
-            if (!isHfLocked) {
+            const isEditingWrapPts = !!(el.classList.contains('editing-wrap-points') || (window.TextWrapEngine && typeof window.TextWrapEngine.isEditingWrapPoints === 'function' && window.TextWrapEngine.isEditingWrapPoints(el)));
+
+            if (!isHfLocked && !isEditingWrapPts) {
                 ['n', 's', 'w', 'e'].forEach(side => {
                     const edge = document.createElement('div');
                     edge.className = `selection-edge-drag openpublisher-movable sed-${side}`;
@@ -499,7 +507,11 @@ function computeMultiDragBounds(els) {
                 });
             }
 
-            if (!isHfLocked && !el.classList.contains('editing-shape') && !el.classList.contains('cropping')) {
+            if (isEditingWrapPts && window.TextWrapEngine && typeof window.TextWrapEngine.renderWrapPointsOverlay === 'function') {
+                window.TextWrapEngine.renderWrapPointsOverlay(overlay, el);
+            }
+
+            if (!isHfLocked && !isEditingWrapPts && !el.classList.contains('editing-shape') && !el.classList.contains('cropping')) {
                 const basis = window.getElementTransformBasis(el);
                 const rotDeg = Math.round(basis.rotRad * (180 / Math.PI));
                 const dirs = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
@@ -2440,6 +2452,7 @@ function computeMultiDragBounds(els) {
         }
 
         let aspectBtnHtml = '';
+        let wrapBtnHtml = '';
         if (!isGroupOverlay) {
             const isAspectLocked = (typeof window.isElementAspectLocked === 'function')
                 ? window.isElementAspectLocked(el)
@@ -2454,6 +2467,27 @@ function computeMultiDragBounds(els) {
                 </button>
                 <div class="quick-action-divider"></div>
             `;
+
+            const wrapCfg = (window.TextWrapEngine && typeof window.TextWrapEngine.getWrapConfig === 'function')
+                ? window.TextWrapEngine.getWrapConfig(el)
+                : { mode: el.getAttribute('data-wrap-around') === 'true' ? 'square' : 'none' };
+            const isWrapping = Boolean(wrapCfg && wrapCfg.mode !== 'none');
+            const wrapModeLabels = { none: 'None', square: 'Square', tight: 'Tight', through: 'Through', 'top-bottom': 'Top and Bottom' };
+            const wrapTooltip = (`${tr('Wrap Text')}: ${tr(wrapModeLabels[wrapCfg.mode] || 'None')}`).replace(/"/g, '&quot;');
+            wrapBtnHtml = `
+                <button type="button" class="quick-action-btn quick-action-wrap-text ${isWrapping ? 'is-active' : ''}" title="${wrapTooltip}" aria-label="${wrapTooltip}" aria-pressed="${isWrapping ? 'true' : 'false'}">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="3" y1="5" x2="21" y2="5"></line>
+                        <line x1="3" y1="10" x2="7.5" y2="10"></line>
+                        <line x1="16.5" y1="10" x2="21" y2="10"></line>
+                        <line x1="3" y1="14.5" x2="7.5" y2="14.5"></line>
+                        <line x1="16.5" y1="14.5" x2="21" y2="14.5"></line>
+                        <line x1="3" y1="19" x2="21" y2="19"></line>
+                        <rect x="9.5" y="9" width="5" height="6" rx="0.8" fill="currentColor"></rect>
+                    </svg>
+                </button>
+                <div class="quick-action-divider"></div>
+            `;
         }
 
         const pill = document.createElement('div');
@@ -2465,6 +2499,7 @@ function computeMultiDragBounds(els) {
             ${groupBtnHtml}
             ${fitBtnHtml}
             ${aspectBtnHtml}
+            ${wrapBtnHtml}
             <button type="button" class="quick-action-btn quick-action-lock ${isLocked ? 'is-locked' : ''}" title="${lockTooltip}" aria-label="${lockTooltip}">
                 <i class="fas ${isLocked ? 'fa-lock' : 'fa-lock-open'}"></i>
             </button>
@@ -2550,6 +2585,25 @@ function computeMultiDragBounds(els) {
             });
         }
 
+        const wrapTextBtn = pill.querySelector('.quick-action-wrap-text');
+        if (wrapTextBtn) {
+            wrapTextBtn.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+            });
+            wrapTextBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (!el) return;
+                if (typeof state !== 'undefined' && state.selectedEl !== el && typeof window.selectElement === 'function') {
+                    window.selectElement(el, { allowGroupSubselect: true });
+                }
+                if (window.TextWrapEngine && typeof window.TextWrapEngine.toggleMenu === 'function') {
+                    window.TextWrapEngine.toggleMenu(wrapTextBtn);
+                }
+            });
+        }
+
         const lockBtn = pill.querySelector('.quick-action-lock');
         if (lockBtn) {
             lockBtn.addEventListener('mousedown', (e) => {
@@ -2599,11 +2653,11 @@ function computeMultiDragBounds(els) {
             });
         }
 
+        overlay.appendChild(pill);
+
         if (typeof window.updateQuickActionsPosition === 'function') {
             window.updateQuickActionsPosition(pill, el);
         }
-
-        overlay.appendChild(pill);
     };
 
     window.updateQuickActionsPosition = function(pill, el) {
@@ -2616,15 +2670,25 @@ function computeMultiDragBounds(els) {
         const paperH = paper ? (parseFloat(paper.style.height) || 1123) : 1123;
         const clearance = 12;
 
+        // Measure actual rendered pill width in screen pixels (pill uses inverse-zoom scaling so offsetWidth == screen px)
+        let pillScreenW = pill.offsetWidth || 0;
+        if (pillScreenW <= 0) {
+            const btnCount = pill.querySelectorAll('.quick-action-btn').length || 3;
+            const hasFit = !!pill.querySelector('.quick-action-fit');
+            pillScreenW = (btnCount * 29) + (hasFit ? 28 : 0) + 14;
+        }
+        // Center .rotate-handle is 13px wide (6.5px half-width); 22px past 50% keeps ~15.5px visible gap
+        const rotateCenterClearancePx = 22;
+        const minScreenWForRightAlign = (pillScreenW + rotateCenterClearancePx) * 2;
+
         pill.classList.remove('flip-bottom', 'inside-top', 'offset-from-rotate');
-        const rotateClearWidth = pill.querySelector('.quick-action-group') ? 280 : (pill.querySelector('.quick-action-fit') ? 290 : 230);
         if (topVal < clearance) {
             if (topVal + elH + (36 / zoom) > paperH) {
                 pill.classList.add('inside-top');
             } else {
                 pill.classList.add('flip-bottom');
             }
-        } else if (elW * zoom < rotateClearWidth) {
+        } else if ((elW * zoom) < minScreenWForRightAlign) {
             pill.classList.add('offset-from-rotate');
         }
     };
@@ -2659,16 +2723,16 @@ function computeMultiDragBounds(els) {
                 left: auto !important;
                 right: 50% !important;
                 transform-origin: 100% 0% !important;
-                transform: scale(var(--ui-inv-zoom, 1)) translate(-14px, calc(-100% - 6px)) !important;
+                transform: scale(var(--ui-inv-zoom, 1)) translate(-20px, calc(-100% - 6px)) !important;
             }
             .selected-overlay .op-floating-css-color-pill.offset-from-rotate:hover,
             #op-floating-css-color-pill.offset-from-rotate:hover,
             .op-floating-css-color-pill.offset-from-rotate:hover {
-                transform: scale(var(--ui-inv-zoom, 1)) translate(-14px, calc(-100% - 8px)) !important;
+                transform: scale(var(--ui-inv-zoom, 1)) translate(-20px, calc(-100% - 8px)) !important;
             }
             .selected-overlay.is-transforming .op-floating-css-color-pill.offset-from-rotate,
             body.is-dragging-element .op-floating-css-color-pill.offset-from-rotate {
-                transform: scale(var(--ui-inv-zoom, 1)) translate(-14px, calc(-100% - 4px)) scale(0.92) !important;
+                transform: scale(var(--ui-inv-zoom, 1)) translate(-20px, calc(-100% - 4px)) scale(0.92) !important;
             }
             .selected-overlay .op-floating-css-color-pill.flip-bottom,
             #op-floating-css-color-pill.flip-bottom,
@@ -2756,6 +2820,9 @@ function computeMultiDragBounds(els) {
         const isCompact = (elW * zoom) < 240;
         pill.classList.toggle('is-compact', isCompact);
 
+        const csPillScreenW = pill.offsetWidth || (isCompact ? 80 : 175);
+        const minScreenWForLeftAlign = (csPillScreenW + 20) * 2;
+
         pill.classList.remove('flip-bottom', 'inside-top', 'offset-from-rotate');
         if (topVal < clearance) {
             if (topVal + elH + (36 / zoom) > paperH) {
@@ -2767,7 +2834,7 @@ function computeMultiDragBounds(els) {
             // When zoomed out a lot or element is tiny on screen (< 105px), flip Colors & Style to bottom
             // so Clone & Delete and Colors & Style NEVER overlap!
             pill.classList.add('flip-bottom');
-        } else if (elW * zoom < 220) {
+        } else if ((elW * zoom) < minScreenWForLeftAlign) {
             pill.classList.add('offset-from-rotate');
         }
     };
@@ -3641,6 +3708,35 @@ window.decryptDocumentData = async function(encryptedObj, password) {
                 <div class="op-fp-toggle-hint">Keeps corner drags proportional. Side handles still stretch freely.</div>
             </div>
 
+            <div class="op-sidebar-section op-fp-wrap-card">
+                <div class="op-fp-wrap-header">
+                    <span class="op-section-label">Text Wrapping</span>
+                    <span class="op-fp-wrap-mode-label">None</span>
+                </div>
+                <div class="op-fp-wrap-track" role="group" aria-label="Text Wrapping">
+                    <button type="button" class="op-fp-wrap-mode-btn" data-wrap-mode="none" title="None" aria-label="None" aria-pressed="false">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="5" x2="21" y2="5"></line><line x1="3" y1="9.5" x2="21" y2="9.5"></line><line x1="3" y1="14" x2="21" y2="14"></line><line x1="3" y1="18.5" x2="21" y2="18.5"></line><rect x="7" y="7" width="10" height="10" rx="1.5" fill="var(--ui-theme-color,#007670)" fill-opacity="0.28" stroke="var(--ui-theme-color,#007670)" stroke-dasharray="2.5 2"></rect></svg>
+                    </button>
+                    <button type="button" class="op-fp-wrap-mode-btn" data-wrap-mode="square" title="Square" aria-label="Square" aria-pressed="false">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="4.5" x2="21" y2="4.5"></line><line x1="3" y1="9" x2="6.5" y2="9"></line><line x1="17.5" y1="9" x2="21" y2="9"></line><line x1="3" y1="14" x2="6.5" y2="14"></line><line x1="17.5" y1="14" x2="21" y2="14"></line><line x1="3" y1="19" x2="21" y2="19"></line><rect x="8.5" y="7.5" width="7" height="8" rx="1" fill="var(--ui-theme-color,#007670)" stroke="var(--ui-theme-color,#007670)"></rect></svg>
+                    </button>
+                    <button type="button" class="op-fp-wrap-mode-btn" data-wrap-mode="tight" title="Tight" aria-label="Tight" aria-pressed="false">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="4.5" x2="21" y2="4.5"></line><line x1="3" y1="9" x2="8.5" y2="9"></line><line x1="15.5" y1="9" x2="21" y2="9"></line><line x1="3" y1="14" x2="6.5" y2="14"></line><line x1="17.5" y1="14" x2="21" y2="14"></line><line x1="3" y1="19" x2="21" y2="19"></line><polygon points="12,7 16,15.5 8,15.5" fill="var(--ui-theme-color,#007670)" stroke="var(--ui-theme-color,#007670)"></polygon></svg>
+                    </button>
+                    <button type="button" class="op-fp-wrap-mode-btn" data-wrap-mode="through" title="Through" aria-label="Through" aria-pressed="false">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="4.5" x2="21" y2="4.5"></line><line x1="3" y1="9" x2="7.5" y2="9"></line><line x1="16.5" y1="9" x2="21" y2="9"></line><line x1="3" y1="12" x2="9.5" y2="12"></line><line x1="14.5" y1="12" x2="21" y2="12"></line><line x1="3" y1="15" x2="7.5" y2="15"></line><line x1="16.5" y1="15" x2="21" y2="15"></line><line x1="3" y1="19" x2="21" y2="19"></line><polygon points="9,7.5 15,7.5 12.5,12 15,16.5 9,16.5 11.5,12" fill="var(--ui-theme-color,#007670)" stroke="var(--ui-theme-color,#007670)"></polygon></svg>
+                    </button>
+                    <button type="button" class="op-fp-wrap-mode-btn" data-wrap-mode="top-bottom" title="Top and Bottom" aria-label="Top and Bottom" aria-pressed="false">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="4.5" x2="21" y2="4.5"></line><rect x="6.5" y="8" width="11" height="8" rx="1" fill="var(--ui-theme-color,#007670)" stroke="var(--ui-theme-color,#007670)"></rect><line x1="3" y1="19.5" x2="21" y2="19.5"></line></svg>
+                    </button>
+                </div>
+                <div class="op-fp-wrap-actions">
+                    <button type="button" class="op-fp-wrap-action-btn op-fp-wrap-edit-btn" title="Edit Wrap Points"><i class="fas fa-bezier-curve"></i><span>Edit Points</span></button>
+                    <button type="button" class="op-fp-wrap-action-btn op-fp-wrap-more-btn" title="More Layout Options..."><i class="fas fa-sliders-h"></i><span>Options...</span></button>
+                </div>
+                <button type="button" class="op-fp-wrap-action-btn op-fp-wrap-reset-btn" style="display:none;"><i class="fas fa-undo"></i><span>Reset Wrap Points</span></button>
+            </div>
+
             <div class="op-sidebar-section">
                 <span class="op-section-label">Light & Tone</span>
                 <div class="op-slider-row">
@@ -3903,6 +3999,9 @@ window.decryptDocumentData = async function(encryptedObj, password) {
             if (typeof window.syncAspectLockUI === 'function') {
                 window.syncAspectLockUI(el);
             }
+            if (window.TextWrapEngine && typeof window.TextWrapEngine.syncUI === 'function') {
+                window.TextWrapEngine.syncUI(el);
+            }
         } else {
             if (panel.classList.contains('visible')) panel.classList.remove('visible');
             if (expander.classList.contains('visible')) expander.classList.remove('visible');
@@ -4006,6 +4105,41 @@ window.decryptDocumentData = async function(encryptedObj, password) {
         });
     }
 
+    const fpWrapCard = panel.querySelector('.op-fp-wrap-card');
+    if (fpWrapCard) {
+        fpWrapCard.querySelectorAll('.op-fp-wrap-mode-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (window.TextWrapEngine && typeof window.TextWrapEngine.setWrapMode === 'function') {
+                    window.TextWrapEngine.setWrapMode(btn.getAttribute('data-wrap-mode'));
+                }
+            });
+        });
+        const fpWrapEditBtn = fpWrapCard.querySelector('.op-fp-wrap-edit-btn');
+        if (fpWrapEditBtn) {
+            fpWrapEditBtn.addEventListener('click', () => {
+                if (window.TextWrapEngine && typeof window.TextWrapEngine.toggleWrapPointsEdit === 'function') {
+                    window.TextWrapEngine.toggleWrapPointsEdit();
+                }
+            });
+        }
+        const fpWrapMoreBtn = fpWrapCard.querySelector('.op-fp-wrap-more-btn');
+        if (fpWrapMoreBtn) {
+            fpWrapMoreBtn.addEventListener('click', () => {
+                if (window.TextWrapEngine && typeof window.TextWrapEngine.openLayoutOptionsModal === 'function') {
+                    window.TextWrapEngine.openLayoutOptionsModal();
+                }
+            });
+        }
+        const fpWrapResetBtn = fpWrapCard.querySelector('.op-fp-wrap-reset-btn');
+        if (fpWrapResetBtn) {
+            fpWrapResetBtn.addEventListener('click', () => {
+                if (window.TextWrapEngine && typeof window.TextWrapEngine.resetWrapPoints === 'function') {
+                    window.TextWrapEngine.resetWrapPoints();
+                }
+            });
+        }
+    }
+
     document.querySelectorAll('.op-sidebar-slider').forEach(s => {
         if (typeof window.updateSliderFill === 'function') window.updateSliderFill(s);
         s.addEventListener('input', e => {
@@ -4014,6 +4148,9 @@ window.decryptDocumentData = async function(encryptedObj, password) {
             const f = e.target.dataset.filter, v = e.target.value;
             if (f === 'rounded-corners') {
                 applyRoundedCorners(state.selectedEl, v);
+                if (window.TextWrapEngine && typeof window.TextWrapEngine.scheduleRefresh === 'function') {
+                    window.TextWrapEngine.scheduleRefresh(document.getElementById('paper'));
+                }
             } else {
                 state.selectedEl.setAttribute(`data-filter-${f}`, v);
                 apply(state.selectedEl);
@@ -4021,7 +4158,12 @@ window.decryptDocumentData = async function(encryptedObj, password) {
             const txt = document.getElementById(`val-${f}`);
             if(txt) txt.innerText = v + (f==='hue-rotate'?'°':(f==='blur'||f==='rounded-corners')?'px':'%');
         });
-        s.addEventListener('change', () => { if(window.pushHistory) pushHistory(); });
+        s.addEventListener('change', (e) => {
+            if (e.target && e.target.dataset && e.target.dataset.filter === 'rounded-corners' && window.TextWrapEngine && typeof window.TextWrapEngine.scheduleRefresh === 'function') {
+                window.TextWrapEngine.scheduleRefresh(document.getElementById('paper'), { immediate: true });
+            }
+            if(window.pushHistory) pushHistory();
+        });
     });
 
     document.getElementById('filter-reset-btn').addEventListener('click', () => {
@@ -4164,6 +4306,9 @@ window.decryptDocumentData = async function(encryptedObj, password) {
             syncFrameInputs(el);
             if (typeof window.syncAspectLockUI === 'function') {
                 window.syncAspectLockUI(el);
+            }
+            if (window.TextWrapEngine && typeof window.TextWrapEngine.syncUI === 'function') {
+                window.TextWrapEngine.syncUI(el);
             }
             if (el.classList.contains('has-picture-frame') && panel.classList.contains('visible')) {
                 switchSidebarTab('frame');
@@ -6083,7 +6228,7 @@ window.decryptDocumentData = async function(encryptedObj, password) {
         const layoutTab = document.getElementById('ribbon-table-layout');
         
         const clipGroup = `<div class="group"><div class="tool-btn" onclick="copyEl()"><i class="fas fa-copy" style="color:var(--ui-theme-color)"></i> Copy</div><div class="tool-btn" onclick="ContextMenuActions.pasteNormal()"><i class="fas fa-paste" style="color:var(--ui-theme-color)"></i> Paste</div><div class="group-label">Clipboard</div></div>`;
-        const arrGroup = `<div class="group"><div class="tool-btn" onclick="bringFront()" title="Bring to Front"><i class="fas fa-angle-double-up" style="color:var(--ui-theme-color)"></i> Front</div><div class="tool-btn" onclick="bringForward()" title="Bring Forward (1 Layer)"><i class="fas fa-arrow-up" style="color:var(--ui-theme-color)"></i> Forward</div><div class="tool-btn" onclick="sendBackward()" title="Send Backward (1 Layer)"><i class="fas fa-arrow-down" style="color:var(--ui-theme-color)"></i> Backward</div><div class="tool-btn" onclick="sendBack()" title="Send to Back"><i class="fas fa-angle-double-down" style="color:var(--ui-theme-color)"></i> Back</div><div class="tool-btn" onclick="ContextRibbonActions.alignCenter()"><i class="fas fa-align-center" style="color:var(--ui-theme-color)"></i> Align</div><div class="tool-btn op-group-toggle-btn" onclick="ContextRibbonActions.toggleGroup()" title="Group Selected Objects (Ctrl+Shift+G)"><i class="fas fa-object-group" style="color:var(--ui-theme-color)"></i> Group</div><div class="tool-btn" onclick="toggleRotateMenu(this); event.stopPropagation();"><i class="fas fa-sync-alt" style="color:var(--ui-theme-color)"></i> Rotate <i class="fas fa-caret-down"></i></div><div class="tool-btn" onclick="deleteSelected()" style="color:#c00;"><i class="fas fa-trash-alt" style="color:var(--ui-theme-color);"></i> Delete</div><div class="group-label">Arrange</div></div>`;
+        const arrGroup = `<div class="group"><div class="tool-btn" onclick="bringFront()" title="Bring to Front"><i class="fas fa-angle-double-up" style="color:var(--ui-theme-color)"></i> Front</div><div class="tool-btn" onclick="bringForward()" title="Bring Forward (1 Layer)"><i class="fas fa-arrow-up" style="color:var(--ui-theme-color)"></i> Forward</div><div class="tool-btn" onclick="sendBackward()" title="Send Backward (1 Layer)"><i class="fas fa-arrow-down" style="color:var(--ui-theme-color)"></i> Backward</div><div class="tool-btn" onclick="sendBack()" title="Send to Back"><i class="fas fa-angle-double-down" style="color:var(--ui-theme-color)"></i> Back</div><div class="tool-btn" onclick="ContextRibbonActions.alignCenter()"><i class="fas fa-align-center" style="color:var(--ui-theme-color)"></i> Align</div><div class="tool-btn op-wrap-ribbon-btn" onclick="if(window.toggleWrapTextMenu) window.toggleWrapTextMenu(this); event.stopPropagation();" title="Wrap Text Around Selected Object" aria-pressed="false"><svg class="op-wrap-btn-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="4.5" x2="21" y2="4.5"></line><line x1="3" y1="9" x2="7" y2="9"></line><line x1="17" y1="9" x2="21" y2="9"></line><line x1="3" y1="13.5" x2="7" y2="13.5"></line><line x1="17" y1="13.5" x2="21" y2="13.5"></line><line x1="3" y1="18.5" x2="21" y2="18.5"></line><rect x="9" y="8.2" width="6" height="6.2" rx="1" fill="currentColor"></rect></svg><span class="op-wrap-btn-label">Wrap Text<br><i class="fas fa-caret-down"></i></span></div><div class="tool-btn op-group-toggle-btn" onclick="ContextRibbonActions.toggleGroup()" title="Group Selected Objects (Ctrl+Shift+G)"><i class="fas fa-object-group" style="color:var(--ui-theme-color)"></i> Group</div><div class="tool-btn" onclick="toggleRotateMenu(this); event.stopPropagation();"><i class="fas fa-sync-alt" style="color:var(--ui-theme-color)"></i> Rotate <i class="fas fa-caret-down"></i></div><div class="tool-btn" onclick="deleteSelected()" style="color:#c00;"><i class="fas fa-trash-alt" style="color:var(--ui-theme-color);"></i> Delete</div><div class="group-label">Arrange</div></div>`;
 
         if (designTab) {
             clearInterval(checkRibbons);
@@ -8181,6 +8326,11 @@ window.decryptDocumentData = async function(encryptedObj, password) {
             }
             if(typeof floatToolbar !== 'undefined' && floatToolbar) { floatToolbar.style.display = 'none'; const _wa = document.getElementById('wa-float-toolbar'); if(_wa) _wa.style.display = 'none'; }
         }
+        if (state.dragMode && (state.dragMode === 'drag' || state.dragMode === 'resize' || state.dragMode === 'rotate' || state.dragMode === 'shape-adjust')) {
+            if (window.TextWrapEngine && typeof window.TextWrapEngine.scheduleRefresh === 'function') {
+                window.TextWrapEngine.scheduleRefresh(document.getElementById('paper'));
+            }
+        }
         if (state.dragMode && typeof window.syncRealtimeThumbnailDrag === 'function') {
             window.syncRealtimeThumbnailDrag();
         }
@@ -8216,6 +8366,9 @@ window.decryptDocumentData = async function(encryptedObj, password) {
             const hadMoved = !!(state.dragData && state.dragData._hasMoved);
             document.querySelectorAll('.shape-adjust-handle.dragging').forEach(h => h.classList.remove('dragging'));
             document.querySelectorAll('.selected-overlay.is-adjusting-shape').forEach(o => o.classList.remove('is-adjusting-shape'));
+            if (hadMoved && window.TextWrapEngine && typeof window.TextWrapEngine.scheduleRefresh === 'function') {
+                window.TextWrapEngine.scheduleRefresh(document.getElementById('paper'), { immediate: true });
+            }
             if (hadMoved && typeof pushHistory === 'function') pushHistory();
             if (hadMoved && typeof updateThumbnails === 'function') updateThumbnails();
             state.dragMode = null;

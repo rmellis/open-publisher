@@ -491,7 +491,7 @@
                 {
                     id: 'wrapping',
                     title: 'Text Wrapping & Layering',
-                    body: '<p>Combine clipart illustrations smoothly with surrounding body text:</p><ul><li><strong>Text Wrap:</strong> Right-click the clipart and enable <strong>Wrap Text Around Object</strong> so nearby text boxes flow around the illustration bounds.</li><li><strong>Layer Order:</strong> Use <em>Front</em>, <em>Forward</em>, <em>Backward</em>, and <em>Back</em> (or the <strong>Selection Pane</strong>) to stack clipart behind or above headings.</li></ul>'
+                    body: '<p>Combine clipart illustrations smoothly with surrounding body text:</p><ul><li><strong>Text Wrap:</strong> Right-click the clipart and choose <strong>Wrap Text</strong> (or use <strong>Arrange -> Wrap Text</strong> on the ribbon) to flow nearby text around it in Square, Tight, Through, or Top and Bottom styles.</li><li><strong>Layer Order:</strong> Use <em>Front</em>, <em>Forward</em>, <em>Backward</em>, and <em>Back</em> (or the <strong>Selection Pane</strong>) to stack clipart behind or above headings.</li></ul>'
                 }
             ]
         },
@@ -1166,7 +1166,7 @@
                 {
                     id: 'hyperlinks',
                     title: 'Adding Web & Email Hyperlinks',
-                    body: '<p>The <strong>Add Hyperlink</strong> dialog attaches a clickable web URL (<code>https://...</code>) or email address (<code>mailto:...</code>) to highlighted text or a selected object:</p><ul><li><strong>Export Support:</strong> Links remain clickable when exported to <strong>HTML</strong> and <strong>PDF</strong>.</li></ul>'
+                    body: '<p>The <strong>Add Hyperlink</strong> dialog attaches a clickable web URL (<code>https://...</code>) or email address (<code>mailto:...</code>) to highlighted text or a selected object:</p><ul><li><strong>Export Support:</strong> Links remain clickable when exported to <strong>HTML</strong> (standard PDF exports currently flatten pages into high-resolution print sheets).</li></ul>'
                 },
                 {
                     id: 'alt-text-notes',
@@ -1189,6 +1189,38 @@
                     id: 'privacy',
                     title: 'Local Processing & Offline Architecture',
                     body: '<p>How Open Publisher handles your files:</p><ul><li><strong>100% Local File Processing:</strong> Your <code>.opub</code> projects, PDF exports, and encrypted documents are processed locally on your device with no server uploads.</li></ul>'
+                }
+            ]
+        },
+
+        'text-wrap': {
+            title: 'Layout & Text Wrapping Help',
+            buttonTitle: 'Layout & Text Wrapping Help',
+            topics: [
+                {
+                    id: 'accessing',
+                    title: 'Accessing Wrap Text Controls',
+                    body: '<p>Make body text flow naturally around pictures, placeholders, shapes, charts, WordArt, and tables:</p><ul><li><strong>Arrange Ribbon:</strong> Select any object and open <strong>Arrange -> Wrap Text</strong> on the <em>Home</em>, <em>Picture</em>, or contextual object tabs.</li><li><strong>Right-Click Menu:</strong> Right-click an object and choose <strong>Wrap Text</strong> to switch styles or open <strong>More Layout Options...</strong> for side and margin controls.</li><li><strong>Live Reflow:</strong> Dragging, resizing, rotating, nudging, or typing automatically updates surrounding text wrapping in real time.</li></ul>'
+                },
+                {
+                    id: 'styles',
+                    title: 'Wrapping Styles (Tight vs. Through)',
+                    body: '<p>Choose how surrounding text interacts with the selected object:</p><ul><li><strong>None:</strong> Text ignores the object and flows behind or in front of it without shifting.</li><li><strong>Square:</strong> Text wraps cleanly around the rectangular bounding box (including rotated corners).</li><li><strong>Tight:</strong> Text follows the outer convex silhouette of AutoShapes, rounded corners, Crop-to-Shape masks, and transparent PNG cutouts.</li><li><strong>Through:</strong> Similar to Tight, but text also flows into open concave notches and indentations (such as the gaps between star rays, arrows, or irregular transparent cutouts).</li><li><strong>Top and Bottom:</strong> Keeps text strictly above and below the object with no lines along its left or right sides.</li></ul>'
+                },
+                {
+                    id: 'sides',
+                    title: 'Wrap Text Side & Column Layouts',
+                    body: '<p>Control which side of the object text is allowed to flow along when overlapping a text box:</p><ul><li><strong>Both sides:</strong> Automatically wraps text down both the left and right sides when an object sits in the middle of a wide text box (with at least ~55 px of readable space on each side), and smoothly wraps along the open side when placed near an edge.</li><li><strong>Left only / Right only:</strong> Forces text to stay strictly to the left or right of the object.</li><li><strong>Largest only:</strong> Wraps text only on whichever side has more remaining horizontal space.</li><li><strong>Magazine Two-Column Tip:</strong> For multi-column layouts, you can also place a photo or callout across the gap between two side-by-side linked text boxes.</li></ul>'
+                },
+                {
+                    id: 'margins',
+                    title: 'Distance from Text Margins',
+                    body: '<p>Fine-tune breathing room around your wrapped object in pixels:</p><ul><li><strong>Top, Bottom, Left &amp; Right:</strong> Adjust each side independently from <code>0 px</code> to <code>200 px</code> (default <code>8 px</code>) using the spinner buttons, arrow keys, or direct typing.</li><li><strong>Reset Defaults:</strong> Click <strong>Reset Defaults</strong> anytime to restore all four margins to <code>8 px</code> and set Wrap Text Side back to <em>Both sides</em>.</li></ul>'
+                },
+                {
+                    id: 'edit-points',
+                    title: 'Edit Wrap Points',
+                    body: '<p>Reshape the exact text-wrap boundary around any picture, shape, or object manually:</p><ul><li><strong>Enter Edit Mode:</strong> Choose <strong>Edit Wrap Points</strong> from the Wrap Text dropdown, right-click menu, Format Picture sidebar, or Layout Options modal to display the dashed red wrap boundary and square vertex handles.</li><li><strong>Drag Vertices:</strong> Drag any handle inward over the object or outward into the surrounding text to customize exactly where lines break.</li><li><strong>Add or Remove Points:</strong> Click anywhere along the dashed red boundary to insert a new vertex, or double-click (or right-click) a vertex to remove it.</li><li><strong>Exit or Reset:</strong> Press <kbd>Esc</kbd> or click <strong>Done</strong> to finish editing, or choose <strong>Reset Wrap Points</strong> anytime to restore the automatic contour.</li></ul>'
                 }
             ]
         }
@@ -1236,6 +1268,8 @@
         'delete linked text box': 'text-columns',
         'crop to shape': 'crop-rotation',
         'exact rotation': 'crop-rotation',
+        'layout & text wrapping options': 'text-wrap',
+        'wrap text': 'text-wrap',
         'resize document': 'page-setup',
         'new document': 'page-setup',
         'spreads recommended': 'page-setup',
@@ -1289,13 +1323,16 @@
         if (cleanTitle && TITLE_TO_KEY_MAP[cleanTitle]) {
             return TITLE_TO_KEY_MAP[cleanTitle];
         }
-        // Fallback detection for custom-header modals that pass title === ''
-        if (!cleanTitle && contentHtml) {
+        if (contentHtml) {
             const c = String(contentHtml);
-            if (c.indexOf('id="clipart-modal-header"') !== -1) return 'clipart-gallery';
-            if (c.indexOf('id="emoji-modal-header"') !== -1) return 'emojis';
-            if (c.indexOf('id="legacy-wa-modal-header"') !== -1) return 'wordart-legacy';
-            if (c.indexOf('id="wa-modal-header"') !== -1) return 'wordart-beta';
+            if (c.indexOf('class="op-wrap-modal"') !== -1) return 'text-wrap';
+            // Fallback detection for custom-header modals that pass title === ''
+            if (!cleanTitle) {
+                if (c.indexOf('id="clipart-modal-header"') !== -1) return 'clipart-gallery';
+                if (c.indexOf('id="emoji-modal-header"') !== -1) return 'emojis';
+                if (c.indexOf('id="legacy-wa-modal-header"') !== -1) return 'wordart-legacy';
+                if (c.indexOf('id="wa-modal-header"') !== -1) return 'wordart-beta';
+            }
         }
         return null;
     }

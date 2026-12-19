@@ -585,6 +585,9 @@ const ContextMenuSystem = {
                 if (window.AlignDistribute && typeof window.AlignDistribute.getContextMenuHtml === 'function') {
                     html += window.AlignDistribute.getContextMenuHtml(this);
                 }
+                if (window.TextWrapEngine && typeof window.TextWrapEngine.getContextMenuHtml === 'function') {
+                    html += window.TextWrapEngine.getContextMenuHtml(this, el);
+                }
                 if (typeof window.getSelectionGroupState === 'function') {
                     const gs = window.getSelectionGroupState();
                     if (gs.canGroup) {

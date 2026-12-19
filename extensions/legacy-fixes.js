@@ -127,6 +127,35 @@ if (!window._sliderFillListenerInstalled) {
                 <div class="op-fp-toggle-hint">Keeps corner drags proportional. Side handles still stretch freely.</div>
             </div>
 
+            <div class="op-sidebar-section op-fp-wrap-card">
+                <div class="op-fp-wrap-header">
+                    <span class="op-section-label">Text Wrapping</span>
+                    <span class="op-fp-wrap-mode-label">None</span>
+                </div>
+                <div class="op-fp-wrap-track" role="group" aria-label="Text Wrapping">
+                    <button type="button" class="op-fp-wrap-mode-btn" data-wrap-mode="none" title="None" aria-label="None" aria-pressed="false">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="5" x2="21" y2="5"></line><line x1="3" y1="9.5" x2="21" y2="9.5"></line><line x1="3" y1="14" x2="21" y2="14"></line><line x1="3" y1="18.5" x2="21" y2="18.5"></line><rect x="7" y="7" width="10" height="10" rx="1.5" fill="var(--ui-theme-color,#007670)" fill-opacity="0.28" stroke="var(--ui-theme-color,#007670)" stroke-dasharray="2.5 2"></rect></svg>
+                    </button>
+                    <button type="button" class="op-fp-wrap-mode-btn" data-wrap-mode="square" title="Square" aria-label="Square" aria-pressed="false">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="4.5" x2="21" y2="4.5"></line><line x1="3" y1="9" x2="6.5" y2="9"></line><line x1="17.5" y1="9" x2="21" y2="9"></line><line x1="3" y1="14" x2="6.5" y2="14"></line><line x1="17.5" y1="14" x2="21" y2="14"></line><line x1="3" y1="19" x2="21" y2="19"></line><rect x="8.5" y="7.5" width="7" height="8" rx="1" fill="var(--ui-theme-color,#007670)" stroke="var(--ui-theme-color,#007670)"></rect></svg>
+                    </button>
+                    <button type="button" class="op-fp-wrap-mode-btn" data-wrap-mode="tight" title="Tight" aria-label="Tight" aria-pressed="false">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="4.5" x2="21" y2="4.5"></line><line x1="3" y1="9" x2="8.5" y2="9"></line><line x1="15.5" y1="9" x2="21" y2="9"></line><line x1="3" y1="14" x2="6.5" y2="14"></line><line x1="17.5" y1="14" x2="21" y2="14"></line><line x1="3" y1="19" x2="21" y2="19"></line><polygon points="12,7 16,15.5 8,15.5" fill="var(--ui-theme-color,#007670)" stroke="var(--ui-theme-color,#007670)"></polygon></svg>
+                    </button>
+                    <button type="button" class="op-fp-wrap-mode-btn" data-wrap-mode="through" title="Through" aria-label="Through" aria-pressed="false">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="4.5" x2="21" y2="4.5"></line><line x1="3" y1="9" x2="7.5" y2="9"></line><line x1="16.5" y1="9" x2="21" y2="9"></line><line x1="3" y1="12" x2="9.5" y2="12"></line><line x1="14.5" y1="12" x2="21" y2="12"></line><line x1="3" y1="15" x2="7.5" y2="15"></line><line x1="16.5" y1="15" x2="21" y2="15"></line><line x1="3" y1="19" x2="21" y2="19"></line><polygon points="9,7.5 15,7.5 12.5,12 15,16.5 9,16.5 11.5,12" fill="var(--ui-theme-color,#007670)" stroke="var(--ui-theme-color,#007670)"></polygon></svg>
+                    </button>
+                    <button type="button" class="op-fp-wrap-mode-btn" data-wrap-mode="top-bottom" title="Top and Bottom" aria-label="Top and Bottom" aria-pressed="false">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="4.5" x2="21" y2="4.5"></line><rect x="6.5" y="8" width="11" height="8" rx="1" fill="var(--ui-theme-color,#007670)" stroke="var(--ui-theme-color,#007670)"></rect><line x1="3" y1="19.5" x2="21" y2="19.5"></line></svg>
+                    </button>
+                </div>
+                <div class="op-fp-wrap-actions">
+                    <button type="button" class="op-fp-wrap-action-btn op-fp-wrap-edit-btn" title="Edit Wrap Points"><i class="fas fa-bezier-curve"></i><span>Edit Points</span></button>
+                    <button type="button" class="op-fp-wrap-action-btn op-fp-wrap-more-btn" title="More Layout Options..."><i class="fas fa-sliders-h"></i><span>Options...</span></button>
+                </div>
+                <button type="button" class="op-fp-wrap-action-btn op-fp-wrap-reset-btn" style="display:none;"><i class="fas fa-undo"></i><span>Reset Wrap Points</span></button>
+            </div>
+
             <div class="op-sidebar-section">
                 <span class="op-section-label">Light & Tone</span>
                 <div class="op-slider-row">
@@ -394,6 +423,9 @@ if (!window._sliderFillListenerInstalled) {
                     fpCb.disabled = false;
                 }
             }
+            if (window.TextWrapEngine && typeof window.TextWrapEngine.syncUI === 'function') {
+                window.TextWrapEngine.syncUI(el);
+            }
         } else {
             if (panel.classList.contains('visible')) panel.classList.remove('visible');
             if (expander.classList.contains('visible')) expander.classList.remove('visible');
@@ -497,6 +529,41 @@ if (!window._sliderFillListenerInstalled) {
         });
     }
 
+    const fpWrapCard = panel.querySelector('.op-fp-wrap-card');
+    if (fpWrapCard) {
+        fpWrapCard.querySelectorAll('.op-fp-wrap-mode-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (window.TextWrapEngine && typeof window.TextWrapEngine.setWrapMode === 'function') {
+                    window.TextWrapEngine.setWrapMode(btn.getAttribute('data-wrap-mode'));
+                }
+            });
+        });
+        const fpWrapEditBtn = fpWrapCard.querySelector('.op-fp-wrap-edit-btn');
+        if (fpWrapEditBtn) {
+            fpWrapEditBtn.addEventListener('click', () => {
+                if (window.TextWrapEngine && typeof window.TextWrapEngine.toggleWrapPointsEdit === 'function') {
+                    window.TextWrapEngine.toggleWrapPointsEdit();
+                }
+            });
+        }
+        const fpWrapMoreBtn = fpWrapCard.querySelector('.op-fp-wrap-more-btn');
+        if (fpWrapMoreBtn) {
+            fpWrapMoreBtn.addEventListener('click', () => {
+                if (window.TextWrapEngine && typeof window.TextWrapEngine.openLayoutOptionsModal === 'function') {
+                    window.TextWrapEngine.openLayoutOptionsModal();
+                }
+            });
+        }
+        const fpWrapResetBtn = fpWrapCard.querySelector('.op-fp-wrap-reset-btn');
+        if (fpWrapResetBtn) {
+            fpWrapResetBtn.addEventListener('click', () => {
+                if (window.TextWrapEngine && typeof window.TextWrapEngine.resetWrapPoints === 'function') {
+                    window.TextWrapEngine.resetWrapPoints();
+                }
+            });
+        }
+    }
+
     panel.querySelectorAll('.op-sidebar-slider').forEach(s => {
         if (typeof window.updateSliderFill === 'function') window.updateSliderFill(s);
         s.addEventListener('input', e => {
@@ -505,6 +572,9 @@ if (!window._sliderFillListenerInstalled) {
             const f = e.target.dataset.filter, v = e.target.value;
             if (f === 'rounded-corners') {
                 applyRoundedCorners(state.selectedEl, v);
+                if (window.TextWrapEngine && typeof window.TextWrapEngine.scheduleRefresh === 'function') {
+                    window.TextWrapEngine.scheduleRefresh(document.getElementById('paper'));
+                }
             } else {
                 state.selectedEl.setAttribute(`data-filter-${f}`, v);
                 apply(state.selectedEl);
@@ -512,7 +582,12 @@ if (!window._sliderFillListenerInstalled) {
             const txt = panel.querySelector(`#val-${f}`);
             if(txt) txt.innerText = v + (f==='hue-rotate'?'°':(f==='blur'||f==='rounded-corners')?'px':'%');
         });
-        s.addEventListener('change', () => { if(window.pushHistory) pushHistory(); });
+        s.addEventListener('change', (e) => {
+            if (e.target && e.target.dataset && e.target.dataset.filter === 'rounded-corners' && window.TextWrapEngine && typeof window.TextWrapEngine.scheduleRefresh === 'function') {
+                window.TextWrapEngine.scheduleRefresh(document.getElementById('paper'), { immediate: true });
+            }
+            if(window.pushHistory) pushHistory();
+        });
     });
 
     panel.querySelector('#filter-reset-btn').addEventListener('click', () => {
@@ -661,6 +736,9 @@ if (!window._sliderFillListenerInstalled) {
                         : (el.getAttribute('data-aspect-lock') !== 'false');
                     fpCb.disabled = false;
                 }
+            }
+            if (window.TextWrapEngine && typeof window.TextWrapEngine.syncUI === 'function') {
+                window.TextWrapEngine.syncUI(el);
             }
             if (el.classList.contains('has-picture-frame') && panel.classList.contains('visible')) {
                 switchSidebarTab('frame');
@@ -1721,10 +1799,20 @@ if (!window._sliderFillListenerInstalled) {
 
         let copiedSingleImgEl = null;
 
+        const stripClonedSpacers = (node) => {
+            if (!node) return node;
+            if (window.TextWrapEngine && typeof window.TextWrapEngine.stripWrapSpacers === 'function') {
+                window.TextWrapEngine.stripWrapSpacers(node);
+            } else if (node.querySelectorAll) {
+                node.querySelectorAll('.op-wrap-spacer, [data-op-wrap-spacer]').forEach(sp => sp.remove());
+            }
+            return node;
+        };
+
         if (state.multiSelected && state.multiSelected.length > 0) {
             // Copy all selected items
             state.multiSelected.forEach(el => {
-                state.copiedElements.push(el.cloneNode(true));
+                state.copiedElements.push(stripClonedSpacers(el.cloneNode(true)));
             });
             if (isCut) {
                 state.multiSelected.forEach(el => el.remove());
@@ -1735,12 +1823,16 @@ if (!window._sliderFillListenerInstalled) {
                 if (selBox) selBox.style.display = 'none';
                 if (typeof window.renderSelectionOverlays === 'function') window.renderSelectionOverlays();
                 if (typeof window.syncGroupRibbonButtons === 'function') window.syncGroupRibbonButtons();
+                if (window.TextWrapEngine && typeof window.TextWrapEngine.scheduleRefresh === 'function') {
+                    window.TextWrapEngine.scheduleRefresh(document.getElementById('paper'), { immediate: true });
+                    if (typeof window.TextWrapEngine.syncRibbonUI === 'function') window.TextWrapEngine.syncRibbonUI(null);
+                }
                 if (typeof updateThumbnails === 'function') updateThumbnails();
                 if (typeof pushHistory === 'function') pushHistory(true);
             }
         } else if (state.selectedEl) {
             // Copy single selected item
-            state.copiedElements.push(state.selectedEl.cloneNode(true));
+            state.copiedElements.push(stripClonedSpacers(state.selectedEl.cloneNode(true)));
             if (!isCut) {
                 copiedSingleImgEl = getSingleCopyableImageElement();
             }
@@ -1752,6 +1844,10 @@ if (!window._sliderFillListenerInstalled) {
                 if (selBox) selBox.style.display = 'none';
                 if (typeof window.renderSelectionOverlays === 'function') window.renderSelectionOverlays();
                 if (typeof window.syncGroupRibbonButtons === 'function') window.syncGroupRibbonButtons();
+                if (window.TextWrapEngine && typeof window.TextWrapEngine.scheduleRefresh === 'function') {
+                    window.TextWrapEngine.scheduleRefresh(document.getElementById('paper'), { immediate: true });
+                    if (typeof window.TextWrapEngine.syncRibbonUI === 'function') window.TextWrapEngine.syncRibbonUI(null);
+                }
                 if (typeof updateThumbnails === 'function') updateThumbnails();
                 if (typeof pushHistory === 'function') pushHistory(true);
             }
@@ -1840,6 +1936,11 @@ if (!window._sliderFillListenerInstalled) {
             state.copiedElements.forEach((originalClone) => {
                 // Clone the clone so we can paste multiple times in a row
                 const n = originalClone.cloneNode(true);
+                if (window.TextWrapEngine && typeof window.TextWrapEngine.stripWrapSpacers === 'function') {
+                    window.TextWrapEngine.stripWrapSpacers(n);
+                } else if (n.querySelectorAll) {
+                    n.querySelectorAll('.op-wrap-spacer, [data-op-wrap-spacer]').forEach(sp => sp.remove());
+                }
                 n.id = 'pub-el-' + Date.now() + '-' + Math.random().toString(36).substr(2, 6);
                 const oldGid = n.getAttribute('data-group-id');
                 if (oldGid) {
@@ -1884,12 +1985,20 @@ if (!window._sliderFillListenerInstalled) {
             if (typeof window.updateSelectionObserver === 'function') window.updateSelectionObserver();
             else if (typeof window.renderSelectionOverlays === 'function') window.renderSelectionOverlays();
             if (typeof window.syncGroupRibbonButtons === 'function') window.syncGroupRibbonButtons();
+            if (window.TextWrapEngine && typeof window.TextWrapEngine.scheduleRefresh === 'function') {
+                window.TextWrapEngine.scheduleRefresh(document.getElementById('paper'), { immediate: true });
+            }
             if (typeof updateThumbnails === 'function') updateThumbnails();
             if (typeof pushHistory === 'function') pushHistory(true);
         } 
         // Fallback for older single-item copies just in case
         else if (state.copiedEl) {
             const n = state.copiedEl.cloneNode(true);
+            if (window.TextWrapEngine && typeof window.TextWrapEngine.stripWrapSpacers === 'function') {
+                window.TextWrapEngine.stripWrapSpacers(n);
+            } else if (n.querySelectorAll) {
+                n.querySelectorAll('.op-wrap-spacer, [data-op-wrap-spacer]').forEach(sp => sp.remove());
+            }
             n.id = 'pub-el-' + Date.now() + '-' + Math.random().toString(36).substr(2, 6);
             n.removeAttribute('data-group-id');
             if (!inPlace) {
@@ -1901,6 +2010,9 @@ if (!window._sliderFillListenerInstalled) {
             window.selectElement(n);
             state.copiedEl = n.cloneNode(true); // Cascade
             if (typeof window.syncGroupRibbonButtons === 'function') window.syncGroupRibbonButtons();
+            if (window.TextWrapEngine && typeof window.TextWrapEngine.scheduleRefresh === 'function') {
+                window.TextWrapEngine.scheduleRefresh(paper, { immediate: true });
+            }
             if(typeof updateThumbnails === 'function') updateThumbnails();
             if(typeof pushHistory === 'function') pushHistory(true);
         }

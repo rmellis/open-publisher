@@ -294,6 +294,9 @@
             if (el.hasAttribute('data-border-art') && window.BorderArtEngine && typeof window.BorderArtEngine.refreshElement === 'function') {
                 window.BorderArtEngine.refreshElement(el);
             }
+            if (window.TextWrapEngine && typeof window.TextWrapEngine.scheduleRefresh === 'function') {
+                window.TextWrapEngine.scheduleRefresh(document.getElementById('paper'), { immediate: true });
+            }
 
             if (recordHistory && typeof updateThumbnails === 'function') updateThumbnails();
             if (typeof window.renderSelectionOverlays === 'function') window.renderSelectionOverlays();

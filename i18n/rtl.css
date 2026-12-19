@@ -888,3 +888,32 @@ html[dir="rtl"] .fp-corner-icon {
     border-top-left-radius: 0;
     border-top-right-radius: 8px;
 }
+
+/* Wrap Text dropdown & Layout Options modal RTL polish */
+html[dir="rtl"] .op-wrap-menu-item {
+    text-align: right;
+}
+html[dir="rtl"] .op-wrap-menu-item i {
+    margin-right: 0 !important;
+    margin-left: 0 !important;
+}
+html[dir="rtl"] .op-wrap-margin-ctrl {
+    direction: ltr;
+    unicode-bidi: isolate;
+}
+html[dir="rtl"] .op-wrap-spinner .spin-btns i {
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+}
+html[dir="rtl"] .op-wrap-btn-label i.fa-caret-down {
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+}
+html[dir="rtl"] .op-fp-wrap-action-btn i,
+html[dir="rtl"] .op-wrap-modal-action-btn i {
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+}
+html[dir="rtl"] .op-wrap-edit-bar {
+    direction: rtl;
+}

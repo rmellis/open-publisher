@@ -651,6 +651,9 @@ function renderPage(pageData) {
     if (window.OpenPubImporter && typeof window.OpenPubImporter.refreshPageTextWrap === 'function') {
         window.OpenPubImporter.refreshPageTextWrap(paper);
     }
+    if (window.TextWrapEngine && typeof window.TextWrapEngine.syncUI === 'function') {
+        window.TextWrapEngine.syncUI(state.selectedEl);
+    }
     if (paper && paper.querySelector && paper.querySelector('.pub-element[data-needs-initial-flow="true"]')) {
         const triggerInitialLinkedFlow = () => {
             if (typeof window.runInitialOdgLinkedFlow === 'function') {

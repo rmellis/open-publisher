@@ -474,7 +474,7 @@
     function positionMenu(menu, triggerEl) {
         menu.style.display = 'block';
         menu.style.position = 'fixed';
-        menu.style.zIndex = '10050';
+        menu.style.zIndex = '999990';
 
         const mw = 276;
         menu.style.width = mw + 'px';

@@ -368,6 +368,11 @@ document.addEventListener('keydown', (e) => {
             deleteSelected();
         }
         if(e.key === 'Escape') {
+            if (window.TextWrapEngine && typeof window.TextWrapEngine.isEditingWrapPoints === 'function' && window.TextWrapEngine.isEditingWrapPoints()) {
+                e.preventDefault();
+                window.TextWrapEngine.exitWrapPointsEdit(false);
+                return;
+            }
             if (window.ShapeDrawMode && typeof window.ShapeDrawMode.isActive === 'function' && window.ShapeDrawMode.isActive()) {
                 e.preventDefault();
                 window.ShapeDrawMode.cancel();

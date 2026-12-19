@@ -331,6 +331,9 @@ window.ContextMenuActions = {
         }
 
         if (typeof updateThumbnails === 'function') updateThumbnails();
+        if (window.TextWrapEngine && typeof window.TextWrapEngine.scheduleRefresh === 'function') {
+            window.TextWrapEngine.scheduleRefresh(document.getElementById('paper'), { immediate: true });
+        }
         if (typeof pushHistory === 'function') pushHistory();
     },
     
@@ -1545,6 +1548,13 @@ window.ContextMenuActions = {
             document.body.appendChild(stagingArea);
 
             // 3. Clone full .pub-element nodes, strip interactive editor chrome, and position cleanly
+            const hasWrapObstacleInTargets = targets.some(t => {
+                if (!t || !t.getAttribute) return false;
+                if (window.TextWrapEngine && typeof window.TextWrapEngine.getWrapConfig === 'function') {
+                    return window.TextWrapEngine.getWrapConfig(t).mode !== 'none';
+                }
+                return t.getAttribute('data-wrap-around') === 'true';
+            });
             const pairs = [];
             targetInfos.forEach((info, idx) => {
                 const { origEl, left, top, width, height, bakedShapeData } = info;
@@ -1555,6 +1565,15 @@ window.ContextMenuActions = {
                     '.resize-handle, .rotate-stick, .rotate-handle, .crop-overlay, .op-crop-ui, ' +
                     '.shape-adjust-handle, .op-shape-handle, .connector-handle, .element-quick-actions'
                 ).forEach(node => node.remove());
+
+                // Strip wrap spacers when exporting a standalone text box without its wrapping obstacles
+                if (!hasWrapObstacleInTargets) {
+                    if (window.TextWrapEngine && typeof window.TextWrapEngine.stripWrapSpacers === 'function') {
+                        window.TextWrapEngine.stripWrapSpacers(cloneEl);
+                    } else {
+                        cloneEl.querySelectorAll('.op-wrap-spacer, [data-op-wrap-spacer]').forEach(sp => sp.remove());
+                    }
+                }
 
                 cloneEl.classList.remove('selected', 'multi-selected', 'op-selected-cell', 'cropping', 'op-issue-highlight-ring');
                 cloneEl.querySelectorAll('.selected, .multi-selected, .op-selected-cell, .op-issue-highlight-ring').forEach(node => {
@@ -2760,6 +2779,9 @@ window.ContextRibbonActions = {
                     }
                 }
                 if (typeof updateThumbnails === 'function') updateThumbnails();
+                if (window.TextWrapEngine && typeof window.TextWrapEngine.scheduleRefresh === 'function') {
+                    window.TextWrapEngine.scheduleRefresh(document.getElementById('paper'), { immediate: true });
+                }
                 if (typeof pushHistory === 'function') pushHistory();
                 if (typeof DialogSystem !== 'undefined') DialogSystem.close();
             };
@@ -3017,7 +3039,7 @@ window.ContextRibbonActions = {
 window.ContextRibbonSystem = {
     init: function() {
         const clipGroup = `<div class="group"><div class="tool-btn" onclick="copyEl()"><i class="fas fa-copy" style="color:var(--ui-theme-color)"></i> Copy</div><div class="tool-btn" onclick="ContextMenuActions.pasteNormal()"><i class="fas fa-paste" style="color:var(--ui-theme-color)"></i> Paste</div><div class="group-label">Clipboard</div></div>`;
-        const arrGroup = `<div class="group"><div class="tool-btn" onclick="bringFront()" title="Bring to Front"><i class="fas fa-angle-double-up" style="color:var(--ui-theme-color)"></i> Front</div><div class="tool-btn" onclick="bringForward()" title="Bring Forward (1 Layer)"><i class="fas fa-arrow-up" style="color:var(--ui-theme-color)"></i> Forward</div><div class="tool-btn" onclick="sendBackward()" title="Send Backward (1 Layer)"><i class="fas fa-arrow-down" style="color:var(--ui-theme-color)"></i> Backward</div><div class="tool-btn" onclick="sendBack()" title="Send to Back"><i class="fas fa-angle-double-down" style="color:var(--ui-theme-color)"></i> Back</div><div class="tool-btn op-align-ribbon-btn" onclick="if(window.toggleAlignMenu) window.toggleAlignMenu(this); else if(window.ContextRibbonActions) ContextRibbonActions.alignCenter(); event.stopPropagation();" title="Align and Distribute Selected Objects"><svg class="op-align-btn-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="3" x2="4" y2="21"></line><rect x="8" y="5" width="12" height="5" rx="1" fill="currentColor"></rect><rect x="8" y="14" width="8" height="5" rx="1" fill="currentColor"></rect></svg><span class="op-align-btn-label">Align<br><i class="fas fa-caret-down"></i></span></div><div class="tool-btn op-group-toggle-btn" onclick="ContextRibbonActions.toggleGroup()" title="Group Selected Objects (Ctrl+Shift+G)"><i class="fas fa-object-group" style="color:var(--ui-theme-color)"></i> Group</div><div class="tool-btn" onclick="toggleRotateMenu(this); event.stopPropagation();"><i class="fas fa-sync-alt" style="color:var(--ui-theme-color)"></i> Rotate <i class="fas fa-caret-down"></i></div><div class="tool-btn" onclick="deleteSelected()" style="color:#c00;"><i class="fas fa-trash-alt" style="color:var(--ui-theme-color);"></i> Delete</div><div class="group-label">Arrange</div></div>`;
+        const arrGroup = `<div class="group"><div class="tool-btn" onclick="bringFront()" title="Bring to Front"><i class="fas fa-angle-double-up" style="color:var(--ui-theme-color)"></i> Front</div><div class="tool-btn" onclick="bringForward()" title="Bring Forward (1 Layer)"><i class="fas fa-arrow-up" style="color:var(--ui-theme-color)"></i> Forward</div><div class="tool-btn" onclick="sendBackward()" title="Send Backward (1 Layer)"><i class="fas fa-arrow-down" style="color:var(--ui-theme-color)"></i> Backward</div><div class="tool-btn" onclick="sendBack()" title="Send to Back"><i class="fas fa-angle-double-down" style="color:var(--ui-theme-color)"></i> Back</div><div class="tool-btn op-align-ribbon-btn" onclick="if(window.toggleAlignMenu) window.toggleAlignMenu(this); else if(window.ContextRibbonActions) ContextRibbonActions.alignCenter(); event.stopPropagation();" title="Align and Distribute Selected Objects"><svg class="op-align-btn-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="3" x2="4" y2="21"></line><rect x="8" y="5" width="12" height="5" rx="1" fill="currentColor"></rect><rect x="8" y="14" width="8" height="5" rx="1" fill="currentColor"></rect></svg><span class="op-align-btn-label">Align<br><i class="fas fa-caret-down"></i></span></div><div class="tool-btn op-wrap-ribbon-btn" onclick="if(window.toggleWrapTextMenu) window.toggleWrapTextMenu(this); event.stopPropagation();" title="Wrap Text Around Selected Object" aria-pressed="false"><svg class="op-wrap-btn-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="4.5" x2="21" y2="4.5"></line><line x1="3" y1="9" x2="7" y2="9"></line><line x1="17" y1="9" x2="21" y2="9"></line><line x1="3" y1="13.5" x2="7" y2="13.5"></line><line x1="17" y1="13.5" x2="21" y2="13.5"></line><line x1="3" y1="18.5" x2="21" y2="18.5"></line><rect x="9" y="8.2" width="6" height="6.2" rx="1" fill="currentColor"></rect></svg><span class="op-wrap-btn-label">Wrap Text<br><i class="fas fa-caret-down"></i></span></div><div class="tool-btn op-group-toggle-btn" onclick="ContextRibbonActions.toggleGroup()" title="Group Selected Objects (Ctrl+Shift+G)"><i class="fas fa-object-group" style="color:var(--ui-theme-color)"></i> Group</div><div class="tool-btn" onclick="toggleRotateMenu(this); event.stopPropagation();"><i class="fas fa-sync-alt" style="color:var(--ui-theme-color)"></i> Rotate <i class="fas fa-caret-down"></i></div><div class="tool-btn" onclick="deleteSelected()" style="color:#c00;"><i class="fas fa-trash-alt" style="color:var(--ui-theme-color);"></i> Delete</div><div class="group-label">Arrange</div></div>`;
         const drawGroup = `<div class="group drawing-tools-group"><div class="tool-btn drawing-tool-btn" data-tool="pencil" onclick="if(typeof startDrawing==='function') startDrawing('pencil')"><i class="fas fa-pencil-alt" style="color:var(--ui-theme-color)"></i> Pencil</div><div class="tool-btn drawing-tool-btn" data-tool="brush" onclick="if(typeof startDrawing==='function') startDrawing('brush')"><i class="fas fa-paint-brush" style="color:var(--ui-theme-color)"></i> Brush</div><div class="tool-btn drawing-tool-btn" data-tool="spray" onclick="if(typeof startDrawing==='function') startDrawing('spray')"><i class="fas fa-spray-can" style="color:var(--ui-theme-color)"></i> Spray</div><div class="tool-btn drawing-tool-btn" data-tool="eraser" onclick="if(typeof startDrawing==='function') startDrawing('eraser')"><i class="fas fa-eraser" style="color:var(--ui-theme-color)"></i> Eraser</div><div style="display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; margin: 0 5px;"><div class="drawing-color-picker" style="width:25px; height:25px; background-color:#000000; border:none; padding:0; cursor:pointer; border-radius: 6px; box-shadow: 0 0 2px rgba(0,0,0,0.3); outline: none;" title="Drawing Color" onclick="CustomColorPicker.open(this, this.style.backgroundColor || '#000000', (c) => { this.style.backgroundColor = c; if(typeof updateDrawingColor === 'function') updateDrawingColor(c); })"></div><div class="tool-btn finish-drawing-btn" onclick="if(typeof finishDrawing==='function') finishDrawing()" style="color:var(--ui-theme-color); font-weight:bold; display:none; padding: 2px 5px; min-width:unset;"><i class="fas fa-check-circle"></i> Done</div></div><div class="group-label">Drawing</div></div>`;
         const sizeGroup = `
             <div class="group ribbon-dim-group">
@@ -3121,11 +3143,15 @@ window.ContextRibbonSystem = {
                     window._userManualTabId = null;
                     window.ContextRibbonSystem.hideAllTabs(true);
                     if (typeof window.syncImageFitUI === 'function') window.syncImageFitUI(null);
+                    if (window.TextWrapEngine && typeof window.TextWrapEngine.syncRibbonUI === 'function') window.TextWrapEngine.syncRibbonUI(null);
                 }
             };
         }
     },
     updateTabs: function(el, preserveActiveTab) {
+        if (window.TextWrapEngine && typeof window.TextWrapEngine.syncRibbonUI === 'function') {
+            window.TextWrapEngine.syncRibbonUI(el);
+        }
         if (!el) {
             this.hideAllTabs(true);
             if (typeof window.syncImageFitUI === 'function') window.syncImageFitUI(null);

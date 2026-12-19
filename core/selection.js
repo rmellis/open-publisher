@@ -313,6 +313,7 @@ function deselect() {
 
     if(state.cropMode && typeof toggleCrop === 'function') toggleCrop(); 
     if(state.shapeEditMode && typeof window.exitShapeEditMode === 'function') window.exitShapeEditMode();
+    if(window.TextWrapEngine && typeof window.TextWrapEngine.isEditingWrapPoints === 'function' && window.TextWrapEngine.isEditingWrapPoints()) window.TextWrapEngine.exitWrapPointsEdit(true);
     if(state.multiSelected) { state.multiSelected.forEach(el => el.classList.remove('selected')); state.multiSelected = []; }
     if(state.selectedEl) {
         state.selectedEl.classList.remove('selected');
@@ -332,6 +333,7 @@ function deselect() {
     if (window.updateIndentMarkersPosition) window.updateIndentMarkersPosition();
     if (typeof window.renderSelectionOverlays === 'function') window.renderSelectionOverlays();
     if (typeof syncGroupRibbonButtons === 'function') syncGroupRibbonButtons();
+    if (window.TextWrapEngine && typeof window.TextWrapEngine.syncRibbonUI === 'function') window.TextWrapEngine.syncRibbonUI(null);
 }
 
 function executeDeleteElements(elsToRemove) {
@@ -351,6 +353,10 @@ function executeDeleteElements(elsToRemove) {
     }
     if (state.selectedEl && elsToRemove.includes(state.selectedEl)) {
         state.selectedEl = null;
+    }
+    if (window.TextWrapEngine && typeof window.TextWrapEngine.scheduleRefresh === 'function') {
+        window.TextWrapEngine.scheduleRefresh(document.getElementById('paper'), { immediate: true });
+        if (typeof window.TextWrapEngine.syncRibbonUI === 'function') window.TextWrapEngine.syncRibbonUI(state.selectedEl);
     }
     if (typeof updateThumbnails === 'function') updateThumbnails();
     if (typeof pushHistory === 'function') pushHistory(true);
@@ -374,6 +380,7 @@ function executeDeleteElements(elsToRemove) {
     }
     if (typeof window.renderSelectionOverlays === 'function') window.renderSelectionOverlays();
     if (typeof syncGroupRibbonButtons === 'function') syncGroupRibbonButtons();
+    if (window.TextWrapEngine && typeof window.TextWrapEngine.syncRibbonUI === 'function') window.TextWrapEngine.syncRibbonUI(null);
 }
 
 function showLinkedTextBoxDeleteModal(elsToRemove, chainInfo) {
@@ -483,6 +490,9 @@ function rotateSelectedImage() {
         }
         angle += 90;
         state.selectedEl.style.transform = `rotate(${angle}deg)`;
+        if (window.TextWrapEngine && typeof window.TextWrapEngine.scheduleRefresh === 'function') {
+            window.TextWrapEngine.scheduleRefresh(document.getElementById('paper'), { immediate: true });
+        }
         updateThumbnails();
         pushHistory();
     } else {
@@ -528,6 +538,11 @@ function duplicateSelected() {
             
             // Clean unneeded child overlays if any
             clone.querySelectorAll('.element-quick-actions').forEach(qa => qa.remove());
+            if (window.TextWrapEngine && typeof window.TextWrapEngine.stripWrapSpacers === 'function') {
+                window.TextWrapEngine.stripWrapSpacers(clone);
+            } else {
+                clone.querySelectorAll('.op-wrap-spacer, [data-op-wrap-spacer]').forEach(sp => sp.remove());
+            }
             
             // Disconnect linked text boxes if any
             clone.removeAttribute('data-next-box');
@@ -550,6 +565,9 @@ function duplicateSelected() {
             if (typeof window.updateSelectionObserver === 'function') window.updateSelectionObserver();
             else if (typeof window.renderSelectionOverlays === 'function') window.renderSelectionOverlays();
             if (typeof syncGroupRibbonButtons === 'function') syncGroupRibbonButtons();
+            if (window.TextWrapEngine && typeof window.TextWrapEngine.scheduleRefresh === 'function') {
+                window.TextWrapEngine.scheduleRefresh(paper, { immediate: true });
+            }
             if (typeof updateThumbnails === 'function') updateThumbnails();
             if (typeof pushHistory === 'function') pushHistory(true);
         }
@@ -577,6 +595,11 @@ function duplicateSelected() {
     // Remove any leftover quick actions or selection classes
     clone.classList.remove('selected', 'cropping', 'editing-shape');
     clone.querySelectorAll('.element-quick-actions').forEach(qa => qa.remove());
+    if (window.TextWrapEngine && typeof window.TextWrapEngine.stripWrapSpacers === 'function') {
+        window.TextWrapEngine.stripWrapSpacers(clone);
+    } else {
+        clone.querySelectorAll('.op-wrap-spacer, [data-op-wrap-spacer]').forEach(sp => sp.remove());
+    }
 
     // Disconnect linked text boxes so the clone is fully independent
     clone.removeAttribute('data-next-box');
@@ -599,6 +622,9 @@ function duplicateSelected() {
     }
 
     // Refresh UI & history
+    if (window.TextWrapEngine && typeof window.TextWrapEngine.scheduleRefresh === 'function') {
+        window.TextWrapEngine.scheduleRefresh(paper, { immediate: true });
+    }
     if (typeof updateThumbnails === 'function') updateThumbnails();
     if (typeof pushHistory === 'function') pushHistory(true);
 }

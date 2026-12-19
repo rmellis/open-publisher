@@ -157,6 +157,9 @@
 
         const changed = applySequentialLayers(nextOrder);
         if (changed) {
+            if (window.TextWrapEngine && typeof window.TextWrapEngine.scheduleRefresh === 'function') {
+                window.TextWrapEngine.scheduleRefresh(paperEl, { immediate: true });
+            }
             if (typeof window.refreshSelectionPane === 'function') window.refreshSelectionPane();
             if (typeof updateThumbnails === 'function') updateThumbnails();
             if (typeof pushHistory === 'function') pushHistory();

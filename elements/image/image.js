@@ -239,6 +239,10 @@ window.syncImageFitUI = function(el) {
         qaFit.title = tip;
         qaFit.setAttribute('aria-label', tip);
         qaFit.setAttribute('data-fit-mode', mode);
+        const qaPill = qaFit.closest('.element-quick-actions');
+        if (qaPill && target && typeof window.updateQuickActionsPosition === 'function') {
+            window.updateQuickActionsPosition(qaPill, target);
+        }
     }
 };
 
@@ -390,6 +394,9 @@ window.setImageFitMode = function(el, mode, opts) {
         }
 
         el.setAttribute('data-image-fit', normMode);
+        if (window.TextWrapEngine && typeof window.TextWrapEngine.scheduleRefresh === 'function') {
+            window.TextWrapEngine.scheduleRefresh(document.getElementById('paper'), { immediate: true });
+        }
         if (options.isReplacement === true) {
             img.removeAttribute('crossorigin');
             el.removeAttribute('data-is-placeholder');

@@ -44,6 +44,48 @@ window.setDefaultImageLockRatio = function(enabled) {
     }
 };
 
+window.isElementDefaultAspectLocked = function(el) {
+    if (!el || !el.getAttribute) return false;
+    const rawType = String(el.getAttribute('data-type') || '').trim().toLowerCase();
+
+    // Keep visual graphics (images, placeholders, clipart, emojis, shapes, arrows, WordArt, charts, drawings) locked by default
+    if (
+        rawType === 'image' || rawType === 'img' || rawType === 'emoji' ||
+        rawType === 'shape' || rawType === 'smart-arrow' || rawType === 'beta-wordart' ||
+        rawType === 'chart' || rawType === 'drawing' || rawType === 'advertisement' ||
+        rawType === 'progress-bar'
+    ) {
+        return window.getDefaultImageLockRatio();
+    }
+    if (
+        el.hasAttribute('data-shape-id') ||
+        el.hasAttribute('data-arrow-style') ||
+        (el.querySelector && el.querySelector('.wa-text, .beta-wa-img, .smart-arrow-svg, .progress-bar-widget'))
+    ) {
+        return window.getDefaultImageLockRatio();
+    }
+
+    // Text boxes, page numbers, and tables resize freely by default
+    if (rawType === 'box' || rawType === 'text' || rawType === 'table' || rawType === 'page-number') {
+        return false;
+    }
+    if (el.querySelector && el.querySelector('table')) {
+        return false;
+    }
+
+    // Untyped text-only containers without graphic media also resize freely by default
+    const hasContentImg = typeof window.getElementContentImage === 'function'
+        ? !!window.getElementContentImage(el)
+        : !!(el.querySelector && el.querySelector('.element-content img, img'));
+    const hasGraphic = hasContentImg || !!(el.querySelector && el.querySelector('.element-content svg, canvas'));
+    const hasEditableText = !!(el.querySelector && el.querySelector('[contenteditable="true"], .text-content'));
+    if (hasEditableText && !hasGraphic) {
+        return false;
+    }
+
+    return window.getDefaultImageLockRatio();
+};
+
 window.isElementAspectLocked = function(el) {
     if (!el || !el.getAttribute) return false;
     const explicit = el.getAttribute('data-aspect-lock');
@@ -52,7 +94,7 @@ window.isElementAspectLocked = function(el) {
     const legacy = el.getAttribute('data-lock-aspect');
     if (legacy === 'false') return false;
     if (legacy === 'true') return true;
-    return window.getDefaultImageLockRatio();
+    return window.isElementDefaultAspectLocked(el);
 };
 
 window.applyDefaultImageLockRatio = function(el, widthPx, heightPx) {
@@ -1003,7 +1045,7 @@ window.showOptionsModal = function(initialTab) {
                     <input type="checkbox" id="opt-lock-image-ratio" ${lockImageRatio ? 'checked' : ''} onchange="if(typeof window.setDefaultImageLockRatio==='function') window.setDefaultImageLockRatio(this.checked);" style="${checkboxStyle}">
                     ${_optEscapeHtml(tr('Lock aspect ratio by default'))}
                 </label>
-                <p style="${subtextStyle}">${_optEscapeHtml(tr('Keep elements proportional when dragging corner handles unless Lock Ratio is unchecked (hold Shift while resizing to toggle temporarily).'))}</p>
+                <p style="${subtextStyle}">${_optEscapeHtml(tr('Keep pictures, shapes, and graphics proportional when dragging corner handles (text boxes and tables resize freely; hold Shift while resizing to toggle temporarily).'))}</p>
 
                 <hr style="${dividerStyle}">
                 <strong style="${sectionHeadingStyle}">Personalize your copy of Publisher</strong>
