@@ -44,6 +44,14 @@
                 dir: 'ltr',
                 status: 'community',
                 contributors: ['OpenPublisher Community (Issue #19)']
+            },
+            {
+                code: 'de',
+                nativeName: 'Deutsch',
+                englishName: 'German',
+                dir: 'ltr',
+                status: 'community',
+                contributors: ['OpenPublisher Community (Issue #19)']
             }
         ]
     };

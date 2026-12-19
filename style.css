@@ -772,7 +772,7 @@ body.dark-mode .tab.active {
 .group {
     display: flex;
     flex-direction: row;
-    gap: 2px;
+    gap: 3px;
     padding: 0 8px 14px 8px;
     border-right: 1px solid var(--ui-border);
     align-items: center;
@@ -880,7 +880,7 @@ body.dark-mode .tab.active {
 }
 .ribbon-toolbar .group > .tool-btn {
     width: auto;
-    min-width: max(50px, min-content);
+    min-width: min-content;
     max-width: 80px;
     height: 62px;
     line-height: 1.1;
@@ -890,6 +890,11 @@ body.dark-mode .tab.active {
     text-align: center;
     overflow-wrap: normal;
     word-break: normal;
+}
+.ribbon-toolbar .group > .tool-btn > i:not(.fa-caret-down),
+.ribbon-toolbar .group > .tool-btn > svg {
+    min-width: 40px;
+    text-align: center;
 }
 .ribbon-toolbar .group > .tool-btn > i:not(.fa-caret-down) {
     font-size: 20px;
@@ -14676,7 +14681,7 @@ body.dark-mode .op-cfs-checkbox-row {
 /* Align & Distribute Ribbon Button & Dropdown Menu */
 .op-align-ribbon-btn {
     width: auto;
-    min-width: max(54px, min-content);
+    min-width: min-content;
     max-width: 84px;
     height: 62px;
     line-height: 1.1;
@@ -14686,6 +14691,8 @@ body.dark-mode .op-cfs-checkbox-row {
     box-sizing: border-box;
 }
 .op-align-btn-icon {
+    min-width: 42px;
+    text-align: center;
     flex-shrink: 0;
     margin-bottom: -1px;
 }
@@ -17370,7 +17377,7 @@ body.dark-mode .op-thesaurus-chip-antonym {
 /* Microsoft Publisher-Style Wrap Text Ribbon Button, Dropdown & Layout Options Modal */
 .op-wrap-ribbon-btn {
     width: auto;
-    min-width: max(58px, min-content);
+    min-width: min-content;
     max-width: 84px;
     height: 62px;
     line-height: 1.1;
@@ -17380,6 +17387,8 @@ body.dark-mode .op-thesaurus-chip-antonym {
     box-sizing: border-box;
 }
 .op-wrap-btn-icon {
+    min-width: 46px;
+    text-align: center;
     flex-shrink: 0;
     margin-bottom: -1px;
     color: var(--ui-theme-color, #007670);

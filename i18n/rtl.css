@@ -474,7 +474,7 @@ html[dir="rtl"] .group-label {
 /* Tighten Arabic ribbon button line-height and icon scale so 2-line labels never touch bottom group titles */
 html[dir="rtl"] .ribbon-toolbar .group > .tool-btn {
     height: 62px;
-    min-width: max(50px, min-content);
+    min-width: min-content;
     max-width: 82px;
     font-size: 10.5px;
     line-height: 1.12;
