@@ -449,11 +449,11 @@
 
             if (!combinedText || words.length === 0) {
                 const emptyTitle = this.activeScope === 'selection'
-                    ? 'No Text Selected'
-                    : 'No Text Found';
+                    ? tr('No Text Selected')
+                    : tr('No Text Found');
                 const emptyDesc = this.activeScope === 'selection'
-                    ? 'Select a text box, shape with text, or table, or switch scope to Page or All Pages.'
-                    : 'Add text to your publication and click Refresh to analyze it.';
+                    ? tr('Select a text box, shape with text, or table, or switch scope to Page or All Pages.')
+                    : tr('Add text to your publication and click Refresh to analyze it.');
                 container.innerHTML = `
                     <div class="op-inspector-empty">
                         <i class="fas fa-align-left op-inspector-empty-icon op-icon-muted"></i>
@@ -513,13 +513,13 @@
                 const syllables = latinWords.reduce((acc, w) => acc + this.countSyllables(w), 0);
                 let grade = 0.39 * (wCount / sentCount) + 11.8 * (syllables / wCount) - 15.59;
                 grade = Math.max(0, Math.round(grade * 10) / 10);
-                let interp = 'Easily understood by an average 11-year-old student.';
+                let interp = tr('Easily understood by an average 11-year-old student.');
                 let accent = 'op-wa-accent-good';
                 if (grade > 8 && grade <= 12) {
-                    interp = 'Understood by most high school students.';
+                    interp = tr('Understood by most high school students.');
                     accent = 'op-wa-accent-warn';
                 } else if (grade > 12) {
-                    interp = 'College-level reading. May be difficult for a general audience.';
+                    interp = tr('College-level reading. May be difficult for a general audience.');
                     accent = 'op-wa-accent-bad';
                 }
                 gradeCard = `
@@ -605,7 +605,7 @@
                 html += `
                     <div class="op-wa-heuristic-note">
                         <i class="fas fa-info-circle"></i>
-                        <span>English-heuristic rules apply to English phrases; long-word detection adapts to Unicode length.</span>
+                        <span>English-heuristic rules apply to English phrases. Long-word detection adapts to Unicode length.</span>
                     </div>
                 `;
             }
@@ -768,12 +768,19 @@
                 if (NEG_WORDS.has(clean)) negCount++;
             });
 
-            let dominantTone = 'Neutral / Objective';
+            const toneLabels = {
+                Urgent: tr('Urgent'),
+                Enthusiastic: tr('Enthusiastic'),
+                Professional: tr('Professional'),
+                Casual: tr('Casual')
+            };
+
+            let dominantTone = tr('Neutral / Objective');
             let maxScore = 0;
             for (const [tone, score] of Object.entries(scores)) {
                 if (score > maxScore) {
                     maxScore = score;
-                    dominantTone = tone;
+                    dominantTone = toneLabels[tone] || tone;
                 }
             }
 
@@ -786,7 +793,7 @@
                         const pct = Math.min(100, Math.round((score / maxScore) * 100));
                         breakdownHtml += `
                             <div class="op-wa-bar-row">
-                                <div class="op-wa-bar-label"><span>${tone}</span><strong>${score}</strong></div>
+                                <div class="op-wa-bar-label"><span>${escapeHtml(toneLabels[tone] || tone)}</span><strong>${score}</strong></div>
                                 <div class="op-wa-bar-track"><div class="op-wa-bar-fill" style="width:${pct}%"></div></div>
                             </div>
                         `;
@@ -795,13 +802,13 @@
             }
             breakdownHtml += '</div>';
 
-            let sentiment = 'Neutral';
+            let sentiment = tr('Neutral');
             let sentAccent = 'op-wa-accent-info';
             if (posCount > negCount + 1) {
-                sentiment = 'Positive';
+                sentiment = tr('Positive');
                 sentAccent = 'op-wa-accent-good';
             } else if (negCount > posCount + 1) {
-                sentiment = 'Negative';
+                sentiment = tr('Negative');
                 sentAccent = 'op-wa-accent-bad';
             }
 

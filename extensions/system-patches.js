@@ -2960,15 +2960,14 @@ window.updateProtectionIndicator = function() {
 
 window.showProtectDocumentModal = function() {
     const isProtected = !!state.documentPassword;
+    const descHtml = isProtected
+        ? `<p style="margin-bottom: 15px; font-size: 14px; color: #444;">This document is currently <strong>protected</strong>. Enter a new password to change it, or clear the boxes to remove protection.</p>`
+        : `<p style="margin-bottom: 15px; font-size: 14px; color: #444;">Enter a password to encrypt this document. The file will be locked with AES-GCM encryption upon saving.</p>`;
     const html = `
         <div style="padding: 10px; display: flex; align-items: flex-start; gap: 20px;">
             <i class="fas fa-key" style="font-size: 48px; color: var(--ui-theme-color); margin-top: 10px;"></i>
             <div style="flex-grow: 1;">
-                <p style="margin-bottom: 15px; font-size: 14px; color: #444;">
-                    ${isProtected 
-                        ? 'This document is currently <strong>protected</strong>. Enter a new password to change it, or clear the boxes to remove protection.' 
-                        : 'Enter a password to encrypt this document. The file will be locked with AES-GCM encryption upon saving.'}
-                </p>
+                ${descHtml}
                 <div style="margin-bottom: 15px;">
                     <label style="display:block; font-size:14px; font-weight:400; color:#333; margin-bottom:5px;">Document Password</label>
                     <input type="password" id="doc-protect-pw" placeholder="Enter password..." value="${isProtected ? state.documentPassword : ''}" style="width: 100%; padding: 8px; border: 2px solid var(--ui-theme-color); border-radius: 8px; outline: none; transition: border-color 0.2s;">

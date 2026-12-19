@@ -118,7 +118,11 @@
 
         const titleEl = document.getElementById('doc-title');
         let currentTitle = titleEl ? titleEl.innerText.replace(/ \*$/, '').trim() : 'Weekly Newsletter';
-        if (!currentTitle || currentTitle === 'Untitled Publication' || currentTitle === 'Publication1') {
+        const isDefaultUntitled = !currentTitle ||
+            currentTitle === 'Untitled Publication' ||
+            currentTitle === 'Publication1' ||
+            (window.OPI18n && typeof window.OPI18n.isDefaultDocumentTitle === 'function' && window.OPI18n.isDefaultDocumentTitle(currentTitle));
+        if (isDefaultUntitled) {
             currentTitle = 'Weekly Newsletter';
         }
 

@@ -60,6 +60,14 @@
                 dir: 'ltr',
                 status: 'community',
                 contributors: ['OpenPublisher Community (Issue #19)']
+            },
+            {
+                code: 'es',
+                nativeName: 'Español',
+                englishName: 'Spanish',
+                dir: 'ltr',
+                status: 'community',
+                contributors: ['OpenPublisher Community (Issue #19)']
             }
         ]
     };
@@ -78,7 +86,9 @@
         'lang.button_label': 'Language',
         'lang.status_tooltip': 'Change Display Language',
         'lang.close': 'Done',
-        'help.nav_forward': 'Forward'
+        'help.nav_forward': 'Forward',
+        'ribbon.picture_placeholder': 'Placeholder',
+        'doc.default_title': 'Publication{0}'
     };
 
     // Strict Safe-Zone Exclusions: NEVER translate or observe text inside user canvas, font lists, or editable content
@@ -1041,6 +1051,89 @@
         }
     }
 
+    const KNOWN_DEFAULT_DOC_TITLE_TEMPLATES = [
+        'Publication{0}',
+        'Publikation{0}',
+        'Publicación{0}',
+        '文書{0}',
+        'Publikasyon{0}',
+        'المنشور {0}'
+    ];
+
+    function escapeRegexLiteral(str) {
+        return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+    function getDefaultDocumentTitle(num = 1) {
+        const n = (Number.isFinite(Number(num)) && Number(num) >= 1) ? Math.floor(Number(num)) : 1;
+        const translated = translateKeyOrPhrase('doc.default_title', [n]);
+        if (translated && translated !== 'doc.default_title') {
+            return translated;
+        }
+        return `Publication${n}`;
+    }
+
+    function parseDefaultDocumentTitle(rawTitle) {
+        const clean = String(rawTitle || '').replace(/ \*$/, '').trim();
+        if (!clean) return null;
+
+        const templates = new Set(KNOWN_DEFAULT_DOC_TITLE_TEMPLATES);
+        localeCache.forEach((locData) => {
+            if (locData && locData.ui && typeof locData.ui['doc.default_title'] === 'string') {
+                templates.add(locData.ui['doc.default_title']);
+            }
+        });
+
+        for (const tpl of templates) {
+            const idx = tpl.indexOf('{0}');
+            if (idx === -1) continue;
+            const prefix = tpl.slice(0, idx);
+            const suffix = tpl.slice(idx + 3);
+            const prefixRegex = prefix.endsWith(' ')
+                ? escapeRegexLiteral(prefix.slice(0, -1)) + '\\s*'
+                : escapeRegexLiteral(prefix);
+            const suffixRegex = escapeRegexLiteral(suffix);
+            const re = new RegExp(`^${prefixRegex}(\\d+)${suffixRegex}$`);
+            const match = clean.match(re);
+            if (match) {
+                const parsedNum = parseInt(match[1], 10);
+                if (Number.isFinite(parsedNum) && parsedNum >= 1) {
+                    return { num: parsedNum, clean };
+                }
+            }
+        }
+        return null;
+    }
+
+    function isDefaultDocumentTitle(rawTitle) {
+        return !!parseDefaultDocumentTitle(rawTitle);
+    }
+
+    function syncDefaultDocumentTitle() {
+        const titleEl = document.getElementById('doc-title');
+        if (!titleEl) return false;
+        if (document.activeElement === titleEl) return false;
+        if (
+            window._wrapperHasSavedOnDisk ||
+            window._userManuallyRenamedTitle ||
+            window._wrapperBoundTitle ||
+            (window.state && (window.state._wrapperHasSavedOnDisk || window.state._wrapperBoundTitle))
+        ) {
+            return false;
+        }
+
+        const raw = String(titleEl.innerText || titleEl.textContent || '');
+        const hasDirtyStar = / \*$/.test(raw);
+        const parsed = parseDefaultDocumentTitle(raw);
+        if (!parsed) return false;
+
+        const nextTitle = getDefaultDocumentTitle(parsed.num) + (hasDirtyStar ? ' *' : '');
+        if (raw !== nextTitle) {
+            titleEl.innerText = nextTitle;
+        }
+        return true;
+    }
+
     function syncLanguageTriggerBadges() {
         const codeBadge = document.getElementById('status-lang-code');
         if (codeBadge) {
@@ -1074,6 +1167,7 @@
 
         activeLocaleCode = nextEffective;
         applyDocumentDirectionAndLang(activeLocaleCode);
+        syncDefaultDocumentTitle();
 
         if (document.body) {
             translateSubtree(document.body);
@@ -1376,6 +1470,7 @@
 
         activeLocaleCode = targetCode;
         applyDocumentDirectionAndLang(activeLocaleCode);
+        syncDefaultDocumentTitle();
 
         if (document.body) {
             if (activeLocaleCode !== DEFAULT_LOCALE) {
@@ -1412,6 +1507,9 @@
         openModal: showLanguageModal,
         closeModal: closeLanguageModal,
         syncRtlLayout: syncRtlCoordDisplayPosition,
+        getDefaultDocumentTitle,
+        isDefaultDocumentTitle,
+        syncDefaultDocumentTitle,
         onChange: (cb) => {
             if (typeof cb === 'function') {
                 changeListeners.add(cb);

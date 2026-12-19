@@ -52,7 +52,8 @@ const BASE_UI_KEYS = {
     'lang.status_tooltip': 'Change Display Language',
     'lang.close': 'Done',
     'help.nav_forward': 'Forward',
-    'ribbon.picture_placeholder': 'Placeholder'
+    'ribbon.picture_placeholder': 'Placeholder',
+    'doc.default_title': 'Publication{0}'
 };
 
 const BASE_PATTERNS = {
@@ -426,7 +427,7 @@ function extractFromHtmlChunk(html, addCandidate) {
     });
 
     // 2. Extract multi-line <br> button/span labels as joined single phrases (2 to 5 lines) and mask them so orphan half-lines aren't added separately
-    const brMultiRe = />((?:[^<>]{1,60}?<br\s*\/?>){1,4}[^<>]{1,60}?)</gi;
+    const brMultiRe = />((?:[^<>]{1,120}?<br\s*\/?>){1,4}[^<>]{1,120}?)</gi;
     cleaned = cleaned.replace(brMultiRe, (full, inner) => {
         if (inner.includes('${')) return '><';
         const parts = inner.split(/<br\s*\/?>/i).map(p => p.trim()).filter(Boolean);

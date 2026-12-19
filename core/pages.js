@@ -1322,7 +1322,11 @@ function handleNewDocument() {
             state.dpi = d;
             state.unit = u;
             const titleEl = document.getElementById('doc-title');
-            if (titleEl) titleEl.innerText = 'Publication1';
+            if (titleEl) {
+                titleEl.innerText = (window.OPI18n && typeof window.OPI18n.getDefaultDocumentTitle === 'function')
+                    ? window.OPI18n.getDefaultDocumentTitle(1)
+                    : 'Publication1';
+            }
             if (typeof window.notifyDesktopNewDocument === 'function') {
                 window.notifyDesktopNewDocument(true);
             } else {

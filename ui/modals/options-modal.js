@@ -506,6 +506,9 @@ window.resetRibbonTabs = window.resetRibbonToDefaults;
 
 // Switch between Options Modal tabs
 window.switchOptionsTab = function(activeId) {
+    if (typeof window.closeOptionsSelectPortal === 'function') {
+        window.closeOptionsSelectPortal();
+    }
     const isDark = document.body.classList.contains('dark-mode');
     document.querySelectorAll('.opt-tab').forEach(el => {
         el.classList.remove('active');
@@ -978,6 +981,48 @@ window.showOptionsModal = function(initialTab) {
     } catch(e) {}
 
     const tabs = ['General', 'Proofing', 'Save', 'Language', 'Advanced', 'Customize Ribbon', 'Trust Center'];
+    const tabLabels = {
+        'General': tr('General'),
+        'Proofing': tr('Proofing'),
+        'Save': tr('Save'),
+        'Language': tr('Language'),
+        'Advanced': tr('Advanced'),
+        'Customize Ribbon': tr('Customize Ribbon'),
+        'Trust Center': tr('Trust Center')
+    };
+    const formatCurrentUiDisplayLanguageHtml = () => {
+        if (!window.OPI18n || typeof window.OPI18n.getManifest !== 'function') {
+            return '<span data-no-i18n="true">English</span>';
+        }
+        const pref = typeof window.OPI18n.getPreference === 'function' ? window.OPI18n.getPreference() : 'auto';
+        const activeCode = typeof window.OPI18n.getLocale === 'function' ? window.OPI18n.getLocale() : 'en';
+        const manifest = window.OPI18n.getManifest() || {};
+        const list = Array.isArray(manifest.locales) ? manifest.locales : [];
+        const activeInfo = list.find(l => l.code === activeCode) || { code: activeCode, nativeName: activeCode.toUpperCase(), englishName: activeCode.toUpperCase() };
+        const displayName = activeInfo.nativeName === activeInfo.englishName
+            ? activeInfo.nativeName
+            : `${activeInfo.nativeName} (${activeInfo.englishName})`;
+        if (pref === 'auto') {
+            const autoLabel = tr('lang.auto_option') === 'lang.auto_option' ? 'Auto (Browser Default)' : tr('lang.auto_option');
+            const detectedLabel = (window.OPI18n && typeof window.OPI18n.t === 'function')
+                ? window.OPI18n.t('lang.auto_detected', [displayName], `Detected: ${displayName}`)
+                : `Detected: ${displayName}`;
+            return `<span data-no-i18n="true">${_optEscapeHtml(autoLabel)} - ${_optEscapeHtml(detectedLabel)}</span>`;
+        }
+        return `<span data-no-i18n="true">${_optEscapeHtml(displayName)}</span>`;
+    };
+    window._syncOptionsDisplayLanguageReadout = () => {
+        const el = document.getElementById('opt-ui-display-lang');
+        if (el) el.innerHTML = formatCurrentUiDisplayLanguageHtml();
+    };
+    if (!window._optDisplayLangListenerBound && window.OPI18n && typeof window.OPI18n.onChange === 'function') {
+        window._optDisplayLangListenerBound = true;
+        window.OPI18n.onChange(() => {
+            if (typeof window._syncOptionsDisplayLanguageReadout === 'function') {
+                window._syncOptionsDisplayLanguageReadout();
+            }
+        });
+    }
     const validTabIds = tabs.map(t => t.toLowerCase().replace(' ', '-'));
     const requestedTabId = (typeof initialTab === 'string' && initialTab.trim())
         ? initialTab.trim().toLowerCase().replace(/\s+/g, '-')
@@ -1230,7 +1275,20 @@ window.showOptionsModal = function(initialTab) {
             }
         } else if (tab === 'Language') {
             tabContent = `
-                <strong style="${sectionHeadingStyle}">Office proofing and display language</strong>
+                <strong style="${sectionHeadingStyle}">${_optEscapeHtml(tr('Display Language'))}</strong>
+                <p style="font-size: 12px; opacity: 0.75; margin-top: 0; margin-bottom: 12px;">${_optEscapeHtml(tr('Choose the display language for Open Publisher menus, ribbons, sidebars, and dialogs.'))}</p>
+                <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+                    <span style="font-size: 12px; width: 120px;">${_optEscapeHtml(tr('Current language:'))}</span>
+                    <div id="opt-ui-display-lang" style="flex: 1; min-width: 170px; padding: 6px 10px; border: 1px solid var(--ui-border, #ccc); border-radius: 4px; background: var(--ui-surface-bg, rgba(148,163,184,0.08)); color: var(--ui-text, #222); font-size: 12px; font-weight: 600;">
+                        ${formatCurrentUiDisplayLanguageHtml()}
+                    </div>
+                    <button type="button" onclick="if(typeof window.showLanguageModal === 'function') window.showLanguageModal();" style="padding: 6px 12px; border: 1px solid var(--ui-theme-color, #007670); border-radius: 4px; background: var(--ui-theme-color, #007670); color: #ffffff; font-size: 12px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;">
+                        <i class="fas fa-globe"></i> ${_optEscapeHtml(tr('Change Language...'))}
+                    </button>
+                </div>
+
+                <hr style="${dividerStyle}">
+                <strong style="${sectionHeadingStyle}">${_optEscapeHtml(tr('Proofing Language'))}</strong>
                 <p style="font-size: 12px; opacity: 0.75; margin-top: 0; margin-bottom: 12px;">Set the proofing dictionary language used for spell check and grammar verification.</p>
                 <div style="display: flex; align-items: center; gap: 15px;">
                     <span style="font-size: 12px; width: 120px;">Proofing language:</span>
@@ -1431,10 +1489,20 @@ window.showOptionsModal = function(initialTab) {
     `;
 
     DialogSystem.show('Options', html, () => {
+        if (typeof window.closeOptionsSelectPortal === 'function') {
+            window.closeOptionsSelectPortal();
+        }
         saveGlobalOptions(true);
     }, false, 'OK', () => {
+        if (typeof window.closeOptionsSelectPortal === 'function') {
+            window.closeOptionsSelectPortal();
+        }
         saveGlobalOptions(false);
     });
+
+    if (typeof window._initOptionsFloatingSelects === 'function') {
+        window._initOptionsFloatingSelects();
+    }
 
     setTimeout(() => {
         if (typeof window.renderRibbonCustomizeList === 'function') {
@@ -1442,3 +1510,201 @@ window.showOptionsModal = function(initialTab) {
         }
     }, 50);
 };
+
+// Portal-based viewport-fixed positioning for custom dropdowns inside the scrollable Options modal
+(function initOptionsSelectPortalManager() {
+    let activePortal = null; // { wrapper, list, panel, cleanup }
+
+    function closeOptionsSelectPortal() {
+        if (!activePortal) return;
+        const { wrapper, list, cleanup } = activePortal;
+        activePortal = null;
+
+        if (typeof cleanup === 'function') {
+            try { cleanup(); } catch (_) {}
+        }
+
+        if (list) {
+            list.classList.remove('op-opt-select-portal');
+            list.removeAttribute('dir');
+            list.style.display = 'none';
+            list.style.visibility = '';
+            list.style.position = 'absolute';
+            list.style.top = 'calc(100% + 2px)';
+            list.style.bottom = 'auto';
+            list.style.left = '0';
+            list.style.right = '0';
+            list.style.width = '';
+            list.style.minWidth = '';
+            list.style.maxWidth = '';
+            list.style.maxHeight = '220px';
+            list.style.zIndex = '100005';
+            list.style.fontFamily = '';
+
+            if (wrapper && wrapper.isConnected) {
+                wrapper.appendChild(list);
+            } else if (list.parentNode) {
+                list.parentNode.removeChild(list);
+            }
+        }
+    }
+
+    function openOptionsSelectPortal(wrapper, list, panel) {
+        if (!wrapper || !wrapper.isConnected || !list) return;
+
+        // Close any previously open dropdowns
+        closeOptionsSelectPortal();
+        document.querySelectorAll('.custom-dom-select-list').forEach((el) => {
+            if (el !== list) el.style.display = 'none';
+        });
+
+        const rect = wrapper.getBoundingClientRect();
+        const vw = window.innerWidth || document.documentElement.clientWidth || 1024;
+        const vh = window.innerHeight || document.documentElement.clientHeight || 768;
+        const isRtl = document.documentElement.getAttribute('dir') === 'rtl';
+        const margin = 8;
+        const gap = 3;
+        const preferredMaxH = 220;
+        const triggerW = Math.max(80, Math.round(rect.width));
+        const maxMenuW = Math.max(triggerW, Math.min(360, vw - margin * 2));
+
+        // Inherit computed UI font so Arabic/Japanese/Latin scripts match the Options dialog
+        try {
+            const computedFont = window.getComputedStyle(wrapper).fontFamily;
+            if (computedFont) list.style.fontFamily = computedFont;
+        } catch (_) {}
+
+        // Portal onto document.body to escape #opt-main-panel overflow-y:auto and .custom-dialog transform
+        list.classList.add('op-opt-select-portal');
+        list.setAttribute('dir', isRtl ? 'rtl' : 'ltr');
+        list.style.visibility = 'hidden';
+        list.style.display = 'block';
+        list.style.position = 'fixed';
+        list.style.zIndex = '1000060';
+        list.style.top = '0px';
+        list.style.bottom = 'auto';
+        list.style.left = '0px';
+        list.style.right = 'auto';
+        list.style.minWidth = triggerW + 'px';
+        list.style.width = 'auto';
+        list.style.maxWidth = maxMenuW + 'px';
+        list.style.maxHeight = preferredMaxH + 'px';
+        document.body.appendChild(list);
+
+        // Measure natural dimensions
+        const contentH = Math.min(list.scrollHeight || preferredMaxH, preferredMaxH);
+        const spaceBelow = Math.max(0, vh - rect.bottom - margin - gap);
+        const spaceAbove = Math.max(0, rect.top - margin - gap);
+        const openUpward = (spaceBelow < Math.min(preferredMaxH, contentH) && spaceAbove > spaceBelow);
+
+        let topPos = rect.bottom + gap;
+        let finalMaxH = preferredMaxH;
+        if (openUpward) {
+            finalMaxH = Math.min(preferredMaxH, Math.max(60, spaceAbove));
+            list.style.maxHeight = finalMaxH + 'px';
+            const renderedH = Math.min(list.scrollHeight || finalMaxH, finalMaxH);
+            topPos = Math.max(margin, rect.top - renderedH - gap);
+        } else {
+            finalMaxH = Math.min(preferredMaxH, Math.max(60, spaceBelow));
+            list.style.maxHeight = finalMaxH + 'px';
+            const renderedH = Math.min(list.scrollHeight || finalMaxH, finalMaxH);
+            topPos = Math.max(margin, Math.min(rect.bottom + gap, vh - margin - renderedH));
+        }
+
+        const menuW = Math.min(Math.max(triggerW, Math.ceil(list.offsetWidth || triggerW)), maxMenuW);
+        list.style.width = menuW + 'px';
+
+        let leftPos = isRtl ? (rect.right - menuW) : rect.left;
+        leftPos = Math.max(margin, Math.min(leftPos, vw - menuW - margin));
+
+        list.style.left = Math.round(leftPos) + 'px';
+        list.style.top = Math.round(topPos) + 'px';
+        list.style.visibility = 'visible';
+
+        const onOutsideMouseDown = (e) => {
+            if (!e || !e.target) return;
+            if (list.contains(e.target) || wrapper.contains(e.target)) return;
+            closeOptionsSelectPortal();
+        };
+        const onEscapeKey = (e) => {
+            if (e && e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
+                if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+                closeOptionsSelectPortal();
+            }
+        };
+        const onDismiss = () => closeOptionsSelectPortal();
+
+        document.addEventListener('mousedown', onOutsideMouseDown, true);
+        document.addEventListener('keydown', onEscapeKey, true);
+        window.addEventListener('resize', onDismiss, { passive: true });
+        if (panel) panel.addEventListener('scroll', onDismiss, { passive: true });
+
+        let overlayObserver = null;
+        const overlay = document.getElementById('custom-dialog-overlay');
+        if (overlay && typeof MutationObserver !== 'undefined') {
+            overlayObserver = new MutationObserver(() => {
+                if (overlay.style.display === 'none' || !wrapper.isConnected) {
+                    closeOptionsSelectPortal();
+                }
+            });
+            overlayObserver.observe(overlay, { attributes: true, attributeFilter: ['style'], childList: true });
+        }
+
+        activePortal = {
+            wrapper,
+            list,
+            panel,
+            cleanup: () => {
+                document.removeEventListener('mousedown', onOutsideMouseDown, true);
+                document.removeEventListener('keydown', onEscapeKey, true);
+                window.removeEventListener('resize', onDismiss);
+                if (panel) panel.removeEventListener('scroll', onDismiss);
+                if (overlayObserver) overlayObserver.disconnect();
+            }
+        };
+    }
+
+    window.closeOptionsSelectPortal = closeOptionsSelectPortal;
+
+    window._initOptionsFloatingSelects = function() {
+        closeOptionsSelectPortal();
+        const panel = document.getElementById('opt-main-panel');
+        if (!panel) return;
+
+        // Also close theme dropdown if user scrolls the Options pane while it is open
+        panel.addEventListener('scroll', () => {
+            const themeDrop = document.getElementById('ribbon-theme-dropdown');
+            if (themeDrop && themeDrop.style.display === 'block') {
+                themeDrop.style.display = 'none';
+            }
+        }, { passive: true });
+
+        panel.querySelectorAll('.custom-dom-select').forEach((wrapper) => {
+            const list = wrapper.querySelector('.custom-dom-select-list');
+            if (!list) return;
+
+            list.onclick = (e) => {
+                if (e) e.stopPropagation();
+            };
+
+            Array.from(list.children).forEach((optDiv) => {
+                const origOptClick = optDiv.onclick;
+                optDiv.onclick = (e) => {
+                    if (typeof origOptClick === 'function') origOptClick.call(optDiv, e);
+                    closeOptionsSelectPortal();
+                };
+            });
+
+            wrapper.onclick = (e) => {
+                if (e) e.stopPropagation();
+                const isAlreadyOpen = !!(activePortal && activePortal.list === list && list.style.display === 'block');
+                closeOptionsSelectPortal();
+                if (!isAlreadyOpen) {
+                    openOptionsSelectPortal(wrapper, list, panel);
+                }
+            };
+        });
+    };
+})();

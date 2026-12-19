@@ -6364,10 +6364,14 @@ body.linking-mode, body.linking-mode * {
 #ribbon-theme-dropdown {
     position: fixed !important;
     z-index: 1000050 !important;
-    width: 220px !important;
+    width: max-content !important;
+    min-width: 240px !important;
+    max-width: 340px !important;
+    box-sizing: border-box;
 }
 #ribbon-theme-dropdown .dropdown-item {
     white-space: nowrap;
+    padding-right: 16px;
 }
 #ribbon-theme-dropdown .dropdown-item .theme-item-label {
     color: var(--ui-text);
@@ -6493,19 +6497,28 @@ body.dark-mode .custom-dom-select:hover {
 body.dark-mode .custom-dom-select > span {
     color: var(--ui-text) !important;
 }
-body.dark-mode .custom-dom-select > div:last-child {
+body.dark-mode .custom-dom-select-list {
     background: var(--ui-panel-bg) !important;
     border-color: var(--ui-border) !important;
 }
-body.dark-mode .custom-dom-select > div:last-child > div {
+body.dark-mode .custom-dom-select-list > .custom-dom-select-option {
     color: var(--ui-text) !important;
     background: transparent !important;
 }
-body.dark-mode .custom-dom-select > div:last-child > div.is-selected {
+body.dark-mode .custom-dom-select-list > .custom-dom-select-option.is-selected {
     background: rgba(0, 168, 158, 0.2) !important;
 }
-body.dark-mode .custom-dom-select > div:last-child > div:hover {
+body.dark-mode .custom-dom-select-list > .custom-dom-select-option:hover {
     background: var(--ui-hover-bg) !important;
+}
+.custom-dom-select-list.op-opt-select-portal {
+    position: fixed !important;
+    z-index: 1000060 !important;
+    box-sizing: border-box;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22) !important;
+}
+.custom-dom-select-list.op-opt-select-portal > .custom-dom-select-option {
+    white-space: nowrap;
 }
 
 /* Styled Tables Modal */
