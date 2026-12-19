@@ -378,9 +378,53 @@ function createWrapper(htmlContent) {
         <div class="rotate-handle"></div>
     `;
     paper.appendChild(el);
-    selectElement(el);
+    window._opCreatingWrapper = true;
+    try {
+        selectElement(el);
+    } finally {
+        window._opCreatingWrapper = false;
+    }
     updateThumbnails();
-    pushHistory(true);
+
+    // Defer the initial history commit to a microtask so callers that configure final
+    // width/height/left/top and data-* attributes right after createWrapper() never
+    // commit a premature 200x100 at (50, 50) snapshot to Undo/Redo history.
+    if (!window._opPendingCreatedWrappers) window._opPendingCreatedWrappers = [];
+    window._opPendingCreatedWrappers.push({ el: el, gen: window._opUndoRedoGeneration || 0 });
+    if (!window._opPendingWrapperCommitScheduled) {
+        window._opPendingWrapperCommitScheduled = true;
+        Promise.resolve().then(() => {
+            window._opPendingWrapperCommitScheduled = false;
+            const batch = window._opPendingCreatedWrappers.splice(0);
+            const curGen = window._opUndoRedoGeneration || 0;
+            const liveItems = batch.filter(item => item && item.el && item.el.isConnected && item.gen === curGen);
+            if (liveItems.length === 0) return;
+
+            liveItems.forEach(({ el: itemEl }) => {
+                if (!itemEl.hasAttribute('data-aspect-ratio')) {
+                    const w = parseFloat(itemEl.style.width) || itemEl.offsetWidth || 0;
+                    const h = parseFloat(itemEl.style.height) || itemEl.offsetHeight || 0;
+                    if (w > 0 && h > 0) {
+                        itemEl.setAttribute('data-aspect-ratio', String(w / h));
+                    }
+                }
+            });
+
+            const activeEl = (typeof state !== 'undefined') ? state.selectedEl : null;
+            if (activeEl && liveItems.some(item => item.el === activeEl)) {
+                if (typeof window.ContextRibbonSystem !== 'undefined' && typeof window.ContextRibbonSystem.updateTabs === 'function') {
+                    window.ContextRibbonSystem.updateTabs(activeEl, true);
+                } else if (window.DimensionControlService && typeof window.DimensionControlService.sync === 'function') {
+                    window.DimensionControlService.sync(activeEl, true);
+                }
+                if (typeof window.renderSelectionOverlays === 'function') {
+                    window.renderSelectionOverlays();
+                }
+            }
+            if (typeof updateThumbnails === 'function') updateThumbnails();
+            if (typeof pushHistory === 'function') pushHistory(true);
+        });
+    }
     return el;
 }
 window.createWrapper = createWrapper;

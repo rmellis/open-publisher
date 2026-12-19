@@ -218,6 +218,11 @@
                 
                 el.setAttribute('data-scaleX', "1");
                 el.setAttribute('data-scaleY', "1");
+                if (typeof window.applyDefaultImageLockRatio === 'function') {
+                    window.applyDefaultImageLockRatio(el, finalWidth, finalHeight);
+                } else if (finalWidth > 0 && finalHeight > 0) {
+                    el.setAttribute('data-aspect-ratio', String(finalWidth / finalHeight));
+                }
                 
                 // Inject the HTML with the exact resize handles so it behaves normally
                 el.innerHTML = `
@@ -315,6 +320,11 @@
         el.setAttribute('data-type', 'image');
         el.setAttribute('data-scaleX', "1");
         el.setAttribute('data-scaleY', "1");
+        if (typeof window.applyDefaultImageLockRatio === 'function') {
+            window.applyDefaultImageLockRatio(el, width, height);
+        } else if (width > 0 && height > 0) {
+            el.setAttribute('data-aspect-ratio', String(width / height));
+        }
 
         el.innerHTML = `
             <div class="element-content">
@@ -861,15 +871,32 @@
             const minH = d.minH !== undefined ? d.minH : 10;
 
             // --- Aspect Ratio Lock ---
-            if ((e.shiftKey || (state.selectedEl && state.selectedEl.getAttribute('data-aspect-lock') === 'true')) && !state.cropMode) {
+            // Corner handles: XOR with Shift; middle edge handles: free single-axis unless Shift is held.
+            const isElementLocked = (typeof window.isElementAspectLocked === 'function')
+                ? window.isElementAspectLocked(state.selectedEl)
+                : !!(state.selectedEl && state.selectedEl.getAttribute('data-aspect-lock') !== 'false' && state.selectedEl.getAttribute('data-lock-aspect') !== 'false');
+            const isCornerHandle = (d.dir === 'nw' || d.dir === 'ne' || d.dir === 'sw' || d.dir === 'se');
+            const isMiddleEdgeHandle = (d.dir === 'n' || d.dir === 's' || d.dir === 'e' || d.dir === 'w');
+            const isAspectLocked = !state.cropMode && (
+                isCornerHandle
+                    ? (isElementLocked !== Boolean(e.shiftKey))
+                    : (isMiddleEdgeHandle ? Boolean(e.shiftKey) : (isElementLocked !== Boolean(e.shiftKey)))
+            );
+            if (!state.cropMode && typeof window.updateResizeStatusHint === 'function') {
+                window.updateResizeStatusHint(d.dir, isElementLocked, Boolean(e.shiftKey));
+            }
+            d._usedFreeResize = !isAspectLocked && !state.cropMode;
+            if (isAspectLocked) {
                 const safeW = d.w || 1;
                 const safeH = d.h || 1;
                 const scaleFactorX = Math.abs(rawW / safeW);
                 const scaleFactorY = Math.abs(rawH / safeH);
+                const minScale = Math.max(minW / safeW, minH / safeH);
                 let dominantScale = 1;
                 if (d.dir === 'e' || d.dir === 'w') dominantScale = scaleFactorX;
                 else if (d.dir === 'n' || d.dir === 's') dominantScale = scaleFactorY;
                 else dominantScale = Math.max(scaleFactorX, scaleFactorY);
+                dominantScale = Math.max(dominantScale, minScale);
 
                 if (canMirror) {
                     const signX = rawW < 0 ? -1 : 1;

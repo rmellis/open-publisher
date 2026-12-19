@@ -7024,6 +7024,148 @@ html.dark-mode .element-quick-actions:hover .quick-action-lock.is-locked:hover {
     color: #fbbf24;
 }
 
+/* Aspect Ratio Chain-Link Quick Action Button */
+.element-quick-actions .quick-action-aspect-lock {
+    color: #64748b;
+}
+
+.element-quick-actions .quick-action-aspect-lock.is-locked {
+    color: var(--ui-theme-color, #007670);
+    background-color: rgba(0, 118, 112, 0.12);
+    opacity: 0.96;
+}
+
+.element-quick-actions:hover .quick-action-aspect-lock:hover {
+    background-color: rgba(0, 0, 0, 0.06);
+    color: var(--ui-theme-color, #007670);
+}
+
+.element-quick-actions:hover .quick-action-aspect-lock.is-locked:hover {
+    background-color: rgba(0, 118, 112, 0.2);
+    color: var(--ui-theme-dark, #004d49);
+}
+
+body.dark-mode .element-quick-actions .quick-action-aspect-lock,
+html.dark-mode .element-quick-actions .quick-action-aspect-lock {
+    color: #94a3b8;
+}
+
+body.dark-mode .element-quick-actions .quick-action-aspect-lock.is-locked,
+html.dark-mode .element-quick-actions .quick-action-aspect-lock.is-locked {
+    color: #2dd4bf;
+    background-color: rgba(45, 212, 191, 0.18);
+    opacity: 1;
+}
+
+body.dark-mode .element-quick-actions:hover .quick-action-aspect-lock.is-locked:hover,
+html.dark-mode .element-quick-actions:hover .quick-action-aspect-lock.is-locked:hover {
+    background-color: rgba(45, 212, 191, 0.28);
+    color: #5eead4;
+}
+
+/* Format Picture Sidebar: Lock Aspect Ratio Card & Switch */
+.op-fp-aspect-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.op-fp-toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    cursor: pointer;
+    user-select: none;
+    margin: 0;
+}
+
+.op-fp-toggle-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ui-text, #1e293b);
+}
+
+.op-fp-toggle-hint {
+    font-size: 11px;
+    line-height: 1.35;
+    color: var(--ui-text-muted, #64748b);
+}
+
+.op-fp-switch {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    width: 34px;
+    height: 18px;
+    flex-shrink: 0;
+}
+
+.op-fp-switch input {
+    position: absolute;
+    opacity: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    cursor: pointer;
+    z-index: 2;
+}
+
+.op-fp-switch-track {
+    position: relative;
+    width: 34px;
+    height: 18px;
+    border-radius: 999px;
+    background: #cbd5e1;
+    transition: background-color 0.18s ease;
+    display: block;
+}
+
+.op-fp-switch-track::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    inset-inline-start: 2px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+    transition: transform 0.18s ease;
+}
+
+.op-fp-switch input:checked + .op-fp-switch-track {
+    background: var(--ui-theme-color, #007670);
+}
+
+.op-fp-switch input:checked + .op-fp-switch-track::after {
+    transform: translateX(16px);
+}
+
+html[dir="rtl"] .op-fp-switch input:checked + .op-fp-switch-track::after {
+    transform: translateX(-16px);
+}
+
+.op-fp-switch input:focus-visible + .op-fp-switch-track {
+    outline: 2px solid var(--ui-theme-color, #007670);
+    outline-offset: 2px;
+}
+
+body.dark-mode .op-fp-toggle-label,
+html.dark-mode .op-fp-toggle-label {
+    color: var(--ui-text, #f1f5f9);
+}
+
+body.dark-mode .op-fp-toggle-hint,
+html.dark-mode .op-fp-toggle-hint {
+    color: var(--ui-text-muted, #94a3b8);
+}
+
+body.dark-mode .op-fp-switch-track,
+html.dark-mode .op-fp-switch-track {
+    background: #475569;
+}
+
 /* Locked element overlay: hide handles and show locked border */
 .selected-overlay.is-locked .resize-handle,
 .selected-overlay.is-locked .rotate-handle,

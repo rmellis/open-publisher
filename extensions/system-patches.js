@@ -405,6 +405,9 @@ function computeMultiDragBounds(els) {
                         if (typeof window.syncImageFitUI === 'function' && shouldHaveFit) {
                             window.syncImageFitUI(el);
                         }
+                        if (typeof window.syncAspectLockUI === 'function') {
+                            window.syncAspectLockUI(el);
+                        }
                     }
                 }
 
@@ -2352,12 +2355,47 @@ function computeMultiDragBounds(els) {
         }
     };
 
+    window.syncAspectLockUI = function(el) {
+        const target = el || ((typeof state !== 'undefined') ? state.selectedEl : null);
+        const tr = (s) => (typeof window.t === 'function' ? window.t(s) : s);
+        const isLocked = target
+            ? (typeof window.isElementAspectLocked === 'function'
+                ? window.isElementAspectLocked(target)
+                : (target.getAttribute('data-aspect-lock') !== 'false' && target.getAttribute('data-lock-aspect') !== 'false'))
+            : false;
+
+        const tooltip = isLocked
+            ? tr('Aspect Ratio Locked (click to unlock, or hold Shift while dragging)')
+            : tr('Aspect Ratio Unlocked (click to lock, or hold Shift while dragging)');
+
+        const overlayContainer = document.getElementById('selection-overlay-container');
+        if (overlayContainer) {
+            overlayContainer.querySelectorAll('.quick-action-aspect-lock').forEach(btn => {
+                btn.classList.toggle('is-locked', isLocked);
+                btn.setAttribute('title', tooltip);
+                btn.setAttribute('aria-label', tooltip);
+                btn.setAttribute('aria-pressed', isLocked ? 'true' : 'false');
+                const icon = btn.querySelector('i');
+                if (icon) {
+                    icon.className = isLocked ? 'fa-solid fa-link' : 'fa-solid fa-link-slash';
+                }
+            });
+        }
+
+        const fpToggle = document.getElementById('fp-lock-aspect-ratio');
+        if (fpToggle) {
+            fpToggle.checked = isLocked;
+            fpToggle.disabled = !target;
+        }
+    };
+
     window.renderElementQuickActions = function(overlay, el) {
         if (!overlay || !el) return;
 
         const oldPill = overlay.querySelector('.element-quick-actions');
         if (oldPill) oldPill.remove();
 
+        const tr = (s) => (typeof window.t === 'function' ? window.t(s) : s);
         const isGroupOverlay = overlay.classList.contains('group-selection-overlay') || el.id === 'group-selection-overlay';
         const multiTargets = (isGroupOverlay && Array.isArray(state.multiSelected) && state.multiSelected.length > 0)
             ? state.multiSelected
@@ -2401,6 +2439,23 @@ function computeMultiDragBounds(els) {
             `;
         }
 
+        let aspectBtnHtml = '';
+        if (!isGroupOverlay) {
+            const isAspectLocked = (typeof window.isElementAspectLocked === 'function')
+                ? window.isElementAspectLocked(el)
+                : (el.getAttribute('data-aspect-lock') !== 'false' && el.getAttribute('data-lock-aspect') !== 'false');
+            const aspectTooltip = (isAspectLocked
+                ? tr('Aspect Ratio Locked (click to unlock, or hold Shift while dragging)')
+                : tr('Aspect Ratio Unlocked (click to lock, or hold Shift while dragging)')
+            ).replace(/"/g, '&quot;');
+            aspectBtnHtml = `
+                <button type="button" class="quick-action-btn quick-action-aspect-lock ${isAspectLocked ? 'is-locked' : ''}" title="${aspectTooltip}" aria-label="${aspectTooltip}" aria-pressed="${isAspectLocked ? 'true' : 'false'}">
+                    <i class="fa-solid ${isAspectLocked ? 'fa-link' : 'fa-link-slash'}"></i>
+                </button>
+                <div class="quick-action-divider"></div>
+            `;
+        }
+
         const pill = document.createElement('div');
         pill.className = 'element-quick-actions';
         pill.setAttribute('role', 'toolbar');
@@ -2409,6 +2464,7 @@ function computeMultiDragBounds(els) {
         pill.innerHTML = `
             ${groupBtnHtml}
             ${fitBtnHtml}
+            ${aspectBtnHtml}
             <button type="button" class="quick-action-btn quick-action-lock ${isLocked ? 'is-locked' : ''}" title="${lockTooltip}" aria-label="${lockTooltip}">
                 <i class="fas ${isLocked ? 'fa-lock' : 'fa-lock-open'}"></i>
             </button>
@@ -2465,6 +2521,31 @@ function computeMultiDragBounds(els) {
                 e.stopPropagation();
                 if (typeof window.cycleImageFitMode === 'function') {
                     window.cycleImageFitMode(el);
+                }
+            });
+        }
+
+        const aspectLockBtn = pill.querySelector('.quick-action-aspect-lock');
+        if (aspectLockBtn) {
+            aspectLockBtn.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+            });
+            aspectLockBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (!el) return;
+                if (typeof state !== 'undefined' && state.selectedEl !== el && typeof window.selectElement === 'function') {
+                    window.selectElement(el, { allowGroupSubselect: true });
+                }
+                const currentlyLocked = (typeof window.isElementAspectLocked === 'function')
+                    ? window.isElementAspectLocked(el)
+                    : (el.getAttribute('data-aspect-lock') !== 'false' && el.getAttribute('data-lock-aspect') !== 'false');
+                const nextLocked = !currentlyLocked;
+                if (window.DimensionControlService && typeof window.DimensionControlService.toggleAspectLock === 'function') {
+                    window.DimensionControlService.toggleAspectLock(nextLocked);
+                } else if (typeof ContextRibbonActions !== 'undefined' && typeof ContextRibbonActions.toggleAspectLock === 'function') {
+                    ContextRibbonActions.toggleAspectLock(nextLocked);
                 }
             });
         }
@@ -3549,6 +3630,17 @@ window.decryptDocumentData = async function(encryptedObj, password) {
                 </div>
             </div>
 
+            <div class="op-sidebar-section op-fp-aspect-card">
+                <label class="op-fp-toggle-row" for="fp-lock-aspect-ratio">
+                    <span class="op-fp-toggle-label">Lock Aspect Ratio</span>
+                    <span class="op-fp-switch">
+                        <input type="checkbox" id="fp-lock-aspect-ratio">
+                        <span class="op-fp-switch-track"></span>
+                    </span>
+                </label>
+                <div class="op-fp-toggle-hint">Keeps corner drags proportional. Side handles still stretch freely.</div>
+            </div>
+
             <div class="op-sidebar-section">
                 <span class="op-section-label">Light & Tone</span>
                 <div class="op-slider-row">
@@ -3808,6 +3900,9 @@ window.decryptDocumentData = async function(encryptedObj, password) {
                 if (typeof window.updateSliderFill === 'function') window.updateSliderFill(s);
             });
             syncFrameInputs(el);
+            if (typeof window.syncAspectLockUI === 'function') {
+                window.syncAspectLockUI(el);
+            }
         } else {
             if (panel.classList.contains('visible')) panel.classList.remove('visible');
             if (expander.classList.contains('visible')) expander.classList.remove('visible');
@@ -3898,6 +3993,18 @@ window.decryptDocumentData = async function(encryptedObj, password) {
             }
         }
     };
+
+    const fpAspectToggle = panel.querySelector('#fp-lock-aspect-ratio');
+    if (fpAspectToggle) {
+        fpAspectToggle.addEventListener('change', (e) => {
+            if (!state.selectedEl) return;
+            if (window.DimensionControlService && typeof window.DimensionControlService.toggleAspectLock === 'function') {
+                window.DimensionControlService.toggleAspectLock(e.target.checked);
+            } else if (typeof ContextRibbonActions !== 'undefined' && typeof ContextRibbonActions.toggleAspectLock === 'function') {
+                ContextRibbonActions.toggleAspectLock(e.target.checked);
+            }
+        });
+    }
 
     document.querySelectorAll('.op-sidebar-slider').forEach(s => {
         if (typeof window.updateSliderFill === 'function') window.updateSliderFill(s);
@@ -4055,6 +4162,9 @@ window.decryptDocumentData = async function(encryptedObj, password) {
     window.syncFormatPictureSidebarFrame = function(el) {
         if (el && el === state.selectedEl) {
             syncFrameInputs(el);
+            if (typeof window.syncAspectLockUI === 'function') {
+                window.syncAspectLockUI(el);
+            }
             if (el.classList.contains('has-picture-frame') && panel.classList.contains('visible')) {
                 switchSidebarTab('frame');
             } else if (!el.classList.contains('has-picture-frame')) {
@@ -7052,6 +7162,12 @@ window.decryptDocumentData = async function(encryptedObj, password) {
                         minW: 10,
                         minH: 10
                     };
+                    if (!state.cropMode && typeof window.updateResizeStatusHint === 'function') {
+                        const initLocked = (typeof window.isElementAspectLocked === 'function')
+                            ? window.isElementAspectLocked(state.selectedEl)
+                            : !!(state.selectedEl && state.selectedEl.getAttribute('data-aspect-lock') !== 'false' && state.selectedEl.getAttribute('data-lock-aspect') !== 'false');
+                        window.updateResizeStatusHint(state.dragData.dir, initLocked, Boolean(e.shiftKey));
+                    }
                     
                     const tbl = state.selectedEl.querySelector('table');
                     if (tbl) {
@@ -7899,17 +8015,34 @@ window.decryptDocumentData = async function(encryptedObj, password) {
             const minW = d.minW !== undefined ? d.minW : 10;
             const minH = d.minH !== undefined ? d.minH : 10;
 
-            // Aspect Ratio Lock (Standard Resize Only)
-            const isAspectLocked = (e.shiftKey || state.selectedEl.getAttribute('data-aspect-lock') === 'true') && !state.cropMode;
+            // Aspect Ratio Lock (Standard Resize Only):
+            // - Corner handles (nw, ne, sw, se): XOR with Shift (locked when element is locked; Shift temporarily toggles).
+            // - Middle edge handles (n, s, e, w): free single-axis resize even when locked; Shift scales proportionally.
+            const isElementLocked = (typeof window.isElementAspectLocked === 'function')
+                ? window.isElementAspectLocked(state.selectedEl)
+                : !!(state.selectedEl && state.selectedEl.getAttribute('data-aspect-lock') !== 'false' && state.selectedEl.getAttribute('data-lock-aspect') !== 'false');
+            const isCornerHandle = (d.dir === 'nw' || d.dir === 'ne' || d.dir === 'sw' || d.dir === 'se');
+            const isMiddleEdgeHandle = (d.dir === 'n' || d.dir === 's' || d.dir === 'e' || d.dir === 'w');
+            const isAspectLocked = !state.cropMode && (
+                isCornerHandle
+                    ? (isElementLocked !== Boolean(e.shiftKey))
+                    : (isMiddleEdgeHandle ? Boolean(e.shiftKey) : (isElementLocked !== Boolean(e.shiftKey)))
+            );
+            if (!state.cropMode && typeof window.updateResizeStatusHint === 'function') {
+                window.updateResizeStatusHint(d.dir, isElementLocked, Boolean(e.shiftKey));
+            }
+            d._usedFreeResize = !isAspectLocked && !state.cropMode;
             if (isAspectLocked) {
                 const safeW = d.w || 1;
                 const safeH = d.h || 1;
                 const scaleFactorX = Math.abs(rawW / safeW);
                 const scaleFactorY = Math.abs(rawH / safeH);
+                const minScale = Math.max(minW / safeW, minH / safeH);
                 let dominantScale = 1;
                 if (d.dir === 'e' || d.dir === 'w') dominantScale = scaleFactorX;
                 else if (d.dir === 'n' || d.dir === 's') dominantScale = scaleFactorY;
                 else dominantScale = Math.max(scaleFactorX, scaleFactorY);
+                dominantScale = Math.max(dominantScale, minScale);
 
                 if (canMirror) {
                     const signX = rawW < 0 ? -1 : 1;

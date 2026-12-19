@@ -2557,16 +2557,30 @@ window.ContextRibbonActions = {
     toggleAspectLock: function(locked) {
         if (!state.selectedEl) return;
         state.selectedEl.setAttribute('data-aspect-lock', locked ? 'true' : 'false');
-        if (locked) {
-            state.selectedEl.setAttribute('data-aspect-ratio', (state.selectedEl.offsetWidth / state.selectedEl.offsetHeight) || 1);
+        if (state.selectedEl.hasAttribute('data-lock-aspect')) {
+            state.selectedEl.setAttribute('data-lock-aspect', locked ? 'true' : 'false');
         }
+        if (locked) {
+            const w = parseFloat(state.selectedEl.style.width) || state.selectedEl.offsetWidth || 1;
+            const h = parseFloat(state.selectedEl.style.height) || state.selectedEl.offsetHeight || 1;
+            state.selectedEl.setAttribute('data-aspect-ratio', (w / h) || 1);
+        }
+        document.querySelectorAll('.ribbon-dim-lock, #sidebar-dim-lock, #sp-input-lock').forEach(cb => {
+            cb.checked = Boolean(locked);
+        });
+        if (typeof window.syncAspectLockUI === 'function') {
+            window.syncAspectLockUI(state.selectedEl);
+        }
+        if (typeof pushHistory === 'function') pushHistory();
     },
     updateElementSize: function(dim, val) {
         if (!state.selectedEl) return;
         const el = state.selectedEl;
         let newW = parseFloat(dim === 'w' ? val : (document.getElementById('ribbon-el-w')?.value || el.offsetWidth));
         let newH = parseFloat(dim === 'h' ? val : (document.getElementById('ribbon-el-h')?.value || el.offsetHeight));
-        const isLocked = el.getAttribute('data-aspect-lock') === 'true';
+        const isLocked = (typeof window.isElementAspectLocked === 'function')
+            ? window.isElementAspectLocked(el)
+            : (el.getAttribute('data-aspect-lock') !== 'false');
         const originalAspectRatio = parseFloat(el.getAttribute('data-aspect-ratio')) || (el.offsetWidth / el.offsetHeight) || 1;
         
         if (isLocked) {
@@ -3232,7 +3246,9 @@ window.ContextRibbonSystem = {
             if (wInput && hInput && lockInput) {
                 wInput.value = parseInt(el.offsetWidth);
                 hInput.value = parseInt(el.offsetHeight);
-                lockInput.checked = el.getAttribute('data-aspect-lock') === 'true';
+                lockInput.checked = (typeof window.isElementAspectLocked === 'function')
+                    ? window.isElementAspectLocked(el)
+                    : (el.getAttribute('data-aspect-lock') !== 'false');
                 if (!el.hasAttribute('data-aspect-ratio')) el.setAttribute('data-aspect-ratio', (el.offsetWidth / el.offsetHeight) || 1);
             }
         }

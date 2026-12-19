@@ -7,7 +7,16 @@ document.getElementById('img-upload').addEventListener('change', (e) => {
         } else if (e.target.files[0]) {
             const reader = new FileReader();
             reader.onload = (evt) => {
-                createWrapper(`<img src="${evt.target.result}">`);
+                const el = createWrapper(`<img src="${evt.target.result}">`);
+                if (el) {
+                    el.setAttribute('data-type', 'image');
+                    if (typeof window.applyDefaultImageLockRatio === 'function') {
+                        window.applyDefaultImageLockRatio(el);
+                    }
+                    if (window.DimensionControlService && typeof window.DimensionControlService.sync === 'function') {
+                        window.DimensionControlService.sync(el, true);
+                    }
+                }
             };
             reader.readAsDataURL(e.target.files[0]);
         }

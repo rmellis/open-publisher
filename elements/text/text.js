@@ -124,7 +124,7 @@ function initFontDropdownKeyNav() {
     fontKeyNavInitialized = true;
 }
 
-// --- UNIFIED PRESERVED PARTIAL-TEXT SELECTION & GHOST HIGHLIGHT (v5.29.4) ---
+// --- UNIFIED PRESERVED PARTIAL-TEXT SELECTION & GHOST HIGHLIGHT (v5.29.5) ---
 (function installTextSelectionKeeper() {
     if (typeof window === 'undefined' || window.TextSelectionKeeper) return;
 
@@ -1872,13 +1872,6 @@ function addTextBox() {
         el.style.left = Math.max(10, nextLeft) + 'px';
         el.style.top = Math.max(10, nextTop) + 'px';
         if (typeof window.selectElement === 'function') window.selectElement(el);
-        if (typeof serializeCurrentPage === 'function' && typeof state.currentPageIndex === 'number' && state.pages) {
-            const updatedPage = serializeCurrentPage();
-            state.pages[state.currentPageIndex] = updatedPage;
-            if (state.history && state.history[state.historyIndex] && state.history[state.historyIndex].pages) {
-                state.history[state.historyIndex].pages[state.currentPageIndex] = JSON.parse(JSON.stringify(updatedPage));
-            }
-        }
         if (typeof updateThumbnails === 'function') updateThumbnails();
     }
 

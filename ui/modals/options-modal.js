@@ -16,6 +16,54 @@ function _optEscapeJs(str) {
     return String(str).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '\\"');
 }
 
+// Default Aspect Ratio Lock preference across elements (defaults to true)
+window.getDefaultImageLockRatio = function() {
+    try {
+        return localStorage.getItem('op_default_lock_image_ratio') !== 'false';
+    } catch (_) {
+        return true;
+    }
+};
+
+window.setDefaultImageLockRatio = function(enabled) {
+    try {
+        localStorage.setItem('op_default_lock_image_ratio', enabled ? 'true' : 'false');
+    } catch (_) {}
+    if (typeof state !== 'undefined') {
+        if (window.DimensionControlService && typeof window.DimensionControlService.sync === 'function') {
+            window.DimensionControlService.sync(state.selectedEl || null, true);
+        } else if (state.selectedEl) {
+            const locked = window.isElementAspectLocked(state.selectedEl);
+            document.querySelectorAll('.ribbon-dim-lock, #sidebar-dim-lock, #sp-input-lock').forEach(cb => {
+                cb.checked = locked;
+            });
+        }
+        if (typeof window.syncAspectLockUI === 'function') {
+            window.syncAspectLockUI(state.selectedEl || null);
+        }
+    }
+};
+
+window.isElementAspectLocked = function(el) {
+    if (!el || !el.getAttribute) return false;
+    const explicit = el.getAttribute('data-aspect-lock');
+    if (explicit === 'false') return false;
+    if (explicit === 'true') return true;
+    const legacy = el.getAttribute('data-lock-aspect');
+    if (legacy === 'false') return false;
+    if (legacy === 'true') return true;
+    return window.getDefaultImageLockRatio();
+};
+
+window.applyDefaultImageLockRatio = function(el, widthPx, heightPx) {
+    if (!el || !el.setAttribute) return;
+    const w = parseFloat(widthPx) || parseFloat(el.style && el.style.width) || el.offsetWidth || 0;
+    const h = parseFloat(heightPx) || parseFloat(el.style && el.style.height) || el.offsetHeight || 0;
+    if (w > 0 && h > 0) {
+        el.setAttribute('data-aspect-ratio', String(w / h));
+    }
+};
+
 // Global Desktop Environment Detector (Windows, macOS, Linux, FreeBSD native apps)
 window.isDesktopApp = function() {
     // 1. Root and body class tagging
@@ -642,6 +690,11 @@ window.saveGlobalOptions = function(closeDialog = true) {
         }
     }
 
+    const cbLockImageRatio = document.getElementById('opt-lock-image-ratio');
+    if (cbLockImageRatio && typeof window.setDefaultImageLockRatio === 'function') {
+        window.setDefaultImageLockRatio(cbLockImageRatio.checked);
+    }
+
     const txtUser = document.getElementById('opt-username');
     if (txtUser) {
         localStorage.setItem('opub_username', txtUser.value.trim());
@@ -857,6 +910,8 @@ window.showOptionsModal = function(initialTab) {
     const snapToGrid = localStorage.getItem('opub_snap_to_grid') === 'true' || (typeof state !== 'undefined' && state.snapToGrid);
     const snapToGuides = localStorage.getItem('opub_snap_to_guides') !== 'false';
     const useClassicCursors = localStorage.getItem('opub_classic_cursors') !== 'false';
+    const lockImageRatio = (typeof window.getDefaultImageLockRatio === 'function') ? window.getDefaultImageLockRatio() : (localStorage.getItem('op_default_lock_image_ratio') !== 'false');
+    const tr = (s) => (typeof window.t === 'function' ? window.t(s) : s);
     const autorecoverEnabled = localStorage.getItem('opub_autorecover_enabled') !== 'false';
     const autorecoverInterval = localStorage.getItem('opub_autorecover_interval') || '10';
     const confirmExit = localStorage.getItem('opub_confirm_exit') !== 'false';
@@ -943,6 +998,12 @@ window.showOptionsModal = function(initialTab) {
                     Use classic MS Publisher Move Truck drag cursor
                 </label>
                 <p style="${subtextStyle}">When enabled, hovering over object borders or shapes and dragging objects displays the Publisher Move Truck cursor. When disabled, standard system move cursors are used.</p>
+
+                <label style="${labelStyle}">
+                    <input type="checkbox" id="opt-lock-image-ratio" ${lockImageRatio ? 'checked' : ''} onchange="if(typeof window.setDefaultImageLockRatio==='function') window.setDefaultImageLockRatio(this.checked);" style="${checkboxStyle}">
+                    ${_optEscapeHtml(tr('Lock aspect ratio by default'))}
+                </label>
+                <p style="${subtextStyle}">${_optEscapeHtml(tr('Keep elements proportional when dragging corner handles unless Lock Ratio is unchecked (hold Shift while resizing to toggle temporarily).'))}</p>
 
                 <hr style="${dividerStyle}">
                 <strong style="${sectionHeadingStyle}">Personalize your copy of Publisher</strong>

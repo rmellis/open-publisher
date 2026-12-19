@@ -116,6 +116,17 @@ if (!window._sliderFillListenerInstalled) {
                 </div>
             </div>
 
+            <div class="op-sidebar-section op-fp-aspect-card">
+                <label class="op-fp-toggle-row" for="fp-lock-aspect-ratio">
+                    <span class="op-fp-toggle-label">Lock Aspect Ratio</span>
+                    <span class="op-fp-switch">
+                        <input type="checkbox" id="fp-lock-aspect-ratio">
+                        <span class="op-fp-switch-track"></span>
+                    </span>
+                </label>
+                <div class="op-fp-toggle-hint">Keeps corner drags proportional. Side handles still stretch freely.</div>
+            </div>
+
             <div class="op-sidebar-section">
                 <span class="op-section-label">Light & Tone</span>
                 <div class="op-slider-row">
@@ -372,6 +383,17 @@ if (!window._sliderFillListenerInstalled) {
                 if (typeof window.updateSliderFill === 'function') window.updateSliderFill(s);
             });
             syncFrameInputs(el);
+            if (typeof window.syncAspectLockUI === 'function') {
+                window.syncAspectLockUI(el);
+            } else {
+                const fpCb = panel.querySelector('#fp-lock-aspect-ratio');
+                if (fpCb) {
+                    fpCb.checked = (typeof window.isElementAspectLocked === 'function')
+                        ? window.isElementAspectLocked(el)
+                        : (el.getAttribute('data-aspect-lock') !== 'false');
+                    fpCb.disabled = false;
+                }
+            }
         } else {
             if (panel.classList.contains('visible')) panel.classList.remove('visible');
             if (expander.classList.contains('visible')) expander.classList.remove('visible');
@@ -462,6 +484,18 @@ if (!window._sliderFillListenerInstalled) {
             }
         }
     };
+
+    const fpAspectToggle = panel.querySelector('#fp-lock-aspect-ratio');
+    if (fpAspectToggle) {
+        fpAspectToggle.addEventListener('change', (e) => {
+            if (!state.selectedEl) return;
+            if (window.DimensionControlService && typeof window.DimensionControlService.toggleAspectLock === 'function') {
+                window.DimensionControlService.toggleAspectLock(e.target.checked);
+            } else if (typeof ContextRibbonActions !== 'undefined' && typeof ContextRibbonActions.toggleAspectLock === 'function') {
+                ContextRibbonActions.toggleAspectLock(e.target.checked);
+            }
+        });
+    }
 
     panel.querySelectorAll('.op-sidebar-slider').forEach(s => {
         if (typeof window.updateSliderFill === 'function') window.updateSliderFill(s);
@@ -617,6 +651,17 @@ if (!window._sliderFillListenerInstalled) {
     window.syncFormatPictureSidebarFrame = function(el) {
         if (el && el === state.selectedEl) {
             syncFrameInputs(el);
+            if (typeof window.syncAspectLockUI === 'function') {
+                window.syncAspectLockUI(el);
+            } else {
+                const fpCb = panel.querySelector('#fp-lock-aspect-ratio');
+                if (fpCb) {
+                    fpCb.checked = (typeof window.isElementAspectLocked === 'function')
+                        ? window.isElementAspectLocked(el)
+                        : (el.getAttribute('data-aspect-lock') !== 'false');
+                    fpCb.disabled = false;
+                }
+            }
             if (el.classList.contains('has-picture-frame') && panel.classList.contains('visible')) {
                 switchSidebarTab('frame');
             } else if (!el.classList.contains('has-picture-frame')) {

@@ -64,11 +64,15 @@
                 rotDeg = Math.round((parseFloat(rotMatch[1]) || 0) * 10) / 10;
             }
 
-            const isLocked = el.getAttribute('data-aspect-lock') === 'true';
+            const isLocked = (typeof window.isElementAspectLocked === 'function')
+                ? window.isElementAspectLocked(el)
+                : (el.getAttribute('data-aspect-lock') === 'false' ? false : (el.getAttribute('data-aspect-lock') === 'true' || el.getAttribute('data-lock-aspect') === 'true' || localStorage.getItem('op_default_lock_image_ratio') !== 'false'));
             let aspectRatio = parseFloat(el.getAttribute('data-aspect-ratio'));
             if (!aspectRatio || isNaN(aspectRatio) || aspectRatio <= 0) {
                 aspectRatio = (widthPx / heightPx) || 1;
-                el.setAttribute('data-aspect-ratio', aspectRatio);
+                if (!window._opCreatingWrapper) {
+                    el.setAttribute('data-aspect-ratio', aspectRatio);
+                }
             }
 
             return {
@@ -257,6 +261,9 @@
 
             if (options.isLocked !== undefined) {
                 el.setAttribute('data-aspect-lock', options.isLocked ? 'true' : 'false');
+                if (el.hasAttribute('data-lock-aspect')) {
+                    el.setAttribute('data-lock-aspect', options.isLocked ? 'true' : 'false');
+                }
                 if (options.isLocked && options.aspectRatio && options.aspectRatio > 0) {
                     el.setAttribute('data-aspect-ratio', options.aspectRatio);
                 }
@@ -660,6 +667,9 @@
             const el = (typeof state !== 'undefined') ? state.selectedEl : null;
             if (!el) return;
             el.setAttribute('data-aspect-lock', locked ? 'true' : 'false');
+            if (el.hasAttribute('data-lock-aspect')) {
+                el.setAttribute('data-lock-aspect', locked ? 'true' : 'false');
+            }
             if (locked) {
                 const w = parseFloat(el.style.width) || el.offsetWidth || 1;
                 const h = parseFloat(el.style.height) || el.offsetHeight || 1;
@@ -765,6 +775,10 @@
                     if (dlgH) dlgH.value = values ? values.h : '0.00';
                     if (dlgRot) dlgRot.value = values ? String(values.rotation) : '0';
                     if (dlgLock) dlgLock.checked = values ? values.isLocked : false;
+                }
+
+                if (typeof window.syncAspectLockUI === 'function') {
+                    window.syncAspectLockUI(target);
                 }
             } finally {
                 this._isSyncing = false;

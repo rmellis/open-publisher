@@ -162,6 +162,9 @@ function restoreSnapshot(snap) {
         }
 
         renderPage(state.pages[state.currentPageIndex]);
+        if (window.DimensionControlService && typeof window.DimensionControlService.sync === 'function') {
+            window.DimensionControlService.sync((typeof state !== 'undefined' && state.selectedEl) ? state.selectedEl : null, true);
+        }
         if (window.MasterHeaderFooterEngine) {
             if (typeof window.MasterHeaderFooterEngine.syncFontSchemeRibbonUI === 'function') window.MasterHeaderFooterEngine.syncFontSchemeRibbonUI();
             if (typeof window.MasterHeaderFooterEngine.syncHeaderFooterRibbonState === 'function') window.MasterHeaderFooterEngine.syncHeaderFooterRibbonState();

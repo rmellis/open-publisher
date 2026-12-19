@@ -608,7 +608,15 @@
       "Shadow Color": "Shadow Color",
       "Show All": "Show All",
       "X Offset": "X Offset",
-      "Y Offset": "Y Offset"
+      "Y Offset": "Y Offset",
+      "Lock Aspect Ratio": "Lock Aspect Ratio",
+      "Keeps corner drags proportional. Side handles still stretch freely.": "Keeps corner drags proportional. Side handles still stretch freely.",
+      "Aspect Ratio Locked - Hold Shift to stretch freely": "Aspect Ratio Locked - Hold Shift to stretch freely",
+      "Free Resize (Shift) - Release Shift to lock ratio": "Free Resize (Shift) - Release Shift to lock ratio",
+      "Free Resize - Hold Shift to lock ratio": "Free Resize - Hold Shift to lock ratio",
+      "Aspect Ratio Locked (Shift) - Release Shift for free resize": "Aspect Ratio Locked (Shift) - Release Shift for free resize",
+      "Single-Axis Stretch - Hold Shift to scale proportionally": "Single-Axis Stretch - Hold Shift to scale proportionally",
+      "Proportional Resize (Shift)": "Proportional Resize (Shift)"
     },
     "dialogs_and_modals": {
       "-360 deg": "-360 deg",
@@ -2993,7 +3001,9 @@
       "Selected items:": "Selected items:",
       "Export Failed": "Export Failed",
       "Could not export the selected element as an image. If it uses a remote image that blocks cross-origin access, try uploading the image directly from your device.": "Could not export the selected element as an image. If it uses a remote image that blocks cross-origin access, try uploading the image directly from your device.",
-      "Could not export the selected element as an image. Please try again.": "Could not export the selected element as an image. Please try again."
+      "Could not export the selected element as an image. Please try again.": "Could not export the selected element as an image. Please try again.",
+      "Lock aspect ratio by default": "Lock aspect ratio by default",
+      "Keep elements proportional when dragging corner handles unless Lock Ratio is unchecked (hold Shift while resizing to toggle temporarily).": "Keep elements proportional when dragging corner handles unless Lock Ratio is unchecked (hold Shift while resizing to toggle temporarily)."
     },
     "extensions_and_tools": {
       "\"Microsoft XPS Document Writer\"": "\"Microsoft XPS Document Writer\"",
@@ -4645,7 +4655,9 @@
       "Zoom": "Zoom",
       "Zoom & Pan:": "Zoom & Pan:",
       "Zoom In": "Zoom In",
-      "Zoom Out": "Zoom Out"
+      "Zoom Out": "Zoom Out",
+      "Aspect Ratio Locked (click to unlock, or hold Shift while dragging)": "Aspect Ratio Locked (click to unlock, or hold Shift while dragging)",
+      "Aspect Ratio Unlocked (click to lock, or hold Shift while dragging)": "Aspect Ratio Unlocked (click to lock, or hold Shift while dragging)"
     }
   }
 }

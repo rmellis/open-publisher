@@ -629,7 +629,15 @@
       "X Offset": "إزاحة X",
       "Y Offset": "إزاحة Y",
       "Current Page": "الصفحة الحالية",
-      "Metric": "المقياس"
+      "Metric": "المقياس",
+      "Lock Aspect Ratio": "قفل نسبة العرض إلى الارتفاع",
+      "Keeps corner drags proportional. Side handles still stretch freely.": "يحافظ على تناسق سحب الزوايا. تبقى المقابض الجانبية قابلة للتمديد بحرية.",
+      "Aspect Ratio Locked - Hold Shift to stretch freely": "نسبة العرض إلى الارتفاع مقفلة - اضغط مع الاستمرار على Shift للتمديد بحرية",
+      "Free Resize (Shift) - Release Shift to lock ratio": "تغيير حجم حر (Shift) - حرر Shift لقفل النسبة",
+      "Free Resize - Hold Shift to lock ratio": "تغيير حجم حر - اضغط مع الاستمرار على Shift لقفل النسبة",
+      "Aspect Ratio Locked (Shift) - Release Shift for free resize": "نسبة العرض إلى الارتفاع مقفلة (Shift) - حرر Shift لتغيير الحجم بحرية",
+      "Single-Axis Stretch - Hold Shift to scale proportionally": "تمديد أحادي المحور - اضغط مع الاستمرار على Shift للتحجيم بالتناسب",
+      "Proportional Resize (Shift)": "تغيير حجم متناسب (Shift)"
     },
     "dialogs_and_modals": {
       "-360 deg": "-360 درجة",
@@ -3084,7 +3092,9 @@
       "Selected items:": "العناصر المحددة:",
       "Export Failed": "فشل التصدير",
       "Could not export the selected element as an image. If it uses a remote image that blocks cross-origin access, try uploading the image directly from your device.": "تعذر تصدير العنصر المحدد كصورة. إذا كان يستخدم صورة خارجية تمنع الوصول عبر النطاقات، جرّب رفع الصورة مباشرة من جهازك.",
-      "Could not export the selected element as an image. Please try again.": "تعذر تصدير العنصر المحدد كصورة. يرجى المحاولة مرة أخرى."
+      "Could not export the selected element as an image. Please try again.": "تعذر تصدير العنصر المحدد كصورة. يرجى المحاولة مرة أخرى.",
+      "Lock aspect ratio by default": "قفل نسبة العرض إلى الارتفاع افتراضياً",
+      "Keep elements proportional when dragging corner handles unless Lock Ratio is unchecked (hold Shift while resizing to toggle temporarily).": "الحفاظ على تناسق العناصر عند سحب مقابض الزوايا ما لم يتم إلغاء تحديد قفل النسبة (اضغط مع الاستمرار على Shift أثناء تغيير الحجم للتبديل مؤقتاً)."
     },
     "extensions_and_tools": {
       "\"Microsoft XPS Document Writer\"": "\"Microsoft XPS Document Writer\"",
@@ -4779,7 +4789,9 @@
       "Fixed": "تم الإصلاح",
       "Similar Words": "كلمات مشابهة",
       "Synonyms": "المرادفات",
-      "Undo this fix": "التراجع عن هذا الإصلاح"
+      "Undo this fix": "التراجع عن هذا الإصلاح",
+      "Aspect Ratio Locked (click to unlock, or hold Shift while dragging)": "نسبة العرض إلى الارتفاع مقفلة (انقر لإلغاء القفل، أو اضغط مع الاستمرار على Shift أثناء السحب)",
+      "Aspect Ratio Unlocked (click to lock, or hold Shift while dragging)": "نسبة العرض إلى الارتفاع غير مقفلة (انقر للقفل، أو اضغط مع الاستمرار على Shift أثناء السحب)"
     }
   }
 }

@@ -1,5 +1,5 @@
 /* ============================================================================
-   OpenPublisher AI Layout & Command Assistant (v5.29.4)
+   OpenPublisher AI Layout & Command Assistant (v5.29.5)
    - 7-Node Cloudflare Worker Load-Balanced Client with Instant 503 Rollover
    - Dedicated FLUX.1 AI Image Worker (openpub-img-1) & Vector (SVG) Engine
    - Persistent Device UUID (opub_device_id) & 20-Second Local Cooldown
@@ -792,6 +792,9 @@
             el.style.height = h + 'px';
             el.style.left = Math.max(20, Math.round((paperW - w) / 2)) + 'px';
             el.style.top = Math.max(20, Math.round((paperH - h) / 3)) + 'px';
+            if (typeof global.applyDefaultImageLockRatio === 'function') {
+                global.applyDefaultImageLockRatio(el, w, h);
+            }
             if (typeof global.selectElement === 'function') global.selectElement(el);
             if (typeof global.updateThumbnails === 'function') global.updateThumbnails();
         }
@@ -1994,7 +1997,11 @@
                     `<div style="width:100%; height:100%; position:relative;"><img src="${res.src}" alt="${altText}" data-clipart-kind="${res.kind}" data-clipart-file="${escapeHtml(res.file || '')}"${corsAttr} draggable="false" onerror="this.onerror=null;this.src='${genericUri}';" style="width:100%; height:100%; object-fit:contain; display:block; ${props.opacity !== undefined ? `opacity:${props.opacity};` : ''}"></div>`
                 );
                 el.setAttribute('data-type', 'image');
-                return applyPlacement(el, item, dpi, 160, 160);
+                const placed = applyPlacement(el, item, dpi, 160, 160);
+                if (typeof global.applyDefaultImageLockRatio === 'function') {
+                    global.applyDefaultImageLockRatio(placed);
+                }
+                return placed;
             }
 
             case 'table': {
@@ -2287,7 +2294,11 @@
                     `<div style="width:100%; height:100%; overflow:hidden; ${radiusStyle}"><img src="${apiUrl}" data-qr-data="${escapeHtml(qrData)}" crossorigin="anonymous" draggable="false" onerror="this.onerror=null;this.src='${fallbackSvg}';" style="width:100%; height:100%; object-fit:contain; display:block;"></div>`
                 );
                 el.setAttribute('data-type', 'image');
-                return applyPlacement(el, item, dpi, 140, 140);
+                const placed = applyPlacement(el, item, dpi, 140, 140);
+                if (typeof global.applyDefaultImageLockRatio === 'function') {
+                    global.applyDefaultImageLockRatio(placed);
+                }
+                return placed;
             }
 
             case 'business_info': {
@@ -2362,7 +2373,11 @@
                     const op = props.opacity !== undefined ? `opacity:${props.opacity};` : '';
                     el = global.createWrapper(`<img src="${dataUrl}" alt="AI Generated Image" style="width:100%; height:100%; object-fit:cover; display:block; ${br}${op}">`);
                     el.setAttribute('data-type', 'image');
-                    return applyPlacement(el, item, dpi, 240, 180);
+                    const placed = applyPlacement(el, item, dpi, 240, 180);
+                    if (typeof global.applyDefaultImageLockRatio === 'function') {
+                        global.applyDefaultImageLockRatio(placed);
+                    }
+                    return placed;
                 }
                 if (item._resolvedSvg) {
                     return createAIElement(Object.assign({}, item, {
@@ -3165,7 +3180,7 @@
     global.generateAIImage = generateAIImage;
     global.generateAIVectorSVG = generateAIVectorSVG;
     global.AIAssistant = {
-        VERSION: '5.29.4',
+        VERSION: '5.29.5',
         WORKER_NODES: AI_WORKER_NODES.slice(),
         IMAGE_WORKER_NODES: AI_IMAGE_WORKER_NODES.slice(),
         COOLDOWN_MS,

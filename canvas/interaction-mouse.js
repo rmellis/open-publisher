@@ -384,6 +384,12 @@ window.handleMouseDown = function(e) {
                 scaleY: initScaleY,
                 minW: 10, minH: 10
             };
+            if (!state.cropMode && typeof window.updateResizeStatusHint === 'function') {
+                const initLocked = (typeof window.isElementAspectLocked === 'function')
+                    ? window.isElementAspectLocked(state.selectedEl)
+                    : !!(state.selectedEl && state.selectedEl.getAttribute('data-aspect-lock') !== 'false' && state.selectedEl.getAttribute('data-lock-aspect') !== 'false');
+                window.updateResizeStatusHint(state.dragData.dir, initLocked, Boolean(e.shiftKey));
+            }
             const tbl = state.selectedEl.querySelector('table');
             if (tbl) {
                 // Clone the table off-screen to measure its true unconstrained bounds
@@ -1178,17 +1184,34 @@ window.handleMouseMove = function(e) {
         const minW = d.minW !== undefined ? d.minW : 10;
         const minH = d.minH !== undefined ? d.minH : 10;
 
-        // Aspect Ratio Lock (Standard Resize Only)
-        const isAspectLocked = (e.shiftKey || state.selectedEl.getAttribute('data-aspect-lock') === 'true') && !state.cropMode;
+        // Aspect Ratio Lock (Standard Resize Only):
+        // - Corner handles (nw, ne, sw, se): XOR with Shift (locked when element is locked; Shift temporarily toggles).
+        // - Middle edge handles (n, s, e, w): free single-axis resize even when locked; Shift scales proportionally.
+        const isElementLocked = (typeof window.isElementAspectLocked === 'function')
+            ? window.isElementAspectLocked(state.selectedEl)
+            : !!(state.selectedEl && state.selectedEl.getAttribute('data-aspect-lock') !== 'false' && state.selectedEl.getAttribute('data-lock-aspect') !== 'false');
+        const isCornerHandle = (d.dir === 'nw' || d.dir === 'ne' || d.dir === 'sw' || d.dir === 'se');
+        const isMiddleEdgeHandle = (d.dir === 'n' || d.dir === 's' || d.dir === 'e' || d.dir === 'w');
+        const isAspectLocked = !state.cropMode && (
+            isCornerHandle
+                ? (isElementLocked !== Boolean(e.shiftKey))
+                : (isMiddleEdgeHandle ? Boolean(e.shiftKey) : (isElementLocked !== Boolean(e.shiftKey)))
+        );
+        if (!state.cropMode && typeof window.updateResizeStatusHint === 'function') {
+            window.updateResizeStatusHint(d.dir, isElementLocked, Boolean(e.shiftKey));
+        }
+        d._usedFreeResize = !isAspectLocked && !state.cropMode;
         if (isAspectLocked) {
             const safeW = d.w || 1;
             const safeH = d.h || 1;
             const scaleFactorX = Math.abs(rawW / safeW);
             const scaleFactorY = Math.abs(rawH / safeH);
+            const minScale = Math.max(minW / safeW, minH / safeH);
             let dominantScale = 1;
             if (d.dir === 'e' || d.dir === 'w') dominantScale = scaleFactorX;
             else if (d.dir === 'n' || d.dir === 's') dominantScale = scaleFactorY;
             else dominantScale = Math.max(scaleFactorX, scaleFactorY);
+            dominantScale = Math.max(dominantScale, minScale);
 
             if (canMirror) {
                 const signX = rawW < 0 ? -1 : 1;
@@ -1478,6 +1501,13 @@ window.handleMouseUp = function(e) {
         }
         const isTransformDrag = (state.dragMode === 'drag' || state.dragMode === 'resize' || state.dragMode === 'rotate');
         const didTransformMove = !!(state.dragData && state.dragData._hasMoved);
+        if (state.dragMode === 'resize' && state.selectedEl && didTransformMove && !state.cropMode && state.dragData && state.dragData._usedFreeResize) {
+            const fw = parseFloat(state.selectedEl.style.width) || state.selectedEl.offsetWidth || 1;
+            const fh = parseFloat(state.selectedEl.style.height) || state.selectedEl.offsetHeight || 1;
+            if (fw > 0 && fh > 0) {
+                state.selectedEl.setAttribute('data-aspect-ratio', String(fw / fh));
+            }
+        }
         if ((!isTransformDrag || didTransformMove) && typeof pushHistory === 'function') {
             pushHistory();
         }
@@ -1485,11 +1515,87 @@ window.handleMouseUp = function(e) {
         if(typeof window.renderSelectionOverlays === 'function') window.renderSelectionOverlays();
     }
     state.dragMode = null;
+    if (typeof window.clearResizeStatusHint === 'function') window.clearResizeStatusHint();
     if (typeof window.setDragCursorState === 'function') window.setDragCursorState(false);
     if (hadDragMode && typeof window.renderSelectionOverlays === 'function') {
         window.renderSelectionOverlays();
     }
 };
+
+// Live Resize Drag Status Bar Hint Helpers
+(function installResizeStatusHints() {
+    let prevStatusText = null;
+    let hintActive = false;
+
+    window.updateResizeStatusHint = function(handleDir, isElementLocked, shiftHeld) {
+        const statusEl = document.getElementById('status-msg');
+        if (!statusEl || !handleDir) return;
+        const tr = (s) => (typeof window.t === 'function' ? window.t(s) : s);
+
+        if (!hintActive) {
+            prevStatusText = statusEl.innerText;
+            hintActive = true;
+        }
+
+        const isCorner = (handleDir === 'nw' || handleDir === 'ne' || handleDir === 'sw' || handleDir === 'se');
+        const isMiddle = (handleDir === 'n' || handleDir === 's' || handleDir === 'e' || handleDir === 'w');
+        let msg = '';
+
+        if (isCorner) {
+            if (isElementLocked) {
+                msg = shiftHeld
+                    ? tr('Free Resize (Shift) - Release Shift to lock ratio')
+                    : tr('Aspect Ratio Locked - Hold Shift to stretch freely');
+            } else {
+                msg = shiftHeld
+                    ? tr('Aspect Ratio Locked (Shift) - Release Shift for free resize')
+                    : tr('Free Resize - Hold Shift to lock ratio');
+            }
+        } else if (isMiddle) {
+            msg = shiftHeld
+                ? tr('Proportional Resize (Shift)')
+                : tr('Single-Axis Stretch - Hold Shift to scale proportionally');
+        }
+
+        if (msg && statusEl.innerText !== msg) {
+            statusEl.innerText = msg;
+        }
+    };
+
+    window.clearResizeStatusHint = function() {
+        if (!hintActive) return;
+        const statusEl = document.getElementById('status-msg');
+        if (statusEl) {
+            const tr = (s) => (typeof window.t === 'function' ? window.t(s) : s);
+            statusEl.innerText = (prevStatusText !== null && prevStatusText !== undefined) ? prevStatusText : tr('Ready');
+        }
+        hintActive = false;
+        prevStatusText = null;
+    };
+
+    if (!window._opResizeStatusShiftListenersBound) {
+        window._opResizeStatusShiftListenersBound = true;
+        const syncShiftHint = (shiftHeld) => {
+            if (typeof state === 'undefined') return;
+            if (state.dragMode !== 'resize' || state.cropMode || !state.selectedEl || !state.dragData || state.dragData.isGroup || !state.dragData.dir) {
+                return;
+            }
+            const locked = (typeof window.isElementAspectLocked === 'function')
+                ? window.isElementAspectLocked(state.selectedEl)
+                : (state.selectedEl.getAttribute('data-aspect-lock') !== 'false' && state.selectedEl.getAttribute('data-lock-aspect') !== 'false');
+            window.updateResizeStatusHint(state.dragData.dir, locked, shiftHeld);
+        };
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Shift') syncShiftHint(true);
+        });
+        window.addEventListener('keyup', (e) => {
+            if (e.key === 'Shift') syncShiftHint(false);
+        });
+        window.addEventListener('blur', () => {
+            window.clearResizeStatusHint();
+        });
+    }
+})();
 
 document.addEventListener('contextmenu', function(e) {
     if (window.ShapeDrawMode && typeof window.ShapeDrawMode.isActive === 'function' && window.ShapeDrawMode.isActive()) {

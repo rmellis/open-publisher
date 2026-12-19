@@ -92,6 +92,12 @@ function handleMouseDown(e) {
                 scaleX: curSX,
                 scaleY: curSY
             };
+            if (!state.cropMode && typeof window.updateResizeStatusHint === 'function') {
+                const initLocked = (typeof window.isElementAspectLocked === 'function')
+                    ? window.isElementAspectLocked(state.selectedEl)
+                    : !!(state.selectedEl && state.selectedEl.getAttribute('data-aspect-lock') !== 'false' && state.selectedEl.getAttribute('data-lock-aspect') !== 'false');
+                window.updateResizeStatusHint(state.dragData.dir, initLocked, Boolean(e.shiftKey));
+            }
         }
         e.preventDefault(); 
         return;
@@ -380,6 +386,37 @@ function handleMouseMove(e) {
                 state.selectedEl.hasAttribute('data-arrow-style')
             ));
             const canMirror = !isTable && !isArrow;
+            const isElementLocked = (typeof window.isElementAspectLocked === 'function')
+                ? window.isElementAspectLocked(state.selectedEl)
+                : !!(state.selectedEl && state.selectedEl.getAttribute('data-aspect-lock') !== 'false' && state.selectedEl.getAttribute('data-lock-aspect') !== 'false');
+            const isCornerHandle = (d.dir === 'nw' || d.dir === 'ne' || d.dir === 'sw' || d.dir === 'se');
+            const isMiddleEdgeHandle = (d.dir === 'n' || d.dir === 's' || d.dir === 'e' || d.dir === 'w');
+            const isAspectLocked = isCornerHandle
+                ? (isElementLocked !== Boolean(e.shiftKey))
+                : (isMiddleEdgeHandle ? Boolean(e.shiftKey) : (isElementLocked !== Boolean(e.shiftKey)));
+            if (typeof window.updateResizeStatusHint === 'function') {
+                window.updateResizeStatusHint(d.dir, isElementLocked, Boolean(e.shiftKey));
+            }
+            d._usedFreeResize = !isAspectLocked;
+
+            if (isAspectLocked) {
+                const safeW = d.w || 1;
+                const safeH = d.h || 1;
+                const minScale = Math.max(10 / safeW, 10 / safeH);
+                let dominantScale = (d.dir === 'e' || d.dir === 'w')
+                    ? Math.abs(rawW / safeW)
+                    : ((d.dir === 'n' || d.dir === 's') ? Math.abs(rawH / safeH) : Math.max(Math.abs(rawW / safeW), Math.abs(rawH / safeH)));
+                dominantScale = Math.max(dominantScale, minScale);
+                const signX = (canMirror && rawW < 0) ? -1 : 1;
+                const signY = (canMirror && rawH < 0) ? -1 : 1;
+                rawW = signX * Math.max(10, safeW * dominantScale);
+                rawH = signY * Math.max(10, safeH * dominantScale);
+                if (d.dir.includes('w')) newL = d.l + (d.w - rawW);
+                else if (!d.dir.includes('e')) newL = d.l + ((d.w - Math.abs(rawW)) / 2);
+                if (d.dir.includes('n')) newT = d.t + (d.h - rawH);
+                else if (!d.dir.includes('s')) newT = d.t + ((d.h - Math.abs(rawH)) / 2);
+            }
+
             let finalScaleX = d.scaleX;
             let finalScaleY = d.scaleY;
             
@@ -445,6 +482,7 @@ function handleMouseMove(e) {
 }
 
 function handleMouseUp() {
+    if (typeof window.clearResizeStatusHint === 'function') window.clearResizeStatusHint();
     if (state.dragMode === 'shape-draw') {
         if (window.ShapeDrawMode && typeof window.ShapeDrawMode.endDrag === 'function') {
             window.ShapeDrawMode.endDrag();
