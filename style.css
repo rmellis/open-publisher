@@ -18102,6 +18102,47 @@ html[lang="ja"] .ribbon-toolbar .group > .tool-btn {
     line-height: 1.2;
 }
 
+/* =========================================================================
+   Thai (th) UI Chrome Typography & Ribbon Line-Height Polish
+   Strictly scoped to UI chrome; never affects #paper, #viewport, or .pub-element
+   ========================================================================= */
+html[lang="th"] .title-bar,
+html[lang="th"] .ribbon-container,
+html[lang="th"] #dashboard-overlay,
+html[lang="th"] .sidebar,
+html[lang="th"] .status-bar,
+html[lang="th"] .dropdown-menu,
+html[lang="th"] .pub-context-menu,
+html[lang="th"] #minimap-context-menu,
+html[lang="th"] .custom-dialog,
+html[lang="th"] .modal,
+html[lang="th"] .op-lang-modal-card,
+html[lang="th"] .op-3d-hud,
+html[lang="th"] #op-table-sidebar,
+html[lang="th"] #op-image-sidebar,
+html[lang="th"] #op-selection-sidebar,
+html[lang="th"] #op-shadow-sidebar,
+html[lang="th"] #op-a11y-sidebar,
+html[lang="th"] #op-design-checker-sidebar,
+html[lang="th"] #op-writing-analyzer-sidebar,
+html[lang="th"] #op-graphics-sidebar,
+html[lang="th"] #op-thesaurus-sidebar,
+html[lang="th"] #op-dimensions-sidebar,
+html[lang="th"] #op-wordart-sidebar,
+html[lang="th"] .op-sidebar,
+html[lang="th"] .sidebar-panel {
+    font-family: 'Noto Sans Thai', 'Leelawadee UI', 'Thonburi', 'Sukhumvit Set', Tahoma, sans-serif;
+}
+
+html[lang="th"] .ribbon-toolbar .group > .tool-btn {
+    line-height: 1.28;
+}
+
+html[lang="th"] .ribbon-toolbar .group-label,
+html[lang="th"] .group-label {
+    line-height: 1.25;
+}
+
 
 
 

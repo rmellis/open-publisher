@@ -68,6 +68,14 @@
                 dir: 'ltr',
                 status: 'community',
                 contributors: ['OpenPublisher Community (Issue #19)']
+            },
+            {
+                code: 'th',
+                nativeName: 'ภาษาไทย',
+                englishName: 'Thai',
+                dir: 'ltr',
+                status: 'community',
+                contributors: ['OpenPublisher Community (Issue #19)']
             }
         ]
     };
@@ -79,10 +87,11 @@
         'lang.auto_detected': 'Detected: {0}',
         'lang.current_badge': 'Active',
         'lang.rtl_badge': 'RTL',
-        'lang.ltr_badge': 'LTR',
         'lang.contributors_prefix': 'Contributors: {0}',
-        'lang.community_note': 'Spot a translation improvement or want to add a new language? Submit a review or pull request on GitHub Issue #19 for contributor credit.',
-        'lang.github_link': 'Contribute Translations on GitHub (Issue #19)',
+        'lang.github_link': 'Help translate on GitHub (Issue #19)',
+        'lang.search_placeholder': 'Search languages...',
+        'lang.no_matches': 'No matching languages found',
+        'lang.clear_search': 'Clear search',
         'lang.button_label': 'Language',
         'lang.status_tooltip': 'Change Display Language',
         'lang.close': 'Done',
@@ -1057,7 +1066,8 @@
         'Publicación{0}',
         '文書{0}',
         'Publikasyon{0}',
-        'المنشور {0}'
+        'المنشور {0}',
+        'สิ่งพิมพ์{0}'
     ];
 
     function escapeRegexLiteral(str) {
@@ -1209,7 +1219,93 @@
             .replace(/'/g, '&#39;');
     }
 
-    function buildLanguageModalInnerHtml() {
+    let modalSearchQuery = '';
+
+    function getNamedContributors(loc) {
+        if (!loc || !Array.isArray(loc.contributors)) return [];
+        return loc.contributors.filter((name) => {
+            const clean = String(name || '').trim();
+            if (!clean) return false;
+            return !/^openpublisher community\b/i.test(clean);
+        });
+    }
+
+    function filterLanguageEntries(locales, query, autoInfo) {
+        const q = String(query || '').trim().toLowerCase();
+        const filteredLocales = !q
+            ? locales.slice()
+            : locales.filter((loc) => {
+                const haystack = [
+                    loc.code || '',
+                    loc.nativeName || '',
+                    loc.englishName || '',
+                    Array.isArray(loc.contributors) ? loc.contributors.join(' ') : ''
+                ].join(' ').toLowerCase();
+                return haystack.includes(q);
+            });
+
+        let showAuto = true;
+        if (q) {
+            const autoHaystack = [
+                'auto',
+                autoInfo.autoTitle || '',
+                autoInfo.autoSub || '',
+                autoInfo.detectedCode || '',
+                autoInfo.detectedNative || '',
+                autoInfo.detectedEnglish || ''
+            ].join(' ').toLowerCase();
+            showAuto = autoHaystack.includes(q);
+        }
+
+        return { filteredLocales, showAuto };
+    }
+
+    function buildLanguageModalCardsHtml(filteredLocales, opts) {
+        const { isAutoSelected, activeBadgeTxt, rtlTxt, noMatchesTxt, showAuto } = opts;
+        if (!filteredLocales.length) {
+            if (showAuto) return '';
+            return `
+                <div class="op-lang-empty-state" role="status">
+                    <i class="fas fa-search" aria-hidden="true"></i>
+                    <span>${escapeHtml(noMatchesTxt)}</span>
+                </div>
+            `;
+        }
+
+        return filteredLocales.map((loc) => {
+            const isSelected = (savedPreference === loc.code);
+            const isEffective = (!isSelected && isAutoSelected && activeLocaleCode === loc.code);
+            const hasDistinctEnglish = loc.englishName && loc.nativeName !== loc.englishName;
+            const fullContribTooltip = Array.isArray(loc.contributors) && loc.contributors.length > 0
+                ? translateKeyOrPhrase('lang.contributors_prefix', [loc.contributors.join(', ')])
+                : '';
+            const namedContributors = getNamedContributors(loc);
+            const namedContribText = namedContributors.join(', ');
+            const isRtlLoc = (loc.dir === 'rtl');
+
+            return `
+                <button type="button"
+                    class="op-lang-option-card ${isSelected ? 'selected' : ''} ${isEffective ? 'effective' : ''}"
+                    data-lang-choice="${escapeHtml(loc.code)}"
+                    ${fullContribTooltip ? `title="${escapeHtml(fullContribTooltip)}"` : ''}
+                    aria-pressed="${isSelected ? 'true' : 'false'}">
+                    <div class="op-lang-option-icon" data-no-i18n="true">${escapeHtml(loc.code.toUpperCase())}</div>
+                    <div class="op-lang-option-body">
+                        <div class="op-lang-option-title-row">
+                            <span class="op-lang-option-name" data-no-i18n="true">${escapeHtml(loc.nativeName)}</span>
+                            ${isRtlLoc ? `<span class="op-lang-badge dir">${escapeHtml(rtlTxt)}</span>` : ''}
+                            ${isEffective ? `<span class="op-lang-badge active">${escapeHtml(activeBadgeTxt)}</span>` : ''}
+                        </div>
+                        ${hasDistinctEnglish ? `<div class="op-lang-option-en" data-no-i18n="true">${escapeHtml(loc.englishName)}</div>` : ''}
+                        ${namedContribText ? `<div class="op-lang-option-contrib" data-no-i18n="true">${escapeHtml(namedContribText)}</div>` : ''}
+                    </div>
+                    ${isSelected ? `<div class="op-lang-option-check" aria-hidden="true"><i class="fas fa-check-circle"></i></div>` : ''}
+                </button>
+            `;
+        }).join('');
+    }
+
+    function getLanguageModalContext() {
         const locales = (manifestData && Array.isArray(manifestData.locales)) ? manifestData.locales : FALLBACK_MANIFEST.locales;
         const detectedCode = detectBrowserLocale();
         const detectedInfo = getLocaleInfo(detectedCode) || locales[0];
@@ -1219,59 +1315,47 @@
                 : `${detectedInfo.nativeName} (${detectedInfo.englishName})`)
             : detectedCode.toUpperCase();
 
-        const titleTxt = translateKeyOrPhrase('lang.modal_title');
-        const subtitleTxt = translateKeyOrPhrase('lang.modal_subtitle');
         const autoTitle = translateKeyOrPhrase('lang.auto_option');
         const autoSub = translateKeyOrPhrase('lang.auto_detected', [detectedDisplay]);
-        const activeBadgeTxt = translateKeyOrPhrase('lang.current_badge');
-        const rtlTxt = translateKeyOrPhrase('lang.rtl_badge');
-        const ltrTxt = translateKeyOrPhrase('lang.ltr_badge');
-        const communityTxt = translateKeyOrPhrase('lang.community_note');
-        const githubLinkTxt = translateKeyOrPhrase('lang.github_link');
-        const closeTxt = translateKeyOrPhrase('lang.close');
-        const issueHref = (manifestData && manifestData.issueUrl) || ISSUE_URL;
-
         const isAutoSelected = (savedPreference === 'auto');
 
-        let optionsHtml = `
-            <button type="button" class="op-lang-option-card ${isAutoSelected ? 'selected' : ''}" data-lang-choice="auto">
-                <div class="op-lang-option-icon"><i class="fas fa-magic"></i></div>
-                <div class="op-lang-option-body">
-                    <div class="op-lang-option-title-row">
-                        <span class="op-lang-option-name">${escapeHtml(autoTitle)}</span>
-                        ${isAutoSelected ? `<span class="op-lang-badge active">${escapeHtml(activeBadgeTxt)}</span>` : ''}
-                    </div>
-                    <div class="op-lang-option-sub" data-no-i18n="true">${escapeHtml(autoSub)}</div>
-                </div>
-                <div class="op-lang-option-check"><i class="fas ${isAutoSelected ? 'fa-check-circle' : 'fa-circle'}"></i></div>
-            </button>
-        `;
+        return {
+            locales,
+            detectedCode,
+            detectedInfo,
+            detectedDisplay,
+            titleTxt: translateKeyOrPhrase('lang.modal_title'),
+            subtitleTxt: translateKeyOrPhrase('lang.modal_subtitle'),
+            autoTitle,
+            autoSub,
+            activeBadgeTxt: translateKeyOrPhrase('lang.current_badge'),
+            rtlTxt: translateKeyOrPhrase('lang.rtl_badge'),
+            githubLinkTxt: translateKeyOrPhrase('lang.github_link'),
+            searchPlaceholder: translateKeyOrPhrase('lang.search_placeholder'),
+            noMatchesTxt: translateKeyOrPhrase('lang.no_matches'),
+            clearSearchTxt: translateKeyOrPhrase('lang.clear_search'),
+            closeTxt: translateKeyOrPhrase('lang.close'),
+            issueHref: (manifestData && manifestData.issueUrl) || ISSUE_URL,
+            isAutoSelected
+        };
+    }
 
-        locales.forEach((loc) => {
-            const isSelected = (savedPreference === loc.code);
-            const isEffective = (!isSelected && isAutoSelected && activeLocaleCode === loc.code);
-            const labelPrimary = loc.nativeName === loc.englishName
-                ? loc.nativeName
-                : `${loc.nativeName} (${loc.englishName})`;
-            const dirLabel = loc.dir === 'rtl' ? rtlTxt : ltrTxt;
-            const contribStr = Array.isArray(loc.contributors) && loc.contributors.length > 0
-                ? translateKeyOrPhrase('lang.contributors_prefix', [loc.contributors.join(', ')])
-                : '';
+    function buildLanguageModalInnerHtml() {
+        const ctx = getLanguageModalContext();
+        const { filteredLocales, showAuto } = filterLanguageEntries(ctx.locales, modalSearchQuery, {
+            autoTitle: ctx.autoTitle,
+            autoSub: ctx.autoSub,
+            detectedCode: ctx.detectedCode,
+            detectedNative: ctx.detectedInfo ? ctx.detectedInfo.nativeName : '',
+            detectedEnglish: ctx.detectedInfo ? ctx.detectedInfo.englishName : ''
+        });
 
-            optionsHtml += `
-                <button type="button" class="op-lang-option-card ${isSelected ? 'selected' : ''}" data-lang-choice="${escapeHtml(loc.code)}">
-                    <div class="op-lang-option-icon" data-no-i18n="true">${escapeHtml(loc.code.toUpperCase())}</div>
-                    <div class="op-lang-option-body">
-                        <div class="op-lang-option-title-row">
-                            <span class="op-lang-option-name" data-no-i18n="true">${escapeHtml(labelPrimary)}</span>
-                            <span class="op-lang-badge dir">${escapeHtml(dirLabel)}</span>
-                            ${(isSelected || isEffective) ? `<span class="op-lang-badge active">${escapeHtml(activeBadgeTxt)}</span>` : ''}
-                        </div>
-                        ${contribStr ? `<div class="op-lang-option-sub" data-no-i18n="true">${escapeHtml(contribStr)}</div>` : ''}
-                    </div>
-                    <div class="op-lang-option-check"><i class="fas ${isSelected ? 'fa-check-circle' : 'fa-circle'}"></i></div>
-                </button>
-            `;
+        const gridHtml = buildLanguageModalCardsHtml(filteredLocales, {
+            isAutoSelected: ctx.isAutoSelected,
+            activeBadgeTxt: ctx.activeBadgeTxt,
+            rtlTxt: ctx.rtlTxt,
+            noMatchesTxt: ctx.noMatchesTxt,
+            showAuto
         });
 
         return `
@@ -1279,32 +1363,100 @@
                 <div class="op-lang-modal-header">
                     <div class="op-lang-modal-title-wrap">
                         <span class="op-lang-modal-globe"><i class="fas fa-globe"></i></span>
-                        <h3 id="op-lang-modal-heading" class="op-lang-modal-title">${escapeHtml(titleTxt)}</h3>
+                        <h3 id="op-lang-modal-heading" class="op-lang-modal-title">${escapeHtml(ctx.titleTxt)}</h3>
                     </div>
                     <button type="button" class="custom-dialog-close op-lang-close-x" aria-label="Close">
                         <i class="fas fa-times"></i>
                     </button>
                 </div>
                 <div class="op-lang-modal-body">
-                    <p class="op-lang-modal-subtitle">${escapeHtml(subtitleTxt)}</p>
-                    <div class="op-lang-options-list">
-                        ${optionsHtml}
+                    <p class="op-lang-modal-subtitle">${escapeHtml(ctx.subtitleTxt)}</p>
+                    <div class="op-lang-search-wrap">
+                        <i class="fas fa-search op-lang-search-icon" aria-hidden="true"></i>
+                        <input type="text"
+                            id="op-lang-search-input"
+                            class="op-lang-search-input"
+                            value="${escapeHtml(modalSearchQuery)}"
+                            placeholder="${escapeHtml(ctx.searchPlaceholder)}"
+                            aria-label="${escapeHtml(ctx.searchPlaceholder)}"
+                            autocomplete="off"
+                            spellcheck="false" />
+                        <button type="button"
+                            class="op-lang-search-clear"
+                            style="display: ${modalSearchQuery ? 'inline-flex' : 'none'};"
+                            aria-label="${escapeHtml(ctx.clearSearchTxt)}"
+                            title="${escapeHtml(ctx.clearSearchTxt)}">
+                            &times;
+                        </button>
                     </div>
-                    <div class="op-lang-community-box">
-                        <i class="fab fa-github op-lang-community-icon"></i>
-                        <div class="op-lang-community-content">
-                            <p>${escapeHtml(communityTxt)}</p>
-                            <a href="${escapeHtml(issueHref)}" target="_blank" rel="noopener noreferrer" class="op-lang-github-link">
-                                <i class="fas fa-external-link-alt"></i> ${escapeHtml(githubLinkTxt)}
-                            </a>
-                        </div>
+                    <button type="button"
+                        class="op-lang-auto-row ${ctx.isAutoSelected ? 'selected' : ''}"
+                        data-lang-choice="auto"
+                        style="display: ${showAuto ? 'flex' : 'none'};"
+                        aria-pressed="${ctx.isAutoSelected ? 'true' : 'false'}">
+                        <span class="op-lang-option-icon op-lang-auto-icon" aria-hidden="true"><i class="fas fa-magic"></i></span>
+                        <span class="op-lang-auto-text">
+                            <span class="op-lang-option-name">${escapeHtml(ctx.autoTitle)}</span>
+                            <span class="op-lang-auto-detected" data-no-i18n="true">${escapeHtml(ctx.autoSub)}</span>
+                        </span>
+                        ${ctx.isAutoSelected ? `<span class="op-lang-option-check" aria-hidden="true"><i class="fas fa-check-circle"></i></span>` : ''}
+                    </button>
+                    <div class="op-lang-grid" id="op-lang-grid">
+                        ${gridHtml}
                     </div>
                 </div>
                 <div class="op-lang-modal-footer">
-                    <button type="button" class="btn-primary op-lang-done-btn">${escapeHtml(closeTxt)}</button>
+                    <a href="${escapeHtml(ctx.issueHref)}" target="_blank" rel="noopener noreferrer" class="op-lang-github-link">
+                        <i class="fab fa-github" aria-hidden="true"></i>
+                        <span>${escapeHtml(ctx.githubLinkTxt)}</span>
+                    </a>
+                    <button type="button" class="btn-primary op-lang-done-btn">${escapeHtml(ctx.closeTxt)}</button>
                 </div>
             </div>
         `;
+    }
+
+    function wireLanguageChoiceButtons(root) {
+        if (!root) return;
+        root.querySelectorAll('[data-lang-choice]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const choice = btn.getAttribute('data-lang-choice') || 'auto';
+                applyLanguageChoice(choice, { persist: true });
+            });
+        });
+    }
+
+    function refreshLanguageModalFilter(overlay) {
+        if (!overlay) return;
+        const ctx = getLanguageModalContext();
+        const { filteredLocales, showAuto } = filterLanguageEntries(ctx.locales, modalSearchQuery, {
+            autoTitle: ctx.autoTitle,
+            autoSub: ctx.autoSub,
+            detectedCode: ctx.detectedCode,
+            detectedNative: ctx.detectedInfo ? ctx.detectedInfo.nativeName : '',
+            detectedEnglish: ctx.detectedInfo ? ctx.detectedInfo.englishName : ''
+        });
+
+        const clearBtn = overlay.querySelector('.op-lang-search-clear');
+        if (clearBtn) {
+            clearBtn.style.display = modalSearchQuery ? 'inline-flex' : 'none';
+        }
+        const autoRow = overlay.querySelector('.op-lang-auto-row');
+        if (autoRow) {
+            autoRow.style.display = showAuto ? 'flex' : 'none';
+        }
+        const grid = overlay.querySelector('#op-lang-grid');
+        if (grid) {
+            grid.innerHTML = buildLanguageModalCardsHtml(filteredLocales, {
+                isAutoSelected: ctx.isAutoSelected,
+                activeBadgeTxt: ctx.activeBadgeTxt,
+                rtlTxt: ctx.rtlTxt,
+                noMatchesTxt: ctx.noMatchesTxt,
+                showAuto
+            });
+            grid.scrollTop = 0;
+            wireLanguageChoiceButtons(grid);
+        }
     }
 
     function wireLanguageModalDrag(card, header) {
@@ -1389,19 +1541,78 @@
         const header = overlay.querySelector('.op-lang-modal-header');
         wireLanguageModalDrag(card, header);
 
-        overlay.querySelectorAll('.op-lang-option-card[data-lang-choice]').forEach((btn) => {
-            btn.addEventListener('click', () => {
-                const choice = btn.getAttribute('data-lang-choice') || 'auto';
-                applyLanguageChoice(choice, { persist: true });
+        wireLanguageChoiceButtons(overlay);
+
+        const searchInput = overlay.querySelector('#op-lang-search-input');
+        const clearBtn = overlay.querySelector('.op-lang-search-clear');
+
+        if (searchInput) {
+            searchInput.addEventListener('input', () => {
+                modalSearchQuery = searchInput.value;
+                refreshLanguageModalFilter(overlay);
             });
-        });
+            searchInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    const visibleCards = overlay.querySelectorAll('#op-lang-grid .op-lang-option-card[data-lang-choice]');
+                    if (visibleCards.length === 1) {
+                        e.preventDefault();
+                        const choice = visibleCards[0].getAttribute('data-lang-choice');
+                        if (choice) applyLanguageChoice(choice, { persist: true });
+                    } else if (visibleCards.length === 0) {
+                        const autoRow = overlay.querySelector('.op-lang-auto-row');
+                        if (autoRow && autoRow.style.display !== 'none') {
+                            e.preventDefault();
+                            applyLanguageChoice('auto', { persist: true });
+                        }
+                    }
+                } else if (e.key === 'Escape') {
+                    if (modalSearchQuery) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        modalSearchQuery = '';
+                        searchInput.value = '';
+                        refreshLanguageModalFilter(overlay);
+                    }
+                }
+            });
+        }
+
+        if (clearBtn && searchInput) {
+            clearBtn.addEventListener('click', () => {
+                modalSearchQuery = '';
+                searchInput.value = '';
+                refreshLanguageModalFilter(overlay);
+                searchInput.focus();
+            });
+        }
     }
 
     function renderOpenLanguageModalIfVisible() {
         const overlay = document.getElementById('op-language-modal-overlay');
         if (!overlay || overlay.style.display === 'none') return;
+
+        const prevGrid = overlay.querySelector('#op-lang-grid');
+        const prevScrollTop = prevGrid ? prevGrid.scrollTop : 0;
+        const prevInput = overlay.querySelector('#op-lang-search-input');
+        const hadInputFocus = !!(prevInput && document.activeElement === prevInput);
+        const selStart = hadInputFocus ? prevInput.selectionStart : null;
+        const selEnd = hadInputFocus ? prevInput.selectionEnd : null;
+
         overlay.innerHTML = buildLanguageModalInnerHtml();
         wireLanguageModalEvents(overlay);
+
+        const nextGrid = overlay.querySelector('#op-lang-grid');
+        if (nextGrid) nextGrid.scrollTop = prevScrollTop;
+
+        if (hadInputFocus) {
+            const nextInput = overlay.querySelector('#op-lang-search-input');
+            if (nextInput) {
+                nextInput.focus();
+                if (typeof selStart === 'number' && typeof selEnd === 'number') {
+                    try { nextInput.setSelectionRange(selStart, selEnd); } catch (_) {}
+                }
+            }
+        }
     }
 
     async function showLanguageModal() {
@@ -1425,6 +1636,7 @@
         }
 
         modalDragOffset = { x: 0, y: 0 };
+        modalSearchQuery = '';
         overlay.innerHTML = buildLanguageModalInnerHtml();
         overlay.style.display = 'flex';
         wireLanguageModalEvents(overlay);
@@ -1435,6 +1647,7 @@
             activeModalDragCleanup();
             activeModalDragCleanup = null;
         }
+        modalSearchQuery = '';
         const overlay = document.getElementById('op-language-modal-overlay');
         if (overlay) overlay.style.display = 'none';
     }
@@ -1444,7 +1657,17 @@
             const overlay = document.getElementById('op-language-modal-overlay');
             if (overlay && overlay.style.display !== 'none') {
                 e.stopPropagation();
-                closeLanguageModal();
+                if (modalSearchQuery) {
+                    const searchInput = overlay.querySelector('#op-lang-search-input');
+                    modalSearchQuery = '';
+                    if (searchInput) {
+                        searchInput.value = '';
+                        searchInput.focus();
+                    }
+                    refreshLanguageModalFilter(overlay);
+                } else {
+                    closeLanguageModal();
+                }
             }
         }
     });

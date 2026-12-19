@@ -44,10 +44,11 @@ const BASE_UI_KEYS = {
     'lang.auto_detected': 'Detected: {0}',
     'lang.current_badge': 'Active',
     'lang.rtl_badge': 'RTL',
-    'lang.ltr_badge': 'LTR',
     'lang.contributors_prefix': 'Contributors: {0}',
-    'lang.community_note': 'Spot a translation improvement or want to add a new language? Submit a review or pull request on GitHub Issue #19 for contributor credit.',
-    'lang.github_link': 'Contribute Translations on GitHub (Issue #19)',
+    'lang.github_link': 'Help translate on GitHub (Issue #19)',
+    'lang.search_placeholder': 'Search languages...',
+    'lang.no_matches': 'No matching languages found',
+    'lang.clear_search': 'Clear search',
     'lang.button_label': 'Language',
     'lang.status_tooltip': 'Change Display Language',
     'lang.close': 'Done',
@@ -985,7 +986,7 @@ function runExtraction() {
         } catch (_) {}
     }
 
-    const mergedUi = Object.assign({}, existingUi, BASE_UI_KEYS);
+    const mergedUi = Object.assign({}, BASE_UI_KEYS);
     const mergedPatterns = Object.assign({}, existingPatterns, BASE_PATTERNS);
 
     const sortedPhrases = {};
