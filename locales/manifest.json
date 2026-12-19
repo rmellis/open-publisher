@@ -24,6 +24,16 @@
         "@Mohammed-OMAN2026",
         "OpenPublisher Community (Issue #19)"
       ]
+    },
+    {
+      "code": "fil",
+      "nativeName": "Filipino",
+      "englishName": "Tagalog",
+      "dir": "ltr",
+      "status": "community",
+      "contributors": [
+        "OpenPublisher Community (Issue #19)"
+      ]
     }
   ]
 }

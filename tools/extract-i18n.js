@@ -267,7 +267,8 @@ function isValidUiPhrase(raw, knownFonts) {
     // Console logs, developer diagnostics, code snippets, CSS rules
     if (/^\[[A-Za-z0-9 _-]+\]/.test(s)) return false;
     if (/^>\s*System/i.test(s)) return false;
-    if (/[{};]/.test(s)) return false;
+    if (/[{}]/.test(s)) return false;
+    if (/;/.test(s) && (/:/.test(s) || !/\([^()]*;\s+[a-z][^()]*\)/.test(s))) return false;
     if (/\$\{|\b(?:function\s+[a-zA-Z_$(]|(?:const|let|var)\s+[a-zA-Z_$]\w*\s*=|typeof\s+[a-zA-Z_$]|window\.|document\.|state\.|localStorage|querySelector|getElementById|addEventListener|classList|setAttribute|getAttribute|parseFloat|parseInt)\b/.test(s)) return false;
     if (/===|!==|=>|\|\||&&/.test(s)) return false;
     if (/\b(?:px|em|rem|vh|vw|deg|ms|s)\s*!important\b/i.test(s)) return false;
@@ -326,10 +327,14 @@ function isValidUiPhrase(raw, knownFonts) {
         'miller, james',
         '123 main st.',
         'phone: 555-1234',
+        'call: 555-0198',
+        'aa bb gg 123',
         '- jane doe, customer',
         '"absolutely fantastic service!"',
         'the',
         'off next to',
+        'these parametric axes are marked hidden in the opentype',
+        'table because the font normally drives them internally. direct edits may reduce typographic fidelity.',
         'let you format interior gridlines independently from the outer perimeter.',
         "(from a business card to a giant poster), have transparent backgrounds, and let you recolor individual shapes using openpublisher's"
     ]);
@@ -351,7 +356,8 @@ function isValidUiPhrase(raw, knownFonts) {
     const openBrackets = (s.match(/\[/g) || []).length;
     const closeBrackets = (s.match(/\]/g) || []).length;
     if (openBrackets !== closeBrackets) return false;
-    if (((s.match(/"/g) || []).length % 2) !== 0) return false;
+    const strippedInches = s.replace(/(?<=\d)"/g, '');
+    if (((strippedInches.match(/"/g) || []).length % 2) !== 0) return false;
 
     // Reject mid-sentence lowercase continuation fragments split by inline <b>/<code> tags (e.g. "and repeating", "or click")
     // Preserve concise Title Case UI buttons like "Snap To", "Zoom In", "Fit To", "Go To".
@@ -381,7 +387,7 @@ function extractFromHtmlChunk(html, addCandidate) {
     }
 
     // 1.5. Extract indexed inline-tag rich sentences (<0>...</0>) matching i18n/i18n.js tryProcessInlineRichElement()
-    const richInlineSingleRe = /<(strong|b|em|code|kbd|mark|small|span|a)\b([^>]*)>([^<>]*)<\/\1>/gi;
+    const richInlineSingleRe = /<(strong|b|em|code|kbd|mark|small|span|a)\b([^>]*)>([^<]*)<\/\1>/gi;
     ['p', 'li', 'dd', 'td', 'th', 'label', 'div', 'span'].forEach((tagName) => {
         const richContainerRe = new RegExp(`<${tagName}\\b([^>]*)>((?:(?!<${tagName}\\b)[\\s\\S])*?)<\\/${tagName}>`, 'gi');
         let rm;
@@ -407,9 +413,9 @@ function extractFromHtmlChunk(html, addCandidate) {
             });
             if (hasInvalidInline || idx === 0) continue;
 
-            // Ensure no other HTML tags remain inside this container
+            // Ensure no other HTML tags remain inside this container (allow literal -> arrows)
             const outsideMarkers = serializedRaw.replace(/<\/?\d+>/g, '');
-            if (/<|>/.test(outsideMarkers)) continue;
+            if (/<\/?[a-zA-Z!/?]/.test(outsideMarkers)) continue;
 
             // Require non-empty direct text outside the inline tags
             const directTextOnly = serializedRaw.replace(/<(\d+)>[\s\S]*?<\/\1>/g, ' ').trim();
@@ -559,6 +565,7 @@ function extractStringLiteralsFromJs(jsSource) {
                     hasExpr = true;
                     staticBuf += '${EXPR}';
                     i += 2;
+                    const exprStart = i;
                     let braceDepth = 1;
                     while (i < len && braceDepth > 0) {
                         const bc = jsSource[i];
@@ -578,7 +585,7 @@ function extractStringLiteralsFromJs(jsSource) {
                             i = skipRegexLiteral(jsSource, i);
                             continue;
                         }
-                        if (bc === "'" || bc === '"' || bc === '`') {
+                        if (bc === "'" || bc === '"') {
                             const innerQ = bc;
                             i++;
                             while (i < len) {
@@ -588,9 +595,44 @@ function extractStringLiteralsFromJs(jsSource) {
                             }
                             continue;
                         }
+                        if (bc === '`') {
+                            i++;
+                            let tplSubDepth = 0;
+                            while (i < len) {
+                                const tc = jsSource[i];
+                                if (tc === '\\') { i += 2; continue; }
+                                if (tc === '$' && jsSource[i + 1] === '{') {
+                                    tplSubDepth++;
+                                    i += 2;
+                                    continue;
+                                }
+                                if (tc === '{' && tplSubDepth > 0) {
+                                    tplSubDepth++;
+                                    i++;
+                                    continue;
+                                }
+                                if (tc === '}' && tplSubDepth > 0) {
+                                    tplSubDepth--;
+                                    i++;
+                                    continue;
+                                }
+                                if (tc === '`' && tplSubDepth === 0) {
+                                    i++;
+                                    break;
+                                }
+                                i++;
+                            }
+                            continue;
+                        }
                         if (bc === '{') braceDepth++;
                         else if (bc === '}') braceDepth--;
                         i++;
+                    }
+                    const exprEnd = braceDepth === 0 ? i - 1 : i;
+                    if (exprEnd > exprStart) {
+                        const nested = extractStringLiteralsFromJs(jsSource.slice(exprStart, exprEnd));
+                        for (const item of nested.plainStrings) plainStrings.push(item);
+                        for (const chunk of nested.templateChunks) templateChunks.push(chunk);
                     }
                     continue;
                 }
@@ -675,6 +717,17 @@ function extractFromJsFile(jsSource, addCandidate) {
         const factoryRe = /\bmake(?:BlockArrow|Star)Spec\s*\(\s*['"][^'"]+['"]\s*,\s*['"]([^'"]+)['"]/g;
         let fm;
         while ((fm = factoryRe.exec(jsSource)) !== null) addCandidate(fm[1]);
+    }
+
+    // 6. Extract Wrap Text mode metadata from layout/text-wrap.js (const MODE_META = [ ... ];)
+    const wrapModeMetaRe = /\bconst\s+MODE_META\s*=\s*\[([\s\S]*?)\];/g;
+    let wm;
+    while ((wm = wrapModeMetaRe.exec(jsSource)) !== null) {
+        const metaPropRe = /\b(?:label|desc)\s*:\s*['"]([^'"]+)['"]/g;
+        let dm;
+        while ((dm = metaPropRe.exec(wm[1])) !== null) {
+            addCandidate(dm[1]);
+        }
     }
 }
 

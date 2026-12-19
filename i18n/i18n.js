@@ -35,6 +35,14 @@
                 englishName: 'Arabic',
                 dir: 'rtl',
                 status: 'community',
+                contributors: ['@Mohammed-OMAN2026', 'OpenPublisher Community (Issue #19)']
+            },
+            {
+                code: 'fil',
+                nativeName: 'Filipino',
+                englishName: 'Tagalog',
+                dir: 'ltr',
+                status: 'community',
                 contributors: ['OpenPublisher Community (Issue #19)']
             }
         ]
@@ -240,9 +248,26 @@
         return false;
     }
 
+    const LOCALE_ALIASES = {
+        tl: 'fil'
+    };
+
     function getLocaleInfo(code) {
         const list = (manifestData && Array.isArray(manifestData.locales)) ? manifestData.locales : FALLBACK_MANIFEST.locales;
         return list.find(l => l.code === code) || null;
+    }
+
+    function resolveLocaleCodeAlias(code) {
+        const clean = String(code || '').trim().toLowerCase();
+        if (!clean) return null;
+        if (getLocaleInfo(clean)) return clean;
+        if (LOCALE_ALIASES[clean] && getLocaleInfo(LOCALE_ALIASES[clean])) return LOCALE_ALIASES[clean];
+        const primary = clean.split(/[-_]/)[0];
+        if (primary) {
+            if (getLocaleInfo(primary)) return primary;
+            if (LOCALE_ALIASES[primary] && getLocaleInfo(LOCALE_ALIASES[primary])) return LOCALE_ALIASES[primary];
+        }
+        return null;
     }
 
     function detectBrowserLocale() {
@@ -253,11 +278,8 @@
             if (navigator.userLanguage) candidates.push(navigator.userLanguage);
         }
         for (let i = 0; i < candidates.length; i++) {
-            const raw = String(candidates[i] || '').trim().toLowerCase();
-            if (!raw) continue;
-            if (getLocaleInfo(raw)) return raw;
-            const primary = raw.split(/[-_]/)[0];
-            if (primary && getLocaleInfo(primary)) return primary;
+            const matched = resolveLocaleCodeAlias(candidates[i]);
+            if (matched) return matched;
         }
         return (manifestData && manifestData.defaultLocale) || DEFAULT_LOCALE;
     }
@@ -268,6 +290,7 @@
             if (!val || val === 'auto') return 'auto';
             const clean = val.trim().toLowerCase();
             if (getLocaleInfo(clean)) return clean;
+            if (LOCALE_ALIASES[clean] && getLocaleInfo(LOCALE_ALIASES[clean])) return LOCALE_ALIASES[clean];
         } catch (_) {}
         return 'auto';
     }
@@ -988,7 +1011,10 @@
     }
 
     async function applyLanguageChoice(pref, opts = {}) {
-        const cleanPref = (pref === 'auto' || !pref) ? 'auto' : String(pref).trim().toLowerCase();
+        const rawPref = (pref === 'auto' || !pref) ? 'auto' : String(pref).trim().toLowerCase();
+        const cleanPref = rawPref === 'auto'
+            ? 'auto'
+            : (resolveLocaleCodeAlias(rawPref) || rawPref);
         if (cleanPref !== 'auto' && !getLocaleInfo(cleanPref)) {
             return activeLocaleCode;
         }
