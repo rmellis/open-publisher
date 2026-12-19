@@ -1,4 +1,4 @@
-// Open Publisher UI Interactions (v5.30.4)
+// Open Publisher UI Interactions (v5.30.5)
 (function installRulerTrackingEngine() {
     console.log("🛠️ Ruler Tracking Engine initializing (Selection & Cursor Indicators v5.19.1)...");
 
@@ -1026,7 +1026,7 @@
             aboutGroup.id = 'about-btn-group';
             aboutGroup.className = 'group';
             aboutGroup.innerHTML = `
-                <div class="tool-btn" onclick="window.showKnowledgeBase()"><img src="ui/icons/kb.webp?v=5.30.4" style="width:22px; height:22px; object-fit:contain; pointer-events:none; margin-bottom: 0px; filter: hue-rotate(var(--ui-theme-hue-shift, 0deg)) grayscale(var(--ui-theme-grayscale, 0%));">Knowledge<br>Base</div>
+                <div class="tool-btn" onclick="window.showKnowledgeBase()"><img src="ui/icons/kb.webp?v=5.30.5" style="width:22px; height:22px; object-fit:contain; pointer-events:none; margin-bottom: 0px; filter: hue-rotate(var(--ui-theme-hue-shift, 0deg)) grayscale(var(--ui-theme-grayscale, 0%));">Knowledge<br>Base</div>
                 <div class="tool-btn" onclick="window.showAboutDialog()"><i class="fas fa-info-circle"></i>About</div>
                 <div class="group-label">Help</div>
             `;
@@ -1348,7 +1348,7 @@
             <div class="about-container">
                 <div class="about-header">
                     <div class="about-title"><i class="v5-logo-icon"></i> Open Publisher</div>
-                    <div class="about-subtitle">Free Online Desktop Publishing Tool • v5.30.4</div>
+                    <div class="about-subtitle">Free Online Desktop Publishing Tool • v5.30.5</div>
                 </div>
                 
                 <div class="about-desc">
@@ -1358,7 +1358,7 @@
                     <br>
                     <div class="about-action-btns" style="display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;">
                         <a href="#" onclick="window.showKnowledgeBase(); return false;" class="about-action-btn about-kb-btn" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; background: var(--ui-theme-color); color: #fff; border-radius: 20px; text-decoration: none; font-weight: 600; font-size: 13px; transition: opacity 0.2s;" onmouseover="this.style.opacity='0.85'" onmouseout="this.style.opacity='1'">
-                            <img src="ui/icons/kb.webp?v=5.30.4" style="width:16px; height:16px; object-fit:contain; filter: brightness(0) invert(1);"> Open Knowledge Base
+                            <img src="ui/icons/kb.webp?v=5.30.5" style="width:16px; height:16px; object-fit:contain; filter: brightness(0) invert(1);"> Open Knowledge Base
                         </a>
                         <a href="https://www.facebook.com/people/OpenPublisher-Free-Desktop-Publishing/61595980781121/" target="_blank" rel="noopener noreferrer" class="about-action-btn about-fb-btn" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; background: #1877F2; color: #fff; border-radius: 20px; text-decoration: none; font-weight: 600; font-size: 13px; transition: opacity 0.2s;" onmouseover="this.style.opacity='0.85'" onmouseout="this.style.opacity='1'">
                             <i class="fab fa-facebook" style="font-size: 15px;"></i> Facebook Page
@@ -4078,13 +4078,17 @@
                 return;
             }
 
+            const tr = (str, params, fallback) => (typeof window.t === 'function' ? window.t(str, params, fallback) : (fallback !== undefined ? fallback : str));
+
             let pill = overlay.querySelector('.op-floating-css-color-pill');
             if (!pill) {
                 pill = document.createElement('div');
                 pill.className = 'op-floating-css-color-pill';
                 pill.setAttribute('role', 'toolbar');
-                pill.setAttribute('aria-label', 'Color and Style Actions');
+                pill.setAttribute('aria-label', tr('Color and Style Actions'));
                 overlay.appendChild(pill);
+            } else {
+                pill.setAttribute('aria-label', tr('Color and Style Actions'));
             }
             pill.style.display = '';
             pill.innerHTML = '';
@@ -4101,8 +4105,15 @@
                 const chartBtn = document.createElement('button');
                 chartBtn.type = 'button';
                 chartBtn.className = 'cs-floating-pill-btn';
-                chartBtn.innerHTML = `<i class="fas fa-chart-pie" style="font-size:11px;"></i><span class="cs-floating-pill-btn-label"> Edit Chart &amp; Graph</span>`;
-                chartBtn.title = 'Open Chart & Graph Format Studio';
+                const chartIcon = document.createElement('i');
+                chartIcon.className = 'fas fa-chart-pie';
+                chartIcon.style.fontSize = '11px';
+                const chartLabel = document.createElement('span');
+                chartLabel.className = 'cs-floating-pill-btn-label';
+                chartLabel.textContent = ' ' + tr('Edit Chart & Graph');
+                chartBtn.appendChild(chartIcon);
+                chartBtn.appendChild(chartLabel);
+                chartBtn.title = tr('Open Chart & Graph Format Studio');
                 chartBtn.onclick = (e) => {
                     e.stopPropagation();
                     if (typeof window.showChartModal === 'function') {
@@ -4122,8 +4133,15 @@
                 const pbBtn = document.createElement('button');
                 pbBtn.type = 'button';
                 pbBtn.className = 'cs-floating-pill-btn';
-                pbBtn.innerHTML = `<i class="fas fa-tasks" style="font-size:11px;"></i><span class="cs-floating-pill-btn-label"> Edit Progress Bar</span>`;
-                pbBtn.title = 'Open Progress Bar & Meter Studio';
+                const pbIcon = document.createElement('i');
+                pbIcon.className = 'fas fa-tasks';
+                pbIcon.style.fontSize = '11px';
+                const pbLabel = document.createElement('span');
+                pbLabel.className = 'cs-floating-pill-btn-label';
+                pbLabel.textContent = ' ' + tr('Edit Progress Bar');
+                pbBtn.appendChild(pbIcon);
+                pbBtn.appendChild(pbLabel);
+                pbBtn.title = tr('Open Progress Bar & Meter Studio');
                 pbBtn.onclick = (e) => {
                     e.stopPropagation();
                     if (window.ProgressBarEngine && typeof window.ProgressBarEngine.showModal === 'function') {
@@ -4154,7 +4172,8 @@
                 const dot = document.createElement('div');
                 dot.className = 'cs-floating-pill-swatch' + (displaySwatches.length === 1 ? ' single-swatch' : '');
                 dot.style.backgroundColor = sw.hex;
-                dot.title = `${sw.label} (${sw.hex}) - Click to change color`;
+                const swLabelTr = tr(sw.label);
+                dot.title = tr('{0} ({1}) - Click to change color', [swLabelTr, sw.hex], `${swLabelTr} (${sw.hex}) - Click to change color`);
                 dot.onclick = (e) => {
                     e.stopPropagation();
                     if (!window.CustomColorPicker) return;
@@ -4187,8 +4206,15 @@
             const studioBtn = document.createElement('button');
             studioBtn.type = 'button';
             studioBtn.className = 'cs-floating-pill-btn';
-            studioBtn.innerHTML = `<i class="fas fa-palette" style="font-size:10px;"></i><span class="cs-floating-pill-btn-label"> Colors &amp; Style</span>`;
-            studioBtn.title = 'Open CSS Color, Gradient & Style Studio';
+            const studioIcon = document.createElement('i');
+            studioIcon.className = 'fas fa-palette';
+            studioIcon.style.fontSize = '10px';
+            const studioLabel = document.createElement('span');
+            studioLabel.className = 'cs-floating-pill-btn-label';
+            studioLabel.textContent = ' ' + tr('Colors & Style');
+            studioBtn.appendChild(studioIcon);
+            studioBtn.appendChild(studioLabel);
+            studioBtn.title = tr('Open CSS Color, Gradient & Style Studio');
             studioBtn.onclick = (e) => {
                 e.stopPropagation();
                 this.openStudio(el);

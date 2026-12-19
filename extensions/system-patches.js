@@ -720,6 +720,29 @@ function computeMultiDragBounds(els) {
         }
     };
 
+    // Rebuild active selection overlays immediately on live language switches
+    if (!window._opSelectionOverlayI18nBound) {
+        window._opSelectionOverlayI18nBound = true;
+        const bindOverlayI18n = () => {
+            if (window.OPI18n && typeof window.OPI18n.onChange === 'function') {
+                window.OPI18n.onChange(() => {
+                    const container = document.getElementById('selection-overlay-container');
+                    if (container) {
+                        container.innerHTML = '';
+                        if (typeof window.renderSelectionOverlays === 'function') {
+                            window.renderSelectionOverlays();
+                        }
+                    }
+                });
+                return true;
+            }
+            return false;
+        };
+        if (!bindOverlayI18n()) {
+            window.addEventListener('load', bindOverlayI18n, { once: true });
+        }
+    }
+
     /**
      * Render Smart Arrow Inner Tip Sub-Selection Box, Drag Handle, and Floating Pill Slider.
      */
@@ -736,6 +759,9 @@ function computeMultiDragBounds(els) {
         const container = document.createElement('div');
         container.className = 'arrow-tip-container';
 
+        const tr = (str, params, fallback) => (typeof window.t === 'function' ? window.t(str, params, fallback) : (fallback !== undefined ? fallback : str));
+        const escAttr = (s) => String(s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+
         // 1. Inner sub-selection box(es) around arrowhead point (>)
         info.subBoxes.forEach((sb, idx) => {
             const subbox = document.createElement('div');
@@ -748,7 +774,7 @@ function computeMultiDragBounds(els) {
 
             const badge = document.createElement('div');
             badge.className = 'arrow-tip-badge';
-            badge.innerText = `Tip: ${info.headLength}px`;
+            badge.innerText = tr('Tip: {0}px', [info.headLength], `Tip: ${info.headLength}px`);
             subbox.appendChild(badge);
 
             container.appendChild(subbox);
@@ -762,7 +788,7 @@ function computeMultiDragBounds(els) {
             handle.style.left = h.x + 'px';
             handle.style.top = h.y + 'px';
             handle.style.cursor = h.cursor;
-            handle.title = 'Drag to resize arrowhead tip (>)';
+            handle.title = tr('Drag to resize arrowhead tip (>)');
 
             handle.addEventListener('mousedown', function(e) {
                 e.preventDefault();
@@ -812,35 +838,35 @@ function computeMultiDragBounds(els) {
             <div class="arrow-tip-top-row">
                 <div class="arrow-tip-slider-section">
                     <i class="fas fa-play" style="color: #f59e0b; font-size: 9px;"></i>
-                    <span style="font-size: 11px; font-weight: 600; color: #374151; white-space: nowrap;">Tip:</span>
+                    <span style="font-size: 11px; font-weight: 600; color: #374151; white-space: nowrap;">${escAttr(tr('Tip:'))}</span>
                     <input type="range" class="arrow-tip-range-input" min="${info.minHead}" max="${info.maxHead}" value="${info.headLength}">
                     <span class="arrow-tip-range-val">${info.headLength}px</span>
                 </div>
                 <div class="arrow-tip-divider"></div>
                 <div class="arrow-color-section">
-                    <button type="button" class="arrow-color-btn arrow-fill-btn" title="Arrow Fill Color (Click to change, right-click to toggle transparent)">
+                    <button type="button" class="arrow-color-btn arrow-fill-btn" title="${escAttr(tr('Arrow Fill Color (Click to change, right-click to toggle transparent)'))}">
                         <span class="arrow-color-swatch-wrap">
                             <span class="arrow-color-swatch arrow-fill-swatch${isNoFill ? ' no-color' : ''}" style="background-color: ${isNoFill ? 'transparent' : curFill}"></span>
                         </span>
-                        <span class="arrow-color-btn-label">Fill</span>
+                        <span class="arrow-color-btn-label">${escAttr(tr('Fill'))}</span>
                     </button>
-                    <button type="button" class="arrow-color-btn arrow-stroke-btn" title="Arrow Outline Color (Click to change, right-click to toggle transparent)">
+                    <button type="button" class="arrow-color-btn arrow-stroke-btn" title="${escAttr(tr('Arrow Outline Color (Click to change, right-click to toggle transparent)'))}">
                         <span class="arrow-color-swatch-wrap">
                             <span class="arrow-color-swatch arrow-stroke-swatch${isNoStroke ? ' no-color' : ''}" style="background-color: ${isNoStroke ? 'transparent' : curStroke}"></span>
                         </span>
-                        <span class="arrow-color-btn-label">Outline</span>
+                        <span class="arrow-color-btn-label">${escAttr(tr('Outline'))}</span>
                     </button>
                 </div>
             </div>
             <div class="arrow-tip-h-divider"></div>
-            <div class="arrow-thickness-section" title="Outline Thickness: Drag slider or scroll with mouse wheel down to 0px to remove outline">
+            <div class="arrow-thickness-section" title="${escAttr(tr('Outline Thickness: Drag slider or scroll with mouse wheel down to 0px to remove outline'))}">
                 <span class="arrow-thickness-label">
                     <i class="fas fa-border-all"></i>
-                    <span>Width:</span>
+                    <span>${escAttr(tr('Width:'))}</span>
                 </span>
-                <button type="button" class="arrow-thickness-step-btn arrow-thickness-dec" title="Decrease Outline Thickness (-1px)">-</button>
+                <button type="button" class="arrow-thickness-step-btn arrow-thickness-dec" title="${escAttr(tr('Decrease Outline Thickness (-1px)'))}">-</button>
                 <input type="range" class="arrow-stroke-width-input" min="0" max="24" step="1" value="${curStrokeWidth}">
-                <button type="button" class="arrow-thickness-step-btn arrow-thickness-inc" title="Increase Outline Thickness (+1px)">+</button>
+                <button type="button" class="arrow-thickness-step-btn arrow-thickness-inc" title="${escAttr(tr('Increase Outline Thickness (+1px)'))}">+</button>
                 <span class="arrow-stroke-width-val">${curStrokeWidth}px</span>
             </div>
         `;
@@ -1912,7 +1938,11 @@ function computeMultiDragBounds(els) {
                 sb.style.width = b.width + 'px';
                 sb.style.height = b.height + 'px';
                 const badge = sb.querySelector('.arrow-tip-badge');
-                if (badge) badge.innerText = `Tip: ${info.headLength}px`;
+                if (badge) {
+                    badge.innerText = (typeof window.t === 'function')
+                        ? window.t('Tip: {0}px', [info.headLength], `Tip: ${info.headLength}px`)
+                        : `Tip: ${info.headLength}px`;
+                }
             }
         });
 
@@ -2197,14 +2227,16 @@ function computeMultiDragBounds(els) {
 
         let container = overlay.querySelector('.text-margin-container');
         if (!container) {
+            const tr = (s) => (typeof window.t === 'function' ? window.t(s) : s);
+            const escTm = (s) => String(s || '').replace(/"/g, '&quot;');
             container = document.createElement('div');
             container.className = 'text-margin-container';
             container.innerHTML = `
                 <div class="text-margin-guide-box"></div>
-                <div class="text-margin-handle tmh-top" data-margin-dir="top" title="Drag to adjust top text margin (Double-click to center vertically, Alt+Drag for symmetrical)"></div>
-                <div class="text-margin-handle tmh-bottom" data-margin-dir="bottom" title="Drag to adjust bottom text margin (Alt+Drag for symmetrical)"></div>
-                <div class="text-margin-handle tmh-left" data-margin-dir="left" title="Drag to adjust left text margin (Alt+Drag for symmetrical)"></div>
-                <div class="text-margin-handle tmh-right" data-margin-dir="right" title="Drag to adjust right text margin (Alt+Drag for symmetrical)"></div>
+                <div class="text-margin-handle tmh-top" data-margin-dir="top" title="${escTm(tr('Drag to adjust top text margin (Double-click to center vertically, Alt+Drag for symmetrical)'))}"></div>
+                <div class="text-margin-handle tmh-bottom" data-margin-dir="bottom" title="${escTm(tr('Drag to adjust bottom text margin (Alt+Drag for symmetrical)'))}"></div>
+                <div class="text-margin-handle tmh-left" data-margin-dir="left" title="${escTm(tr('Drag to adjust left text margin (Alt+Drag for symmetrical)'))}"></div>
+                <div class="text-margin-handle tmh-right" data-margin-dir="right" title="${escTm(tr('Drag to adjust right text margin (Alt+Drag for symmetrical)'))}"></div>
                 <div class="text-margin-badge"></div>
             `;
             overlay.appendChild(container);
@@ -2407,23 +2439,24 @@ function computeMultiDragBounds(els) {
         const oldPill = overlay.querySelector('.element-quick-actions');
         if (oldPill) oldPill.remove();
 
-        const tr = (s) => (typeof window.t === 'function' ? window.t(s) : s);
+        const tr = (s, params, fallback) => (typeof window.t === 'function' ? window.t(s, params, fallback) : (fallback !== undefined ? fallback : s));
+        const escAttrQa = (s) => String(s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;');
         const isGroupOverlay = overlay.classList.contains('group-selection-overlay') || el.id === 'group-selection-overlay';
         const multiTargets = (isGroupOverlay && Array.isArray(state.multiSelected) && state.multiSelected.length > 0)
             ? state.multiSelected
             : [el];
         const isLocked = multiTargets.every(m => m && m.getAttribute && m.getAttribute('data-locked') === 'true');
         const isTextBox = !isGroupOverlay && !!(el.querySelector('[contenteditable="true"], .text-content') || el.getAttribute('data-type') === 'text');
-        const lockTooltip = isLocked ? (isGroupOverlay ? 'Unlock Selection' : 'Unlock Object') : (isGroupOverlay ? 'Lock Selection' : 'Lock in Place');
-        const cloneTooltip = isGroupOverlay ? 'Duplicate Selection (Ctrl+D)' : (isTextBox ? 'Clone Text Box (Ctrl+D)' : 'Duplicate Element (Ctrl+D)');
-        const deleteTooltip = isGroupOverlay ? 'Delete Selection (Del)' : (isTextBox ? 'Delete Text Box (Del)' : 'Delete Element (Del)');
+        const lockTooltip = escAttrQa(tr(isLocked ? (isGroupOverlay ? 'Unlock Selection' : 'Unlock Object') : (isGroupOverlay ? 'Lock Selection' : 'Lock in Place')));
+        const cloneTooltip = escAttrQa(tr(isGroupOverlay ? 'Duplicate Selection (Ctrl+D)' : (isTextBox ? 'Clone Text Box (Ctrl+D)' : 'Duplicate Element (Ctrl+D)')));
+        const deleteTooltip = escAttrQa(tr(isGroupOverlay ? 'Delete Selection (Del)' : (isTextBox ? 'Delete Text Box (Del)' : 'Delete Element (Del)')));
 
         let groupBtnHtml = '';
         if (isGroupOverlay && typeof window.getSelectionGroupState === 'function') {
             const gs = window.getSelectionGroupState(multiTargets);
             const showUngroup = !!(gs.isSingleGroup || (gs.canUngroup && !gs.canGroup));
             const groupIcon = showUngroup ? 'fa-object-ungroup' : 'fa-object-group';
-            const groupTooltip = showUngroup ? 'Ungroup Objects (Ctrl+Shift+G)' : 'Group Objects (Ctrl+Shift+G)';
+            const groupTooltip = escAttrQa(tr(showUngroup ? 'Ungroup Objects (Ctrl+Shift+G)' : 'Group Objects (Ctrl+Shift+G)'));
             groupBtnHtml = `
                 <button type="button" class="quick-action-btn quick-action-group" title="${groupTooltip}" aria-label="${groupTooltip}">
                     <i class="fas ${groupIcon}"></i>
@@ -2443,10 +2476,11 @@ function computeMultiDragBounds(els) {
         let fitBtnHtml = '';
         if (isStandaloneImage) {
             const fitMode = (typeof window.getImageFitMode === 'function') ? window.getImageFitMode(el) : 'stretch';
-            const fitLabel = fitMode === 'cover' ? 'Fill' : (fitMode === 'contain' ? 'Fit' : 'Stretch');
-            const fitTooltip = `Image Fit: ${fitLabel} (click to cycle Fill / Fit / Stretch)`;
+            const rawFitLabel = fitMode === 'cover' ? 'Fill' : (fitMode === 'contain' ? 'Fit' : 'Stretch');
+            const fitLabel = tr(rawFitLabel);
+            const fitTooltip = escAttrQa(tr('Image Fit: {0} (click to cycle Fill / Fit / Stretch)', [fitLabel], `Image Fit: ${fitLabel} (click to cycle Fill / Fit / Stretch)`));
             fitBtnHtml = `
-                <button type="button" class="quick-action-btn quick-action-fit no-print" data-fit-mode="${fitMode}" title="${fitTooltip}" aria-label="${fitTooltip}">${fitLabel}</button>
+                <button type="button" class="quick-action-btn quick-action-fit no-print" data-fit-mode="${fitMode}" title="${fitTooltip}" aria-label="${fitTooltip}">${escAttrQa(fitLabel)}</button>
                 <div class="quick-action-divider"></div>
             `;
         }

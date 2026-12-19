@@ -1082,6 +1082,21 @@ html[dir="rtl"] .shape-width-row .arrow-thickness-label i {
     margin-left: 4px !important;
 }
 
+/* Smart Arrow Floating Toolbar (.arrow-tip-slider-overlay) RTL polish */
+html[dir="rtl"] .arrow-tip-slider-overlay {
+    direction: rtl;
+}
+html[dir="rtl"] .arrow-tip-slider-overlay .arrow-tip-range-input,
+html[dir="rtl"] .arrow-tip-slider-overlay .arrow-stroke-width-input {
+    direction: ltr;
+}
+html[dir="rtl"] .arrow-tip-slider-overlay .arrow-tip-range-val,
+html[dir="rtl"] .arrow-tip-slider-overlay .arrow-stroke-width-val {
+    direction: ltr;
+    unicode-bidi: isolate;
+    text-align: left;
+}
+
 /* Milestone 2: Draw Mode badge & Change Shape banner RTL polish */
 html[dir="rtl"] .op-shape-draw-dim-badge {
     direction: ltr;

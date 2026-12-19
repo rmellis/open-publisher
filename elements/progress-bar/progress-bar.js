@@ -1816,7 +1816,7 @@
                     <!-- Middle: Visual Style Gallery -->
                     <div class="pb-gallery-section">
                         <div class="pb-section-title">
-                            <span><i class="fas fa-palette"></i> Select Style Preset (${PROGRESS_BAR_STYLES.length} Professional Styles)</span>
+                            <span><i class="fas fa-palette"></i> <span>Select Style Preset (${PROGRESS_BAR_STYLES.length} Professional Styles)</span></span>
                             <span class="pb-hint">Click to select • Double-click to apply instantly</span>
                         </div>
                         <div class="pb-cards-grid" id="pb-cards-grid">

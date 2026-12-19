@@ -126,7 +126,11 @@ const BASE_PATTERNS = {
     '{0} Issue Remaining': '{0} Issue Remaining',
     '{0} Issues Remaining': '{0} Issues Remaining',
     '{0} Fixed': '{0} Fixed',
-    'Results for {0}:': 'Results for {0}:'
+    'Results for {0}:': 'Results for {0}:',
+    'Select Style Preset ({0} Professional Styles)': 'Select Style Preset ({0} Professional Styles)',
+    'Tip: {0}px': 'Tip: {0}px',
+    'Image Fit: {0} (click to cycle Fill / Fit / Stretch)': 'Image Fit: {0} (click to cycle Fill / Fit / Stretch)',
+    '{0} ({1}) - Click to change color': '{0} ({1}) - Click to change color'
 };
 
 const HTML_ENTITIES = {
@@ -973,6 +977,49 @@ function runExtraction() {
                 }
             }
         } catch (_) {}
+    }
+
+    // Auto-extract Progress Bar preset names, categories, and modal action labels
+    const progressBarJsPath = path.join(ROOT_DIR, 'elements', 'progress-bar', 'progress-bar.js');
+    if (fs.existsSync(progressBarJsPath)) {
+        try {
+            const pbSrc = fs.readFileSync(progressBarJsPath, 'utf8');
+            const pbExtras = ['Insert Progress Bar', 'Edit Progress Bar', 'Insert Bar', 'Apply Changes'];
+            const pbArrMatch = pbSrc.match(/\bconst\s+PROGRESS_BAR_STYLES\s*=\s*\[([\s\S]*?)\n\s*\];/);
+            if (pbArrMatch) {
+                const body = pbArrMatch[1];
+                const nameRe = /\bname\s*:\s*'([^']+)'/g;
+                let nm;
+                while ((nm = nameRe.exec(body)) !== null) pbExtras.push(nm[1]);
+                const catRe = /\bcategory\s*:\s*'([^']+)'/g;
+                let cm;
+                while ((cm = catRe.exec(body)) !== null) pbExtras.push(cm[1]);
+            }
+            for (const item of pbExtras) {
+                const clean = normalizePhraseKey(item);
+                if (clean && !globalSeen.has(clean)) {
+                    globalSeen.add(clean);
+                    groups.dialogs_and_modals.set(clean, clean);
+                }
+            }
+        } catch (_) {}
+    }
+
+    // Ensure dynamic selection-overlay strings from Smart Arrow / Quick Actions are always present
+    const overlayExtras = [
+        'Tip:',
+        'Width:',
+        'Lock in Place',
+        'Duplicate Element (Ctrl+D)',
+        'Delete Element (Del)',
+        'Group Objects (Ctrl+Shift+G)'
+    ];
+    for (const item of overlayExtras) {
+        const clean = normalizePhraseKey(item);
+        if (clean && !globalSeen.has(clean)) {
+            globalSeen.add(clean);
+            groups.extensions_and_tools.set(clean, clean);
+        }
     }
 
     // Preserve any existing custom ui/patterns if locales/en.json already exists

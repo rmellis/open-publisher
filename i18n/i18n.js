@@ -76,6 +76,14 @@
                 dir: 'ltr',
                 status: 'community',
                 contributors: ['OpenPublisher Community (Issue #19)']
+            },
+            {
+                code: 'pt',
+                nativeName: 'Português',
+                englishName: 'Portuguese',
+                dir: 'ltr',
+                status: 'community',
+                contributors: ['OpenPublisher Community (Issue #19)']
             }
         ]
     };
@@ -140,7 +148,8 @@
     const TRANSLATABLE_ATTRS = [
         { attr: 'title', explicitAttr: 'data-i18n-title' },
         { attr: 'placeholder', explicitAttr: 'data-i18n-placeholder' },
-        { attr: 'aria-label', explicitAttr: 'data-i18n-aria' }
+        { attr: 'aria-label', explicitAttr: 'data-i18n-aria' },
+        { attr: 'label', explicitAttr: 'data-i18n-label', tagName: 'OPTGROUP' }
     ];
 
     // Lossless original English WeakMaps
@@ -780,7 +789,8 @@
         // 2. Attributes: title, placeholder, aria-label (both explicit data-i18n-* and automatic)
         let recObj = attrRecordMap.get(el);
         for (let i = 0; i < TRANSLATABLE_ATTRS.length; i++) {
-            const { attr, explicitAttr } = TRANSLATABLE_ATTRS[i];
+            const { attr, explicitAttr, tagName } = TRANSLATABLE_ATTRS[i];
+            if (tagName && el.tagName !== tagName) continue;
             const explicitKey = el.getAttribute(explicitAttr);
             const hasNative = el.hasAttribute(attr);
             if (!explicitKey && !hasNative) continue;
@@ -1067,7 +1077,8 @@
         '文書{0}',
         'Publikasyon{0}',
         'المنشور {0}',
-        'สิ่งพิมพ์{0}'
+        'สิ่งพิมพ์{0}',
+        'Publicação{0}'
     ];
 
     function escapeRegexLiteral(str) {
