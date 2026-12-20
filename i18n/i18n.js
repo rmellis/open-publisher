@@ -100,6 +100,14 @@
                 dir: 'ltr',
                 status: 'community',
                 contributors: ['OpenPublisher Community']
+            },
+            {
+                code: 'uk',
+                nativeName: 'Українська',
+                englishName: 'Ukrainian',
+                dir: 'ltr',
+                status: 'community',
+                contributors: ['OpenPublisher Community']
             }
         ]
     };
@@ -1098,7 +1106,8 @@
         'สิ่งพิมพ์{0}',
         'Publicação{0}',
         'Pubblicazione{0}',
-        'Composition{0}'
+        'Composition{0}',
+        'Публікація{0}'
     ];
 
     function escapeRegexLiteral(str) {

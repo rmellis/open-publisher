@@ -104,6 +104,16 @@
       "contributors": [
         "OpenPublisher Community"
       ]
+    },
+    {
+      "code": "uk",
+      "nativeName": "Українська",
+      "englishName": "Ukrainian",
+      "dir": "ltr",
+      "status": "community",
+      "contributors": [
+        "OpenPublisher Community"
+      ]
     }
   ]
 }
