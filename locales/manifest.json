@@ -94,6 +94,16 @@
       "contributors": [
         "OpenPublisher Community"
       ]
+    },
+    {
+      "code": "fr",
+      "nativeName": "Français",
+      "englishName": "French",
+      "dir": "ltr",
+      "status": "community",
+      "contributors": [
+        "OpenPublisher Community"
+      ]
     }
   ]
 }

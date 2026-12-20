@@ -92,6 +92,14 @@
                 dir: 'ltr',
                 status: 'community',
                 contributors: ['OpenPublisher Community']
+            },
+            {
+                code: 'fr',
+                nativeName: 'Français',
+                englishName: 'French',
+                dir: 'ltr',
+                status: 'community',
+                contributors: ['OpenPublisher Community']
             }
         ]
     };
@@ -1089,7 +1097,8 @@
         'المنشور {0}',
         'สิ่งพิมพ์{0}',
         'Publicação{0}',
-        'Pubblicazione{0}'
+        'Pubblicazione{0}',
+        'Composition{0}'
     ];
 
     function escapeRegexLiteral(str) {
