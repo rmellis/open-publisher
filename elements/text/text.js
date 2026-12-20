@@ -124,7 +124,7 @@ function initFontDropdownKeyNav() {
     fontKeyNavInitialized = true;
 }
 
-// --- UNIFIED PRESERVED PARTIAL-TEXT SELECTION & GHOST HIGHLIGHT (v5.30.11) ---
+// --- UNIFIED PRESERVED PARTIAL-TEXT SELECTION & GHOST HIGHLIGHT (v5.30.12) ---
 (function installTextSelectionKeeper() {
     if (typeof window === 'undefined' || window.TextSelectionKeeper) return;
 
@@ -1813,14 +1813,81 @@ window.handleFontSizeInputEvent = function(inputEl, eventType) {
 };
 
 
+window.getLocalizedTextPlaceholder = function() {
+    if (window.OPI18n && typeof window.OPI18n.t === 'function') {
+        const t = window.OPI18n.t('Click to edit text');
+        if (t) return t;
+    }
+    return 'Click to edit text';
+};
+
+window.isDefaultTextPlaceholder = function(elOrText) {
+    if (!elOrText) return false;
+    if (typeof elOrText === 'object' && elOrText.nodeType === 1) {
+        if (elOrText.getAttribute && elOrText.getAttribute('data-placeholder-default') === '1') {
+            const innerTxt = (elOrText.innerText || elOrText.textContent || '').replace(/[\u200B\u00A0]/g, ' ').trim();
+            if (!innerTxt) return true;
+            if (innerTxt === 'Click to edit text') return true;
+            const loc = window.getLocalizedTextPlaceholder();
+            if (loc && innerTxt === loc.trim()) return true;
+            // Text has already been changed away from the placeholder
+            return false;
+        }
+        const pub = elOrText.closest ? elOrText.closest('.pub-element') : null;
+        if (pub && pub.getAttribute('data-placeholder-default') === '1') {
+            const ed = elOrText.matches && elOrText.matches('[contenteditable]') ? elOrText : pub.querySelector('[contenteditable]');
+            const innerTxt = ((ed || elOrText).innerText || (ed || elOrText).textContent || '').replace(/[\u200B\u00A0]/g, ' ').trim();
+            if (innerTxt === 'Click to edit text' || innerTxt === window.getLocalizedTextPlaceholder().trim()) return true;
+        }
+    }
+    const txt = (typeof elOrText === 'string'
+        ? elOrText
+        : (elOrText.innerText || elOrText.textContent || ''))
+        .replace(/[\u200B\u00A0]/g, ' ').trim();
+    if (!txt) return false;
+    if (txt === 'Click to edit text') return true;
+    if (window.OPI18n && typeof window.OPI18n.t === 'function') {
+        const localized = String(window.OPI18n.t('Click to edit text') || '').trim();
+        if (localized && txt === localized) return true;
+    }
+    return false;
+};
+
+window.resolveNewTextBoxDirection = function() {
+    const saved = localStorage.getItem('opub_default_text_direction');
+    if (saved === 'ltr' || saved === 'rtl') return saved;
+    const uiIsRtl = (document.documentElement && document.documentElement.dir === 'rtl') ||
+        (window.OPI18n && typeof window.OPI18n.isRTL === 'function' && window.OPI18n.isRTL());
+    return uiIsRtl ? 'rtl' : (saved || 'auto');
+};
+
+if (!window._opPlaceholderClearBound) {
+    window._opPlaceholderClearBound = true;
+    document.addEventListener('input', function(e) {
+        const rawNode = e && e.target ? (e.target.nodeType === 3 ? e.target.parentElement : e.target) : null;
+        const target = rawNode && rawNode.closest ? rawNode.closest('[contenteditable="true"]') : null;
+        if (!target) return;
+        const pub = target.closest('.pub-element');
+        const flagged = target.getAttribute('data-placeholder-default') === '1' ||
+            (pub && pub.getAttribute('data-placeholder-default') === '1');
+        if (!flagged) return;
+        const txt = (target.innerText || target.textContent || '').replace(/[\u200B\u00A0]/g, ' ').trim();
+        if (txt !== 'Click to edit text' && txt !== window.getLocalizedTextPlaceholder().trim()) {
+            target.removeAttribute('data-placeholder-default');
+            if (pub) pub.removeAttribute('data-placeholder-default');
+        }
+    }, true);
+}
+
 function addTextBox() { 
     const autoHyphenate = localStorage.getItem('opub_autoHyphenate') === 'true';
     const hyphenStyle = autoHyphenate ? ' hyphens:auto; -webkit-hyphens:auto;' : '';
     const userLang = navigator.language || 'en';
-    const defaultDir = localStorage.getItem('opub_default_text_direction') || 'auto';
+    const defaultDir = window.resolveNewTextBoxDirection();
     const dirAttr = ` dir="${defaultDir}"`;
     const dirStyle = (defaultDir === 'rtl') ? ' direction: rtl; text-align: right;' : ((defaultDir === 'ltr') ? ' direction: ltr; text-align: left;' : '');
     const spellAttrs = ` spellcheck="false" lang="${userLang}"`;
+    const placeholderText = window.getLocalizedTextPlaceholder();
     state.lastRange = null;
 
     // Capture any currently selected text box on the current active page/half before createWrapper switches selection
@@ -1853,10 +1920,11 @@ function addTextBox() {
     const initialSizeStyle = (typo && typo.fontSize && typo.source === 'global')
         ? ` font-size:${typo.fontSize}px;`
         : '';
-    const el = createWrapper(`<div style="color:${initialColor}; padding:10px; height:100%; word-wrap:break-word; outline:none; font-family: ${initialFont};${initialSizeStyle}${hyphenStyle}${dirStyle}" contenteditable="true"${spellAttrs}${dirAttr}>Click to edit text</div>`); 
+    const el = createWrapper(`<div style="color:${initialColor}; padding:10px; height:100%; word-wrap:break-word; outline:none; font-family: ${initialFont};${initialSizeStyle}${hyphenStyle}${dirStyle}" contenteditable="true" data-placeholder-default="1"${spellAttrs}${dirAttr}>${placeholderText}</div>`); 
     el.setAttribute('data-type', 'text');
     el.setAttribute('data-scheme-text', '0');
     el.setAttribute('data-text-direction', defaultDir);
+    el.setAttribute('data-placeholder-default', '1');
 
     if (isPrevTextBox && prevLeft !== null && prevTop !== null) {
         const paperW = (paperEl && (parseFloat(paperEl.style.width) || paperEl.clientWidth)) || 794;
@@ -2106,21 +2174,318 @@ function applySeamlessHighlight(editableRoot, val) {
     }
 }
 
+function resolveEditableHostFromNode(node) {
+    if (!node) return null;
+    const el = (node.nodeType === 3) ? node.parentElement : (node.nodeType === 1 ? node : null);
+    if (!el || !el.closest) return null;
+    return el.closest('[contenteditable="true"]');
+}
+
+function resolveEditableFromPasteEvent(e) {
+    if (e && e.target) {
+        const fromTarget = resolveEditableHostFromNode(e.target);
+        if (fromTarget) return fromTarget;
+    }
+    if (document.activeElement) {
+        const fromActive = resolveEditableHostFromNode(document.activeElement);
+        if (fromActive) return fromActive;
+    }
+    try {
+        const sel = window.getSelection ? window.getSelection() : null;
+        if (sel && sel.rangeCount > 0) {
+            const fromSel = resolveEditableHostFromNode(sel.anchorNode) || resolveEditableHostFromNode(sel.getRangeAt(0).commonAncestorContainer);
+            if (fromSel) return fromSel;
+        }
+    } catch (_) {}
+    return null;
+}
+
+function isFullEditablePasteSelection(editable) {
+    if (!editable) return false;
+    try {
+        const sel = window.getSelection ? window.getSelection() : null;
+        if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return false;
+        const range = sel.getRangeAt(0);
+        if (!editable.contains(range.commonAncestorContainer)) return false;
+        const total = (editable.innerText || editable.textContent || '').replace(/[\u200B\u00A0\s]+/g, ' ').trim();
+        const selected = sel.toString().replace(/[\u200B\u00A0\s]+/g, ' ').trim();
+        return total.length > 0 && selected === total;
+    } catch (_) {
+        return false;
+    }
+}
+
+window.isEditableRTL = function(el) {
+    if (!el || el.nodeType !== 1) return false;
+    const explicitDir = (el.getAttribute('dir') || '').toLowerCase();
+    if (explicitDir === 'rtl') return true;
+    if (explicitDir === 'ltr') return false;
+    if (el.style && (el.style.direction || '').toLowerCase() === 'rtl') return true;
+    if (el.style && (el.style.direction || '').toLowerCase() === 'ltr') return false;
+    const pub = el.closest ? el.closest('.pub-element') : null;
+    const pubDir = pub ? (pub.getAttribute('data-text-direction') || '').toLowerCase() : '';
+    if (pubDir === 'rtl') return true;
+    if (pubDir === 'ltr') return false;
+    try {
+        return (window.getComputedStyle(el).direction || '').toLowerCase() === 'rtl';
+    } catch (_) {
+        return false;
+    }
+};
+
+window.snapshotEditableRTLState = function(el) {
+    if (!el || el.nodeType !== 1 || !window.isEditableRTL(el)) return null;
+    const pub = el.closest ? el.closest('.pub-element') : null;
+    const rawAlign = (el.style && el.style.textAlign ? el.style.textAlign : '').toLowerCase();
+    let computedAlign = '';
+    try { computedAlign = (window.getComputedStyle(el).textAlign || '').toLowerCase(); } catch (_) {}
+    let savedAlign = rawAlign;
+    if (!savedAlign || savedAlign === 'start' || savedAlign === '-moz-start' || savedAlign === '-webkit-auto') {
+        savedAlign = (computedAlign === 'center' || computedAlign === 'justify' || computedAlign === 'left' || computedAlign === 'right')
+            ? computedAlign
+            : 'right';
+    }
+    return {
+        dir: 'rtl',
+        direction: 'rtl',
+        textAlign: savedAlign,
+        pubEl: pub,
+        pubDataDir: pub ? (pub.getAttribute('data-text-direction') || 'rtl') : 'rtl'
+    };
+};
+
+window.lockEditableRTLState = function(el, snap) {
+    if (!el || el.nodeType !== 1 || !snap) return;
+    el.setAttribute('dir', snap.dir);
+    el.style.direction = snap.direction;
+    if (snap.textAlign) {
+        el.style.textAlign = snap.textAlign;
+    }
+    const pub = snap.pubEl || (el.closest ? el.closest('.pub-element') : null);
+    if (pub) {
+        pub.setAttribute('data-text-direction', snap.pubDataDir || 'rtl');
+    }
+};
+
+const LEFT_LIKE_ALIGN_RE = /^(?:left|start|-moz-left|-webkit-left|-webkit-auto|match-parent)$/i;
+const RAW_STYLE_LTR_CLEAN_RE = /(?:^|;)\s*(?:direction\s*:\s*ltr(?:\s*!important)?|unicode-bidi\s*:[^;]+|text-align(?:-last)?\s*:\s*(?:left|start|-moz-left|-webkit-left|-webkit-auto|match-parent)(?:\s*!important)?|float\s*:\s*left(?:\s*!important)?|margin-right\s*:\s*auto(?:\s*!important)?)\s*(?=;|$)/gi;
+
+function isInternalEditorMarker(node) {
+    if (!node || node.nodeType !== 1) return false;
+    return !!(
+        node.classList.contains('op-page-num-token') ||
+        node.classList.contains('op-wrap-spacer') ||
+        node.classList.contains('op-wrap-mid-gap') ||
+        node.hasAttribute('data-note-id')
+    );
+}
+
+function stripConflictingLtrFromElement(node, stripExternalAttrs) {
+    if (!node || node.nodeType !== 1) return;
+    const dAttr = (node.getAttribute('dir') || '').toLowerCase();
+    if (dAttr === 'ltr' || dAttr === 'auto') {
+        node.removeAttribute('dir');
+    }
+    const aAttr = (node.getAttribute('align') || '').toLowerCase();
+    if (aAttr === 'left') {
+        node.removeAttribute('align');
+    }
+    if (stripExternalAttrs && !isInternalEditorMarker(node)) {
+        if (node.hasAttribute('class')) node.removeAttribute('class');
+        if (node.hasAttribute('id')) node.removeAttribute('id');
+    }
+    if (node.hasAttribute('style')) {
+        const rawStyle = node.getAttribute('style') || '';
+        if (RAW_STYLE_LTR_CLEAN_RE.test(rawStyle)) {
+            RAW_STYLE_LTR_CLEAN_RE.lastIndex = 0;
+            const cleaned = rawStyle.replace(RAW_STYLE_LTR_CLEAN_RE, '').replace(/;{2,}/g, ';').replace(/^\s*;\s*/, '').trim();
+            if (cleaned) node.setAttribute('style', cleaned);
+            else node.removeAttribute('style');
+        }
+        RAW_STYLE_LTR_CLEAN_RE.lastIndex = 0;
+    }
+    if (node.style) {
+        const sDir = (node.style.direction || '').toLowerCase();
+        if (sDir === 'ltr') node.style.removeProperty('direction');
+        if (node.style.unicodeBidi) node.style.removeProperty('unicode-bidi');
+        const sAlign = (node.style.textAlign || '').toLowerCase();
+        if (LEFT_LIKE_ALIGN_RE.test(sAlign)) node.style.removeProperty('text-align');
+        const sAlignLast = (node.style.textAlignLast || '').toLowerCase();
+        if (LEFT_LIKE_ALIGN_RE.test(sAlignLast)) node.style.removeProperty('text-align-last');
+        const sFloat = (node.style.cssFloat || '').toLowerCase();
+        if (sFloat === 'left') node.style.removeProperty('float');
+        const sStyle = node.getAttribute('style');
+        if (sStyle !== null && !sStyle.trim()) {
+            node.removeAttribute('style');
+        }
+    }
+}
+
+function parseSanitizedHtmlFragmentForRTL(html) {
+    if (!html || typeof html !== 'string') return { html: '', hasElements: false };
+    let fragmentStr = html;
+    const sfIdx = fragmentStr.indexOf('<!--StartFragment-->');
+    const efIdx = fragmentStr.lastIndexOf('<!--EndFragment-->');
+    if (sfIdx !== -1 && efIdx > sfIdx) {
+        fragmentStr = fragmentStr.slice(sfIdx + '<!--StartFragment-->'.length, efIdx);
+    }
+    const tpl = document.createElement('template');
+    tpl.innerHTML = fragmentStr;
+    // Strip non-content metadata/style tags that can inject LTR rules or corrupt layout
+    tpl.content.querySelectorAll('style, meta, link, script, title, noscript').forEach(n => n.remove());
+    // Strip HTML comment nodes
+    const walker = document.createTreeWalker(tpl.content, NodeFilter.SHOW_COMMENT, null, false);
+    const comments = [];
+    let cNode;
+    while ((cNode = walker.nextNode())) comments.push(cNode);
+    comments.forEach(n => n.remove());
+    // Strip conflicting LTR attributes, inline styles, and external class/id hooks
+    const elems = Array.from(tpl.content.querySelectorAll('*'));
+    elems.forEach(el => stripConflictingLtrFromElement(el, true));
+    return { html: tpl.innerHTML, hasElements: elems.length > 0 };
+}
+
+window.sanitizePastedHtmlForRTL = function(html) {
+    return parseSanitizedHtmlFragmentForRTL(html).html;
+};
+
+window.sanitizeInsertedNodesForRTL = function(editable, existingSet, isFullReplace, rtlSnap) {
+    if (!editable || editable.nodeType !== 1) return;
+    const wantAlign = (rtlSnap && rtlSnap.textAlign) ? rtlSnap.textAlign : 'right';
+    editable.querySelectorAll('*').forEach(el => {
+        if (!isFullReplace && existingSet && existingSet.has(el)) return;
+        stripConflictingLtrFromElement(el, false);
+        try {
+            const cs = window.getComputedStyle(el);
+            if (cs) {
+                if ((cs.direction || '').toLowerCase() === 'ltr') {
+                    el.removeAttribute('dir');
+                    el.style.direction = 'rtl';
+                }
+                if (wantAlign !== 'left' && LEFT_LIKE_ALIGN_RE.test((cs.textAlign || '').toLowerCase())) {
+                    el.removeAttribute('align');
+                    el.style.removeProperty('text-align');
+                    const csAfter = window.getComputedStyle(el);
+                    if (csAfter && LEFT_LIKE_ALIGN_RE.test((csAfter.textAlign || '').toLowerCase())) {
+                        el.style.textAlign = wantAlign;
+                    }
+                }
+            }
+        } catch (_) {}
+    });
+};
+
+function clearPlaceholderFlag(editable) {
+    if (!editable || editable.nodeType !== 1) return;
+    editable.removeAttribute('data-placeholder-default');
+    const pub = editable.closest ? editable.closest('.pub-element') : null;
+    if (pub) pub.removeAttribute('data-placeholder-default');
+}
+
+function insertSanitizedFragmentFallback(editable, htmlStr) {
+    try {
+        const sel = window.getSelection ? window.getSelection() : null;
+        if (!sel || sel.rangeCount === 0) return false;
+        const range = sel.getRangeAt(0);
+        if (!editable.contains(range.commonAncestorContainer)) return false;
+        range.deleteContents();
+        const tpl = document.createElement('template');
+        tpl.innerHTML = htmlStr;
+        const frag = tpl.content;
+        const lastNode = frag.lastChild;
+        range.insertNode(frag);
+        if (lastNode) {
+            const r = document.createRange();
+            r.setStartAfter(lastNode);
+            r.collapse(true);
+            sel.removeAllRanges();
+            sel.addRange(r);
+        }
+        return true;
+    } catch (_) {
+        return false;
+    }
+}
+
 document.addEventListener('paste', (e) => {
-    const target = e.target && e.target.closest ? e.target.closest('[contenteditable="true"]') : null;
+    const target = resolveEditableFromPasteEvent(e);
     if (!target) return;
+
     const existingHilites = new Set(target.querySelectorAll('[data-opub-hilite="true"]'));
-    setTimeout(() => {
+    const existingNodes = new Set(target.querySelectorAll('*'));
+    const rtlSnap = window.snapshotEditableRTLState(target);
+    const wasFullSelection = isFullEditablePasteSelection(target);
+    const hadPlaceholder = target.getAttribute('data-placeholder-default') === '1' ||
+        !!(target.closest && target.closest('.pub-element[data-placeholder-default="1"]'));
+
+    // For ANY rich HTML paste into an RTL text box (unless Shift+V plain-text or image-only),
+    // sanitize all conflicting LTR markup/styles/classes/embedded stylesheets before insertion.
+    if (rtlSnap && !window._isShiftPasting && e.clipboardData) {
+        let hasImageOnly = false;
+        if (e.clipboardData.items) {
+            let hasImage = false;
+            let hasText = false;
+            for (let i = 0; i < e.clipboardData.items.length; i++) {
+                const t = e.clipboardData.items[i].type || '';
+                if (t.startsWith('image/')) hasImage = true;
+                else if (t === 'text/plain' || t === 'text/html') hasText = true;
+            }
+            hasImageOnly = hasImage && !hasText;
+        }
+        const rawHtml = hasImageOnly ? '' : (e.clipboardData.getData('text/html') || '');
+        if (rawHtml) {
+            const parsed = parseSanitizedHtmlFragmentForRTL(rawHtml);
+            const plain = e.clipboardData.getData('text/plain') || '';
+            e.preventDefault();
+            clearPlaceholderFlag(target);
+            let inserted = false;
+            if (parsed.hasElements && parsed.html) {
+                try { inserted = document.execCommand('insertHTML', false, parsed.html); } catch (_) { inserted = false; }
+                if (!inserted) inserted = insertSanitizedFragmentFallback(target, parsed.html);
+            } else if (plain) {
+                try { inserted = document.execCommand('insertText', false, plain); } catch (_) { inserted = false; }
+            }
+            if (!inserted && plain) {
+                try { document.execCommand('insertText', false, plain); } catch (_) {}
+            }
+            window.lockEditableRTLState(target, rtlSnap);
+            window.sanitizeInsertedNodesForRTL(target, existingNodes, wasFullSelection, rtlSnap);
+        }
+    }
+
+    const runPostPasteSync = () => {
+        if (!target.isConnected) return;
         target.querySelectorAll('[data-opub-hilite]').forEach(el => {
             if (!existingHilites.has(el)) {
                 el.removeAttribute('data-opub-hilite');
             }
         });
+        if (hadPlaceholder) {
+            const txt = (target.innerText || target.textContent || '').replace(/[\u200B\u00A0]/g, ' ').trim();
+            if (txt !== 'Click to edit text' && txt !== window.getLocalizedTextPlaceholder().trim()) {
+                clearPlaceholderFlag(target);
+            }
+        }
+        if (rtlSnap) {
+            window.lockEditableRTLState(target, rtlSnap);
+            window.sanitizeInsertedNodesForRTL(target, existingNodes, wasFullSelection, rtlSnap);
+        }
         const sel = window.getSelection();
         if (sel && sel.rangeCount > 0 && target.contains(sel.getRangeAt(0).commonAncestorContainer) && typeof state !== 'undefined') {
             state.lastRange = sel.getRangeAt(0).cloneRange();
         }
-    }, 0);
+        if (typeof updateFloatToolbarValues === 'function') {
+            updateFloatToolbarValues();
+        }
+    };
+
+    if (typeof queueMicrotask === 'function') {
+        queueMicrotask(runPostPasteSync);
+    }
+    setTimeout(runPostPasteSync, 0);
+    if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(runPostPasteSync);
+    }
 }, true);
 
 
@@ -3035,6 +3400,10 @@ function updateFloatToolbarValues() {
         if (alignL) alignL.classList.remove('active-tool');
         if (alignC) alignC.classList.remove('active-tool');
         if (alignR) alignR.classList.remove('active-tool');
+        document.querySelectorAll('#float-toolbar [onclick*="justify"], .op-align-btn-group [onclick*="justify"]').forEach(btn => {
+            btn.classList.remove('active', 'active-tool');
+            btn.setAttribute('aria-pressed', 'false');
+        });
         const hasStaleFallback = ['ribbon-font-label', 'float-font-label', 'ctx-font-label-text', 'ctx-font-label-wa'].some(id => {
             const lbl = document.getElementById(id);
             return !!(lbl && lbl.dataset && lbl.dataset.isFallback === '1');
@@ -3086,24 +3455,68 @@ function updateFloatToolbarValues() {
         floatSelect.value = fSize;
     }
     
-    // Update the Ribbon Input
+    // Update the Ribbon Input and Float Size Label
     if (ribbonInput && !isNaN(fSize)) {
         ribbonInput.value = fSize;
     }
+    const floatSizeLbl = document.getElementById('float-size-label');
+    if (floatSizeLbl && !isNaN(fSize)) {
+        floatSizeLbl.innerText = fSize;
+    }
 
     // Update Text Direction and Alignment UI indicators
-    const dirVal = node.getAttribute('dir') || computed.direction || 'ltr';
+    const explicitDir = node.getAttribute('dir') || (node.closest && node.closest('[contenteditable]') && node.closest('[contenteditable]').getAttribute('dir')) || '';
+    const dirVal = explicitDir || computed.direction || 'ltr';
     if (typeof window.updateTextDirectionUI === 'function') {
         window.updateTextDirectionUI(dirVal);
     }
 
-    const align = computed.textAlign || 'left';
+    // Resolve logical start/end and vendor-prefixed alignment to physical left/right using computed text direction
+    const compDir = (computed.direction || 'ltr').toLowerCase();
+    const rawAlign = (computed.textAlign || 'start').toLowerCase();
+    const effectiveAlign = (rawAlign === 'start' || rawAlign === '-webkit-auto')
+        ? (compDir === 'rtl' ? 'right' : 'left')
+        : (rawAlign === 'end')
+            ? (compDir === 'rtl' ? 'left' : 'right')
+            : (rawAlign === '-moz-left' || rawAlign === '-webkit-left')
+                ? 'left'
+                : (rawAlign === '-moz-right' || rawAlign === '-webkit-right')
+                    ? 'right'
+                    : (rawAlign === '-moz-center' || rawAlign === '-webkit-center')
+                        ? 'center'
+                        : rawAlign;
+    const isAlignL = effectiveAlign === 'left';
+    const isAlignC = effectiveAlign === 'center';
+    const isAlignR = effectiveAlign === 'right';
+    const isAlignJ = effectiveAlign === 'justify';
+
     const alignL = document.getElementById('btn-align-left');
     const alignC = document.getElementById('btn-align-center');
     const alignR = document.getElementById('btn-align-right');
-    if (alignL) alignL.classList.toggle('active-tool', align === 'left' || align === 'start');
-    if (alignC) alignC.classList.toggle('active-tool', align === 'center');
-    if (alignR) alignR.classList.toggle('active-tool', align === 'right' || align === 'end');
+    if (alignL) { alignL.classList.toggle('active-tool', isAlignL); alignL.setAttribute('aria-pressed', isAlignL ? 'true' : 'false'); }
+    if (alignC) { alignC.classList.toggle('active-tool', isAlignC); alignC.setAttribute('aria-pressed', isAlignC ? 'true' : 'false'); }
+    if (alignR) { alignR.classList.toggle('active-tool', isAlignR); alignR.setAttribute('aria-pressed', isAlignR ? 'true' : 'false'); }
+
+    document.querySelectorAll('#float-toolbar [onclick*="justifyLeft"], .op-align-btn-group [onclick*="justifyLeft"]').forEach(btn => {
+        btn.classList.toggle('active-tool', isAlignL);
+        btn.classList.toggle('active', isAlignL && btn.classList.contains('float-mini-btn'));
+        btn.setAttribute('aria-pressed', isAlignL ? 'true' : 'false');
+    });
+    document.querySelectorAll('#float-toolbar [onclick*="justifyCenter"], .op-align-btn-group [onclick*="justifyCenter"]').forEach(btn => {
+        btn.classList.toggle('active-tool', isAlignC);
+        btn.classList.toggle('active', isAlignC && btn.classList.contains('float-mini-btn'));
+        btn.setAttribute('aria-pressed', isAlignC ? 'true' : 'false');
+    });
+    document.querySelectorAll('#float-toolbar [onclick*="justifyRight"], .op-align-btn-group [onclick*="justifyRight"]').forEach(btn => {
+        btn.classList.toggle('active-tool', isAlignR);
+        btn.classList.toggle('active', isAlignR && btn.classList.contains('float-mini-btn'));
+        btn.setAttribute('aria-pressed', isAlignR ? 'true' : 'false');
+    });
+    document.querySelectorAll('#float-toolbar [onclick*="justifyFull"], .op-align-btn-group [onclick*="justifyFull"]').forEach(btn => {
+        btn.classList.toggle('active-tool', isAlignJ);
+        btn.classList.toggle('active', isAlignJ && btn.classList.contains('float-mini-btn'));
+        btn.setAttribute('aria-pressed', isAlignJ ? 'true' : 'false');
+    });
 
     if (window.VariableFontsEngine && typeof window.VariableFontsEngine.syncRibbonUI === 'function') {
         window.VariableFontsEngine.syncRibbonUI(node);
@@ -3156,6 +3569,8 @@ window.setTextDirection = function(dir) {
             }
         });
         window.updateTextDirectionUI(targetDir);
+        if (typeof updateFloatToolbarValues === 'function') updateFloatToolbarValues();
+        if (typeof saveState === 'function') saveState();
         if (typeof pushHistory === 'function') pushHistory();
         if (typeof updateThumbnails === 'function') updateThumbnails();
         return;
@@ -3199,6 +3614,8 @@ window.setTextDirection = function(dir) {
         }
 
         window.updateTextDirectionUI(targetDir);
+        if (typeof updateFloatToolbarValues === 'function') updateFloatToolbarValues();
+        if (typeof saveState === 'function') saveState();
         if (typeof pushHistory === 'function') pushHistory();
         if (typeof updateThumbnails === 'function') updateThumbnails();
     }
@@ -3249,18 +3666,102 @@ window.updateTextDirectionUI = function(currentDir) {
     });
 };
 
-// Global Keyboard Shortcut: Ctrl + Right Shift (RTL) & Ctrl + Left Shift (LTR)
-document.addEventListener('keydown', function(e) {
-    if (e.ctrlKey && e.key === 'Shift') {
-        if (e.location === KeyboardEvent.DOM_KEY_LOCATION_RIGHT) {
-            e.preventDefault();
-            window.setTextDirection('rtl');
-        } else if (e.location === KeyboardEvent.DOM_KEY_LOCATION_LEFT) {
-            e.preventDefault();
-            window.setTextDirection('ltr');
+// Global Keyboard Shortcut: Left Ctrl + Left Shift (LTR) & Right Ctrl + Right Shift (RTL)
+// Matches native Windows / Microsoft Publisher behavior by triggering on keyup only
+// when no other key or action occurred while the pair was held.
+(function bindTextDirectionChordShortcut() {
+    let leftCtrl = false;
+    let rightCtrl = false;
+    let leftShift = false;
+    let rightShift = false;
+    let pendingDir = null;
+    let cancelled = false;
+
+    function resolveModCode(e) {
+        if (e.code === 'ControlLeft' || e.code === 'ControlRight' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+            return e.code;
+        }
+        if (e.key === 'Control') {
+            if (e.location === KeyboardEvent.DOM_KEY_LOCATION_LEFT) return 'ControlLeft';
+            if (e.location === KeyboardEvent.DOM_KEY_LOCATION_RIGHT) return 'ControlRight';
+        } else if (e.key === 'Shift') {
+            if (e.location === KeyboardEvent.DOM_KEY_LOCATION_LEFT) return 'ShiftLeft';
+            if (e.location === KeyboardEvent.DOM_KEY_LOCATION_RIGHT) return 'ShiftRight';
+        }
+        return null;
+    }
+
+    function cancelChord() {
+        pendingDir = null;
+        cancelled = true;
+    }
+
+    function resetAll() {
+        leftCtrl = false;
+        rightCtrl = false;
+        leftShift = false;
+        rightShift = false;
+        pendingDir = null;
+        cancelled = false;
+    }
+
+    function updatePending() {
+        if (cancelled) {
+            pendingDir = null;
+            return;
+        }
+        if (leftCtrl && leftShift && !rightCtrl && !rightShift) {
+            pendingDir = 'ltr';
+        } else if (rightCtrl && rightShift && !leftCtrl && !leftShift) {
+            pendingDir = 'rtl';
+        } else if ((leftCtrl && rightShift) || (rightCtrl && leftShift) || (leftCtrl && rightCtrl) || (leftShift && rightShift)) {
+            cancelChord();
         }
     }
-});
+
+    document.addEventListener('keydown', function(e) {
+        if (e.altKey || e.metaKey) {
+            cancelChord();
+            return;
+        }
+        const mod = resolveModCode(e);
+        if (!mod) {
+            cancelChord();
+            return;
+        }
+        if (mod === 'ControlLeft') leftCtrl = true;
+        else if (mod === 'ControlRight') rightCtrl = true;
+        else if (mod === 'ShiftLeft') leftShift = true;
+        else if (mod === 'ShiftRight') rightShift = true;
+        updatePending();
+    }, true);
+
+    document.addEventListener('keyup', function(e) {
+        const mod = resolveModCode(e);
+        if (!mod) return;
+
+        const dirToApply = (!cancelled && pendingDir) ? pendingDir : null;
+        if (mod === 'ControlLeft') leftCtrl = false;
+        else if (mod === 'ControlRight') rightCtrl = false;
+        else if (mod === 'ShiftLeft') leftShift = false;
+        else if (mod === 'ShiftRight') rightShift = false;
+
+        if (dirToApply) {
+            pendingDir = null;
+            cancelled = true;
+            window.setTextDirection(dirToApply);
+        }
+
+        if (!leftCtrl && !rightCtrl && !leftShift && !rightShift) {
+            pendingDir = null;
+            cancelled = false;
+        }
+    }, true);
+
+    document.addEventListener('paste', cancelChord, true);
+    document.addEventListener('mousedown', cancelChord, true);
+    window.addEventListener('blur', resetAll);
+})();
 
 
 function showFloatToolbar() {
@@ -5992,16 +6493,26 @@ window.TextBoxStylesSystem = {
             if (preset.textStyle.lineHeight) textStyleStr += `line-height:${preset.textStyle.lineHeight}; `;
         }
 
-        const defaultDir = localStorage.getItem('opub_default_text_direction') || 'auto';
+        const defaultDir = (typeof window.resolveNewTextBoxDirection === 'function')
+            ? window.resolveNewTextBoxDirection()
+            : (localStorage.getItem('opub_default_text_direction') || 'auto');
         const dirAttr = ` dir="${defaultDir}"`;
-        const dirStyle = (defaultDir === 'rtl') ? 'direction:rtl; text-align:right; ' : ((defaultDir === 'ltr') ? 'direction:ltr; ' : '');
+        const presetAlign = (preset.textStyle && preset.textStyle.textAlign) ? preset.textStyle.textAlign : '';
+        const overrideRtlAlign = (defaultDir === 'rtl' && (!presetAlign || presetAlign === 'left' || presetAlign === 'start'))
+            ? 'text-align:right; '
+            : '';
+        const dirStyle = (defaultDir === 'rtl') ? `direction:rtl; ${overrideRtlAlign}` : ((defaultDir === 'ltr') ? 'direction:ltr; ' : '');
+        const placeholderText = (typeof window.getLocalizedTextPlaceholder === 'function')
+            ? window.getLocalizedTextPlaceholder()
+            : 'Click to edit text';
 
-        const html = `<div style="padding:${pad}; height:100%; word-wrap:break-word; outline:none;${hyphenStyle} ${dirStyle}${textStyleStr}" contenteditable="true"${spellAttrs}${dirAttr}>Click to edit text</div>`;
+        const html = `<div style="padding:${pad}; height:100%; word-wrap:break-word; outline:none;${hyphenStyle} ${textStyleStr}${dirStyle}" contenteditable="true" data-placeholder-default="1"${spellAttrs}${dirAttr}>${placeholderText}</div>`;
 
         if (typeof createWrapper !== 'function') return;
         const el = createWrapper(html);
         if (!el) return;
         el.setAttribute('data-text-direction', defaultDir);
+        el.setAttribute('data-placeholder-default', '1');
 
         // Size appropriately
         const w = preset.defaultWidth || 260;
@@ -6046,6 +6557,7 @@ window.TextBoxStylesSystem = {
         if (menu) menu.style.display = 'none';
 
         if (typeof selectElement === 'function') selectElement(el);
+        if (typeof updateFloatToolbarValues === 'function') updateFloatToolbarValues();
         if (typeof window.renderSelectionOverlays === 'function') window.renderSelectionOverlays();
         if (typeof switchTab === 'function') switchTab('format-text');
         this.updateRibbonIndicators(el);

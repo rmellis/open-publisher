@@ -1320,8 +1320,14 @@
 
             if (this._lastSavedRange && targetEditable && targetEditable.contains(this._lastSavedRange.startContainer)) {
                 try {
-                    if ((targetEditable.innerText || '').trim() === 'Click to edit text') {
+                    const isPlaceholder = (typeof window.isDefaultTextPlaceholder === 'function')
+                        ? window.isDefaultTextPlaceholder(targetEditable)
+                        : ((targetEditable.innerText || '').trim() === 'Click to edit text');
+                    if (isPlaceholder) {
                         targetEditable.innerHTML = '';
+                        targetEditable.removeAttribute('data-placeholder-default');
+                        const hostPub = targetEditable.closest ? targetEditable.closest('.pub-element') : null;
+                        if (hostPub) hostPub.removeAttribute('data-placeholder-default');
                         const lead = document.createTextNode('');
                         targetEditable.appendChild(lead);
                         targetEditable.appendChild(sup);
@@ -1376,8 +1382,14 @@
 
                 if (targetEditable) {
                     const rawText = (targetEditable.innerText || '').trim();
-                    if (createdFallbackBox || rawText === 'Click to edit text') {
+                    const isPlaceholder = (typeof window.isDefaultTextPlaceholder === 'function')
+                        ? window.isDefaultTextPlaceholder(targetEditable)
+                        : (rawText === 'Click to edit text');
+                    if (createdFallbackBox || isPlaceholder) {
                         targetEditable.innerHTML = '';
+                        targetEditable.removeAttribute('data-placeholder-default');
+                        const hostPub = targetEditable.closest ? targetEditable.closest('.pub-element') : null;
+                        if (hostPub) hostPub.removeAttribute('data-placeholder-default');
                         const lead = document.createTextNode('');
                         targetEditable.appendChild(lead);
                         targetEditable.appendChild(sup);
@@ -1982,7 +1994,7 @@
                         <span role="button" tabindex="0" class="custom-dialog-close" id="op-ref-notice-close-x" title="Close" aria-label="Close"><i class="fas fa-times"></i></span>
                     </div>
                     <div class="op-ref-modal-body" style="padding:18px 20px;font-size:13.5px;line-height:1.5;display:flex;align-items:center;gap:14px;">
-                        <img src="ui/icons/alert.png?v=5.30.11" alt="Warning" style="width:42px;height:42px;object-fit:contain;flex-shrink:0;">
+                        <img src="ui/icons/alert.png?v=5.30.12" alt="Warning" style="width:42px;height:42px;object-fit:contain;flex-shrink:0;">
                         <div style="flex:1;">${escapeHtml(message)}</div>
                     </div>
                     <div class="op-ref-modal-footer">

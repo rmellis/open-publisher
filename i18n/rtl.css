@@ -881,6 +881,76 @@ html[dir="rtl"] .modern-spinner .spin-btns {
     border-right: 1px solid var(--ui-theme-dark);
 }
 
+html[dir="rtl"] #float-font {
+    width: 116px !important;
+    min-width: 116px !important;
+    padding: 0 8px 0 0 !important;
+    gap: 4px !important;
+    justify-content: space-between;
+}
+
+html[dir="rtl"] #float-font-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-left: 6px !important;
+    padding-right: 4px !important;
+    direction: ltr;
+    text-align: left;
+}
+
+html[dir="rtl"] #float-font .drop-arrow {
+    flex-shrink: 0;
+    padding: 0 7px;
+    border-radius: 0;
+}
+
+html[dir="rtl"] .float-size-wrapper {
+    margin-left: 0;
+    margin-right: 0;
+    border-right: 1px solid color-mix(in srgb, var(--ui-theme-dark) 18%, transparent);
+}
+
+html[dir="rtl"] body.dark-mode .float-size-wrapper {
+    border-right-color: var(--ui-border);
+}
+
+html[dir="rtl"] #float-size-btn {
+    width: 58px !important;
+    min-width: 58px !important;
+    padding: 0 4px 0 0 !important;
+    gap: 0 !important;
+    justify-content: space-between;
+}
+
+html[dir="rtl"] #float-size-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    text-align: center;
+    direction: ltr;
+    unicode-bidi: isolate;
+    padding: 0 2px !important;
+}
+
+html[dir="rtl"] .float-size-wrapper .drop-arrow {
+    position: static;
+    right: auto;
+    left: auto;
+    flex-shrink: 0;
+    padding: 0 7px;
+    border-radius: 5px 0 0 5px;
+    pointer-events: none;
+}
+
+html[dir="rtl"] #float-size-list {
+    left: 0 !important;
+    right: auto !important;
+}
+
+html[dir="rtl"] #op-float-font-list {
+    left: auto;
+    right: 0;
+}
+
 html[dir="rtl"] .float-font-btn {
     padding: 0 8px 0 0 !important;
 }
@@ -894,9 +964,17 @@ html[dir="rtl"] .custom-select {
     padding-left: 6px;
 }
 
-html[dir="rtl"] #float-font-label {
-    padding-left: 6px !important;
-    padding-right: 6px !important;
+/* Keep physical Left / Center / Right / Justify alignment buttons and icons unflipped in RTL */
+html[dir="rtl"] .op-align-btn-group,
+html[dir="rtl"] .op-paragraph-btn-grid {
+    direction: ltr !important;
+}
+
+html[dir="rtl"] .fa-align-left,
+html[dir="rtl"] .fa-align-center,
+html[dir="rtl"] .fa-align-right,
+html[dir="rtl"] .fa-align-justify {
+    transform: none !important;
 }
 
 /* =========================================================================

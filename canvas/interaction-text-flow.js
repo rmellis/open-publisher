@@ -227,11 +227,19 @@
         return (el.innerText || el.textContent || '').replace(/[\u200B\u00A0]/g, ' ').trim();
     }
 
+    function isPlaceholderNode(contentEl) {
+        if (!contentEl) return false;
+        if (typeof window.isDefaultTextPlaceholder === 'function') {
+            return window.isDefaultTextPlaceholder(contentEl);
+        }
+        return getPlainTextNormalized(contentEl) === PLACEHOLDER_TEXT;
+    }
+
     function isEditableEmptyOrPlaceholder(contentEl) {
         if (!contentEl) return true;
         if (contentEl.querySelector('img, svg, table, canvas')) return false;
         const txt = getPlainTextNormalized(contentEl);
-        return txt === '' || txt === PLACEHOLDER_TEXT;
+        return txt === '' || isPlaceholderNode(contentEl);
     }
 
     function getTextFlowHeadRef(boxOrId) {
@@ -596,8 +604,7 @@
             const contentEl = chain[i].content;
             // Clear untouched placeholder text on non-head boxes
             if (i > 0 && isEditableEmptyOrPlaceholder(contentEl)) {
-                const txt = getPlainTextNormalized(contentEl);
-                if (txt === PLACEHOLDER_TEXT) continue;
+                if (isPlaceholderNode(contentEl)) continue;
             }
             const frag = document.createDocumentFragment();
             Array.from(contentEl.childNodes).forEach(child => {
@@ -1099,7 +1106,7 @@
                         sUnits = accStart + countStoryUnitsInRoot(contentEl, range.startContainer, range.startOffset);
                         break;
                     }
-                    if (i === 0 || !isEditableEmptyOrPlaceholder(contentEl) || getPlainTextNormalized(contentEl) !== PLACEHOLDER_TEXT) {
+                    if (i === 0 || !isEditableEmptyOrPlaceholder(contentEl) || !isPlaceholderNode(contentEl)) {
                         accStart += countStoryUnitsInRoot(contentEl, null, 0);
                     }
                 }
@@ -1113,7 +1120,7 @@
                             eUnits = accEnd + countStoryUnitsInRoot(contentEl, range.endContainer, range.endOffset);
                             break;
                         }
-                        if (i === 0 || !isEditableEmptyOrPlaceholder(contentEl) || getPlainTextNormalized(contentEl) !== PLACEHOLDER_TEXT) {
+                        if (i === 0 || !isEditableEmptyOrPlaceholder(contentEl) || !isPlaceholderNode(contentEl)) {
                             accEnd += countStoryUnitsInRoot(contentEl, null, 0);
                         }
                     }
@@ -1629,8 +1636,12 @@
         }
 
         // Clear placeholder text cleanly before pouring story into targetBox
-        if (targetContent && getPlainTextNormalized(targetContent) === PLACEHOLDER_TEXT) {
+        if (targetContent && isPlaceholderNode(targetContent)) {
             targetContent.innerHTML = '';
+            targetContent.removeAttribute('data-placeholder-default');
+            if (targetRef.box && targetRef.box.removeAttribute) {
+                targetRef.box.removeAttribute('data-placeholder-default');
+            }
         }
 
         const srcId = ensureFlowRefId(sourceRef);

@@ -585,7 +585,10 @@ document.getElementById('insert-file-input').addEventListener('change', (e) => {
 
                             // Scrape ONLY the pure text/html content, leaving behind the layout wrappers
                             let cleanHTML = editableNode.innerHTML.trim();
-                            if (cleanHTML && cleanHTML !== 'Click to edit text' && cleanHTML !== '<br>') {
+                            const isPlaceholder = (typeof window.isDefaultTextPlaceholder === 'function')
+                                ? window.isDefaultTextPlaceholder(editableNode)
+                                : (cleanHTML === 'Click to edit text');
+                            if (cleanHTML && !isPlaceholder && cleanHTML !== '<br>') {
                                 // Add a paragraph break between distinct text boxes
                                 combinedText += cleanHTML + '<br><br>';
                             }

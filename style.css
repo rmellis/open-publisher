@@ -911,6 +911,8 @@ body.dark-mode .tab.active {
 .tool-btn > i.fa-caret-down { font-size: 10px; margin-top: -6px; }
 
 .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+.op-align-btn-group { display: inline-flex; align-items: center; gap: 2px; direction: ltr; }
+.op-paragraph-btn-grid { direction: ltr; }
 .mini-btn {
     width: 30px; height: 28px;
     display: flex; align-items: center; justify-content: center;

@@ -6111,7 +6111,7 @@ function uploadAndConvertPub(file) {
             </style>
             <div style="text-align:center; padding: 10px;">
                 <div id="convert-doodle-wrap-pub">
-                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.30.11" alt="" />
+                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.30.12" alt="" />
                 </div>
                 <p id="convert-status-pub">Processing Publisher Document...</p>
                 <div style="display:flex; align-items:center; gap:10px; width:100%;">
@@ -6138,18 +6138,18 @@ function uploadAndConvertPub(file) {
         };
 
         const PUB_WAIT_STATUS_STEPS = [
-            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.30.11" },
-            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.30.11" },
-            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.30.11" },
-            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.30.11" },
-            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.30.11" },
-            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.30.11" },
-            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.30.11" },
-            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.30.11" },
-            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.30.11" },
-            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.30.11" },
-            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.30.11" },
-            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.30.11" }
+            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.30.12" },
+            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.30.12" },
+            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.30.12" },
+            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.30.12" },
+            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.30.12" },
+            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.30.12" },
+            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.30.12" },
+            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.30.12" },
+            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.30.12" },
+            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.30.12" },
+            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.30.12" },
+            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.30.12" }
         ];
 
         // Preload doodle webp frames so transitions swap cleanly without flash
@@ -6827,7 +6827,10 @@ document.getElementById('insert-file-input').addEventListener('change', (e) => {
 
                             // Scrape ONLY the pure text/html content, leaving behind the layout wrappers
                             let cleanHTML = editableNode.innerHTML.trim();
-                            if (cleanHTML && cleanHTML !== 'Click to edit text' && cleanHTML !== '<br>') {
+                            const isPlaceholder = (typeof window.isDefaultTextPlaceholder === 'function')
+                                ? window.isDefaultTextPlaceholder(editableNode)
+                                : (cleanHTML === 'Click to edit text');
+                            if (cleanHTML && !isPlaceholder && cleanHTML !== '<br>') {
                                 // Add a paragraph break between distinct text boxes
                                 combinedText += cleanHTML + '<br><br>';
                             }

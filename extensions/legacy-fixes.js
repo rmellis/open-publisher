@@ -1478,7 +1478,9 @@ if (!window._sliderFillListenerInstalled) {
 
     // --- 1. CTRL + A (Select All) ---
     window.addEventListener('keydown', function(e) {
-        if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === 'a' || e.key === 'A')) {
+        const isCtrlA = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey &&
+            (e.key === 'a' || e.key === 'A' || (!/^[a-zA-Z]$/.test(e.key || '') && e.code === 'KeyA'));
+        if (isCtrlA) {
             const activeEl = document.activeElement;
             if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA')) return;
 
@@ -2612,7 +2614,21 @@ if (!window._sliderFillListenerInstalled) {
             menu.style.display = 'block';
             menu.style.top = '28px';
             menu.style.bottom = 'auto';
+            if (document.documentElement && document.documentElement.dir === 'rtl') {
+                menu.style.left = 'auto';
+                menu.style.right = '0px';
+            } else {
+                menu.style.left = '0px';
+                menu.style.right = 'auto';
+            }
             const rect = menu.getBoundingClientRect();
+            if (rect.left < 6) {
+                menu.style.left = '0px';
+                menu.style.right = 'auto';
+            } else if (rect.right > window.innerWidth - 6) {
+                menu.style.left = 'auto';
+                menu.style.right = '0px';
+            }
             if (rect.bottom > window.innerHeight - 10) {
                 menu.style.top = 'auto';
                 menu.style.bottom = '28px';
@@ -2739,9 +2755,11 @@ if (!window._sliderFillListenerInstalled) {
 
                 <div class="float-divider"></div>
 
-                <div class="float-mini-btn" onclick="execCmd('justifyLeft')" title="Align Left"><i class="fas fa-align-left"></i></div>
-                <div class="float-mini-btn" onclick="execCmd('justifyCenter')" title="Align Center"><i class="fas fa-align-center"></i></div>
-                <div class="float-mini-btn" onclick="execCmd('justifyRight')" title="Align Right"><i class="fas fa-align-right"></i></div>
+                <div class="op-align-btn-group">
+                    <div class="float-mini-btn" onclick="execCmd('justifyLeft')" title="Align Left"><i class="fas fa-align-left"></i></div>
+                    <div class="float-mini-btn" onclick="execCmd('justifyCenter')" title="Align Center"><i class="fas fa-align-center"></i></div>
+                    <div class="float-mini-btn" onclick="execCmd('justifyRight')" title="Align Right"><i class="fas fa-align-right"></i></div>
+                </div>
 
                 <div class="float-divider"></div>
 
@@ -2755,7 +2773,13 @@ if (!window._sliderFillListenerInstalled) {
         const fGroup = floatBar.querySelector('.float-input-group');
         if(fGroup) {
             fontDropdownList.style.top = '28px';
-            fontDropdownList.style.left = '0px';
+            if (document.documentElement && document.documentElement.dir === 'rtl') {
+                fontDropdownList.style.left = 'auto';
+                fontDropdownList.style.right = '0px';
+            } else {
+                fontDropdownList.style.left = '0px';
+                fontDropdownList.style.right = 'auto';
+            }
             fGroup.appendChild(fontDropdownList);
         } else {
             floatBar.appendChild(fontDropdownList);

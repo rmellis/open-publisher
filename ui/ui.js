@@ -522,15 +522,36 @@ window.ContextMenuActions = {
             }
 
             // Check internal text clipboard (avoids browser permission prompts entirely!)
+            const pasteRtlSnap = (typeof window.snapshotEditableRTLState === 'function')
+                ? window.snapshotEditableRTLState(targetBox)
+                : null;
+            const pasteExistingNodes = pasteRtlSnap ? new Set(targetBox.querySelectorAll('*')) : null;
+            const finishContextPaste = () => {
+                targetBox.removeAttribute('data-placeholder-default');
+                if (targetBox.closest) {
+                    const pubEl = targetBox.closest('.pub-element');
+                    if (pubEl) pubEl.removeAttribute('data-placeholder-default');
+                }
+                if (pasteRtlSnap && typeof window.lockEditableRTLState === 'function') {
+                    window.lockEditableRTLState(targetBox, pasteRtlSnap);
+                    if (typeof window.sanitizeInsertedNodesForRTL === 'function') {
+                        window.sanitizeInsertedNodesForRTL(targetBox, pasteExistingNodes, true, pasteRtlSnap);
+                    }
+                }
+                if (typeof updateFloatToolbarValues === 'function') updateFloatToolbarValues();
+            };
             if (typeof state.copiedHtml === 'string' && state.copiedHtml.length > 0) {
-                const success = document.execCommand('insertHTML', false, state.copiedHtml);
+                const htmlToInsert = (pasteRtlSnap && typeof window.sanitizePastedHtmlForRTL === 'function')
+                    ? window.sanitizePastedHtmlForRTL(state.copiedHtml)
+                    : state.copiedHtml;
+                const success = document.execCommand('insertHTML', false, htmlToInsert);
                 if (!success) {
                     const selection = window.getSelection();
                     if (selection.rangeCount > 0) {
                         const range = selection.getRangeAt(0);
                         range.deleteContents();
                         const div = document.createElement('div');
-                        div.innerHTML = state.copiedHtml;
+                        div.innerHTML = htmlToInsert;
                         const frag = document.createDocumentFragment();
                         let node, lastNode;
                         while ((node = div.firstChild)) {
@@ -546,6 +567,7 @@ window.ContextMenuActions = {
                         }
                     }
                 }
+                finishContextPaste();
             } else if (typeof state.copiedText === 'string' && state.copiedText.length > 0) {
                 const success = document.execCommand('insertText', false, state.copiedText);
                 if (!success) {
@@ -557,6 +579,7 @@ window.ContextMenuActions = {
                         range.collapse(false);
                     }
                 }
+                finishContextPaste();
             } else {
                 let textPasted = false;
                 try {
@@ -573,6 +596,7 @@ window.ContextMenuActions = {
                                     range.collapse(false);
                                 }
                             }
+                            finishContextPaste();
                             textPasted = true;
                         }
                     }

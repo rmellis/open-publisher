@@ -273,6 +273,7 @@ function serializeElementNode(el, offsetX = 0) {
             attr.name.startsWith('data-current-') ||
             attr.name.startsWith('data-supports-') ||
             attr.name.startsWith('data-text-direction') ||
+            attr.name === 'data-placeholder-default' ||
             attr.name.startsWith('data-vf-') ||
             attr.name.startsWith('data-wrap-') ||
             attr.name.startsWith('data-col-') ||

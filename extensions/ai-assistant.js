@@ -1,5 +1,5 @@
 /* ============================================================================
-   OpenPublisher AI Layout & Command Assistant (v5.30.11)
+   OpenPublisher AI Layout & Command Assistant (v5.30.12)
    - 7-Node Cloudflare Worker Load-Balanced Client with Instant 503 Rollover
    - Dedicated FLUX.1 AI Image Worker (openpub-img-1) & Vector (SVG) Engine
    - Persistent Device UUID (opub_device_id) & 20-Second Local Cooldown
@@ -1884,7 +1884,13 @@
                 const fs = props.fontSizePx || (parseInt(props.fontSize, 10) || 16);
                 const ff = props.fontFamily || "'Segoe UI', sans-serif";
                 const clr = props.color || '#111827';
-                const align = props.align || props.textAlign || 'left';
+                const hasExplicitAlign = !!(props.align || props.textAlign);
+                const resolvedDir = (typeof window.resolveNewTextBoxDirection === 'function')
+                    ? window.resolveNewTextBoxDirection()
+                    : 'auto';
+                const align = props.align || props.textAlign || (resolvedDir === 'rtl' ? 'right' : 'left');
+                const dirAttr = (!hasExplicitAlign && resolvedDir === 'rtl') ? ' dir="rtl"' : '';
+                const dirStyle = (!hasExplicitAlign && resolvedDir === 'rtl') ? 'direction:rtl;' : '';
                 const bg = props.backgroundColor ? `background:${props.backgroundColor};` : '';
                 const br = props.borderRadiusPx ? `border-radius:${props.borderRadiusPx}px;` : '';
                 const bdr = props.border ? `border:${props.border};` : '';
@@ -1893,9 +1899,16 @@
                 const fw = props.bold ? 'font-weight:700;' : '';
                 const fst = props.italic ? 'font-style:italic;' : '';
                 const dec = props.underline ? 'text-decoration:underline;' : '';
-                const styleAttr = `padding:${pad}; height:100%; box-sizing:border-box; word-wrap:break-word; outline:none; font-family:${ff}; font-size:${fs}px; color:${clr}; text-align:${align}; line-height:${lh}; ${fw}${fst}${dec}${bg}${bdr}${br}`;
-                el = global.createWrapper(`<div style="${styleAttr}" contenteditable="true" spellcheck="false">${rawHtml || 'Click to edit text'}</div>`);
+                const placeholderText = (typeof window.getLocalizedTextPlaceholder === 'function')
+                    ? window.getLocalizedTextPlaceholder()
+                    : 'Click to edit text';
+                const isPlaceholder = !rawHtml;
+                const phAttr = isPlaceholder ? ' data-placeholder-default="1"' : '';
+                const styleAttr = `padding:${pad}; height:100%; box-sizing:border-box; word-wrap:break-word; outline:none; font-family:${ff}; font-size:${fs}px; color:${clr}; text-align:${align}; line-height:${lh}; ${dirStyle}${fw}${fst}${dec}${bg}${bdr}${br}`;
+                el = global.createWrapper(`<div style="${styleAttr}" contenteditable="true" spellcheck="false"${dirAttr}${phAttr}>${rawHtml || placeholderText}</div>`);
                 el.setAttribute('data-type', 'text');
+                if (!hasExplicitAlign && resolvedDir === 'rtl') el.setAttribute('data-text-direction', 'rtl');
+                if (isPlaceholder) el.setAttribute('data-placeholder-default', '1');
                 return applyPlacement(el, item, dpi, 240, 80);
             }
 
@@ -3180,7 +3193,7 @@
     global.generateAIImage = generateAIImage;
     global.generateAIVectorSVG = generateAIVectorSVG;
     global.AIAssistant = {
-        VERSION: '5.30.11',
+        VERSION: '5.30.12',
         WORKER_NODES: AI_WORKER_NODES.slice(),
         IMAGE_WORKER_NODES: AI_IMAGE_WORKER_NODES.slice(),
         COOLDOWN_MS,
