@@ -1,7 +1,7 @@
 {
   "defaultLocale": "en",
   "storageKey": "op_language",
-  "issueUrl": "https://github.com/rmellis/open-publisher/issues/19",
+  "issueUrl": "https://github.com/rmellis/open-publisher/issues",
   "repoUrl": "https://github.com/rmellis/open-publisher",
   "locales": [
     {
@@ -22,7 +22,7 @@
       "status": "community",
       "contributors": [
         "@Mohammed-OMAN2026",
-        "OpenPublisher Community (Issue #19)"
+        "OpenPublisher Community"
       ]
     },
     {
@@ -32,7 +32,7 @@
       "dir": "ltr",
       "status": "community",
       "contributors": [
-        "OpenPublisher Community (Issue #19)"
+        "OpenPublisher Community"
       ]
     },
     {
@@ -42,7 +42,7 @@
       "dir": "ltr",
       "status": "community",
       "contributors": [
-        "OpenPublisher Community (Issue #19)"
+        "OpenPublisher Community"
       ]
     },
     {
@@ -52,7 +52,7 @@
       "dir": "ltr",
       "status": "community",
       "contributors": [
-        "OpenPublisher Community (Issue #19)"
+        "OpenPublisher Community"
       ]
     },
     {
@@ -62,7 +62,7 @@
       "dir": "ltr",
       "status": "community",
       "contributors": [
-        "OpenPublisher Community (Issue #19)"
+        "OpenPublisher Community"
       ]
     },
     {
@@ -72,7 +72,7 @@
       "dir": "ltr",
       "status": "community",
       "contributors": [
-        "OpenPublisher Community (Issue #19)"
+        "OpenPublisher Community"
       ]
     },
     {
@@ -82,7 +82,17 @@
       "dir": "ltr",
       "status": "community",
       "contributors": [
-        "OpenPublisher Community (Issue #19)"
+        "OpenPublisher Community"
+      ]
+    },
+    {
+      "code": "it",
+      "nativeName": "Italiano",
+      "englishName": "Italian",
+      "dir": "ltr",
+      "status": "community",
+      "contributors": [
+        "OpenPublisher Community"
       ]
     }
   ]

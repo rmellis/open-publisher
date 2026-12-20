@@ -1223,6 +1223,38 @@
                     body: '<p>Reshape the exact text-wrap boundary around any picture, shape, or object manually:</p><ul><li><strong>Enter Edit Mode:</strong> Choose <strong>Edit Wrap Points</strong> from the Wrap Text dropdown, right-click menu, Format Picture sidebar, or Layout Options modal to display the dashed red wrap boundary and square vertex handles.</li><li><strong>Drag Vertices:</strong> Drag any handle inward over the object or outward into the surrounding text to customize exactly where lines break.</li><li><strong>Add or Remove Points:</strong> Click anywhere along the dashed red boundary to insert a new vertex, or double-click (or right-click) a vertex to remove it.</li><li><strong>Exit or Reset:</strong> Press <kbd>Esc</kbd> or click <strong>Done</strong> to finish editing, or choose <strong>Reset Wrap Points</strong> anytime to restore the automatic contour.</li></ul>'
                 }
             ]
+        },
+
+        'language-region': {
+            title: 'Language & Region Help',
+            buttonTitle: 'Language & Region Help',
+            topics: [
+                {
+                    id: 'overview',
+                    title: 'Interface Localization & Canvas Protection',
+                    body: '<p>Open Publisher localizes the application interface while keeping your publication content strictly protected:</p><ul><li><strong>Translated UI Chrome:</strong> Switching languages updates ribbons, menus, the Start Dashboard, sidebars, dialogs, Help guides, UI theme color labels, and untouched blank document titles (such as <code>Publication1</code> to <code>Pubblicazione1</code> or <code>Publicación1</code>).</li><li><strong>Protected Document Canvas:</strong> Your document text boxes, chosen canvas fonts, page geometry, margins, and PDF or print output are never altered when changing the display language.</li><li><strong>Saved Preference:</strong> Your chosen language or Auto preference is saved locally in your browser or desktop app and restored automatically on next launch.</li></ul>'
+                },
+                {
+                    id: 'auto-search',
+                    title: 'Auto-Detection, Search & Live Switching',
+                    body: '<p>Find and switch languages instantaneously without reloading your project:</p><ul><li><strong>Auto (Browser Default):</strong> Automatically detects regional browser locales (such as <code>es-MX</code>, <code>pt-BR</code>, <code>it-CH</code>, <code>de-AT</code>, <code>ar-*</code>, or <code>th-TH</code>) and maps them to the matching Open Publisher language.</li><li><strong>Live Switching:</strong> Clicking any language tile updates the entire interface immediately with zero page reload and zero risk of losing unsaved work.</li><li><strong>Quick Search Shortcuts:</strong> Filter by language name, code, or contributor in the search bar. Press <kbd>Enter</kbd> to select a single match, or press <kbd>Esc</kbd> to clear the search filter before closing.</li></ul>'
+                },
+                {
+                    id: 'languages-scripts',
+                    title: 'Built-In Languages & Script Features',
+                    body: '<p>Open Publisher ships with built-in multi-language support and script-specific UI refinements:</p><ul><li><strong>English (en):</strong> Default interface baseline for all features and menus.</li><li><strong>Arabic (ar - RTL):</strong> Full Right-to-Left interface mirroring across ribbons, menus, sidebars, and dialogs while keeping canvas geometry, rulers, and keyboard shortcuts LTR.</li><li><strong>Japanese (ja) &amp; Thai (th):</strong> Dedicated native UI chrome font stacks and vertical tone-mark line-height spacing kept strictly isolated from document canvas fonts.</li><li><strong>Filipino (fil), German (de), Spanish (es), Portuguese (pt) &amp; Italian (it):</strong> Neutral regional terminology following Microsoft Publisher and Office conventions, with additional community languages rolling out regularly.</li></ul>'
+                },
+                {
+                    id: 'display-vs-proofing',
+                    title: 'Display Language vs. Proofing Language',
+                    body: '<p>Open Publisher separates interface language from document spellcheck settings:</p><ul><li><strong>Display Language:</strong> Controlled right here in <strong>Language &amp; Region</strong> (also accessible from the bottom status bar and <strong>File -> Options -> Language</strong>).</li><li><strong>Proofing Language:</strong> Spellcheck, grammar dictionaries, and default text direction for new text boxes are configured independently under <strong>File -> Options -> Language</strong> so you can write a publication in one language while viewing menus in another.</li></ul>'
+                },
+                {
+                    id: 'contributing',
+                    title: 'Contributing Translations & Feedback',
+                    body: '<p>Community feedback helps keep every translation natural and accurate:</p><ul><li><strong>Report Improvements or Request Languages:</strong> Click <strong>Help translate on GitHub</strong> in the modal footer to open GitHub Issues, suggest wording refinements, or request a new language.</li><li><strong>Contributor Credit:</strong> Community reviewers and translators who submit improvements or pull requests are credited directly in the language selector and About dialog.</li></ul>'
+                }
+            ]
         }
     };
 
@@ -1315,7 +1347,8 @@
         'header & footer tools': 'master-header-footer',
         'download open publisher desktop app': 'desktop-app',
         'download & install': 'desktop-app',
-        'install on ios': 'desktop-app'
+        'install on ios': 'desktop-app',
+        'language & region': 'language-region'
     };
 
     function resolveHelpKey(titleHtml, contentHtml) {

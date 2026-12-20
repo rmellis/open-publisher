@@ -77,7 +77,7 @@ body.bright-theme:not(.dark-mode) .dashboard-lang-btn:hover {
 }
 
 .op-lang-modal-card {
-    width: min(680px, 94vw);
+    width: min(760px, 94vw);
     max-height: 88vh;
     background: var(--ui-panel-bg, #ffffff);
     color: var(--ui-text, #333333);
@@ -114,10 +114,36 @@ body.bright-theme:not(.dark-mode) .op-lang-modal-header {
     color: #111111;
 }
 
+.op-lang-modal-header .custom-dialog-close {
+    width: 32px;
+    height: 32px;
+    border: none;
+    padding: 0;
+    border-radius: 8px;
+    color: #ffffff;
+    font-size: 16px;
+    flex-shrink: 0;
+}
+.op-lang-modal-header .custom-dialog-close.op-modal-help-btn {
+    font-size: 15px !important;
+}
+body.bright-theme:not(.dark-mode) .op-lang-modal-header .custom-dialog-close {
+    color: #111111;
+    background: rgba(0, 0, 0, 0.12);
+}
+body.bright-theme:not(.dark-mode) .op-lang-modal-header .custom-dialog-close:hover {
+    color: #ffffff;
+}
+body.bright-theme:not(.dark-mode) .op-lang-modal-header .custom-dialog-close.op-modal-help-btn:hover {
+    background: rgba(0, 0, 0, 0.22) !important;
+    color: #111111 !important;
+}
+
 .op-lang-modal-title-wrap {
     display: flex;
     align-items: center;
     gap: 8px;
+    min-width: 0;
 }
 
 .op-lang-modal-globe {
@@ -129,6 +155,10 @@ body.bright-theme:not(.dark-mode) .op-lang-modal-header {
     align-items: center;
     justify-content: center;
     font-size: 13px;
+    flex-shrink: 0;
+}
+body.bright-theme:not(.dark-mode) .op-lang-modal-globe {
+    background: rgba(0, 0, 0, 0.12);
 }
 
 .op-lang-modal-title {
@@ -136,10 +166,33 @@ body.bright-theme:not(.dark-mode) .op-lang-modal-header {
     font-size: 16px;
     font-weight: 700;
     color: inherit;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.op-lang-modal-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.22);
+    color: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+    flex-shrink: 0;
+    box-sizing: border-box;
+}
+body.bright-theme:not(.dark-mode) .op-lang-modal-count {
+    background: rgba(0, 0, 0, 0.14);
 }
 
 .op-lang-modal-body {
-    padding: 14px 18px 12px;
+    padding: 12px 16px 12px;
     flex: 1 1 auto;
     min-height: 0;
     overflow: hidden;
@@ -156,12 +209,20 @@ body.bright-theme:not(.dark-mode) .op-lang-modal-header {
     flex-shrink: 0;
 }
 
-/* Search Bar */
+/* Unified Top Control Row: Search + Auto Side-by-Side */
+.op-lang-top-controls {
+    display: flex;
+    align-items: stretch;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
 .op-lang-search-wrap {
     position: relative;
     display: flex;
     align-items: center;
-    flex-shrink: 0;
+    flex: 1 1 200px;
+    min-width: 200px;
 }
 
 .op-lang-search-icon {
@@ -179,6 +240,8 @@ html[dir="rtl"] .op-lang-search-icon {
 
 .op-lang-search-input {
     width: 100%;
+    height: 100%;
+    min-height: 44px;
     box-sizing: border-box;
     padding: 8px 34px 8px 32px;
     border: 1.5px solid var(--ui-border, #cbd5e1);
@@ -255,20 +318,21 @@ body.dark-mode .op-lang-search-clear:hover {
     color: #ffffff;
 }
 
-/* Compact Pinned Auto Row */
+/* Compact Auto Toggle Card (Right Side of Top Control Row) */
 .op-lang-auto-row {
-    width: 100%;
+    flex: 0 1 auto;
+    min-width: 220px;
+    max-width: 52%;
     text-align: start;
     background: var(--ui-surface-bg, #f8fafc);
     color: var(--ui-text, #1e293b);
     border: 1.5px solid var(--ui-border, #e2e8f0);
     border-radius: 8px;
-    padding: 8px 12px;
+    padding: 6px 10px;
     cursor: pointer;
     display: flex;
     align-items: center;
-    gap: 10px;
-    flex-shrink: 0;
+    gap: 8px;
     font-family: inherit;
     box-sizing: border-box;
     transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
@@ -286,40 +350,71 @@ body.dark-mode .op-lang-search-clear:hover {
 }
 
 .op-lang-auto-icon {
-    min-width: 28px;
-    height: 26px;
+    width: 30px;
+    min-width: 30px;
+    height: 30px;
 }
 
 .op-lang-auto-text {
     flex: 1;
     min-width: 0;
     display: flex;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: 4px 10px;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.op-lang-auto-row .op-lang-option-name {
+    font-size: 12.5px;
+    line-height: 1.25;
 }
 
 .op-lang-auto-detected {
-    font-size: 11.5px;
+    font-size: 11px;
+    line-height: 1.25;
     color: var(--ui-text-muted, #64748b);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
-/* Scrollable 2-Column Language Grid */
+@media (max-width: 600px) {
+    .op-lang-top-controls {
+        flex-wrap: wrap;
+    }
+    .op-lang-search-wrap {
+        flex: 1 1 100%;
+        min-width: 0;
+    }
+    .op-lang-search-input {
+        min-height: 38px;
+    }
+    .op-lang-auto-row {
+        flex: 1 1 100%;
+        min-width: 0;
+        max-width: 100%;
+        width: 100%;
+    }
+}
+
+/* Dense Scrollable 3-Column Language Grid */
 .op-lang-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-    max-height: min(46vh, 340px);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    max-height: min(50vh, 380px);
     overflow-y: auto;
     padding: 2px;
     align-content: start;
     box-sizing: border-box;
 }
 
-@media (max-width: 560px) {
+@media (max-width: 680px) {
+    .op-lang-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 460px) {
     .op-lang-grid {
         grid-template-columns: 1fr;
     }
@@ -345,16 +440,17 @@ body.dark-mode .op-lang-search-clear:hover {
 
 .op-lang-option-card {
     width: 100%;
+    min-height: 0;
     text-align: start;
     background: var(--ui-surface-bg, #f8fafc);
     color: var(--ui-text, #1e293b);
     border: 1.5px solid var(--ui-border, #e2e8f0);
     border-radius: 8px;
-    padding: 10px 12px;
+    padding: 9px 10px;
     cursor: pointer;
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 9px;
     font-family: inherit;
     box-sizing: border-box;
     min-width: 0;
@@ -393,11 +489,12 @@ body.dark-mode .op-lang-option-card.selected {
 }
 
 .op-lang-option-icon {
-    min-width: 34px;
-    height: 30px;
-    padding: 0 5px;
+    width: 32px;
+    min-width: 32px;
+    height: 32px;
+    padding: 0 4px;
     box-sizing: border-box;
-    border-radius: 6px;
+    border-radius: 7px;
     background: color-mix(in srgb, var(--ui-theme-color, #007670) 14%, transparent);
     color: var(--ui-theme-color, #007670);
     display: inline-flex;
@@ -405,7 +502,7 @@ body.dark-mode .op-lang-option-card.selected {
     justify-content: center;
     font-weight: 700;
     font-size: 11px;
-    letter-spacing: 0.3px;
+    letter-spacing: 0.35px;
     flex-shrink: 0;
 }
 body.dark-mode .op-lang-option-icon {
@@ -424,23 +521,24 @@ body.dark-mode .op-lang-option-icon {
 .op-lang-option-title-row {
     display: flex;
     align-items: center;
-    flex-wrap: wrap;
-    gap: 6px;
+    flex-wrap: nowrap;
+    gap: 5px;
     min-width: 0;
 }
 
 .op-lang-option-name {
-    font-size: 13.5px;
+    font-size: 13px;
     font-weight: 700;
-    line-height: 1.3;
+    line-height: 1.28;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    min-width: 0;
 }
 
 .op-lang-option-en {
     font-size: 11.5px;
-    line-height: 1.3;
+    line-height: 1.28;
     color: var(--ui-text-muted, #64748b);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -448,8 +546,8 @@ body.dark-mode .op-lang-option-icon {
 }
 
 .op-lang-option-contrib {
-    font-size: 10.5px;
-    line-height: 1.3;
+    font-size: 11px;
+    line-height: 1.25;
     color: var(--ui-theme-color, #007670);
     opacity: 0.9;
     overflow: hidden;
@@ -463,9 +561,9 @@ body.dark-mode .op-lang-option-contrib {
 }
 
 .op-lang-badge {
-    font-size: 9.5px;
+    font-size: 9px;
     font-weight: 700;
-    padding: 1.5px 5px;
+    padding: 1.5px 4.5px;
     border-radius: 4px;
     letter-spacing: 0.3px;
     text-transform: uppercase;
@@ -488,7 +586,7 @@ body.bright-theme:not(.dark-mode) .op-lang-badge.active {
 }
 
 .op-lang-option-check {
-    font-size: 16px;
+    font-size: 15px;
     color: var(--ui-theme-color, #007670);
     flex-shrink: 0;
     display: inline-flex;

@@ -13,7 +13,7 @@
 
     const STORAGE_KEY = 'op_language';
     const DEFAULT_LOCALE = 'en';
-    const ISSUE_URL = 'https://github.com/rmellis/open-publisher/issues/19';
+    const ISSUE_URL = 'https://github.com/rmellis/open-publisher/issues';
 
     const FALLBACK_MANIFEST = {
         defaultLocale: 'en',
@@ -35,7 +35,7 @@
                 englishName: 'Arabic',
                 dir: 'rtl',
                 status: 'community',
-                contributors: ['@Mohammed-OMAN2026', 'OpenPublisher Community (Issue #19)']
+                contributors: ['@Mohammed-OMAN2026', 'OpenPublisher Community']
             },
             {
                 code: 'fil',
@@ -43,7 +43,7 @@
                 englishName: 'Tagalog',
                 dir: 'ltr',
                 status: 'community',
-                contributors: ['OpenPublisher Community (Issue #19)']
+                contributors: ['OpenPublisher Community']
             },
             {
                 code: 'de',
@@ -51,7 +51,7 @@
                 englishName: 'German',
                 dir: 'ltr',
                 status: 'community',
-                contributors: ['OpenPublisher Community (Issue #19)']
+                contributors: ['OpenPublisher Community']
             },
             {
                 code: 'ja',
@@ -59,7 +59,7 @@
                 englishName: 'Japanese',
                 dir: 'ltr',
                 status: 'community',
-                contributors: ['OpenPublisher Community (Issue #19)']
+                contributors: ['OpenPublisher Community']
             },
             {
                 code: 'es',
@@ -67,7 +67,7 @@
                 englishName: 'Spanish',
                 dir: 'ltr',
                 status: 'community',
-                contributors: ['OpenPublisher Community (Issue #19)']
+                contributors: ['OpenPublisher Community']
             },
             {
                 code: 'th',
@@ -75,7 +75,7 @@
                 englishName: 'Thai',
                 dir: 'ltr',
                 status: 'community',
-                contributors: ['OpenPublisher Community (Issue #19)']
+                contributors: ['OpenPublisher Community']
             },
             {
                 code: 'pt',
@@ -83,7 +83,15 @@
                 englishName: 'Portuguese',
                 dir: 'ltr',
                 status: 'community',
-                contributors: ['OpenPublisher Community (Issue #19)']
+                contributors: ['OpenPublisher Community']
+            },
+            {
+                code: 'it',
+                nativeName: 'Italiano',
+                englishName: 'Italian',
+                dir: 'ltr',
+                status: 'community',
+                contributors: ['OpenPublisher Community']
             }
         ]
     };
@@ -96,10 +104,12 @@
         'lang.current_badge': 'Active',
         'lang.rtl_badge': 'RTL',
         'lang.contributors_prefix': 'Contributors: {0}',
-        'lang.github_link': 'Help translate on GitHub (Issue #19)',
+        'lang.github_link': 'Help translate on GitHub',
         'lang.search_placeholder': 'Search languages...',
         'lang.no_matches': 'No matching languages found',
         'lang.clear_search': 'Clear search',
+        'lang.count_tooltip': '{0} languages available',
+        'lang.help_tooltip': 'Language & Region Help',
         'lang.button_label': 'Language',
         'lang.status_tooltip': 'Change Display Language',
         'lang.close': 'Done',
@@ -1078,7 +1088,8 @@
         'Publikasyon{0}',
         'المنشور {0}',
         'สิ่งพิมพ์{0}',
-        'Publicação{0}'
+        'Publicação{0}',
+        'Pubblicazione{0}'
     ];
 
     function escapeRegexLiteral(str) {
@@ -1332,6 +1343,7 @@
 
         return {
             locales,
+            localeCount: locales.length,
             detectedCode,
             detectedInfo,
             detectedDisplay,
@@ -1345,6 +1357,8 @@
             searchPlaceholder: translateKeyOrPhrase('lang.search_placeholder'),
             noMatchesTxt: translateKeyOrPhrase('lang.no_matches'),
             clearSearchTxt: translateKeyOrPhrase('lang.clear_search'),
+            countTooltip: translateKeyOrPhrase('lang.count_tooltip', [locales.length]),
+            helpTooltip: translateKeyOrPhrase('lang.help_tooltip'),
             closeTxt: translateKeyOrPhrase('lang.close'),
             issueHref: (manifestData && manifestData.issueUrl) || ISSUE_URL,
             isAutoSelected
@@ -1375,43 +1389,51 @@
                     <div class="op-lang-modal-title-wrap">
                         <span class="op-lang-modal-globe"><i class="fas fa-globe"></i></span>
                         <h3 id="op-lang-modal-heading" class="op-lang-modal-title">${escapeHtml(ctx.titleTxt)}</h3>
+                        <span class="op-lang-modal-count" title="${escapeHtml(ctx.countTooltip)}" aria-label="${escapeHtml(ctx.countTooltip)}" data-no-i18n="true">${ctx.localeCount}</span>
                     </div>
-                    <button type="button" class="custom-dialog-close op-lang-close-x" aria-label="Close">
-                        <i class="fas fa-times"></i>
-                    </button>
+                    <div class="op-dialog-header-actions">
+                        <button type="button" class="custom-dialog-close op-modal-help-btn op-lang-help-btn" title="${escapeHtml(ctx.helpTooltip)}" aria-label="${escapeHtml(ctx.helpTooltip)}">
+                            <i class="fas fa-question"></i>
+                        </button>
+                        <button type="button" class="custom-dialog-close op-lang-close-x" title="${escapeHtml(translateKeyOrPhrase('Close'))}" aria-label="${escapeHtml(translateKeyOrPhrase('Close'))}">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
                 </div>
                 <div class="op-lang-modal-body">
                     <p class="op-lang-modal-subtitle">${escapeHtml(ctx.subtitleTxt)}</p>
-                    <div class="op-lang-search-wrap">
-                        <i class="fas fa-search op-lang-search-icon" aria-hidden="true"></i>
-                        <input type="text"
-                            id="op-lang-search-input"
-                            class="op-lang-search-input"
-                            value="${escapeHtml(modalSearchQuery)}"
-                            placeholder="${escapeHtml(ctx.searchPlaceholder)}"
-                            aria-label="${escapeHtml(ctx.searchPlaceholder)}"
-                            autocomplete="off"
-                            spellcheck="false" />
+                    <div class="op-lang-top-controls">
+                        <div class="op-lang-search-wrap">
+                            <i class="fas fa-search op-lang-search-icon" aria-hidden="true"></i>
+                            <input type="text"
+                                id="op-lang-search-input"
+                                class="op-lang-search-input"
+                                value="${escapeHtml(modalSearchQuery)}"
+                                placeholder="${escapeHtml(ctx.searchPlaceholder)}"
+                                aria-label="${escapeHtml(ctx.searchPlaceholder)}"
+                                autocomplete="off"
+                                spellcheck="false" />
+                            <button type="button"
+                                class="op-lang-search-clear"
+                                style="display: ${modalSearchQuery ? 'inline-flex' : 'none'};"
+                                aria-label="${escapeHtml(ctx.clearSearchTxt)}"
+                                title="${escapeHtml(ctx.clearSearchTxt)}">
+                                &times;
+                            </button>
+                        </div>
                         <button type="button"
-                            class="op-lang-search-clear"
-                            style="display: ${modalSearchQuery ? 'inline-flex' : 'none'};"
-                            aria-label="${escapeHtml(ctx.clearSearchTxt)}"
-                            title="${escapeHtml(ctx.clearSearchTxt)}">
-                            &times;
+                            class="op-lang-auto-row ${ctx.isAutoSelected ? 'selected' : ''}"
+                            data-lang-choice="auto"
+                            style="display: ${showAuto ? 'flex' : 'none'};"
+                            aria-pressed="${ctx.isAutoSelected ? 'true' : 'false'}">
+                            <span class="op-lang-option-icon op-lang-auto-icon" aria-hidden="true"><i class="fas fa-magic"></i></span>
+                            <span class="op-lang-auto-text">
+                                <span class="op-lang-option-name">${escapeHtml(ctx.autoTitle)}</span>
+                                <span class="op-lang-auto-detected" data-no-i18n="true">${escapeHtml(ctx.autoSub)}</span>
+                            </span>
+                            ${ctx.isAutoSelected ? `<span class="op-lang-option-check" aria-hidden="true"><i class="fas fa-check-circle"></i></span>` : ''}
                         </button>
                     </div>
-                    <button type="button"
-                        class="op-lang-auto-row ${ctx.isAutoSelected ? 'selected' : ''}"
-                        data-lang-choice="auto"
-                        style="display: ${showAuto ? 'flex' : 'none'};"
-                        aria-pressed="${ctx.isAutoSelected ? 'true' : 'false'}">
-                        <span class="op-lang-option-icon op-lang-auto-icon" aria-hidden="true"><i class="fas fa-magic"></i></span>
-                        <span class="op-lang-auto-text">
-                            <span class="op-lang-option-name">${escapeHtml(ctx.autoTitle)}</span>
-                            <span class="op-lang-auto-detected" data-no-i18n="true">${escapeHtml(ctx.autoSub)}</span>
-                        </span>
-                        ${ctx.isAutoSelected ? `<span class="op-lang-option-check" aria-hidden="true"><i class="fas fa-check-circle"></i></span>` : ''}
-                    </button>
                     <div class="op-lang-grid" id="op-lang-grid">
                         ${gridHtml}
                     </div>
@@ -1510,7 +1532,7 @@
 
         const onMouseDown = (e) => {
             if (e.button !== 0) return;
-            if (e.target && e.target.closest && e.target.closest('.custom-dialog-close, button, input, a')) return;
+            if (e.target && e.target.closest && e.target.closest('.op-dialog-header-actions, .custom-dialog-close, .op-modal-help-btn, button, input, a')) return;
             e.preventDefault();
             const rect = card.getBoundingClientRect();
             // Compute un-translated centered rect bounds so clamping matches viewport with 8px margin
@@ -1544,9 +1566,18 @@
         if (!overlay) return;
         const close = () => closeLanguageModal();
         const closeX = overlay.querySelector('.op-lang-close-x');
+        const helpBtn = overlay.querySelector('.op-lang-help-btn');
         const doneBtn = overlay.querySelector('.op-lang-done-btn');
         if (closeX) closeX.onclick = close;
         if (doneBtn) doneBtn.onclick = close;
+        if (helpBtn) {
+            helpBtn.onclick = (e) => {
+                if (e) e.stopPropagation();
+                if (window.OpenPublisherHelp && typeof window.OpenPublisherHelp.open === 'function') {
+                    window.OpenPublisherHelp.open('language-region');
+                }
+            };
+        }
 
         const card = overlay.querySelector('.op-lang-modal-card');
         const header = overlay.querySelector('.op-lang-modal-header');
@@ -1665,6 +1696,7 @@
 
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
+            if (document.getElementById('op-universal-help-overlay') || document.getElementById('sp-help-overlay')) return;
             const overlay = document.getElementById('op-language-modal-overlay');
             if (overlay && overlay.style.display !== 'none') {
                 e.stopPropagation();
