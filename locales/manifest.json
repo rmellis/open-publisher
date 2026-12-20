@@ -114,6 +114,26 @@
       "contributors": [
         "OpenPublisher Community"
       ]
+    },
+    {
+      "code": "nl",
+      "nativeName": "Nederlands",
+      "englishName": "Dutch",
+      "dir": "ltr",
+      "status": "community",
+      "contributors": [
+        "OpenPublisher Community"
+      ]
+    },
+    {
+      "code": "id",
+      "nativeName": "Bahasa Indonesia",
+      "englishName": "Indonesian",
+      "dir": "ltr",
+      "status": "community",
+      "contributors": [
+        "OpenPublisher Community"
+      ]
     }
   ]
 }

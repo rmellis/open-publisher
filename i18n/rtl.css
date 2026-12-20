@@ -1111,6 +1111,25 @@ html[dir="rtl"] .op-ai-undo-btn {
     margin-left: auto !important;
 }
 
+html[dir="rtl"] .op-ai-info-badge.op-ai-info-image {
+    border-left-width: 1px;
+    border-left-color: #ddd6fe;
+    border-right: 4px solid #8b5cf6;
+}
+html[dir="rtl"] .op-ai-info-badge.op-ai-info-vector {
+    border-left-width: 1px;
+    border-left-color: #a7f3d0;
+    border-right: 4px solid #10b981;
+}
+html[dir="rtl"] body.dark-mode .op-ai-info-badge.op-ai-info-image {
+    border-left-color: rgba(167, 139, 250, 0.3);
+    border-right-color: #a78bfa;
+}
+html[dir="rtl"] body.dark-mode .op-ai-info-badge.op-ai-info-vector {
+    border-left-color: rgba(52, 211, 153, 0.3);
+    border-right-color: #34d399;
+}
+
 html[dir="rtl"] .custom-dom-select > span {
     padding-left: 0 !important;
     padding-right: 8px !important;

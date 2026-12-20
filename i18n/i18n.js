@@ -108,6 +108,22 @@
                 dir: 'ltr',
                 status: 'community',
                 contributors: ['OpenPublisher Community']
+            },
+            {
+                code: 'nl',
+                nativeName: 'Nederlands',
+                englishName: 'Dutch',
+                dir: 'ltr',
+                status: 'community',
+                contributors: ['OpenPublisher Community']
+            },
+            {
+                code: 'id',
+                nativeName: 'Bahasa Indonesia',
+                englishName: 'Indonesian',
+                dir: 'ltr',
+                status: 'community',
+                contributors: ['OpenPublisher Community']
             }
         ]
     };
@@ -319,7 +335,8 @@
     }
 
     const LOCALE_ALIASES = {
-        tl: 'fil'
+        tl: 'fil',
+        in: 'id'
     };
 
     function getLocaleInfo(code) {
@@ -1107,7 +1124,9 @@
         'Publicação{0}',
         'Pubblicazione{0}',
         'Composition{0}',
-        'Публікація{0}'
+        'Публікація{0}',
+        'Publicatie{0}',
+        'Publikasi{0}'
     ];
 
     function escapeRegexLiteral(str) {

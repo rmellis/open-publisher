@@ -12208,13 +12208,37 @@ body.dark-mode #ad-btn-pick-solid {
 .op-ai-ribbon-btn i {
     color: var(--ui-theme-color, #007670) !important;
 }
+.custom-dialog.op-ai-dialog,
 .op-ai-dialog {
-    width: 620px !important;
+    width: min(660px, 95vw) !important;
     max-width: 95vw !important;
+    max-height: 90vh;
+    display: flex;
+    flex-direction: column;
 }
+.custom-dialog.op-ai-dialog .custom-dialog-header {
+    flex-shrink: 0;
+}
+.custom-dialog.op-ai-dialog .custom-dialog-body.op-ai-body,
 .op-ai-body {
     gap: 12px !important;
-    padding: 14px 20px 12px !important;
+    padding: 16px 20px 14px !important;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    background: transparent !important;
+    border-radius: 0 !important;
+}
+.custom-dialog.op-ai-dialog .custom-dialog-footer.op-ai-footer,
+.op-ai-footer {
+    display: flex !important;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    flex-shrink: 0;
+    padding: 12px 20px 16px;
+    border-top: 1px solid #e2e8f0;
+    background: #f8fafc;
 }
 .custom-dialog .op-ai-tab-strip,
 .op-ai-tab-strip {
@@ -12228,7 +12252,8 @@ body.dark-mode #ad-btn-pick-solid {
 }
 .custom-dialog button.op-ai-tab,
 .op-ai-tab {
-    flex: 1 1 0;
+    flex: 1 1 auto;
+    min-width: 0;
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
@@ -12236,8 +12261,8 @@ body.dark-mode #ad-btn-pick-solid {
     padding: 7px 10px !important;
     font-size: 12px !important;
     font-weight: 600 !important;
-    line-height: 1 !important;
-    white-space: nowrap !important;
+    line-height: 1.25 !important;
+    white-space: normal !important;
     cursor: pointer !important;
     border: none !important;
     border-radius: 6px !important;
@@ -12445,6 +12470,11 @@ body.dark-mode #ad-btn-pick-solid {
     cursor: not-allowed;
 }
 
+body.dark-mode .custom-dialog.op-ai-dialog .custom-dialog-footer.op-ai-footer,
+body.dark-mode .op-ai-footer {
+    border-top-color: var(--ui-border, #334155);
+    background: rgba(15, 23, 42, 0.45);
+}
 body.dark-mode .op-ai-context-bar {
     background: #0f172a;
     border-color: #334155;
@@ -12527,6 +12557,9 @@ body.dark-mode .op-ai-chip.active-preset {
     background: var(--ui-theme-color, #14b8a6) !important;
     color: #0f172a !important;
     border-color: var(--ui-theme-color, #14b8a6) !important;
+}
+body.bright-theme:not(.dark-mode) .op-ai-chip.active-preset {
+    color: #111111 !important;
 }
 
 /* ========================================================

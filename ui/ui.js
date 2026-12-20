@@ -220,7 +220,10 @@ const DialogSystem = {
             window._dialogCancelHook = null;
         }
         const overlay = document.getElementById('custom-dialog-overlay');
-        if (overlay) overlay.style.display = 'none';
+        if (overlay) {
+            overlay.style.display = 'none';
+            overlay.querySelectorAll('style').forEach(s => s.remove());
+        }
     },
     makeDraggable: function(elmnt, header) {
         let currentX = 0, currentY = 0, initialX = 0, initialY = 0;

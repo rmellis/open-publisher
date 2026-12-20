@@ -1092,9 +1092,9 @@
         const uiHTML = `
             <style>
                 /* Overwrite default dialog styles to achieve the edge-to-edge banner */
-                #custom-dialog-header { display: none !important; }
-                .custom-dialog-footer { display: none !important; }
-                .custom-dialog-body { padding: 0 !important; background: #f3f4f6 !important; border-radius: 8px; overflow: hidden; }
+                #custom-dialog-box:has(#beta-wa-grid-container) #custom-dialog-header { display: none !important; }
+                #custom-dialog-box:has(#beta-wa-grid-container) .custom-dialog-footer { display: none !important; }
+                #custom-dialog-box:has(#beta-wa-grid-container) .custom-dialog-body { padding: 0 !important; background: #f3f4f6 !important; border-radius: 8px; overflow: hidden; }
                 
                 /* The Green Header Banner */
                 .wa-modal-header {

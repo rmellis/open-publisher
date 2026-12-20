@@ -1314,9 +1314,9 @@ window.initWordArt = function() {
         const uiHTML = `
             <style>
                 /* Overwrite default dialog styles to achieve the edge-to-edge banner */
-                #custom-dialog-header { display: none !important; }
-                .custom-dialog-footer { display: none !important; }
-                .custom-dialog-body { padding: 0 !important; background: #f3f4f6 !important; border-radius: 8px; overflow: hidden; }
+                #custom-dialog-box:has(#dialog-wordart-container) #custom-dialog-header { display: none !important; }
+                #custom-dialog-box:has(#dialog-wordart-container) .custom-dialog-footer { display: none !important; }
+                #custom-dialog-box:has(#dialog-wordart-container) .custom-dialog-body { padding: 0 !important; background: #f3f4f6 !important; border-radius: 8px; overflow: hidden; }
                 
                 /* Modal Spring Entrance Animation */
                 @keyframes waModalFadeIn {
@@ -1531,7 +1531,7 @@ window.initWordArt = function() {
                 .wa-modal-grid-container::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
 
                 /* Dark Mode Overrides */
-                body.dark-mode .custom-dialog-body { background: #1e293b !important; }
+                body.dark-mode #custom-dialog-box:has(#dialog-wordart-container) .custom-dialog-body { background: #1e293b !important; }
                 body.dark-mode .wa-modal-grid-container { background: #0f172a !important; }
                 body.dark-mode .wa-modal-footer { background: #0f172a !important; border-top-color: #334155 !important; }
                 body.dark-mode .legacy-wa-card { background: #1e293b !important; box-shadow: 0 2px 6px rgba(0,0,0,0.3) !important; }
