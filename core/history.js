@@ -275,6 +275,7 @@ function serializeElementNode(el, offsetX = 0) {
             attr.name.startsWith('data-text-direction') ||
             attr.name.startsWith('data-vf-') ||
             attr.name.startsWith('data-wrap-') ||
+            attr.name.startsWith('data-col-') ||
             attr.name === 'dir' ||
             attr.name === 'data-is-border' ||
             attr.name === 'data-aspect-lock' ||

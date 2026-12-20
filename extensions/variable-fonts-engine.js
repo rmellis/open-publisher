@@ -2476,7 +2476,7 @@
         const targetBoxes = new Set();
         vfNodes.forEach(n => {
             const pubEl = n.closest('.pub-element') || n.closest('[data-type]') || n;
-            if (pubEl && !pubEl.querySelector('.wa-baked-img')) {
+            if (pubEl && !pubEl.querySelector('.wa-baked-img') && !pubEl.querySelector('.op-col-baked-img') && pubEl.getAttribute('data-op-col-baked') !== '1') {
                 targetBoxes.add(pubEl);
             }
         });

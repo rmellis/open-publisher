@@ -18184,3 +18184,348 @@ html[lang="th"] .group-label {
 
 
 
+
+/* =========================================================================
+   MULTI-COLUMN TEXT BOXES (GitHub Issue #26): Columns dropdown + Text Columns dialog
+   ========================================================================= */
+.op-col-dropdown {
+    position: fixed;
+    z-index: 1000050;
+    min-width: 200px;
+    padding: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    background: var(--ui-panel-bg, #ffffff);
+    color: var(--ui-text, #1e293b);
+    border: 1px solid var(--ui-theme-color, #007670);
+    border-radius: 6px;
+    overflow: hidden;
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--ui-theme-color, #007670) 15%, transparent);
+}
+.op-col-dd-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 6px 10px;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 13px;
+    text-align: start;
+    cursor: pointer;
+}
+.op-col-dd-item:hover {
+    background: color-mix(in srgb, var(--ui-theme-color, #007670) 10%, transparent);
+    color: var(--ui-theme-color, #007670);
+}
+.op-col-dd-item.active {
+    font-weight: 700;
+}
+.op-col-dd-icon {
+    display: inline-flex;
+    justify-content: center;
+    width: 24px;
+    color: var(--ui-theme-color, #007670);
+}
+.op-col-dd-label {
+    flex: 1;
+}
+.op-col-dd-check {
+    visibility: hidden;
+    font-size: 11px;
+    color: var(--ui-theme-color, #007670);
+}
+.op-col-dd-item.active .op-col-dd-check {
+    visibility: visible;
+}
+.op-col-dd-divider {
+    height: 1px;
+    margin: 4px 2px;
+    background: var(--ui-border, #e2e8f0);
+}
+body.dark-mode .op-col-dropdown {
+    border-color: var(--ui-theme-color, #14b8a6);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+body.dark-mode .op-col-dd-item:hover {
+    background: color-mix(in srgb, var(--ui-theme-color, #14b8a6) 18%, transparent);
+    color: #f8fafc;
+}
+body.bright-theme:not(.dark-mode) .op-col-dropdown {
+    border-color: var(--ui-theme-dark, var(--ui-theme-color, #007670));
+}
+body.bright-theme:not(.dark-mode) .op-col-dd-item:hover {
+    color: #111111;
+}
+body.bright-theme:not(.dark-mode) .op-col-dd-icon,
+body.bright-theme:not(.dark-mode) .op-col-dd-check {
+    color: var(--ui-theme-dark, #111111);
+}
+
+.op-col-modal {
+    display: flex;
+    gap: 18px;
+    width: 600px;
+    max-width: 84vw;
+    box-sizing: border-box;
+    font-size: 13px;
+    color: var(--ui-text, #1e293b);
+}
+.op-col-left {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.op-col-right {
+    flex: 0 0 214px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.op-col-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+.op-col-row > label,
+.op-col-sub {
+    font-weight: 600;
+    font-size: 12.5px;
+}
+.op-col-spinner {
+    width: 72px;
+    height: 26px;
+}
+.op-col-spinner.op-col-gap-spinner {
+    width: 82px;
+}
+.custom-dialog .op-col-modal .op-col-spinner input[type="text"] {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 0;
+    height: 100%;
+    padding: 0 6px;
+    border: none;
+    border-radius: 0;
+    background: var(--ui-panel-bg, #ffffff);
+    color: var(--ui-theme-dark, var(--ui-text, #1e293b));
+    font-size: 12.5px;
+    font-weight: 600;
+    text-align: center;
+    outline: none;
+    box-shadow: none;
+    box-sizing: border-box;
+}
+body.dark-mode .custom-dialog .op-col-modal .op-col-spinner input[type="text"] {
+    background: var(--ui-bg, #0f172a);
+    color: var(--ui-text, #f1f5f9);
+}
+.op-col-spinner.is-disabled {
+    opacity: 0.5;
+    pointer-events: none;
+}
+.op-col-chips {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px;
+}
+.op-col-chip {
+    min-width: 0;
+    width: 100%;
+    padding: 4px 0;
+    text-align: center;
+    border: 1px solid var(--ui-border, #cbd5e1);
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.op-col-chip:hover {
+    border-color: var(--ui-theme-color, #007670);
+}
+.op-col-chip.active,
+.op-col-seg button.active {
+    background: var(--ui-theme-color, #007670);
+    border-color: var(--ui-theme-color, #007670);
+    color: #ffffff;
+}
+body.bright-theme .op-col-chip.active,
+body.bright-theme .op-col-seg button.active {
+    color: #111111;
+}
+.op-col-gap-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.op-col-unit {
+    font-size: 12px;
+    color: var(--ui-text-muted, #64748b);
+}
+.op-col-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--ui-border, #e2e8f0);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--ui-theme-color, #007670) 4%, transparent);
+}
+.op-col-group-title {
+    font-size: 12px;
+    font-weight: 700;
+}
+.op-col-radio,
+.op-col-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+}
+.op-col-note {
+    font-size: 11.5px;
+    color: var(--ui-text-muted, #64748b);
+}
+.op-col-seg {
+    display: inline-flex;
+    overflow: hidden;
+    border: 1px solid var(--ui-border, #cbd5e1);
+    border-radius: 8px;
+}
+.op-col-seg button {
+    padding: 4px 10px;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+.op-col-seg button + button {
+    border-inline-start: 1px solid var(--ui-border, #cbd5e1);
+}
+.op-col-rule-opts {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.op-col-disabled {
+    opacity: 0.5;
+    pointer-events: none;
+}
+.op-col-modal.op-col-single #op-col-gap-row,
+.op-col-modal.op-col-single .op-col-group {
+    opacity: 0.55;
+}
+.modern-select.op-col-color-select {
+    width: 122px;
+    height: 26px;
+    cursor: pointer;
+    box-sizing: border-box;
+}
+.modern-select.op-col-color-select.is-disabled {
+    opacity: 0.5;
+    pointer-events: none;
+    cursor: not-allowed;
+}
+.modern-select.op-col-color-select .op-col-color-inner {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 0 6px 0 7px;
+    min-width: 0;
+}
+.modern-select.op-col-color-select .op-col-color-chip {
+    display: inline-block;
+    flex-shrink: 0;
+    padding: 0;
+    width: 16px;
+    height: 14px;
+    border-radius: 3px;
+    border: 1px solid rgba(0, 0, 0, 0.22);
+}
+.modern-select.op-col-color-select .op-col-color-hex {
+    padding: 0;
+    font-family: monospace;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ui-theme-dark, var(--ui-text, #1e293b));
+}
+.modern-select.op-col-color-select .arrow-box {
+    flex-shrink: 0;
+}
+body.dark-mode .modern-select.op-col-color-select {
+    background: var(--ui-bg, #0f172a);
+    border-color: var(--ui-border, #334155);
+}
+body.dark-mode .modern-select.op-col-color-select .op-col-color-chip {
+    border-color: rgba(255, 255, 255, 0.25);
+}
+body.dark-mode .modern-select.op-col-color-select .op-col-color-hex {
+    color: var(--ui-text, #f1f5f9);
+}
+.op-col-modal input:disabled,
+.op-col-modal button:disabled {
+    cursor: not-allowed;
+}
+.op-col-preview-label {
+    font-size: 12px;
+    font-weight: 700;
+}
+.op-col-preview {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 176px;
+    padding: 12px;
+    border: 1px solid var(--ui-border, #e2e8f0);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--ui-text, #1e293b) 6%, transparent);
+}
+.op-col-preview-page {
+    position: relative;
+    width: 192px;
+    height: 150px;
+    direction: ltr;
+    overflow: hidden;
+    background: #ffffff;
+    border: 1px solid #94a3b8;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+}
+.op-col-pv-col {
+    position: absolute;
+    top: 8px;
+    bottom: 8px;
+    margin-left: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    overflow: hidden;
+}
+.op-col-pv-bar {
+    display: block;
+    height: 3px;
+    border-radius: 1px;
+    background: #94a3b8;
+}
+.op-col-pv-rule {
+    position: absolute;
+    top: 8px;
+    bottom: 8px;
+    margin-left: 8px;
+    width: 0;
+}
+@media print {
+    .op-col-dropdown {
+        display: none !important;
+    }
+}

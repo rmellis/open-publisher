@@ -404,6 +404,9 @@ const ContextMenuSystem = {
                         }
                     }
                     html += this.buildItem('Drop Cap', 'fa-heading', 'ContextMenuActions.dropCap()');
+                    if (!isWordArt) {
+                        html += this.buildItem('Columns...', 'fa-columns', 'if(window.TextColumnsEngine) window.TextColumnsEngine.openMoreColumnsModal(state.selectedEl);');
+                    }
                     html += this.buildItem('Change Case', 'fa-font', 'ContextMenuActions.changeCase()');
                     html += this.buildItem('Variable Font Axes...', 'fa-sliders-h', 'if(window.showVariableFontsModal) window.showVariableFontsModal();');
                     if (window._contextTargetLink) {

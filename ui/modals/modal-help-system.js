@@ -902,13 +902,23 @@
             topics: [
                 {
                     id: 'columns',
-                    title: 'Multi-Column Text Boxes (1 to 5 Columns)',
-                    body: '<p>The <strong>Text Columns</strong> dialog divides a single text frame into newspaper-style balanced vertical columns:</p><ul><li><strong>Column Count:</strong> Set between <code>1</code> and <code>5</code> columns. Text flows automatically from the bottom of column 1 to the top of column 2 inside the same frame.</li></ul>'
+                    title: 'Multi-Column Text Boxes (1 to 12 Columns)',
+                    body: '<p>Divide a single text box into newspaper-style columns, just like Microsoft Publisher:</p><ul><li><strong>Quick Menu:</strong> Select a text box, open <em>Text Box Tools</em>, and click <strong>Columns</strong> to choose <em>One Column</em>, <em>Two Columns</em>, or <em>Three Columns</em>. Choose <em>More Columns...</em> (also in the right-click menu) for up to 12 columns.</li><li><strong>Live Preview:</strong> The Text Columns dialog shows a wireframe preview of the column count, spacing, and divider line before you click OK.</li></ul>'
+                },
+                {
+                    id: 'flow-spacing',
+                    title: 'Column Flow, Spacing & Divider Lines',
+                    body: '<ul><li><strong>Fill sequentially (Publisher):</strong> Text fills column 1 from top to bottom before continuing into column 2, and so on. This is the default.</li><li><strong>Balance columns:</strong> Text is spread evenly so every column ends at about the same height.</li><li><strong>Spacing:</strong> Set the gutter between columns in your document units (cm, mm, in, or px).</li><li><strong>Line between columns:</strong> Add a solid, dashed, or dotted divider with your own width and color.</li></ul>'
                 },
                 {
                     id: 'linked-flow',
                     title: 'Linked Text Boxes & Story Overflow',
-                    body: '<p>Chain multiple text boxes across the same page or across different pages:</p><ul><li><strong>Create Text Link:</strong> When a text box overflows, click its bottom-right overflow indicator (or use <em>Text Box Tools -&gt; Create Link</em>) and click another text box to pour overflowing text into it automatically.</li><li><strong>Deleting Linked Boxes:</strong> When deleting a linked box, Open Publisher lets you preserve its text inside the remaining story chain.</li></ul>'
+                    body: '<p>Chain multiple text boxes across the same page or across different pages:</p><ul><li><strong>Create Text Link:</strong> When a text box overflows, click its bottom-right overflow indicator (or use <em>Text Box Tools -&gt; Create Link</em>) and click another text box to pour overflowing text into it automatically.</li><li><strong>Columns and Links:</strong> Multi-column boxes can be linked too. Linked boxes always fill sequentially, so text runs through every column of one box before pouring into the next linked box.</li><li><strong>Deleting Linked Boxes:</strong> When deleting a linked box, Open Publisher lets you preserve its text inside the remaining story chain.</li></ul>'
+                },
+                {
+                    id: 'print-export',
+                    title: 'Printing, Export & Limits',
+                    body: '<p>Multi-column layout is kept everywhere:</p><ul><li><strong>Print / PDF and Images:</strong> Column boxes are pre-rendered at high resolution so printed pages, exported images, and Save as Picture match the canvas.</li><li><strong>Export HTML:</strong> Columns stay live, selectable text in the exported page.</li><li><strong>Limits:</strong> Vertical alignment (Top, Middle, Bottom) is only available for single-column boxes, and text wrapping around pictures is skipped inside multi-column boxes.</li></ul>'
                 }
             ]
         },

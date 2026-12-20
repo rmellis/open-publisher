@@ -280,6 +280,10 @@ window.capturePageAsCanvasWithFilters = async function(paper, scaleMultiplier) {
         window.bakeElementShadowUnderlays(clone, paper, scaleMultiplier || 2);
     }
 
+    if (window.TextColumnsEngine && typeof window.TextColumnsEngine.bakeMultiColumnBoxesForCanvas === 'function') {
+        await window.TextColumnsEngine.bakeMultiColumnBoxesForCanvas(clone, scaleMultiplier || 2);
+    }
+
     if (window.VariableFontsEngine && typeof window.VariableFontsEngine.bakeVariableFontElementsForCanvas === 'function') {
         await window.VariableFontsEngine.bakeVariableFontElementsForCanvas(clone, scaleMultiplier || 2);
     }

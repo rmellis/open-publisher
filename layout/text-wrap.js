@@ -2108,6 +2108,14 @@
                 const editable = tbEl.querySelector('[contenteditable="true"], .text-content');
                 if (!editable) return;
 
+                // Multi-column text boxes: single-column float spacers would corrupt column flow, so strip and skip
+                const colAttr = parseInt(tbEl.getAttribute('data-col-count'), 10) || 0;
+                const colInline = parseInt(editable.style && editable.style.columnCount, 10) || 0;
+                if (colAttr > 1 || colInline > 1) {
+                    applySpacerSpecsToEditable(editable, []);
+                    return;
+                }
+
                 const isLinkedBox = isLinkedTextElement(tbEl);
                 const tbZ = getElementZIndex(tbEl);
 

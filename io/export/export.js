@@ -306,6 +306,9 @@ window.exportAsHTML = async function(opts = {}) {
                 if (typeof window.bakeElementShadowUnderlays === 'function') {
                     window.bakeElementShadowUnderlays(pageWrapper, null, 2);
                 }
+                if (window.TextColumnsEngine && typeof window.TextColumnsEngine.bakeMultiColumnBoxesForCanvas === 'function') {
+                    await window.TextColumnsEngine.bakeMultiColumnBoxesForCanvas(pageWrapper, 2);
+                }
                 if (window.VariableFontsEngine && typeof window.VariableFontsEngine.bakeVariableFontElementsForCanvas === 'function') {
                     await window.VariableFontsEngine.bakeVariableFontElementsForCanvas(pageWrapper, 2);
                 }

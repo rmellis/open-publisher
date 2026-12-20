@@ -425,7 +425,8 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
                         if (pVal) { elDiv.style.perspective = pVal; elDiv.style.perspectiveOrigin = 'center'; }
                         
                         css = css.replace(/transform-style:\s*preserve-3d;?/gi, '').replace(/backface-visibility:\s*hidden;?/gi, '');
-                        if (!css.includes('width:')) css += '; width:100%; height:100%;';
+                        if (!/(?:^|;)\s*width\s*:/i.test(css)) css += '; width:100%';
+                        if (!/(?:^|;)\s*height\s*:/i.test(css)) css += '; height:100%';
                         
                         let underlayHTML = '';
                         if (underlay) {
@@ -2594,6 +2595,18 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
             if (contentEl.closest('[data-type="shape"], .border-art-wrapper, #native-border-art-border, .page-border-container, .op-theme-container')) {
                 return;
             }
+            // Skip multi-column text boxes: TextColumnsEngine bakes them natively via SVG foreignObject
+            // so splitting inline backgrounds into synthetic line-height blocks would distort column reflow.
+            const pubHost = contentEl.closest('.pub-element');
+            if (pubHost) {
+                const colCountAttr = parseInt(pubHost.getAttribute('data-col-count'), 10);
+                if (!isNaN(colCountAttr) && colCountAttr > 1) return;
+            }
+            const colChild = contentEl.querySelector('[contenteditable], .text-content');
+            if (colChild) {
+                const inlCol = parseInt(colChild.style && colChild.style.columnCount, 10);
+                if (!isNaN(inlCol) && inlCol > 1) return;
+            }
 
             let cScaleY = 1;
             try {
@@ -2698,6 +2711,7 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
                 img.classList.contains('op-theme-baked-bg') ||
                 img.classList.contains('wa-baked-img') ||
                 img.classList.contains('op-vf-baked-img') ||
+                img.classList.contains('op-col-baked-img') ||
                 img.hasAttribute('data-op-crop-normalized')) {
                 continue;
             }
@@ -3174,11 +3188,20 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
                 pageWrapper.className = 'op-print-page';
                 pageWrapper.style.width = pW + 'px';
                 pageWrapper.style.height = pH + 'px';
+                pageWrapper.style.flexShrink = '0';
                 pageWrapper.style.margin = '0';
                 pageWrapper.style.position = 'relative';
                 pageWrapper.style.overflow = 'hidden';
                 pageWrapper.style.background = page.background || '#ffffff';
-                pageWrapper.style.fontFamily = "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+                if (livePaper && window.getComputedStyle) {
+                    const liveCs = window.getComputedStyle(livePaper);
+                    pageWrapper.style.fontFamily = liveCs.fontFamily || "'Segoe UI', sans-serif";
+                    if (liveCs.fontSize) pageWrapper.style.fontSize = liveCs.fontSize;
+                    if (liveCs.lineHeight) pageWrapper.style.lineHeight = liveCs.lineHeight;
+                    if (liveCs.letterSpacing && liveCs.letterSpacing !== 'normal') pageWrapper.style.letterSpacing = liveCs.letterSpacing;
+                } else {
+                    pageWrapper.style.fontFamily = "'Segoe UI', sans-serif";
+                }
 
                 // Determine active theme settings for this page
                 let currentThemeSettings = null;
@@ -3712,7 +3735,8 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
                         css = css.replace(/perspective\s*\(\s*([^)]+)\s*\)/i, (match, p1) => { pVal = p1; return ''; });
                         
                         css = css.replace(/transform-style:\s*preserve-3d;?/gi, '').replace(/backface-visibility:\s*hidden;?/gi, '');
-                        if (!css.includes('width:')) css += '; width:100%; height:100%;';
+                        if (!/(?:^|;)\s*width\s*:/i.test(css)) css += '; width:100%';
+                        if (!/(?:^|;)\s*height\s*:/i.test(css)) css += '; height:100%';
 
                         if (underlay) {
                             css = css.replace(/box-shadow:\s*[^;]+;?/gi, '').replace(/drop-shadow\((?:[^)(]+|\([^)(]*\))*\)/gi, '');
@@ -4147,6 +4171,18 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
 
                 // Strip any rogue shadow underlays accidentally placed on progress bar or chart elements
                 pageWrapper.querySelectorAll('.pub-element[data-type="progress-bar"] .op-print-shadow-underlay, .progress-bar-widget .op-print-shadow-underlay, .pub-element[data-type="chart"] .op-print-shadow-underlay').forEach(el => el.remove());
+
+                // Ensure webfonts are settled before measuring live line metrics and baking columns/variable fonts
+                if (document.fonts && document.fonts.ready) {
+                    try {
+                        await Promise.race([document.fonts.ready, sleep(1500)]);
+                    } catch (e) {}
+                }
+
+                // Pre-flight: Multi-column text boxes (html2canvas ignores CSS multicol); pre-bake at print scale before other text bakes
+                if (window.TextColumnsEngine && typeof window.TextColumnsEngine.bakeMultiColumnBoxesForCanvas === 'function') {
+                    await window.TextColumnsEngine.bakeMultiColumnBoxesForCanvas(pageWrapper, targetScale || 2);
+                }
 
                 // Pre-flight: High-resolution SVG/Canvas baking for variable font elements (html2canvas ignores font-variation-settings)
                 if (window.VariableFontsEngine && typeof window.VariableFontsEngine.bakeVariableFontElementsForCanvas === 'function') {

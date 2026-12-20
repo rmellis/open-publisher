@@ -1290,3 +1290,18 @@ html[dir="rtl"] .op-wrap-modal-action-btn i {
 html[dir="rtl"] .op-wrap-edit-bar {
     direction: rtl;
 }
+
+/* Multi-Column Text Boxes (GitHub Issue #26) RTL mirroring */
+html[dir="rtl"] .op-col-dd-item {
+    text-align: right;
+}
+html[dir="rtl"] .op-col-modal {
+    direction: rtl;
+}
+html[dir="rtl"] .op-col-preview-page {
+    direction: ltr;
+}
+html[dir="rtl"] .modern-select.op-col-color-select .op-col-color-hex {
+    direction: ltr;
+    unicode-bidi: isolate;
+}
