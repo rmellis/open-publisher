@@ -29,6 +29,8 @@
     };
 
     const SPACER_SELECTOR = '.op-wrap-spacer, [data-op-wrap-spacer]';
+    const RULES_LAYER_CLASS = 'op-col-rules-layer';
+    const RULES_LAYER_SELECTOR = ':scope > .op-col-rules-layer[data-op-col-rules="1"]';
 
     // -------------------------------------------------------------------------
     // Small helpers
@@ -183,7 +185,7 @@
     }
 
     function getConfig(el) {
-        const box = resolvePubEl(el);
+        const box = resolvePubEl(el) || ((el && el.nodeType === 1) ? el : null);
         const cfg = defaultConfig();
         if (!box) return cfg;
 
@@ -200,7 +202,7 @@
         }
 
         // Legacy fallback: columns written inline by the old Columns dialog (or computed on the editable)
-        const ed = getEditable(box);
+        const ed = getEditable(box) || (box.querySelector ? box.querySelector('[contenteditable], .text-content, .element-content > div') : null);
         if (!ed) return cfg;
         let cs = null;
         try { cs = global.getComputedStyle ? global.getComputedStyle(ed) : null; } catch (_) { cs = null; }
@@ -274,6 +276,235 @@
         setOrClear('display', snap.d);
     }
 
+    function removeColumnDividers(container) {
+        if (!container || !container.children) return;
+        for (let i = container.children.length - 1; i >= 0; i--) {
+            const ch = container.children[i];
+            if (ch && ch.classList && ch.classList.contains(RULES_LAYER_CLASS)) {
+                ch.remove();
+            }
+        }
+        try { delete container._opColRuleSig; } catch (_) {}
+    }
+
+    function computeDividerGeometry(hostEl, contentEl, ed, relativeToContentPaddingBox) {
+        if (!ed) return null;
+        const csContent = (contentEl && global.getComputedStyle) ? global.getComputedStyle(contentEl) : null;
+        const csEd = (ed && global.getComputedStyle) ? global.getComputedStyle(ed) : null;
+
+        const cBdrL = csContent ? (parseFloat(csContent.borderLeftWidth) || 0) : 0;
+        const cBdrT = csContent ? (parseFloat(csContent.borderTopWidth) || 0) : 0;
+        const cPadL = csContent ? (parseFloat(csContent.paddingLeft) || 0) : 0;
+        const cPadR = csContent ? (parseFloat(csContent.paddingRight) || 0) : 0;
+        const cPadT = csContent ? (parseFloat(csContent.paddingTop) || 0) : 0;
+        const cPadB = csContent ? (parseFloat(csContent.paddingBottom) || 0) : 0;
+
+        const eBdrL = csEd ? (parseFloat(csEd.borderLeftWidth) || 0) : 0;
+        const eBdrR = csEd ? (parseFloat(csEd.borderRightWidth) || 0) : 0;
+        const eBdrT = csEd ? (parseFloat(csEd.borderTopWidth) || 0) : 0;
+        const eBdrB = csEd ? (parseFloat(csEd.borderBottomWidth) || 0) : 0;
+        const ePadL = csEd ? (parseFloat(csEd.paddingLeft) || 0) : 0;
+        const ePadR = csEd ? (parseFloat(csEd.paddingRight) || 0) : 0;
+        const ePadT = csEd ? (parseFloat(csEd.paddingTop) || 0) : 0;
+        const ePadB = csEd ? (parseFloat(csEd.paddingBottom) || 0) : 0;
+
+        const hostW = (hostEl && (hostEl.offsetWidth || parseFloat(hostEl.style && hostEl.style.width))) || 0;
+        const hostH = (hostEl && (hostEl.offsetHeight || parseFloat(hostEl.style && hostEl.style.height))) || 0;
+
+        if (relativeToContentPaddingBox && contentEl) {
+            const boxW = Math.max(0, contentEl.clientWidth || contentEl.offsetWidth || hostW);
+            const boxH = Math.max(0, contentEl.clientHeight || contentEl.offsetHeight || hostH);
+            if (ed === contentEl) {
+                return {
+                    innerLeft: cPadL,
+                    innerTop: cPadT,
+                    innerW: Math.max(0, boxW - cPadL - cPadR),
+                    innerH: Math.max(0, boxH - cPadT - cPadB)
+                };
+            }
+            const edDim = measureBorderBoxPx(ed, boxW, boxH);
+            const edOffL = (ed.offsetParent === contentEl) ? ed.offsetLeft : cPadL;
+            const edOffT = (ed.offsetParent === contentEl) ? ed.offsetTop : cPadT;
+            return {
+                innerLeft: edOffL + eBdrL + ePadL,
+                innerTop: edOffT + eBdrT + ePadT,
+                innerW: Math.max(0, edDim.w - eBdrL - eBdrR - ePadL - ePadR),
+                innerH: Math.max(0, edDim.h - eBdrT - eBdrB - ePadT - ePadB)
+            };
+        }
+
+        const edDim = measureBorderBoxPx(ed, hostW, hostH);
+        const edW = ed.offsetWidth || edDim.w;
+        const edH = ed.offsetHeight || edDim.h;
+        let baseLeft = 0;
+        let baseTop = 0;
+
+        if (!contentEl || ed === contentEl) {
+            if (contentEl && hostEl && contentEl !== hostEl && contentEl.offsetParent === hostEl) {
+                baseLeft = contentEl.offsetLeft;
+                baseTop = contentEl.offsetTop;
+            }
+        } else {
+            const cOffL = (hostEl && contentEl.offsetParent === hostEl) ? contentEl.offsetLeft : 0;
+            const cOffT = (hostEl && contentEl.offsetParent === hostEl) ? contentEl.offsetTop : 0;
+            if (ed.offsetParent === contentEl) {
+                baseLeft = cOffL + cBdrL + ed.offsetLeft;
+                baseTop = cOffT + cBdrT + ed.offsetTop;
+            } else if (hostEl && ed.offsetParent === hostEl) {
+                baseLeft = ed.offsetLeft;
+                baseTop = ed.offsetTop;
+            } else {
+                baseLeft = cOffL + cBdrL + cPadL;
+                baseTop = cOffT + cBdrT + cPadT;
+            }
+        }
+
+        return {
+            innerLeft: baseLeft + eBdrL + ePadL,
+            innerTop: baseTop + eBdrT + ePadT,
+            innerW: Math.max(0, edW - eBdrL - eBdrR - ePadL - ePadR),
+            innerH: Math.max(0, edH - eBdrT - eBdrB - ePadT - ePadB)
+        };
+    }
+
+    function buildDividerLayerElement(doc, geom, cfg) {
+        if (!geom || !cfg || cfg.count < 2 || !cfg.ruleEnabled) return null;
+        if (!(geom.innerW > 0) || !(geom.innerH > 0)) return null;
+
+        const n = cfg.count;
+        const totalGaps = (n - 1) * cfg.gapPx;
+        const colW = Math.max(0, (geom.innerW - totalGaps) / n);
+        const effGap = (colW === 0 && n > 1) ? (geom.innerW / (n - 1)) : cfg.gapPx;
+        const ruleW = cfg.ruleWidth;
+
+        const layer = doc.createElement('div');
+        layer.className = RULES_LAYER_CLASS;
+        layer.setAttribute('data-op-col-rules', '1');
+        layer.setAttribute('aria-hidden', 'true');
+        layer.style.cssText = 'position:absolute; inset:0; pointer-events:none; user-select:none; -webkit-user-select:none; overflow:hidden; z-index:2;';
+
+        for (let k = 1; k < n; k++) {
+            const centerX = geom.innerLeft + (k * colW) + ((k - 0.5) * effGap);
+            const leftPx = centerX - (ruleW / 2);
+            const line = doc.createElement('div');
+            line.className = 'op-col-rule-line';
+            line.setAttribute('aria-hidden', 'true');
+            line.style.cssText =
+                'position:absolute;' +
+                ' top:' + geom.innerTop.toFixed(2) + 'px;' +
+                ' left:' + leftPx.toFixed(2) + 'px;' +
+                ' width:0;' +
+                ' height:' + geom.innerH.toFixed(2) + 'px;' +
+                ' border-left:' + ruleW + 'px ' + cfg.ruleStyle + ' ' + cfg.ruleColor + ';' +
+                ' box-sizing:border-box;' +
+                ' pointer-events:none;' +
+                ' user-select:none;' +
+                ' -webkit-user-select:none;' +
+                ' -webkit-print-color-adjust:exact;' +
+                ' print-color-adjust:exact;';
+            layer.appendChild(line);
+        }
+        return layer;
+    }
+
+    function renderColumnDividers(el, force) {
+        const box = resolvePubEl(el) || el;
+        if (!box || box.nodeType !== 1) return false;
+        const ed = getEditable(box) || box.querySelector('[contenteditable], .text-content, .element-content > div');
+        if (!ed) {
+            removeColumnDividers(box);
+            return false;
+        }
+        const cfg = getConfig(box);
+        if (cfg.count <= 1 || !cfg.ruleEnabled) {
+            removeColumnDividers(box);
+            return false;
+        }
+
+        // Preserve rule metadata on legacy boxes before disabling native CSS column-rule
+        if (!box.hasAttribute(ATTR.count)) {
+            box.setAttribute(ATTR.count, String(cfg.count));
+            box.setAttribute(ATTR.gap, String(cfg.gapPx));
+            box.setAttribute(ATTR.fill, cfg.fill);
+            box.setAttribute(ATTR.rule, '1');
+            box.setAttribute(ATTR.ruleStyle, cfg.ruleStyle);
+            box.setAttribute(ATTR.ruleWidth, String(cfg.ruleWidth));
+            box.setAttribute(ATTR.ruleColor, cfg.ruleColor);
+        }
+
+        // Disable native CSS column-rule so lines never double-draw once columns 2..N fill
+        ed.style.setProperty('column-rule', 'none');
+
+        const contentEl = box.querySelector('.element-content') ||
+            ((ed.parentElement && ed.parentElement !== box) ? ed.parentElement : box);
+        const geom = computeDividerGeometry(box, contentEl, ed, false);
+        if (!geom || !(geom.innerW > 0) || !(geom.innerH > 0)) {
+            removeColumnDividers(box);
+            return false;
+        }
+
+        const sig = [
+            cfg.count, cfg.gapPx, cfg.ruleStyle, cfg.ruleWidth, cfg.ruleColor,
+            geom.innerLeft.toFixed(2), geom.innerTop.toFixed(2),
+            geom.innerW.toFixed(2), geom.innerH.toFixed(2)
+        ].join('|');
+
+        let existing = null;
+        try { existing = box.querySelector(RULES_LAYER_SELECTOR); } catch (_) {
+            existing = Array.from(box.children || []).find(function (c) {
+                return c && c.classList && c.classList.contains(RULES_LAYER_CLASS);
+            }) || null;
+        }
+        if (!force && existing && box._opColRuleSig === sig) {
+            return true;
+        }
+
+        removeColumnDividers(box);
+        const layer = buildDividerLayerElement(box.ownerDocument || document, geom, cfg);
+        if (!layer) return false;
+        box.appendChild(layer);
+        box._opColRuleSig = sig;
+        return true;
+    }
+
+    function syncDividersInContainer(container) {
+        if (!container || !container.querySelectorAll) return 0;
+        const seen = new Set();
+        const boxes = [];
+        const addBox = function (b) {
+            if (!b || b.nodeType !== 1 || seen.has(b)) return;
+            seen.add(b);
+            boxes.push(b);
+        };
+        if (container.hasAttribute && container.hasAttribute(ATTR.count)) addBox(container);
+        container.querySelectorAll('[' + ATTR.count + ']').forEach(addBox);
+        container.querySelectorAll('[contenteditable], .text-content').forEach(function (ed) {
+            const host = (ed.closest && ed.closest('.pub-element')) || ed.parentElement;
+            if (host && columnCountOf(ed, host) > 1) addBox(host);
+        });
+
+        let synced = 0;
+        boxes.forEach(function (box) {
+            const ed = getEditable(box) || box.querySelector('[contenteditable], .text-content, .element-content > div');
+            if (!ed) return;
+            const cfg = getConfig(box);
+            if (cfg.count > 1) {
+                ed.style.setProperty('display', 'block');
+                ed.style.setProperty('box-sizing', 'border-box');
+                ed.style.setProperty('height', '100%');
+                ed.style.setProperty('overflow', 'hidden');
+                ed.style.setProperty('column-count', String(cfg.count));
+                ed.style.setProperty('column-gap', cfg.gapPx + 'px');
+                ed.style.setProperty('column-fill', isLinked(box) ? 'auto' : cfg.fill);
+                ed.style.setProperty('column-rule', 'none');
+                if (renderColumnDividers(box, true)) synced++;
+            } else {
+                removeColumnDividers(box);
+            }
+        });
+        return synced;
+    }
+
     function apply(el, config, opts) {
         const options = opts || {};
         const commit = options.commitHistory !== false;
@@ -308,9 +539,8 @@
             ed.style.setProperty('column-count', String(cfg.count));
             ed.style.setProperty('column-gap', cfg.gapPx + 'px');
             ed.style.setProperty('column-fill', linked ? 'auto' : cfg.fill);
-            ed.style.setProperty('column-rule', cfg.ruleEnabled
-                ? (cfg.ruleWidth + 'px ' + cfg.ruleStyle + ' ' + cfg.ruleColor)
-                : 'none');
+            // Native CSS column-rule is disabled so explicit full-height dividers never double-draw
+            ed.style.setProperty('column-rule', 'none');
 
             box.setAttribute(ATTR.count, String(cfg.count));
             box.setAttribute(ATTR.gap, String(cfg.gapPx));
@@ -321,10 +551,12 @@
             box.setAttribute(ATTR.ruleColor, cfg.ruleColor);
 
             stripWrapSpacers(ed);
+            renderColumnDividers(box, true);
             observeBox(box);
         } else {
             clearColumnStyles(ed);
             restoreOriginalLayout(box, ed);
+            removeColumnDividers(box);
             Object.keys(ATTR).forEach(function (k) { box.removeAttribute(ATTR[k]); });
             if (!linked && box.getAttribute('data-text-overflow') === 'true') {
                 box.removeAttribute('data-text-overflow');
@@ -402,22 +634,50 @@
             const items = Array.from(pendingChecks);
             pendingChecks.clear();
             items.forEach(function (b) {
-                if (b && b.isConnected) updateOverflowIndicator(b);
+                if (b && b.isConnected) {
+                    updateOverflowIndicator(b);
+                    renderColumnDividers(b, false);
+                }
             });
         });
     }
 
     const resizeObserver = (typeof ResizeObserver !== 'undefined')
         ? new ResizeObserver(function (entries) {
-            entries.forEach(function (en) { scheduleOverflowCheck(en.target); });
+            entries.forEach(function (en) {
+                const box = resolvePubEl(en.target) || en.target;
+                scheduleOverflowCheck(box);
+            });
+        })
+        : null;
+    const styleObserver = (typeof MutationObserver !== 'undefined')
+        ? new MutationObserver(function (mutations) {
+            mutations.forEach(function (m) {
+                const box = resolvePubEl(m.target);
+                if (box) scheduleOverflowCheck(box);
+            });
         })
         : null;
     const observed = new WeakSet();
 
     function observeBox(box) {
-        if (!resizeObserver || !box || observed.has(box)) return;
+        if (!box || observed.has(box)) return;
         observed.add(box);
-        resizeObserver.observe(box);
+        const content = box.querySelector('.element-content');
+        const ed = getEditable(box);
+        if (resizeObserver) {
+            resizeObserver.observe(box);
+            if (ed && ed !== box) resizeObserver.observe(ed);
+        }
+        if (styleObserver) {
+            const attrOpts = {
+                attributes: true,
+                attributeFilter: ['style', 'dir', ATTR.count, ATTR.gap, ATTR.rule, ATTR.ruleStyle, ATTR.ruleWidth, ATTR.ruleColor]
+            };
+            styleObserver.observe(box, attrOpts);
+            if (content && content !== box) styleObserver.observe(content, { attributes: true, attributeFilter: ['style', 'dir'] });
+            if (ed && ed !== box && ed !== content) styleObserver.observe(ed, { attributes: true, attributeFilter: ['style', 'dir'] });
+        }
     }
 
     function scanAndObserve(root) {
@@ -426,6 +686,7 @@
         const boxes = scope.querySelectorAll('.pub-element[' + ATTR.count + ']');
         boxes.forEach(function (b) {
             observeBox(b);
+            renderColumnDividers(b, false);
             scheduleOverflowCheck(b);
         });
         return boxes.length;
@@ -1275,7 +1536,7 @@
         const tryAdd = function (ed, hostHint) {
             if (!ed || ed.nodeType !== 1) return;
             if (ed.closest && ed.closest('[data-op-col-baked="1"]')) return;
-            const host = hostHint || (ed.closest ? ed.closest('.pub-element') : null);
+            const host = hostHint || (ed.closest ? (ed.closest('.pub-element') || ed.closest('[' + ATTR.count + ']')) : null);
             if (host && (host.getAttribute('data-op-col-baked') === '1' || host.querySelector('.op-col-baked-img'))) return;
             if (columnCountOf(ed, host) <= 1) return;
 
@@ -1502,6 +1763,22 @@
             edClone.style.setProperty('overflow', 'hidden');
         }
 
+        // Render explicit full-height column dividers across empty and populated columns alike
+        // and disable native CSS column-rule so lines never double-draw inside SVG foreignObject.
+        removeColumnDividers(root);
+        const bakeCfg = getConfig(host);
+        if (edClone) {
+            edClone.style.setProperty('column-rule', 'none');
+            edClone.style.removeProperty('column-rule-style');
+            edClone.style.removeProperty('column-rule-width');
+            edClone.style.removeProperty('column-rule-color');
+        }
+        if (bakeCfg.count > 1 && bakeCfg.ruleEnabled) {
+            const bakeGeom = computeDividerGeometry(host, contentEl, ed, true);
+            const bakeLayer = buildDividerLayerElement(root.ownerDocument || document, bakeGeom, bakeCfg);
+            if (bakeLayer) root.appendChild(bakeLayer);
+        }
+
         const baseResetCss = '*, *::before, *::after { box-sizing: border-box; }';
         const styleBlock = '<style>' + baseResetCss + (fontCss ? '\n' + fontCss : '') + '</style>';
         const xhtml = new XMLSerializer().serializeToString(root);
@@ -1558,6 +1835,11 @@
         contentEl.appendChild(outImg);
         if (!contentEl.style.position || contentEl.style.position === 'static') {
             contentEl.style.position = 'relative';
+        }
+        // Dividers are now baked into outImg; remove any sibling overlay so lines never double-draw
+        removeColumnDividers(host);
+        if (contentEl.parentElement && contentEl.parentElement !== host) {
+            removeColumnDividers(contentEl.parentElement);
         }
         host.setAttribute('data-op-col-baked', '1');
         if (contentEl !== host) contentEl.setAttribute('data-op-col-baked', '1');
@@ -1621,6 +1903,8 @@
         scanAndObserve: scanAndObserve,
         measureBalancedHeight: measureBalancedHeight,
         syncRibbonUI: syncRibbonUI,
+        renderColumnDividers: renderColumnDividers,
+        syncDividersInContainer: syncDividersInContainer,
         pxToUnit: pxToUnit,
         unitToPx: unitToPx,
         bakeMultiColumnBoxesForCanvas: bakeMultiColumnBoxesForCanvas

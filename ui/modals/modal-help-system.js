@@ -1176,7 +1176,7 @@
                 {
                     id: 'hyperlinks',
                     title: 'Adding Web & Email Hyperlinks',
-                    body: '<p>The <strong>Add Hyperlink</strong> dialog attaches a clickable web URL (<code>https://...</code>) or email address (<code>mailto:...</code>) to highlighted text or a selected object:</p><ul><li><strong>Export Support:</strong> Links remain clickable when exported to <strong>HTML</strong> (standard PDF exports currently flatten pages into high-resolution print sheets).</li></ul>'
+                    body: '<p>The <strong>Add Hyperlink</strong> dialog attaches a clickable web URL (<code>https://...</code>) or email address (<code>mailto:...</code>) to highlighted text or a selected object:</p><ul><li><strong>Export Support:</strong> Links remain clickable in <strong>Vector Text &amp; Links PDF</strong> and <strong>HTML</strong> exports (Standard Print PDF flattens pages into 384 DPI print sheets).</li></ul>'
                 },
                 {
                     id: 'alt-text-notes',

@@ -86,6 +86,7 @@ const BASE_PATTERNS = {
     'Assembling Page {0} of {1}...': 'Assembling Page {0} of {1}...',
     'Rendering Page {0} of {1}...': 'Rendering Page {0} of {1}...',
     'Exporting page {0} of {1}...': 'Exporting page {0} of {1}...',
+    'Preparing Vector PDF Page {0} of {1}...': 'Preparing Vector PDF Page {0} of {1}...',
     '• {0} × {1} mm (portrait) • Units: {2} • Scheme:': '• {0} × {1} mm (portrait) • Units: {2} • Scheme:',
     '• {0} × {1} mm (landscape) • Units: {2} • Scheme:': '• {0} × {1} mm (landscape) • Units: {2} • Scheme:',
     'Please wait {0} second before generating again (20s cooldown).': 'Please wait {0} second before generating again (20s cooldown).',

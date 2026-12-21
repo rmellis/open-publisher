@@ -135,6 +135,13 @@ window.exportAsHTML = async function(opts = {}) {
                     elDiv.style.height = data.height;
                     elDiv.style.zIndex = data.zIndex || 10;
                     if (data.transform && data.transform !== 'none') elDiv.style.transform = data.transform;
+                    if (data.filterAttributes) {
+                        for (const [attrName, attrVal] of Object.entries(data.filterAttributes)) {
+                            if (attrName.startsWith('data-col-') || attrName === 'dir') {
+                                elDiv.setAttribute(attrName, attrVal);
+                            }
+                        }
+                    }
                     
                     let contentDiv = document.createElement('div');
                     contentDiv.style.width = '100%';
@@ -234,6 +241,13 @@ window.exportAsHTML = async function(opts = {}) {
             }
             
             printSpooler.appendChild(pageWrapper);
+
+            // Render explicit full-height column dividers (inline-styled for standalone HTML export)
+            if (window.TextColumnsEngine && typeof window.TextColumnsEngine.syncDividersInContainer === 'function') {
+                try {
+                    window.TextColumnsEngine.syncDividersInContainer(pageWrapper);
+                } catch (_) {}
+            }
 
             // Strip interactive editor badges/handles that should never appear in HTML or email exports
             pageWrapper.querySelectorAll('.op-toc-update-badge, .no-print, .pb-drag-handle, #pb-float-toolbar, .margin-guides, .resize-handle, .rotate-handle, .rotate-stick, .selection-box, .element-quick-actions, .emoji-skin-tone-actions, #selection-overlay-container, .selected-overlay, .op-hf-hover-pill, .op-master-edit-bar').forEach(el => el.remove());
@@ -606,45 +620,301 @@ function isStandalonePWA() {
 }
 
 window.exportNativePDF = function() {
-    if(typeof DialogSystem !== 'undefined') {
+    if (typeof DialogSystem !== 'undefined') {
         const appleTouch = isAppleTouchDevice();
         const standalonePwa = appleTouch && isStandalonePWA();
 
-        let detailsHtml = `<br><p>In the print dialog that opens, simply change your <b>Destination</b> or <b>Printer</b> to <b>"Save as PDF"</b>.</p>`;
+        let savedMode = 'standard';
+        let savedQuality = 'print';
+        try {
+            const m = localStorage.getItem('op_pdf_export_mode');
+            if (m === 'vector' || m === 'standard') savedMode = m;
+            const q = localStorage.getItem('op_pdf_export_quality');
+            if (q === 'email' || q === 'print') savedQuality = q;
+        } catch (_) {}
+
+        let tipHtml = `
+            <div class="op-pdf-tip">
+                <i class="fas fa-info-circle op-pdf-tip-icon"></i>
+                <div>In the print dialog that opens, choose <b>"Save as PDF"</b> as your destination (avoid <b>"Microsoft Print to PDF"</b> on Windows, which flattens clickable hyperlinks).</div>
+            </div>
+        `;
         let actionLabel = 'Open Print Dialog';
 
         if (standalonePwa) {
-            detailsHtml = `
-                <div style="margin-top:12px; padding:10px 12px; background:#fffbeb; border:1px solid #f59e0b; color:#78350f; border-radius:6px; font-size:13px; text-align:left; line-height:1.45;">
+            tipHtml = `
+                <div class="op-pdf-warn">
                     <b>iPadOS / iOS Web App Notice:</b> iPadOS disables printing and PDF export when launched with <b>"Open as Web App"</b> enabled. To save a PDF, open <b>openpublisher.app</b> directly in standard Safari (or re-add the Home Screen shortcut with <b>"Open as Web App"</b> switched <b>OFF</b>).
                 </div>
             `;
             actionLabel = 'Try Print Dialog Anyway';
         } else if (appleTouch) {
-            detailsHtml = `<br><p>When the Print Preview opens, tap the <b>Share</b> icon at the top (or pinch outward with two fingers on the preview page) and choose <b>"Save to Files"</b> to save the PDF to any folder.</p>`;
+            tipHtml = `
+                <div class="op-pdf-tip">
+                    <i class="fas fa-info-circle op-pdf-tip-icon"></i>
+                    <div>When the Print Preview opens, tap the <b>Share</b> icon at the top (or pinch outward with two fingers on the preview page) and choose <b>"Save to Files"</b> to save the PDF to any folder.</div>
+                </div>
+            `;
         }
 
+        const isVector = (savedMode === 'vector');
+        const isEmail = (savedQuality === 'email');
+
         const msg = `
-            <div style="text-align: center; font-size: 14px; margin: 0 auto 10px; max-width: 500px;">
-                <p>Open Publisher uses your browser's native print engine to generate perfect, high-resolution vector PDFs.</p>
-                ${detailsHtml}
-            </div>
-            <div style="text-align: center; margin-top: 20px;">
-                <button id="btn-proceed-pdf" class="btn-primary" style="border:none; padding:8px 18px; border-radius:6px; font-weight:600; cursor:pointer;">${actionLabel}</button>
+            <style>
+                .op-pdf-modal-wrap {
+                    text-align: left;
+                    font-size: 13.5px;
+                    max-width: 520px;
+                    margin: 0 auto;
+                }
+                html[dir="rtl"] .op-pdf-modal-wrap {
+                    text-align: right;
+                }
+                .op-pdf-section-title {
+                    font-size: 12px;
+                    font-weight: 700;
+                    text-transform: uppercase;
+                    letter-spacing: 0.04em;
+                    color: var(--ui-theme-color, #007670);
+                    margin: 0 0 8px 0;
+                    display: flex;
+                    align-items: center;
+                    gap: 6px;
+                }
+                .op-pdf-option-card {
+                    display: flex;
+                    align-items: flex-start;
+                    gap: 11px;
+                    padding: 11px 12px;
+                    border: 1.5px solid var(--ui-border, #d8dee4);
+                    border-radius: 8px;
+                    margin-bottom: 8px;
+                    cursor: pointer;
+                    background: var(--ui-panel-bg, #ffffff);
+                    transition: border-color 0.16s ease, background-color 0.16s ease;
+                }
+                .op-pdf-option-card:hover {
+                    border-color: var(--ui-theme-color, #007670);
+                }
+                .op-pdf-option-card:has(input:checked) {
+                    border-color: var(--ui-theme-color, #007670);
+                    background: rgba(0, 118, 112, 0.08);
+                }
+                body.dark-mode .op-pdf-option-card {
+                    background: #1f2937;
+                    border-color: #374151;
+                }
+                body.dark-mode .op-pdf-option-card:has(input:checked) {
+                    background: rgba(0, 168, 158, 0.16);
+                    border-color: var(--ui-theme-color, #14b8a6);
+                }
+                .op-pdf-option-card input[type="radio"] {
+                    margin-top: 3px;
+                    accent-color: var(--ui-theme-color, #007670);
+                    flex-shrink: 0;
+                    cursor: pointer;
+                }
+                .op-pdf-opt-title {
+                    display: block;
+                    font-weight: 700;
+                    font-size: 13.5px;
+                    color: var(--ui-text, #111827);
+                    margin-bottom: 2px;
+                }
+                .op-pdf-opt-desc {
+                    display: block;
+                    font-size: 12px;
+                    line-height: 1.4;
+                    color: var(--ui-text-muted, #4b5563);
+                }
+                body.dark-mode .op-pdf-opt-title {
+                    color: #f3f4f6;
+                }
+                body.dark-mode .op-pdf-opt-desc {
+                    color: #cbd5e1;
+                }
+                .op-pdf-quality-wrap {
+                    margin-top: 12px;
+                    padding-top: 10px;
+                    border-top: 1px solid var(--ui-border, #e5e7eb);
+                    transition: opacity 0.16s ease;
+                }
+                body.dark-mode .op-pdf-quality-wrap {
+                    border-top-color: #374151;
+                }
+                .op-pdf-quality-wrap.is-hidden {
+                    display: none;
+                }
+                .op-pdf-quality-grid {
+                    display: grid;
+                    grid-template-columns: 1fr 1fr;
+                    gap: 8px;
+                }
+                @media (max-width: 460px) {
+                    .op-pdf-quality-grid {
+                        grid-template-columns: 1fr;
+                    }
+                }
+                .op-pdf-quality-grid .op-pdf-option-card {
+                    margin-bottom: 0;
+                    padding: 9px 10px;
+                }
+                .op-pdf-tip {
+                    display: flex;
+                    align-items: flex-start;
+                    gap: 9px;
+                    margin-top: 12px;
+                    padding: 10px 12px;
+                    border-radius: 7px;
+                    background: var(--ui-panel-bg, #f3f6f8);
+                    border: 1px solid var(--ui-border, #dce3e8);
+                    font-size: 12.5px;
+                    line-height: 1.45;
+                    color: var(--ui-text, #334155);
+                }
+                body.dark-mode .op-pdf-tip {
+                    background: #1e293b;
+                    border-color: #334155;
+                    color: #e2e8f0;
+                }
+                .op-pdf-tip-icon {
+                    color: var(--ui-theme-color, #007670);
+                    margin-top: 2px;
+                    flex-shrink: 0;
+                }
+                .op-pdf-warn {
+                    margin-top: 12px;
+                    padding: 10px 12px;
+                    background: #fffbeb;
+                    border: 1px solid #f59e0b;
+                    color: #78350f;
+                    border-radius: 7px;
+                    font-size: 12.5px;
+                    line-height: 1.45;
+                }
+                body.dark-mode .op-pdf-warn {
+                    background: #451a03;
+                    border-color: #b45309;
+                    color: #fef3c7;
+                }
+                .op-pdf-footer {
+                    display: flex;
+                    justify-content: flex-end;
+                    gap: 10px;
+                    margin-top: 16px;
+                }
+                .op-pdf-btn-cancel {
+                    padding: 8px 16px;
+                    border-radius: 6px;
+                    font-weight: 600;
+                    cursor: pointer;
+                    background: transparent;
+                    color: var(--ui-text, #333);
+                    border: 1px solid var(--ui-border, #cbd5e1);
+                }
+                body.dark-mode .op-pdf-btn-cancel {
+                    color: #e5e7eb;
+                    border-color: #4b5563;
+                }
+                .op-pdf-btn-primary {
+                    border: none;
+                    padding: 8px 18px;
+                    border-radius: 6px;
+                    font-weight: 600;
+                    cursor: pointer;
+                }
+                #custom-dialog-box:has(.op-pdf-modal-wrap) {
+                    width: 540px !important;
+                    max-width: 94vw !important;
+                }
+            </style>
+            <div class="op-pdf-modal-wrap">
+                <div class="op-pdf-section-title"><i class="fas fa-file-pdf"></i> <span>PDF Format</span></div>
+                <label class="op-pdf-option-card">
+                    <input type="radio" name="op-pdf-mode" value="standard" ${!isVector ? 'checked' : ''}>
+                    <div>
+                        <span class="op-pdf-opt-title">Standard Print PDF (384 DPI Flattened)</span>
+                        <span class="op-pdf-opt-desc">Pixel-exact flattened layout ideal for commercial printing, Booklets, and complex visual effects.</span>
+                    </div>
+                </label>
+                <label class="op-pdf-option-card">
+                    <input type="radio" name="op-pdf-mode" value="vector" ${isVector ? 'checked' : ''}>
+                    <div>
+                        <span class="op-pdf-opt-title">Vector Text &amp; Links PDF (Beta)</span>
+                        <span class="op-pdf-opt-desc">Selectable, searchable text and clickable hyperlinks with crisp vector typography across all 13 languages.</span>
+                    </div>
+                </label>
+
+                <div id="op-pdf-quality-section" class="op-pdf-quality-wrap ${!isVector ? 'is-hidden' : ''}">
+                    <div class="op-pdf-section-title"><i class="fas fa-sliders-h"></i> <span>Image &amp; Graphics Quality</span></div>
+                    <div class="op-pdf-quality-grid">
+                        <label class="op-pdf-option-card">
+                            <input type="radio" name="op-pdf-quality" value="print" ${!isEmail ? 'checked' : ''}>
+                            <div>
+                                <span class="op-pdf-opt-title">Print Quality (384 DPI)</span>
+                                <span class="op-pdf-opt-desc">Maximum sharpness for printing and archiving.</span>
+                            </div>
+                        </label>
+                        <label class="op-pdf-option-card">
+                            <input type="radio" name="op-pdf-quality" value="email" ${isEmail ? 'checked' : ''}>
+                            <div>
+                                <span class="op-pdf-opt-title">Email-Friendly (150 DPI)</span>
+                                <span class="op-pdf-opt-desc">Smaller file size for email and web sharing while keeping vector text razor-sharp.</span>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                ${tipHtml}
+
+                <div class="op-pdf-footer">
+                    <button id="btn-cancel-pdf" class="op-pdf-btn-cancel" type="button">Cancel</button>
+                    <button id="btn-proceed-pdf" class="btn-primary op-pdf-btn-primary" type="button">${actionLabel}</button>
+                </div>
             </div>
         `;
-        DialogSystem.show('Export High-Res PDF', msg, null, true);
-        
+        DialogSystem.show('Export PDF', msg, null, true);
+
         setTimeout(() => {
-            if(document.getElementById('custom-dialog-confirm')) document.getElementById('custom-dialog-confirm').style.display = 'none';
-            if(document.getElementById('custom-dialog-cancel')) document.getElementById('custom-dialog-cancel').style.display = 'none';
-            
+            if (document.getElementById('custom-dialog-confirm')) document.getElementById('custom-dialog-confirm').style.display = 'none';
+            if (document.getElementById('custom-dialog-cancel')) document.getElementById('custom-dialog-cancel').style.display = 'none';
+
+            const qualitySection = document.getElementById('op-pdf-quality-section');
+            const modeRadios = Array.from(document.querySelectorAll('input[name="op-pdf-mode"]'));
+            const qualityRadios = Array.from(document.querySelectorAll('input[name="op-pdf-quality"]'));
+
+            const syncQualityVisibility = () => {
+                const selectedMode = (modeRadios.find((r) => r.checked) || {}).value || 'standard';
+                if (qualitySection) {
+                    qualitySection.classList.toggle('is-hidden', selectedMode !== 'vector');
+                }
+            };
+            modeRadios.forEach((radio) => radio.addEventListener('change', syncQualityVisibility));
+            syncQualityVisibility();
+
+            const cancelBtn = document.getElementById('btn-cancel-pdf');
+            if (cancelBtn) {
+                cancelBtn.onclick = () => DialogSystem.close();
+            }
+
             const proceedBtn = document.getElementById('btn-proceed-pdf');
             if (proceedBtn) {
                 proceedBtn.onclick = () => {
+                    const selectedMode = (modeRadios.find((r) => r.checked) || {}).value || 'standard';
+                    const selectedQuality = (qualityRadios.find((r) => r.checked) || {}).value || 'print';
+                    try {
+                        localStorage.setItem('op_pdf_export_mode', selectedMode);
+                        localStorage.setItem('op_pdf_export_quality', selectedQuality);
+                    } catch (_) {}
+
                     DialogSystem.close();
                     setTimeout(() => {
-                        if (typeof printFullDocument === 'function') printFullDocument();
+                        if (selectedMode === 'vector' && typeof window.exportVectorPDF === 'function') {
+                            window.exportVectorPDF({ quality: selectedQuality });
+                        } else if (typeof printFullDocument === 'function') {
+                            printFullDocument();
+                        }
                     }, 300);
                 };
             }

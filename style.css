@@ -18528,6 +18528,25 @@ body.dark-mode .modern-select.op-col-color-select .op-col-color-hex {
     margin-left: 8px;
     width: 0;
 }
+.op-col-rules-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none !important;
+    user-select: none !important;
+    -webkit-user-select: none !important;
+    overflow: hidden;
+    z-index: 2;
+}
+.op-col-rule-line {
+    position: absolute;
+    width: 0;
+    box-sizing: border-box;
+    pointer-events: none !important;
+    user-select: none !important;
+    -webkit-user-select: none !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+}
 @media print {
     .op-col-dropdown {
         display: none !important;
