@@ -217,6 +217,8 @@
     let hostBridgeDetected = false;
     let modalDragOffset = { x: 0, y: 0 };
     let activeModalDragCleanup = null;
+    let closeModalDragOffset = { x: 0, y: 0 };
+    let activeCloseModalDragCleanup = null;
     const changeListeners = new Set();
 
     // Exact inventory of desktop wrapper UI strings synced via OP_SYNC_WRAPPER_STRINGS
@@ -455,7 +457,173 @@
         // v5.30.x Features Exposed to macOS Menu Bar
         'Multi-Column Text...',
         'Wrap Text',
-        'Save as Picture...'
+        'Save as Picture...',
+        // Detached & Docked Desktop Panels (Shared Controls)
+        'Pop Out into Separate Window',
+        'Dock into Main Window',
+        'Dock back into OpenPublisher (Esc)',
+        'Refresh',
+        'Open Folder',
+        'Page',
+        'Pages',
+        'page',
+        'pages',
+        'Size',
+        'Unknown date',
+        'Main window connection unavailable.',
+        'Active Publication',
+        'Untitled Publication',
+        // Previous Versions Panel
+        'version',
+        'versions',
+        'Active Document:',
+        'None (Unsaved)',
+        'None (Unsaved Document)',
+        'Current document has not been saved to disk',
+        'Only show current document',
+        'Search version snapshots...',
+        'Refresh versions list',
+        'Take Snapshot',
+        'Create a version snapshot of current document now',
+        'Create a version snapshot of current document',
+        'Save the document first before taking snapshots',
+        'Open Versions Folder in File Explorer',
+        'No previous version snapshots found.',
+        'Snapshots are automatically created every 15 minutes when working on saved documents.',
+        'Snapshot Time',
+        'Document Title',
+        'Age',
+        'Just now',
+        '1 min ago',
+        'mins ago',
+        '1 hour ago',
+        'hours ago',
+        'Yesterday',
+        'days ago',
+        'Select a version snapshot to preview or restore.',
+        'Select a version snapshot to preview, restore, or open as copy.',
+        'No snapshots available.',
+        'Open as Copy',
+        'Restore...',
+        'Overwrite currently open document with this version',
+        'Cannot overwrite: no document currently open',
+        'Restore Previous Version?',
+        'Restoring will overwrite your active publication file on disk:',
+        'Snapshot to restore:',
+        'Any unsaved changes in your current workspace will be replaced.',
+        'Overwrite & Restore',
+        'Snapshot file not found.',
+        'You have unsaved changes in your current publication. Opening a copy of this version will replace your current working session. Do you want to proceed?',
+        'Version Loaded as Copy',
+        'Loaded snapshot as an independent copy. Use Save As to save it to disk.',
+        'Could not read version file:',
+        'Document Restored',
+        'Could not restore version:',
+        'Are you sure you want to permanently delete this snapshot?',
+        'Could not delete snapshot:',
+        'Are you sure you want to clear all previous versions for this document? This action cannot be undone.',
+        'Are you sure you want to clear all previous versions across all projects? This action cannot be undone.',
+        'Could not clear version history:',
+        'No active document open to restore over. Use "Open as Copy" instead.',
+        'Snapshot Created',
+        'Manual version snapshot recorded.',
+        '(Copy of Version)',
+        // Export & Print Queue Monitor Panel
+        'Connected',
+        'Close Queue',
+        'Ready',
+        'Export PDF',
+        'Export high-resolution vector PDF to Documents/OpenPublisher_Exports',
+        'Export PNG',
+        'Export publication page as PNG image',
+        'Print',
+        'Send publication to native Windows printer spooler',
+        'Send publication to printer',
+        'Active Jobs',
+        'Completed',
+        'Pipeline Priority',
+        'NORMAL',
+        'ABOVE_NORMAL',
+        'Queue State',
+        'IDLE',
+        'PROCESSING',
+        'All',
+        'Active',
+        'Open Export Folder',
+        'Open Documents/OpenPublisher_Exports in Windows File Explorer',
+        'Clear completed export records from list',
+        'No active or queued exports',
+        'Click "Export PDF" or "Export PNG" above to start background rendering.',
+        'Export Artifact',
+        'PDF Print Engine',
+        'Print Spooler',
+        'Preparing Publication in Print Engine...',
+        'Spooling to',
+        'Print Engine (Save as PDF)',
+        'Vector Spool',
+        'Spool Output',
+        'Print Dialog Ready',
+        'Sent to Print Spooler',
+        'Rendering Page',
+        'Export Completed',
+        'Cancelled',
+        'Open File',
+        'Show in Folder',
+        'Output:',
+        'macOS CUPS Print Subsystem',
+        'Windows Print Subsystem',
+        'Linux CUPS Print Subsystem',
+        'Output Directory:',
+        'Process:',
+        'OpenPublisher Node Pipeline',
+        // Document Presentation Preview Panel
+        'Document Presentation Preview',
+        'Live sync connected',
+        'Toggle Slide / Fullscreen Mode (F11)',
+        'Close Preview',
+        'of',
+        'Fit Page',
+        'Fit Entire Page in Window',
+        'Fit Width',
+        'Fit Page Width',
+        'Zoom Out (-)',
+        'Zoom In (+)',
+        'Backdrop:',
+        'Dark Slate Backdrop',
+        'Pitch Black (Presentation)',
+        'Light Paper Backdrop',
+        'Transparency Checkerboard',
+        'Live Sync',
+        'Automatically update preview when changes occur in editor',
+        'Manually request live canvas from OpenPublisher',
+        'Connecting to OpenPublisher Live Canvas...',
+        'Exit Presentation Mode (Esc / F11)',
+        'Connected to Live Document Canvas',
+        'Live Synced:',
+        'Scale:',
+        // Backup Manager Panel
+        'backup',
+        'backups',
+        'Search backups...',
+        'Refresh backup list',
+        'Open Backup Folder in File Explorer',
+        'No Backups Found',
+        'Backups are automatically preserved in your system recovery folder each time you save an existing publication.',
+        'No backups matching',
+        'Publication Name',
+        'Date Modified',
+        'Select a backup to view details.',
+        'Select a backup from the list to preview or open.',
+        'No backups found.',
+        'Delete Backup',
+        'Open as Backup',
+        'Backup file not found.',
+        'You have unsaved changes in your current publication. Opening this backup will replace current changes in the editor. Do you want to proceed?',
+        '(Backup)',
+        'Backup Loaded',
+        'Could not read backup file:',
+        'Are you sure you want to permanently delete this backup?',
+        'Could not delete backup:'
     ];
 
     function normalizePhraseKey(raw) {
@@ -770,7 +938,107 @@
         return false;
     }
 
+    function wireDesktopCloseModalDrag(card, header) {
+        if (activeCloseModalDragCleanup) {
+            activeCloseModalDragCleanup();
+            activeCloseModalDragCleanup = null;
+        }
+        if (!card || !header) return;
+
+        closeModalDragOffset = { x: 0, y: 0 };
+        card.style.transform = 'translate(0px, 0px)';
+
+        let dragging = false;
+        let activePointerId = null;
+        let startX = 0;
+        let startY = 0;
+        let baseOffsetX = 0;
+        let baseOffsetY = 0;
+        let minDx = -Infinity;
+        let maxDx = Infinity;
+        let minDy = -Infinity;
+        let maxDy = Infinity;
+
+        const onPointerMove = (e) => {
+            if (!dragging) return;
+            if (activePointerId !== null && e.pointerId !== undefined && e.pointerId !== activePointerId) return;
+            e.preventDefault();
+            const rawX = baseOffsetX + (e.clientX - startX);
+            const rawY = baseOffsetY + (e.clientY - startY);
+            const clampedX = Math.max(minDx, Math.min(maxDx, rawX));
+            const clampedY = Math.max(minDy, Math.min(maxDy, rawY));
+            closeModalDragOffset.x = clampedX;
+            closeModalDragOffset.y = clampedY;
+            card.style.transform = `translate(${clampedX}px, ${clampedY}px)`;
+        };
+
+        const stopDrag = (e) => {
+            if (!dragging) return;
+            if (activePointerId !== null && e && e.pointerId !== undefined && e.pointerId !== activePointerId) return;
+            dragging = false;
+            activePointerId = null;
+            window.removeEventListener('pointermove', onPointerMove);
+            window.removeEventListener('pointerup', stopDrag);
+            window.removeEventListener('pointercancel', stopDrag);
+            document.removeEventListener('mousemove', onPointerMove);
+            document.removeEventListener('mouseup', stopDrag);
+        };
+
+        const startDrag = (e) => {
+            if (e.button !== undefined && e.button !== 0) return;
+            if (e.target && e.target.closest && e.target.closest('.op-dialog-header-actions, .custom-dialog-close, button, input, a')) return;
+            e.preventDefault();
+            const rect = card.getBoundingClientRect();
+            const baseLeft = rect.left - closeModalDragOffset.x;
+            const baseTop = rect.top - closeModalDragOffset.y;
+            const margin = 8;
+            const vw = window.innerWidth || document.documentElement.clientWidth || 1024;
+            const vh = window.innerHeight || document.documentElement.clientHeight || 768;
+            minDx = Math.min(0, margin - baseLeft);
+            maxDx = Math.max(0, (vw - margin) - (baseLeft + rect.width));
+            minDy = Math.min(0, margin - baseTop);
+            maxDy = Math.max(0, (vh - margin) - (baseTop + rect.height));
+
+            dragging = true;
+            activePointerId = (e.pointerId !== undefined) ? e.pointerId : null;
+            startX = e.clientX;
+            startY = e.clientY;
+            baseOffsetX = closeModalDragOffset.x;
+            baseOffsetY = closeModalDragOffset.y;
+
+            if (activePointerId !== null) {
+                window.addEventListener('pointermove', onPointerMove);
+                window.addEventListener('pointerup', stopDrag);
+                window.addEventListener('pointercancel', stopDrag);
+            } else {
+                document.addEventListener('mousemove', onPointerMove);
+                document.addEventListener('mouseup', stopDrag);
+            }
+        };
+
+        const usePointer = typeof window !== 'undefined' && 'PointerEvent' in window;
+        if (usePointer) {
+            header.addEventListener('pointerdown', startDrag);
+        } else {
+            header.addEventListener('mousedown', startDrag);
+        }
+
+        activeCloseModalDragCleanup = () => {
+            stopDrag();
+            if (usePointer) {
+                header.removeEventListener('pointerdown', startDrag);
+            } else {
+                header.removeEventListener('mousedown', startDrag);
+            }
+        };
+    }
+
     function closeDesktopCloseModal(action) {
+        if (activeCloseModalDragCleanup) {
+            activeCloseModalDragCleanup();
+            activeCloseModalDragCleanup = null;
+        }
+        closeModalDragOffset = { x: 0, y: 0 };
         const overlay = document.getElementById('op-desktop-close-overlay');
         if (overlay) {
             overlay.style.display = 'none';
@@ -806,29 +1074,27 @@
 
         const overlay = document.createElement('div');
         overlay.id = 'op-desktop-close-overlay';
-        overlay.className = 'custom-dialog-overlay';
+        overlay.className = 'op-desktop-close-overlay';
         overlay.setAttribute('data-html2canvas-ignore', 'true');
         overlay.setAttribute('data-no-i18n', 'true');
-        overlay.style.display = 'flex';
-        overlay.style.zIndex = '1000010';
         overlay.innerHTML = `
-            <div class="custom-dialog" id="op-desktop-close-dialog" role="alertdialog" aria-modal="true" aria-labelledby="op-desktop-close-title" aria-describedby="op-desktop-close-desc" style="width: 420px; max-width: 92vw;">
-                <div class="custom-dialog-header">
-                    <span id="op-desktop-close-title">${escapeHtml(titleTxt)}</span>
+            <div class="op-desktop-close-card" id="op-desktop-close-dialog" role="alertdialog" aria-modal="true" aria-labelledby="op-desktop-close-title" aria-describedby="op-desktop-close-desc">
+                <div class="op-desktop-close-header" id="op-desktop-close-header">
+                    <h3 class="op-desktop-close-title" id="op-desktop-close-title">${escapeHtml(titleTxt)}</h3>
                     <div class="op-dialog-header-actions">
-                        <button type="button" class="custom-dialog-close" id="op-desktop-close-x" title="${escapeHtml(closeTxt)}" aria-label="${escapeHtml(closeTxt)}">
+                        <button type="button" class="custom-dialog-close op-desktop-close-x" id="op-desktop-close-x" title="${escapeHtml(closeTxt)}" aria-label="${escapeHtml(closeTxt)}">
                             <i class="fas fa-times" aria-hidden="true"></i>
                         </button>
                     </div>
                 </div>
-                <div class="custom-dialog-body" id="op-desktop-close-desc" style="padding: 20px 22px; line-height: 1.5;">
-                    <div style="font-weight: 600; font-size: 14.5px; margin-bottom: 6px;">${escapeHtml(headlineTxt)}</div>
-                    <div style="font-size: 13.5px; opacity: 0.85;">${escapeHtml(bodyTxt)}</div>
+                <div class="op-desktop-close-body" id="op-desktop-close-desc">
+                    <div class="op-desktop-close-headline">${escapeHtml(headlineTxt)}</div>
+                    <div class="op-desktop-close-message">${escapeHtml(bodyTxt)}</div>
                 </div>
-                <div class="custom-dialog-footer" style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap;">
-                    <button type="button" class="btn-secondary" id="op-desktop-close-cancel">${escapeHtml(cancelTxt)}</button>
-                    <button type="button" class="btn-secondary" id="op-desktop-close-dont-save" style="border-color: #d9534f; color: #d9534f;">${escapeHtml(dontSaveTxt)}</button>
-                    <button type="button" class="btn-primary" id="op-desktop-close-save">${escapeHtml(saveTxt)}</button>
+                <div class="op-desktop-close-footer">
+                    <button type="button" class="op-desktop-close-btn op-desktop-close-btn-cancel" id="op-desktop-close-cancel">${escapeHtml(cancelTxt)}</button>
+                    <button type="button" class="op-desktop-close-btn op-desktop-close-btn-danger" id="op-desktop-close-dont-save">${escapeHtml(dontSaveTxt)}</button>
+                    <button type="button" class="op-desktop-close-btn op-desktop-close-btn-primary" id="op-desktop-close-save">${escapeHtml(saveTxt)}</button>
                 </div>
             </div>
         `;
@@ -843,6 +1109,10 @@
         });
 
         document.body.appendChild(overlay);
+
+        const card = overlay.querySelector('#op-desktop-close-dialog');
+        const header = overlay.querySelector('#op-desktop-close-header');
+        wireDesktopCloseModalDrag(card, header);
 
         const btnX = overlay.querySelector('#op-desktop-close-x');
         const btnCancel = overlay.querySelector('#op-desktop-close-cancel');

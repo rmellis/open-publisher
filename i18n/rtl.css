@@ -655,6 +655,251 @@ body.bright-theme:not(.dark-mode) .op-lang-done-btn {
 }
 
 /* =========================================================================
+   1b. DESKTOP UNSAVED CHANGES CLOSE CONFIRMATION MODAL
+   Matches standard OpenPublisher modal styling (Light, Dark, Bright, RTL)
+   ========================================================================= */
+
+.op-desktop-close-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.22);
+    z-index: 1000010;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    box-sizing: border-box;
+}
+
+.op-desktop-close-card {
+    width: max-content;
+    min-width: min(460px, 94vw);
+    max-width: min(580px, 94vw);
+    background: var(--ui-panel-bg, #ffffff);
+    color: var(--ui-text, #333333);
+    border: 1px solid var(--ui-border, #cccccc);
+    border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow: hidden;
+    font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+body.dark-mode .op-desktop-close-card {
+    background: var(--ui-panel-bg, #1e293b);
+    color: var(--ui-text, #f1f5f9);
+    border-color: var(--ui-border, #334155);
+}
+
+.op-desktop-close-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 6px 6px 6px 18px;
+    background: var(--ui-theme-color, #007670);
+    color: #ffffff;
+    cursor: move;
+    user-select: none;
+    touch-action: none;
+    flex-shrink: 0;
+    border-top-left-radius: 11px;
+    border-top-right-radius: 11px;
+}
+
+.op-desktop-close-header:active {
+    cursor: grabbing;
+}
+
+html[dir="rtl"] .op-desktop-close-header {
+    padding: 6px 18px 6px 6px;
+}
+
+body.bright-theme:not(.dark-mode) .op-desktop-close-header {
+    color: #111111;
+}
+
+.op-desktop-close-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    color: inherit;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.op-desktop-close-header .custom-dialog-close {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    min-height: 32px;
+    padding: 0;
+    border: none;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.25);
+    color: #ffffff;
+    font-size: 16px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.2s ease, color 0.2s ease;
+}
+
+.op-desktop-close-header .custom-dialog-close:hover {
+    background: rgba(235, 87, 87, 0.9);
+    color: #ffffff;
+}
+
+body.bright-theme:not(.dark-mode) .op-desktop-close-header .custom-dialog-close {
+    color: #111111;
+    background: rgba(0, 0, 0, 0.12);
+}
+
+body.bright-theme:not(.dark-mode) .op-desktop-close-header .custom-dialog-close:hover {
+    background: rgba(235, 87, 87, 0.9);
+    color: #ffffff;
+}
+
+.op-desktop-close-body {
+    padding: 20px 22px;
+    line-height: 1.5;
+    color: var(--ui-text, #333333);
+}
+
+.op-desktop-close-headline {
+    font-weight: 600;
+    font-size: 15px;
+    margin-bottom: 6px;
+    color: var(--ui-text, #111827);
+}
+
+body.dark-mode .op-desktop-close-headline {
+    color: #f8fafc;
+}
+
+.op-desktop-close-message {
+    font-size: 13.5px;
+    color: var(--ui-text-muted, #475569);
+}
+
+body.dark-mode .op-desktop-close-message {
+    color: #cbd5e1;
+}
+
+.op-desktop-close-footer {
+    padding: 12px 18px;
+    border-top: 1px solid var(--ui-border, #e2e8f0);
+    background: var(--ui-surface-bg, #f8fafc);
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    flex-wrap: nowrap;
+}
+
+body.dark-mode .op-desktop-close-footer {
+    background: rgba(15, 23, 42, 0.45);
+    border-top-color: var(--ui-border, #334155);
+}
+
+.op-desktop-close-btn {
+    padding: 7px 18px;
+    border-radius: 20px;
+    font-family: inherit;
+    font-weight: 700;
+    font-size: 13.5px;
+    line-height: 1.25;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, filter 0.18s ease;
+}
+
+.op-desktop-close-btn-cancel {
+    background: #e0e9e9;
+    color: var(--ui-theme-color, #007670);
+    border: 2px solid var(--ui-theme-color, #007670);
+}
+
+.op-desktop-close-btn-cancel:hover {
+    background: #d0dede;
+}
+
+body.dark-mode .op-desktop-close-btn-cancel {
+    background: #334155;
+    color: #f1f5f9;
+    border-color: #475569;
+}
+
+body.dark-mode .op-desktop-close-btn-cancel:hover {
+    background: #475569;
+}
+
+body.bright-theme:not(.dark-mode) .op-desktop-close-btn-cancel {
+    background: rgba(0, 0, 0, 0.06);
+    color: #111111;
+    border-color: rgba(0, 0, 0, 0.35);
+}
+
+body.bright-theme:not(.dark-mode) .op-desktop-close-btn-cancel:hover {
+    background: rgba(0, 0, 0, 0.12);
+}
+
+.op-desktop-close-btn-danger {
+    background: #ffffff;
+    color: #c9302c;
+    border: 2px solid #d9534f;
+}
+
+.op-desktop-close-btn-danger:hover {
+    background: #fef2f2;
+    border-color: #c9302c;
+}
+
+body.dark-mode .op-desktop-close-btn-danger {
+    background: rgba(220, 38, 38, 0.14);
+    color: #fca5a5;
+    border-color: #ef4444;
+}
+
+body.dark-mode .op-desktop-close-btn-danger:hover {
+    background: rgba(220, 38, 38, 0.28);
+    color: #ffffff;
+}
+
+.op-desktop-close-btn-primary {
+    background: var(--ui-theme-color, #007670);
+    color: #ffffff;
+    border: 2px solid var(--ui-theme-color, #007670);
+}
+
+.op-desktop-close-btn-primary:hover {
+    background: var(--ui-theme-dark, #005a55);
+    border-color: var(--ui-theme-dark, #005a55);
+}
+
+body.bright-theme:not(.dark-mode) .op-desktop-close-btn-primary {
+    color: #111111;
+}
+
+@media (max-width: 480px) {
+    .op-desktop-close-footer {
+        padding: 10px 12px;
+        gap: 6px;
+    }
+    .op-desktop-close-btn {
+        padding: 6px 12px;
+        font-size: 12.5px;
+    }
+}
+
+/* =========================================================================
    2. RTL UI CHROME TYPOGRAPHY & MIRRORING (html[dir="rtl"])
    ========================================================================= */
 
@@ -668,6 +913,7 @@ html[dir="rtl"] #minimap-context-menu,
 html[dir="rtl"] .custom-dialog,
 html[dir="rtl"] .modal,
 html[dir="rtl"] .op-lang-modal-card,
+html[dir="rtl"] .op-desktop-close-card,
 html[dir="rtl"] #op-table-sidebar,
 html[dir="rtl"] #op-image-sidebar,
 html[dir="rtl"] #op-selection-sidebar,
