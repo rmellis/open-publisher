@@ -96,7 +96,7 @@ Open Publisher is a WYSIWYG (What You See Is What You Get) desktop publishing ap
     <img src="https://download.openpublisher.app/images/icon_macos_dmg.png" width="48" height="48" alt="macOS"/><br/>
     <a href="https://github.com/rmellis/open-publisher/releases/download/5.30.13/openpublisher5_arm64-macos.dmg"><strong>Apple Silicon</strong> (.dmg)</a><br/>
     <sub>M1+, macOS 13+ · Native arm64 · 205 MB</sub><br/>
-    <a href="https://github.com/rmellis/open-publisher/releases/download/5.30.13/openpublisher5_amd64-macos-modern.dmg"><strong>Intel Modern</strong> (.dmg)</a><br/>
+    <a href="https://github.com/rmellis/open-publisher/releases/download/5.30.13/openpublisher5_amd64-macos-tahoe.dmg"><strong>Intel Modern</strong> (.dmg)</a><br/>
     <sub>macOS 26 Tahoe+ / 13-15 · 229 MB</sub><br/>
     <a href="https://github.com/rmellis/open-publisher/releases/download/5.1.4/openpublisher5_amd64-macos.dmg"><strong>Intel Legacy</strong> (.dmg)</a><br/>
     <sub>macOS 10.15 Catalina - 15 Sequoia · 222 MB</sub>
@@ -471,7 +471,7 @@ Open Publisher provides first-class native integration across both **Apple Silic
 | Package | Target Mac & OS | Size | Highlights |
 |---|---|---|---|
 | [`openpublisher5_arm64-macos.dmg`](https://github.com/rmellis/open-publisher/releases/download/5.30.13/openpublisher5_arm64-macos.dmg) | **Apple Silicon (`arm64`)**, M1+, macOS 13+ | 205 MB | Native `arm64` (`v5.30.13`), zero Rosetta 2, Chromium 159, Liquid Glass UI fixes, dynamic 13+ language menu bar & panel localization |
-| [`openpublisher5_amd64-macos-modern.dmg`](https://github.com/rmellis/open-publisher/releases/download/5.30.13/openpublisher5_amd64-macos-modern.dmg) | **Intel (`x86_64`)**, macOS 26 Tahoe+ / Liquid Glass (also works on Intel macOS 13-15) | 229 MB | `v5.30.13` Intel modern build, Chromium 159, refreshed 9-menu bar, dynamic 13+ language localization |
+| [`openpublisher5_amd64-macos-tahoe.dmg`](https://github.com/rmellis/open-publisher/releases/download/5.30.13/openpublisher5_amd64-macos-tahoe.dmg) | **Intel (`x86_64`)**, macOS 26 Tahoe+ / Liquid Glass (also works on Intel macOS 13-15) | 229 MB | `v5.30.13` Intel modern build, Chromium 159, refreshed 9-menu bar, dynamic 13+ language localization |
 | [`openpublisher5_amd64-macos.dmg`](https://github.com/rmellis/open-publisher/releases/download/5.1.4/openpublisher5_amd64-macos.dmg) | **Intel Legacy (`x86_64`)**, macOS 10.15 Catalina - 15 Sequoia | 222 MB | Pinned `5.1.4` runtime for older macOS releases |
 
 - Refreshed 9-menu native macOS bar and dynamic accelerator keys that automatically adapt to `Cmd` instead of `Ctrl`.
