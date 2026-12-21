@@ -213,9 +213,250 @@
     let pendingFullBody = false;
     let flushScheduled = false;
     let initialDomReady = false;
+    let bootPromise = null;
+    let hostBridgeDetected = false;
     let modalDragOffset = { x: 0, y: 0 };
     let activeModalDragCleanup = null;
     const changeListeners = new Set();
+
+    // Exact inventory of desktop wrapper UI strings synced via OP_SYNC_WRAPPER_STRINGS
+    const WRAPPER_SYNC_KEYS = [
+        // 1. OpenPublisher App Menu & Preferences
+        'About OpenPublisher',
+        'Settings...',
+        'Language...',
+        'Toggle Dark Mode',
+        'Preferences',
+        'macOS Style Theme',
+        'Windows Style Theme',
+        'Open Application Data Folder',
+        // 2. File Menu
+        'File',
+        'New Blank Publication',
+        'Templates Gallery...',
+        'Dashboard',
+        'Open Publication...',
+        'Open Recent',
+        'Clear Recent History',
+        'No Recent Publications',
+        'Show in Finder',
+        'Show in File Explorer',
+        'Close Window',
+        'Save',
+        'Save As...',
+        'Save as Template...',
+        'Document Info',
+        'Info',
+        'Properties',
+        'Protect Document',
+        'Export',
+        'Export as PDF...',
+        'Export as XPS...',
+        'Export as HTML...',
+        'Export as Image (PNG/JPG)...',
+        'Pack & Go...',
+        'Email Page...',
+        'Print...',
+        'Booklet Print...',
+        'Backup Manager...',
+        'Previous Versions...',
+        // 3. Edit Menu
+        'Edit',
+        'Undo',
+        'Redo',
+        'Cut',
+        'Copy',
+        'Paste',
+        'Delete',
+        'Select All',
+        'Arrange',
+        'Bring to Front',
+        'Bring Forward',
+        'Send Backward',
+        'Send to Back',
+        'Group / Ungroup',
+        'Align',
+        'Size & Position...',
+        'Clipboard Scrapbook...',
+        // 4. Insert Menu
+        'Insert',
+        'Text Box',
+        'Styled Text Box',
+        'Picture...',
+        'Picture Placeholder',
+        'Insert File...',
+        'Shapes (AutoShapes)',
+        'Arrows & Connectors',
+        'WordArt (Beta)',
+        'WordArt (Legacy)',
+        'Clip Art',
+        'Emojis',
+        'Table',
+        'Styled Table Templates',
+        'Graphics & Page Elements',
+        'Page Parts...',
+        'Borders',
+        'Border Art',
+        'Progress Bar...',
+        'Chart...',
+        'Watermark...',
+        'Marketing',
+        'Ads...',
+        'Coupons...',
+        'QR Code...',
+        'Text & References',
+        'Header & Footer',
+        'Page Number',
+        'Business Info',
+        'Symbol...',
+        'Table of Contents...',
+        'Insert Footnote',
+        'Insert Endnote',
+        'Puzzles & Games',
+        'Word Search Studio...',
+        'Crossword Builder...',
+        'Codebreaker Grid...',
+        'Cryptogram Frames...',
+        'Connect the Dots...',
+        'Bingo & Raffle...',
+        'AI Studio',
+        'AI Layout Assistant...',
+        'AI Image...',
+        'AI Vector...',
+        // 5. Page Design Menu
+        'Page Design',
+        'Page Setup',
+        'Margins',
+        'Orientation',
+        'Page Size',
+        'Layout',
+        'Guides',
+        'Font Schemes...',
+        'Theme Studio',
+        'Remove Theme',
+        'Remove Border',
+        'Picture Tools',
+        'Edit Picture',
+        'Recolor',
+        'Corrections',
+        'Picture Frame...',
+        'Crop',
+        'Shape Crop',
+        'Image Fit: Fill',
+        'Image Fit: Fit',
+        'Image Fit: Stretch',
+        'Compress Pictures',
+        'Reset Picture',
+        'Table Tools',
+        'Table Styles',
+        'CSS Colors & Style',
+        'Shading',
+        // 6. Review Menu
+        'Review',
+        'Spelling',
+        'Proofing Options...',
+        'Thesaurus',
+        'Word Count',
+        'Design Checker',
+        'Accessibility Checker',
+        'Inspect Document',
+        'Color Proofing',
+        'Writing Analysis',
+        'Readability',
+        'Style',
+        'Tone',
+        'Keywords',
+        'Statistics',
+        'Focus Mode',
+        // 7. View Menu
+        'View',
+        'Single Page',
+        'Multi-Page',
+        'Spreads Mode',
+        'Cover Page Solo',
+        'Zoom',
+        'Zoom In',
+        'Zoom Out',
+        'Actual Size (100%)',
+        'Fit to Page',
+        'Fit to Width',
+        'Show & Guides',
+        'Snap To',
+        'Bounds',
+        'Paragraph Blocks',
+        'Rulers',
+        'Grid',
+        'Baselines',
+        'Scratch Area',
+        'Classic Drag',
+        'Dimensions',
+        '3D View (Topology Inspector)',
+        'Graphics Manager',
+        'Selection Pane',
+        'Presentation Preview',
+        'Classroom Broadcast...',
+        'Quick Actions Palette',
+        'Export & Print Queue',
+        // 8. Window Menu
+        'Window',
+        'Minimize',
+        'Zoom / Maximize',
+        'Pin on Top (Always on Top)',
+        'Detached Panels',
+        'Debug HUD',
+        'IPC Sniffer & Console',
+        'Backup Manager',
+        'Previous Versions',
+        'Bring All to Front',
+        // 9. Help Menu
+        'Help',
+        'OpenPublisher Help',
+        'Knowledge Base',
+        'Clippy Assistant',
+        'Developer Tools',
+        'App DevTools',
+        'View DevTools',
+        'Restart in Safe Mode...',
+        'First Run Wizard...',
+        // Tray & Cross-Platform Menu Items
+        'Hide to Tray',
+        'Show Window',
+        'Save Publication',
+        'Recent Publications',
+        'Presentation Preview...',
+        'Export & Print Queue...',
+        'Exit OpenPublisher',
+        'Toggle Full Screen',
+        'Symbols & Special Characters',
+        'Header / Footer Toggle',
+        'Clipboard Scrapbook',
+        // Wrapper Chrome, Recent Files, Window Controls & Tooltips
+        'Recent Files',
+        'Recent Documents',
+        'No recent files',
+        'Clear History',
+        'Close',
+        'Maximize',
+        'Switch to Windows Style',
+        'Switch to Mac Style',
+        'Export & Print Queue Monitor',
+        'Broadcast to Classroom (Wi-Fi)',
+        'No active document saved yet',
+        'Pin window on top (Always on Top)',
+        'Unpin window (Currently floating on top)',
+        // Unsaved Changes Close Confirmation & OS Notifications
+        'Unsaved Changes',
+        'You have unsaved changes in this document.',
+        'Do you want to save them before exiting?',
+        "Don't Save",
+        'Cancel',
+        'Export Complete',
+        'Your publication has been saved.',
+        // v5.30.x Features Exposed to macOS Menu Bar
+        'Multi-Column Text...',
+        'Wrap Text',
+        'Save as Picture...'
+    ];
 
     function normalizePhraseKey(raw) {
         if (raw === null || raw === undefined) return '';
@@ -327,9 +568,27 @@
 
     function isDesktopWrapperEnvironment() {
         if (typeof window === 'undefined') return false;
-        if (window.OP_Desktop_API || window._opBridgeActive || (window.desktopIPC && window.desktopIPC.isDesktop)) return true;
+        if (
+            hostBridgeDetected ||
+            window.__OP_DESKTOP_CLIENT__ ||
+            window.__OP_HOST_WRAPPER__ ||
+            window._isDesktopClient ||
+            window._desktopBridgeActive ||
+            window.OP_Desktop_API ||
+            window._opBridgeActive ||
+            (window.desktopIPC && window.desktopIPC.isDesktop) ||
+            (Array.isArray(window.__OP_HOST_LANGUAGES__) && window.__OP_HOST_LANGUAGES__.length > 0) ||
+            (typeof window.__OP_HOST_LOCALE__ === 'string' && window.__OP_HOST_LOCALE__.trim().length > 0)
+        ) {
+            return true;
+        }
         if (typeof window.isDesktopApp === 'function') {
-            try { return Boolean(window.isDesktopApp()); } catch (_) {}
+            try { if (window.isDesktopApp()) return true; } catch (_) {}
+        }
+        if (typeof navigator !== 'undefined' && navigator.userAgent) {
+            if (/OpenPublisher|nwjs|nw\.js|node-webkit|Electron/i.test(navigator.userAgent)) {
+                return true;
+            }
         }
         return false;
     }
@@ -357,8 +616,39 @@
         return null;
     }
 
+    function normalizeHostLocaleList(input) {
+        const out = [];
+        const add = (val) => {
+            if (typeof val !== 'string') return;
+            const trimmed = val.trim();
+            if (trimmed && !out.includes(trimmed)) out.push(trimmed);
+        };
+        if (Array.isArray(input)) {
+            input.forEach(add);
+        } else if (typeof input === 'string') {
+            add(input);
+        } else if (input && typeof input === 'object') {
+            if (Array.isArray(input.languages)) input.languages.forEach(add);
+            if (typeof input.locale === 'string') add(input.locale);
+            if (typeof input.lang === 'string') add(input.lang);
+        }
+        return out;
+    }
+
     function detectBrowserLocale() {
         const candidates = [];
+        if (typeof window !== 'undefined') {
+            if (Array.isArray(window.__OP_HOST_LANGUAGES__)) {
+                for (let i = 0; i < window.__OP_HOST_LANGUAGES__.length; i++) {
+                    if (typeof window.__OP_HOST_LANGUAGES__[i] === 'string' && window.__OP_HOST_LANGUAGES__[i].trim()) {
+                        candidates.push(window.__OP_HOST_LANGUAGES__[i].trim());
+                    }
+                }
+            }
+            if (typeof window.__OP_HOST_LOCALE__ === 'string' && window.__OP_HOST_LOCALE__.trim()) {
+                candidates.push(window.__OP_HOST_LOCALE__.trim());
+            }
+        }
         if (typeof navigator !== 'undefined') {
             if (Array.isArray(navigator.languages)) candidates.push(...navigator.languages);
             if (navigator.language) candidates.push(navigator.language);
@@ -369,6 +659,210 @@
             if (matched) return matched;
         }
         return (manifestData && manifestData.defaultLocale) || DEFAULT_LOCALE;
+    }
+
+    function pushWrapperStrings(force = false) {
+        if (!force && !isDesktopWrapperEnvironment()) {
+            return null;
+        }
+        const strings = {};
+        for (let i = 0; i < WRAPPER_SYNC_KEYS.length; i++) {
+            const key = WRAPPER_SYNC_KEYS[i];
+            strings[key] = translateKeyOrPhrase(key);
+        }
+        const payload = {
+            type: 'OP_SYNC_WRAPPER_STRINGS',
+            lang: activeLocaleCode,
+            dir: getDirection(),
+            strings
+        };
+        try {
+            console.log('OP_IPC:' + JSON.stringify(payload));
+        } catch (_) {}
+        return payload;
+    }
+
+    async function applyHostLocale(langs) {
+        hostBridgeDetected = true;
+        const normalized = normalizeHostLocaleList(langs);
+        if (normalized.length > 0 && typeof window !== 'undefined') {
+            window.__OP_HOST_LANGUAGES__ = normalized;
+            window.__OP_HOST_LOCALE__ = normalized[0];
+        }
+
+        if (bootPromise) {
+            try { await bootPromise; } catch (_) {}
+        }
+
+        renderOpenLanguageModalIfVisible();
+
+        if (savedPreference === 'auto') {
+            const nextEffective = resolveEffectiveLocale('auto');
+            if (initialDomReady) {
+                if (nextEffective !== activeLocaleCode) {
+                    return await applyLanguageChoice('auto', { persist: false });
+                }
+                pushWrapperStrings(true);
+            }
+        } else if (initialDomReady) {
+            pushWrapperStrings(true);
+        }
+
+        return activeLocaleCode;
+    }
+
+    function emitDesktopCloseConfirm(action) {
+        const payload = { type: 'OP_CONFIRM_CLOSE', action };
+        try {
+            console.log('OP_IPC:' + JSON.stringify(payload));
+        } catch (_) {}
+        return payload;
+    }
+
+    function isDocumentDirtyForDesktopClose(options) {
+        if (typeof options === 'boolean') return options;
+        if (options && typeof options.forceDirty === 'boolean') return options.forceDirty;
+
+        try {
+            const dash = document.getElementById('dashboard-overlay');
+            const isDashOpen = !!(dash && window.getComputedStyle(dash).display !== 'none');
+
+            if (typeof window.state !== 'undefined' && window.state && Array.isArray(window.state.pages)) {
+                if (typeof window.serializeCurrentPage === 'function' && !isDashOpen) {
+                    try {
+                        window.state.pages[window.state.currentPageIndex] = window.serializeCurrentPage();
+                    } catch (_) {}
+                }
+
+                let hasContent = false;
+                for (let i = 0; i < window.state.pages.length; i++) {
+                    const p = window.state.pages[i];
+                    if (!p) continue;
+                    if (Array.isArray(p.elements) && p.elements.length > 0) { hasContent = true; break; }
+                    if (Array.isArray(p.layers) && p.layers.length > 0) { hasContent = true; break; }
+                }
+                if (!hasContent) {
+                    const paper = document.getElementById('paper');
+                    if (paper && paper.querySelector('.pub-element:not(.master-page-element)')) {
+                        hasContent = true;
+                    }
+                }
+                if (!hasContent) return false;
+
+                if (window._lastSavedData !== undefined && window._lastSavedData !== null) {
+                    return JSON.stringify(window.state.pages) !== window._lastSavedData;
+                }
+                if (Array.isArray(window.state.history) && window.state.historyIndex > 0) {
+                    return true;
+                }
+            }
+
+            const titleEl = document.getElementById('doc-title');
+            if (titleEl && / \*$/.test(String(titleEl.innerText || titleEl.textContent || ''))) {
+                return true;
+            }
+            const dirtyStyle = document.getElementById('doc-dirty-style');
+            if (dirtyStyle && String(dirtyStyle.textContent || '').includes('(*)')) {
+                return true;
+            }
+        } catch (_) {}
+
+        return false;
+    }
+
+    function closeDesktopCloseModal(action) {
+        const overlay = document.getElementById('op-desktop-close-overlay');
+        if (overlay) {
+            overlay.style.display = 'none';
+            if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+        }
+        if (action) {
+            emitDesktopCloseConfirm(action);
+        }
+    }
+
+    function handleDesktopCloseRequest(options) {
+        hostBridgeDetected = true;
+        const isDirty = isDocumentDirtyForDesktopClose(options);
+        if (!isDirty) {
+            emitDesktopCloseConfirm('close');
+            return { dirty: false, action: 'close' };
+        }
+
+        const existing = document.getElementById('op-desktop-close-overlay');
+        if (existing && existing.style.display !== 'none') {
+            const saveBtn = existing.querySelector('#op-desktop-close-save');
+            if (saveBtn) { try { saveBtn.focus(); } catch (_) {} }
+            return { dirty: true, action: 'pending' };
+        }
+
+        const titleTxt = translateKeyOrPhrase('Unsaved Changes');
+        const closeTxt = translateKeyOrPhrase('Close');
+        const headlineTxt = translateKeyOrPhrase('You have unsaved changes in this document.');
+        const bodyTxt = translateKeyOrPhrase('Do you want to save them before exiting?');
+        const saveTxt = translateKeyOrPhrase('Save');
+        const dontSaveTxt = translateKeyOrPhrase("Don't Save");
+        const cancelTxt = translateKeyOrPhrase('Cancel');
+
+        const overlay = document.createElement('div');
+        overlay.id = 'op-desktop-close-overlay';
+        overlay.className = 'custom-dialog-overlay';
+        overlay.setAttribute('data-html2canvas-ignore', 'true');
+        overlay.setAttribute('data-no-i18n', 'true');
+        overlay.style.display = 'flex';
+        overlay.style.zIndex = '1000010';
+        overlay.innerHTML = `
+            <div class="custom-dialog" id="op-desktop-close-dialog" role="alertdialog" aria-modal="true" aria-labelledby="op-desktop-close-title" aria-describedby="op-desktop-close-desc" style="width: 420px; max-width: 92vw;">
+                <div class="custom-dialog-header">
+                    <span id="op-desktop-close-title">${escapeHtml(titleTxt)}</span>
+                    <div class="op-dialog-header-actions">
+                        <button type="button" class="custom-dialog-close" id="op-desktop-close-x" title="${escapeHtml(closeTxt)}" aria-label="${escapeHtml(closeTxt)}">
+                            <i class="fas fa-times" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="custom-dialog-body" id="op-desktop-close-desc" style="padding: 20px 22px; line-height: 1.5;">
+                    <div style="font-weight: 600; font-size: 14.5px; margin-bottom: 6px;">${escapeHtml(headlineTxt)}</div>
+                    <div style="font-size: 13.5px; opacity: 0.85;">${escapeHtml(bodyTxt)}</div>
+                </div>
+                <div class="custom-dialog-footer" style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap;">
+                    <button type="button" class="btn-secondary" id="op-desktop-close-cancel">${escapeHtml(cancelTxt)}</button>
+                    <button type="button" class="btn-secondary" id="op-desktop-close-dont-save" style="border-color: #d9534f; color: #d9534f;">${escapeHtml(dontSaveTxt)}</button>
+                    <button type="button" class="btn-primary" id="op-desktop-close-save">${escapeHtml(saveTxt)}</button>
+                </div>
+            </div>
+        `;
+
+        overlay.addEventListener('mousedown', (e) => {
+            if (e.target === overlay) {
+                const box = overlay.querySelector('#op-desktop-close-dialog');
+                if (box && typeof window.triggerModalPulse === 'function') {
+                    window.triggerModalPulse(box);
+                }
+            }
+        });
+
+        document.body.appendChild(overlay);
+
+        const btnX = overlay.querySelector('#op-desktop-close-x');
+        const btnCancel = overlay.querySelector('#op-desktop-close-cancel');
+        const btnDontSave = overlay.querySelector('#op-desktop-close-dont-save');
+        const btnSave = overlay.querySelector('#op-desktop-close-save');
+
+        if (btnX) btnX.onclick = () => closeDesktopCloseModal('cancel');
+        if (btnCancel) btnCancel.onclick = () => closeDesktopCloseModal('cancel');
+        if (btnDontSave) btnDontSave.onclick = () => closeDesktopCloseModal('close');
+        if (btnSave) {
+            btnSave.onclick = () => {
+                closeDesktopCloseModal('save_and_close');
+                if (options && options.triggerWebSave === true && typeof window.saveDocument === 'function') {
+                    try { window.saveDocument(); } catch (_) {}
+                }
+            };
+            try { btnSave.focus(); } catch (_) {}
+        }
+
+        return { dirty: true, action: 'pending' };
     }
 
     function readSavedPreference() {
@@ -1256,6 +1750,7 @@
         }
 
         renderOpenLanguageModalIfVisible();
+        pushWrapperStrings();
 
         changeListeners.forEach((fn) => {
             try { fn({ preference: savedPreference, locale: activeLocaleCode, dir: getDirection() }); } catch (_) {}
@@ -1733,6 +2228,13 @@
 
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
+            const closeOverlay = document.getElementById('op-desktop-close-overlay');
+            if (closeOverlay && closeOverlay.style.display !== 'none') {
+                e.preventDefault();
+                e.stopPropagation();
+                closeDesktopCloseModal('cancel');
+                return;
+            }
             if (document.getElementById('op-universal-help-overlay') || document.getElementById('sp-help-overlay')) return;
             const overlay = document.getElementById('op-language-modal-overlay');
             if (overlay && overlay.style.display !== 'none') {
@@ -1752,40 +2254,64 @@
         }
     });
 
-    async function bootI18nAfterLoad() {
-        if (initialDomReady) return;
-        initialDomReady = true;
-
-        await loadManifest();
-        savedPreference = readSavedPreference();
-        const targetCode = resolveEffectiveLocale(savedPreference);
-
-        await ensureLocaleLoaded(DEFAULT_LOCALE);
-        if (targetCode !== DEFAULT_LOCALE) {
-            await ensureLocaleLoaded(targetCode);
-        }
-
-        // Wait until NW.js desktop wrapper contentload & 500ms initBridge finish scanning English ribbon group labels
-        const settleDelayMs = isDesktopWrapperEnvironment() ? 650 : 60;
-        if (targetCode !== DEFAULT_LOCALE) {
-            await new Promise((resolve) => setTimeout(resolve, settleDelayMs));
-        }
-
-        activeLocaleCode = targetCode;
-        applyDocumentDirectionAndLang(activeLocaleCode);
-        syncDefaultDocumentTitle();
-
-        if (document.body) {
-            if (activeLocaleCode !== DEFAULT_LOCALE) {
-                translateSubtree(document.body);
-                if (typeof window.refreshRibbonScrollArrows === 'function') {
-                    requestAnimationFrame(() => {
-                        try { window.refreshRibbonScrollArrows(true); } catch (_) {}
-                    });
-                }
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.addEventListener('message', (e) => {
+            const data = e && e.data;
+            if (!data || typeof data !== 'object') return;
+            if (data.type === 'OP_REQUEST_CLOSE') {
+                handleDesktopCloseRequest(data.options || data);
+            } else if (data.type === 'OP_APPLY_HOST_LOCALE') {
+                applyHostLocale(data.languages || data.locale || data.payload);
             }
-            startMutationObserver();
-        }
+        });
+    }
+
+    function bootI18nAfterLoad() {
+        if (bootPromise) return bootPromise;
+        bootPromise = (async () => {
+            if (initialDomReady) return;
+            initialDomReady = true;
+
+            await loadManifest();
+            savedPreference = readSavedPreference();
+            const targetCode = resolveEffectiveLocale(savedPreference);
+
+            await ensureLocaleLoaded(DEFAULT_LOCALE);
+            if (targetCode !== DEFAULT_LOCALE) {
+                await ensureLocaleLoaded(targetCode);
+            }
+
+            // Wait until NW.js desktop wrapper contentload & 500ms initBridge finish scanning English ribbon group labels
+            const settleDelayMs = isDesktopWrapperEnvironment() ? 650 : 60;
+            if (targetCode !== DEFAULT_LOCALE) {
+                await new Promise((resolve) => setTimeout(resolve, settleDelayMs));
+            }
+
+            // Re-resolve in case window.__OP_HOST_LANGUAGES__ arrived during settle delay while savedPreference === 'auto'
+            const finalCode = resolveEffectiveLocale(savedPreference);
+            if (finalCode !== DEFAULT_LOCALE) {
+                await ensureLocaleLoaded(finalCode);
+            }
+
+            activeLocaleCode = finalCode;
+            applyDocumentDirectionAndLang(activeLocaleCode);
+            syncDefaultDocumentTitle();
+
+            if (document.body) {
+                if (activeLocaleCode !== DEFAULT_LOCALE) {
+                    translateSubtree(document.body);
+                    if (typeof window.refreshRibbonScrollArrows === 'function') {
+                        requestAnimationFrame(() => {
+                            try { window.refreshRibbonScrollArrows(true); } catch (_) {}
+                        });
+                    }
+                }
+                startMutationObserver();
+            }
+
+            pushWrapperStrings();
+        })();
+        return bootPromise;
     }
 
     if (document.readyState === 'complete') {
@@ -1797,12 +2323,16 @@
     const OPI18n = {
         _initialized: true,
         STORAGE_KEY,
+        WRAPPER_SYNC_KEYS: WRAPPER_SYNC_KEYS.slice(),
         getPreference: () => savedPreference,
         getLocale: () => activeLocaleCode,
         getDirection,
         isRTL: () => getDirection() === 'rtl',
         getManifest: () => manifestData,
         detectBrowserLocale,
+        applyHostLocale,
+        pushWrapperStrings,
+        handleDesktopCloseRequest,
         setLanguage: (codeOrAuto) => applyLanguageChoice(codeOrAuto, { persist: true }),
         translateSubtree,
         normalizePhraseKey,
@@ -1825,4 +2355,6 @@
     window.OPI18n = OPI18n;
     window.t = translateKeyOrPhrase;
     window.showLanguageModal = showLanguageModal;
+    window.opApplyHostLocale = applyHostLocale;
+    window.opHandleDesktopCloseRequest = handleDesktopCloseRequest;
 })();
