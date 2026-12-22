@@ -344,7 +344,7 @@
         return el;
     }
 
-    window.handleBatchImageFiles = function(fileList, dropCoords = null) {
+    function handleStandardBatchImageFiles(fileList, dropCoords = null) {
         const files = Array.from(fileList || []).filter(f => f && f.type && f.type.startsWith('image/'));
         if (files.length === 0) return;
 
@@ -364,6 +364,23 @@
             dropCoords: dropCoords
         };
         window.showBatchImageChoiceModal(files.length);
+    }
+
+    window._opHandleStandardBatchImageFiles = handleStandardBatchImageFiles;
+
+    window.handleBatchImageFiles = function(fileList, dropCoords = null, opts = null) {
+        const allFiles = Array.from(fileList || []).filter(Boolean);
+        if (allFiles.length === 0) return;
+
+        if (window.OP_TIFF && typeof window.OP_TIFF.handleMixedImageBatch === 'function') {
+            const hasTiffOrUnknown = allFiles.some(f => window.OP_TIFF.isTiffFile(f) || !f.type || f.type === 'application/octet-stream');
+            if (hasTiffOrUnknown) {
+                window.OP_TIFF.handleMixedImageBatch(allFiles, dropCoords, opts || { context: 'insert-picture' });
+                return;
+            }
+        }
+
+        handleStandardBatchImageFiles(allFiles, dropCoords);
     };
 
     window.showBatchImageChoiceModal = function(count) {

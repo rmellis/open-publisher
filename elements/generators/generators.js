@@ -50,14 +50,21 @@ function showBusinessInfoModal() {
             <div style="margin-bottom: 10px;">
                 <label style="display:block; font-size: 12px; margin-bottom: 4px; font-weight: bold;">Logo (Base64 string or URL)</label>
                 <input type="text" id="bi-logo" style="width: 100%; padding: 6px; box-sizing: border-box; border: 1px solid #ccc;" value="${escapeHtml(info.logo)}" placeholder="Paste image URL here">
-                <input type="file" id="bi-logo-file" accept="image/*" style="display:none;" onchange="
+                <input type="file" id="bi-logo-file" accept="image/*,.tif,.tiff,image/tiff" style="display:none;" onchange="
                     const file = this.files[0];
                     if(file) {
-                        const reader = new FileReader();
-                        reader.onload = function(e) {
-                            document.getElementById('bi-logo').value = e.target.result;
-                        };
-                        reader.readAsDataURL(file);
+                        if (window.OP_TIFF && window.OP_TIFF.isTiffFile(file)) {
+                            window.OP_TIFF.decodeFileToDataUrl(file, function(url) {
+                                var logoInp = document.getElementById('bi-logo');
+                                if (logoInp) logoInp.value = url;
+                            });
+                        } else {
+                            const reader = new FileReader();
+                            reader.onload = function(e) {
+                                document.getElementById('bi-logo').value = e.target.result;
+                            };
+                            reader.readAsDataURL(file);
+                        }
                     }
                 ">
                 <button type="button" style="margin-top:5px; padding: 4px 8px; font-size: 12px; cursor: pointer; border: 1px solid #ccc; background: #eee;" onclick="document.getElementById('bi-logo-file').click()">Select Local Image</button>
@@ -606,10 +613,40 @@ function addPicturePlaceholder() {
 
         const fileInput = document.createElement('input');
         fileInput.type = 'file';
-        fileInput.accept = 'image/*';
+        fileInput.accept = 'image/*,.tif,.tiff,image/tiff';
         
         fileInput.onchange = function(evt) {
             if (evt.target.files && evt.target.files[0]) {
+                const picked = evt.target.files[0];
+                if (window.OP_TIFF && typeof window.OP_TIFF.isTiffFileOrMagic === 'function') {
+                    window.OP_TIFF.isTiffFileOrMagic(picked).then((isTiff) => {
+                        if (isTiff) {
+                            window.OP_TIFF.handleTargetReplacement(picked, el, { context: 'placeholder-dblclick' });
+                            return;
+                        }
+                        const reader = new FileReader();
+                        reader.onload = function(readerEvt) {
+                            const img = el.querySelector('.element-content img') || el.querySelector('img');
+                            if (img) {
+                                img.src = readerEvt.target.result;
+                                const finishSwap = () => {
+                                    if (typeof updateThumbnails === 'function') updateThumbnails();
+                                    if (typeof pushHistory === 'function') pushHistory();
+                                };
+                                if (typeof window.applyProportionalCoverFit === 'function') {
+                                    window.applyProportionalCoverFit(el, img, finishSwap);
+                                } else {
+                                    img.removeAttribute('crossorigin');
+                                    img.style.objectFit = 'fill';
+                                    el.removeAttribute('data-is-placeholder');
+                                    finishSwap();
+                                }
+                            }
+                        };
+                        reader.readAsDataURL(picked);
+                    });
+                    return;
+                }
                 const reader = new FileReader();
                 reader.onload = function(readerEvt) {
                     const img = el.querySelector('.element-content img') || el.querySelector('img');
@@ -629,7 +666,7 @@ function addPicturePlaceholder() {
                         }
                     }
                 };
-                reader.readAsDataURL(evt.target.files[0]);
+                reader.readAsDataURL(picked);
             }
         };
         

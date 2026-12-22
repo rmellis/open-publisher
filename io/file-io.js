@@ -6111,7 +6111,7 @@ function uploadAndConvertPub(file) {
             </style>
             <div style="text-align:center; padding: 10px;">
                 <div id="convert-doodle-wrap-pub">
-                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.31.2" alt="" />
+                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.31.3" alt="" />
                 </div>
                 <p id="convert-status-pub">Processing Publisher Document...</p>
                 <div style="display:flex; align-items:center; gap:10px; width:100%;">
@@ -6138,18 +6138,18 @@ function uploadAndConvertPub(file) {
         };
 
         const PUB_WAIT_STATUS_STEPS = [
-            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.31.2" },
-            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.31.2" },
-            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.31.2" },
-            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.31.2" },
-            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.31.2" },
-            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.31.2" },
-            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.31.2" },
-            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.31.2" },
-            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.31.2" },
-            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.31.2" },
-            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.31.2" },
-            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.31.2" }
+            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.31.3" },
+            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.31.3" },
+            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.31.3" },
+            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.31.3" },
+            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.31.3" },
+            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.31.3" },
+            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.31.3" },
+            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.31.3" },
+            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.31.3" },
+            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.31.3" },
+            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.31.3" },
+            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.31.3" }
         ];
 
         // Preload doodle webp frames so transitions swap cleanly without flash
@@ -6733,6 +6733,12 @@ window.handleFileUpload = function(e) {
         if (typeof uploadAndConvertPub === 'function') uploadAndConvertPub(file);
     } else if (fileName.endsWith('.doc') || fileName.endsWith('.docx')) {
         if (typeof uploadAndConvertDoc === 'function') uploadAndConvertDoc(file);
+    } else if (window.OP_TIFF && window.OP_TIFF.isTiffFile(file)) {
+        window.OP_TIFF.handleFileOpen(file);
+    } else if (window.OP_TIFF && typeof window.OP_TIFF.isTiffFileOrMagic === 'function') {
+        window.OP_TIFF.isTiffFileOrMagic(file).then((isTiff) => {
+            if (isTiff) window.OP_TIFF.handleFileOpen(file);
+        });
     }
     e.target.value = '';
 };
@@ -6775,13 +6781,29 @@ if (fileOpenEl) {
             return;
         }
 
-        // 4. Handle OpenPublisher Native Files (.json or .opub)
+        // 4. Handle TIFF Images (.tif, .tiff)
+        if (window.OP_TIFF && window.OP_TIFF.isTiffFile(file)) {
+            window.OP_TIFF.handleFileOpen(file);
+            e.target.value = '';
+            return;
+        }
+
+        // 5. Handle OpenPublisher Native Files (.json or .opub)
         if (fileName.endsWith('.json') || fileName.endsWith('.opub')) {
             const reader = new FileReader();
             reader.onload = window.handlePublisherFileLoad;
             reader.readAsText(file);
             e.target.value = ''; 
+            return;
         }
+
+        // 6. Fallback magic-byte check for extensionless TIFF files
+        if (window.OP_TIFF && typeof window.OP_TIFF.isTiffFileOrMagic === 'function') {
+            window.OP_TIFF.isTiffFileOrMagic(file).then((isTiff) => {
+                if (isTiff) window.OP_TIFF.handleFileOpen(file);
+            });
+        }
+        e.target.value = '';
     });
 }
 

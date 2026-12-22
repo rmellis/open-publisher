@@ -34,7 +34,8 @@ const SKIP_DIRS = new Set([
     '.git',
     'node_modules',
     'locales',
-    'assets'
+    'assets',
+    'lib'
 ]);
 
 const BASE_UI_KEYS = {
@@ -87,6 +88,13 @@ const BASE_PATTERNS = {
     'Rendering Page {0} of {1}...': 'Rendering Page {0} of {1}...',
     'Exporting page {0} of {1}...': 'Exporting page {0} of {1}...',
     'Preparing Vector PDF Page {0} of {1}...': 'Preparing Vector PDF Page {0} of {1}...',
+    'Multi-Page TIFF ({0} pages)': 'Multi-Page TIFF ({0} pages)',
+    'Add all {0} pages after current page': 'Add all {0} pages after current page',
+    'Add all {0} pages to publication': 'Add all {0} pages to publication',
+    'Open all {0} pages as pages': 'Open all {0} pages as pages',
+    'Add all {0} pages to current publication': 'Add all {0} pages to current publication',
+    'Decoding TIFF page {0} of {1}...': 'Decoding TIFF page {0} of {1}...',
+    'Imported {0} TIFF pages': 'Imported {0} TIFF pages',
     '• {0} × {1} mm (portrait) • Units: {2} • Scheme:': '• {0} × {1} mm (portrait) • Units: {2} • Scheme:',
     '• {0} × {1} mm (landscape) • Units: {2} • Scheme:': '• {0} × {1} mm (landscape) • Units: {2} • Scheme:',
     'Please wait {0} second before generating again (20s cooldown).': 'Please wait {0} second before generating again (20s cooldown).',

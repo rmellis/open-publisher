@@ -711,7 +711,7 @@
                             <div style="display:flex; gap:8px;">
                                 <input type="text" id="wm-img-url" class="wm-input" placeholder="Image URL or upload..." value="${escapeHtml(activeConfig.imgSrc || '')}">
                                 <button type="button" class="btn-secondary" style="padding: 0 12px; height: 32px;" onclick="document.getElementById('wm-file-input').click()"><i class="fas fa-folder-open"></i></button>
-                                <input type="file" id="wm-file-input" accept="image/*" style="display:none;" onchange="WatermarkEngine.handleFileUpload(this)">
+                                <input type="file" id="wm-file-input" accept="image/*,.tif,.tiff,image/tiff" style="display:none;" onchange="WatermarkEngine.handleFileUpload(this)">
                             </div>
                         </div>
                         <div class="wm-form-group">
@@ -899,15 +899,20 @@
     function handleFileUpload(input) {
         if (!input || !input.files || !input.files[0]) return;
         const file = input.files[0];
-        const reader = new FileReader();
-        reader.onload = (e) => {
+        const applyUrl = (url) => {
             activeConfig.type = 'image';
-            activeConfig.imgSrc = e.target.result;
+            activeConfig.imgSrc = url;
             const urlInput = document.getElementById('wm-img-url');
             if (urlInput) urlInput.value = file.name;
             updateModalPreview();
         };
-        reader.readAsDataURL(file);
+        if (window.OP_TIFF && window.OP_TIFF.isTiffFile(file)) {
+            window.OP_TIFF.decodeFileToDataUrl(file, applyUrl);
+        } else {
+            const reader = new FileReader();
+            reader.onload = (e) => applyUrl(e.target.result);
+            reader.readAsDataURL(file);
+        }
     }
 
     function bindModalEvents() {

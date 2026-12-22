@@ -123,12 +123,11 @@ window.GraphicsManager = {
 
         const input = document.createElement('input');
         input.type = 'file';
-        input.accept = 'image/*';
+        input.accept = 'image/*,.tif,.tiff,image/tiff';
         input.onchange = (e) => {
             if (e.target.files && e.target.files[0]) {
-                const reader = new FileReader();
-                reader.onload = (evt) => {
-                    const newUrl = evt.target.result;
+                const picked = e.target.files[0];
+                const applyNewUrl = (newUrl) => {
                     elData.imgSrc = newUrl;
 
                     const domEl = this._findLiveDomElement(pageIndex, elementIndex, elUid);
@@ -146,7 +145,13 @@ window.GraphicsManager = {
                     if (typeof pushHistory === 'function') pushHistory();
                     this.scanImages();
                 };
-                reader.readAsDataURL(e.target.files[0]);
+                if (window.OP_TIFF && window.OP_TIFF.isTiffFile(picked)) {
+                    window.OP_TIFF.decodeFileToDataUrl(picked, applyNewUrl);
+                } else {
+                    const reader = new FileReader();
+                    reader.onload = (evt) => applyNewUrl(evt.target.result);
+                    reader.readAsDataURL(picked);
+                }
             }
         };
         input.click();

@@ -952,25 +952,39 @@ window.ContextMenuActions = {
         // Create a temporary hidden file input
         const input = document.createElement('input');
         input.type = 'file';
-        input.accept = 'image/*';
+        input.accept = 'image/*,.tif,.tiff,image/tiff';
         input.onchange = (e) => {
             if(e.target.files[0]) {
-                const reader = new FileReader();
-                reader.onload = (evt) => {
-                    img.src = evt.target.result;
-                    const finishSwap = () => {
-                        if (typeof updateThumbnails === 'function') updateThumbnails();
-                        if (typeof pushHistory === 'function') pushHistory();
+                const picked = e.target.files[0];
+                const applyStandardSwap = () => {
+                    const reader = new FileReader();
+                    reader.onload = (evt) => {
+                        img.src = evt.target.result;
+                        const finishSwap = () => {
+                            if (typeof updateThumbnails === 'function') updateThumbnails();
+                            if (typeof pushHistory === 'function') pushHistory();
+                        };
+                        if (typeof window.applyProportionalCoverFit === 'function') {
+                            window.applyProportionalCoverFit(el, img, finishSwap);
+                        } else {
+                            img.removeAttribute('crossorigin');
+                            el.removeAttribute('data-is-placeholder');
+                            finishSwap();
+                        }
                     };
-                    if (typeof window.applyProportionalCoverFit === 'function') {
-                        window.applyProportionalCoverFit(el, img, finishSwap);
-                    } else {
-                        img.removeAttribute('crossorigin');
-                        el.removeAttribute('data-is-placeholder');
-                        finishSwap();
-                    }
+                    reader.readAsDataURL(picked);
                 };
-                reader.readAsDataURL(e.target.files[0]);
+                if (window.OP_TIFF && typeof window.OP_TIFF.isTiffFileOrMagic === 'function') {
+                    window.OP_TIFF.isTiffFileOrMagic(picked).then((isTiff) => {
+                        if (isTiff) {
+                            window.OP_TIFF.handleTargetReplacement(picked, el, { context: 'change-picture' });
+                        } else {
+                            applyStandardSwap();
+                        }
+                    });
+                } else {
+                    applyStandardSwap();
+                }
             }
         };
         input.click();

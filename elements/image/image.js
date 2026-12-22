@@ -3,8 +3,14 @@ function triggerUpload() { document.getElementById('img-upload').click(); }
 document.getElementById('img-upload').addEventListener('change', (e) => {
     if (e.target.files && e.target.files.length > 0) {
         if (typeof window.handleBatchImageFiles === 'function') {
-            window.handleBatchImageFiles(e.target.files);
+            window.handleBatchImageFiles(e.target.files, null, { context: 'insert-picture' });
         } else if (e.target.files[0]) {
+            const file = e.target.files[0];
+            if (window.OP_TIFF && window.OP_TIFF.isTiffFile(file)) {
+                window.OP_TIFF.handleSingleTiff(file, { context: 'insert-picture' });
+                e.target.value = '';
+                return;
+            }
             const reader = new FileReader();
             reader.onload = (evt) => {
                 const el = createWrapper(`<img src="${evt.target.result}">`);
@@ -18,7 +24,7 @@ document.getElementById('img-upload').addEventListener('change', (e) => {
                     }
                 }
             };
-            reader.readAsDataURL(e.target.files[0]);
+            reader.readAsDataURL(file);
         }
     }
     e.target.value = '';

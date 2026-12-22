@@ -1,4 +1,4 @@
-// Open Publisher UI Interactions (v5.31.2)
+// Open Publisher UI Interactions (v5.31.3)
 (function installRulerTrackingEngine() {
     console.log("🛠️ Ruler Tracking Engine initializing (Selection & Cursor Indicators v5.19.1)...");
 
@@ -922,16 +922,35 @@
         }
     }, false);
 
-    function handleDrop(e) {
+    async function handleDrop(e) {
         const dt = e.dataTransfer;
         const files = dt.files;
         if (!files || files.length === 0) return;
 
-        const imageFiles = Array.from(files).filter(f => f.type.startsWith('image/'));
-        const otherFiles = Array.from(files).filter(f => !f.type.startsWith('image/'));
+        const allDropped = Array.from(files);
+        const tiffFiles = [];
+        const imageFiles = [];
+        const otherFiles = [];
 
-        // --- A. HANDLE IMAGES (BATCH SMART SWAP) ---
-        if (imageFiles.length > 0) {
+        for (let i = 0; i < allDropped.length; i++) {
+            const f = allDropped[i];
+            if (window.OP_TIFF && await window.OP_TIFF.isTiffFileOrMagic(f)) {
+                tiffFiles.push(f);
+            } else if (f.type && f.type.startsWith('image/')) {
+                imageFiles.push(f);
+            } else {
+                otherFiles.push(f);
+            }
+        }
+
+        const allImageLike = imageFiles.concat(tiffFiles);
+
+        // --- A. HANDLE IMAGES & TIFFS (SMART SWAP OR BATCH) ---
+        if (allImageLike.length > 0) {
+            if (typeof DashboardSystem !== 'undefined' && DashboardSystem && typeof DashboardSystem.close === 'function') {
+                try { DashboardSystem.close(); } catch (err) {}
+            }
+
             let selectedTargets = [];
             if (state.multiSelected && state.multiSelected.length > 0) {
                 selectedTargets = state.multiSelected.filter(el => el.getAttribute('data-type') === 'image' || (window.getElementContentImage ? window.getElementContentImage(el) : Array.from(el.querySelectorAll('img')).find(img => !img.closest('.element-border-art, .border-art-wrapper, #native-border-art-border'))));
@@ -939,11 +958,21 @@
                 selectedTargets = [state.selectedEl];
             }
 
-            // If dropping exactly 1 image onto a single selected target/placeholder, do direct smart swap
-            if (imageFiles.length === 1 && selectedTargets.length === 1) {
+            const paperEl = document.getElementById('paper');
+            const rect = paperEl ? paperEl.getBoundingClientRect() : { left: 0, top: 0 };
+            const scale = typeof getScale === 'function' ? getScale() : 1;
+            let dropX = (e.clientX - rect.left) / scale;
+            let dropY = (e.clientY - rect.top) / scale;
+
+            // If dropping exactly 1 image/TIFF onto a single selected target/placeholder
+            if (allImageLike.length === 1 && selectedTargets.length === 1) {
                 const target = selectedTargets[0];
+                if (tiffFiles.length === 1 && window.OP_TIFF && typeof window.OP_TIFF.handleDropOnTarget === 'function') {
+                    window.OP_TIFF.handleDropOnTarget(tiffFiles[0], target, { x: dropX, y: dropY });
+                    return;
+                }
                 const img = target.querySelector('.element-content img') || target.querySelector('img');
-                if (img) {
+                if (img && imageFiles.length === 1) {
                     const reader = new FileReader();
                     reader.onload = function(evt) {
                         img.src = evt.target.result;
@@ -965,14 +994,10 @@
                 }
             }
 
-            const paperEl = document.getElementById('paper');
-            const rect = paperEl ? paperEl.getBoundingClientRect() : { left: 0, top: 0 };
-            const scale = typeof getScale === 'function' ? getScale() : 1;
-            let dropX = (e.clientX - rect.left) / scale;
-            let dropY = (e.clientY - rect.top) / scale;
-
-            // Route to unified batch image handler!
-            if (typeof window.handleBatchImageFiles === 'function') {
+            // Route TIFFs (or mixed image + TIFF drops) through OP_TIFF for silent single-page + queued multi-page handling
+            if (tiffFiles.length > 0 && window.OP_TIFF && typeof window.OP_TIFF.handleMixedImageBatch === 'function') {
+                window.OP_TIFF.handleMixedImageBatch(allImageLike, { x: dropX, y: dropY }, { context: 'canvas-drop' });
+            } else if (typeof window.handleBatchImageFiles === 'function') {
                 window.handleBatchImageFiles(imageFiles, { x: dropX, y: dropY });
             } else if (imageFiles.length === 1 && typeof window.insertSmartImage === 'function') {
                 const reader = new FileReader();
@@ -1028,7 +1053,7 @@
             aboutGroup.id = 'about-btn-group';
             aboutGroup.className = 'group';
             aboutGroup.innerHTML = `
-                <div class="tool-btn" onclick="window.showKnowledgeBase()"><img src="ui/icons/kb.webp?v=5.31.2" style="width:22px; height:22px; object-fit:contain; pointer-events:none; margin-bottom: 0px; filter: hue-rotate(var(--ui-theme-hue-shift, 0deg)) grayscale(var(--ui-theme-grayscale, 0%));">Knowledge<br>Base</div>
+                <div class="tool-btn" onclick="window.showKnowledgeBase()"><img src="ui/icons/kb.webp?v=5.31.3" style="width:22px; height:22px; object-fit:contain; pointer-events:none; margin-bottom: 0px; filter: hue-rotate(var(--ui-theme-hue-shift, 0deg)) grayscale(var(--ui-theme-grayscale, 0%));">Knowledge<br>Base</div>
                 <div class="tool-btn" onclick="window.showAboutDialog()"><i class="fas fa-info-circle"></i>About</div>
                 <div class="group-label">Help</div>
             `;
@@ -1503,7 +1528,7 @@
             <div class="about-container">
                 <div class="about-header">
                     <div class="about-title"><i class="v5-logo-icon"></i> Open Publisher</div>
-                    <div class="about-subtitle"><span>Free Online Desktop Publishing Tool</span> &bull; <a href="https://github.com/rmellis/open-publisher/releases/latest" target="_blank" rel="noopener noreferrer" class="about-version-link" title="View Release Notes">v5.31.2</a></div>
+                    <div class="about-subtitle"><span>Free Online Desktop Publishing Tool</span> &bull; <a href="https://github.com/rmellis/open-publisher/releases/latest" target="_blank" rel="noopener noreferrer" class="about-version-link" title="View Release Notes">v5.31.3</a></div>
                 </div>
                 
                 <div class="about-desc">
@@ -1512,7 +1537,7 @@
                     editing <span class="about-ext-chip ext-pdf">.pdf</span> files directly, as well as <span class="about-ext-chip ext-pub">.pub</span>, <span class="about-ext-chip ext-doc">.doc</span>, and <span class="about-ext-chip ext-docx">.docx</span> files via cloud conversion.</p>
                     <div class="about-action-btns" style="display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 10px;">
                         <a href="#" onclick="window.showKnowledgeBase(); return false;" class="about-action-btn about-kb-btn" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; background: var(--ui-theme-color); color: #fff; border-radius: 20px; text-decoration: none; font-weight: 600; font-size: 13px; transition: opacity 0.2s;" onmouseover="this.style.opacity='0.85'" onmouseout="this.style.opacity='1'">
-                            <img src="ui/icons/kb.webp?v=5.31.2" style="width:16px; height:16px; object-fit:contain; filter: brightness(0) invert(1);"> Open Knowledge Base
+                            <img src="ui/icons/kb.webp?v=5.31.3" style="width:16px; height:16px; object-fit:contain; filter: brightness(0) invert(1);"> Open Knowledge Base
                         </a>
                         <a href="https://www.facebook.com/people/OpenPublisher-Free-Desktop-Publishing/61595980781121/" target="_blank" rel="noopener noreferrer" class="about-action-btn about-fb-btn" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; background: #1877F2; color: #fff; border-radius: 20px; text-decoration: none; font-weight: 600; font-size: 13px; transition: opacity 0.2s;" onmouseover="this.style.opacity='0.85'" onmouseout="this.style.opacity='1'">
                             <i class="fab fa-facebook" style="font-size: 15px;"></i> Facebook Page
@@ -4710,16 +4735,22 @@
                         swapBtn.onclick = () => {
                             const fInput = document.createElement('input');
                             fInput.type = 'file';
-                            fInput.accept = 'image/*';
+                            fInput.accept = 'image/*,.tif,.tiff,image/tiff';
                             fInput.onchange = (ev) => {
                                 if (ev.target.files && ev.target.files[0]) {
-                                    const reader = new FileReader();
-                                    reader.onload = (loadEv) => {
-                                        imgItem.node.src = loadEv.target.result;
+                                    const picked = ev.target.files[0];
+                                    const applyUrl = (url) => {
+                                        imgItem.node.src = url;
                                         if (typeof pushHistory === 'function') pushHistory();
                                         if (typeof updateThumbnails === 'function') updateThumbnails();
                                     };
-                                    reader.readAsDataURL(ev.target.files[0]);
+                                    if (window.OP_TIFF && window.OP_TIFF.isTiffFile(picked)) {
+                                        window.OP_TIFF.decodeFileToDataUrl(picked, applyUrl);
+                                    } else {
+                                        const reader = new FileReader();
+                                        reader.onload = (loadEv) => applyUrl(loadEv.target.result);
+                                        reader.readAsDataURL(picked);
+                                    }
                                 }
                             };
                             fInput.click();
