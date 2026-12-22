@@ -35,7 +35,7 @@
   &nbsp;
   <a href="https://www.facebook.com/people/OpenPublisher-Free-Desktop-Publishing/61595980781121/"><img src="https://openpublisher.app/ui/icons/facebook.png?v=5.24.8" alt="Facebook Page" height="28"/></a>
   &nbsp;
-  <a href="https://www.youtube.com/@OpenPublisher"><img src="https://img.shields.io/badge/YouTube-Tutorials-FF0000?style=for-the-badge&logo=youtube&logoColor=white" alt="OpenPublisher YouTube Channel" height="28"/></a>
+  <a href="https://www.youtube.com/@OpenPublisher"><img src="ui/icons/youtube.png" alt="YouTube Tutorials" height="28"/></a>
 </p>
 
 ---
