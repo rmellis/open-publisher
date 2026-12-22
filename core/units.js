@@ -21,13 +21,17 @@
         'in': 'Inches (in)',
         'cm': 'Centimeters (cm)',
         'mm': 'Millimeters (mm)',
+        'pt': 'Points (pt)',
         'px': 'Pixels (px)'
     };
+
+    const STORAGE_KEY = 'opub_ruler_unit';
 
     const UnitConversionService = {
         PRESETS: PRESETS,
         DPI_PRESETS: DPI_PRESETS,
         UNIT_LABELS: UNIT_LABELS,
+        STORAGE_KEY: STORAGE_KEY,
 
         normalizeUnit: function(unit) {
             if (!unit) return 'in';
@@ -35,8 +39,71 @@
             if (u === 'inch' || u === 'inches' || u === 'in' || u === '"') return 'in';
             if (u === 'cm' || u === 'centimeter' || u === 'centimeters') return 'cm';
             if (u === 'mm' || u === 'millimeter' || u === 'millimeters') return 'mm';
+            if (u === 'pt' || u === 'point' || u === 'points') return 'pt';
             if (u === 'px' || u === 'pixel' || u === 'pixels') return 'px';
             return 'in';
+        },
+
+        getSavedUnit: function() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved && saved.trim()) return this.normalizeUnit(saved);
+            } catch (_) {}
+            return null;
+        },
+
+        getActiveUnit: function() {
+            if (typeof state !== 'undefined' && state) {
+                if (state._userExplicitRulerUnit) {
+                    if (state.unit) return this.normalizeUnit(state.unit);
+                    if (state.rulerUnit) return this.normalizeUnit(state.rulerUnit);
+                }
+            }
+            const saved = this.getSavedUnit();
+            if (saved) return saved;
+            if (typeof state !== 'undefined' && state) {
+                if (state.unit) return this.normalizeUnit(state.unit);
+                if (state.rulerUnit) return this.normalizeUnit(state.rulerUnit);
+            }
+            return 'cm';
+        },
+
+        setActiveUnit: function(unit, opts) {
+            const options = opts || {};
+            const normalized = this.normalizeUnit(unit || 'cm');
+            if (options.persist !== false) {
+                try { localStorage.setItem(STORAGE_KEY, normalized); } catch (_) {}
+            }
+            if (typeof state !== 'undefined' && state) {
+                state.unit = normalized;
+                state.rulerUnit = normalized;
+                state._userExplicitRulerUnit = true;
+            }
+            if (typeof window.syncRulers === 'function') {
+                try { window.syncRulers(); } catch (_) {}
+            }
+            if (window.DimensionControlService && typeof window.DimensionControlService.sync === 'function') {
+                try { window.DimensionControlService.sync(null, true); } catch (_) {}
+            }
+            try {
+                window.dispatchEvent(new CustomEvent('op:unit-changed', { detail: { unit: normalized } }));
+            } catch (_) {}
+            if (options.recordHistory === true && typeof window.pushHistory === 'function') {
+                try { window.pushHistory(); } catch (_) {}
+            }
+            return normalized;
+        },
+
+        getStepForUnit: function(unit, isShift) {
+            const u = this.normalizeUnit(unit || this.getActiveUnit());
+            switch (u) {
+                case 'in': return isShift ? 0.25 : 0.05;
+                case 'cm': return isShift ? 0.5 : 0.1;
+                case 'mm': return isShift ? 5.0 : 1.0;
+                case 'pt': return isShift ? 6.0 : 1.0;
+                case 'px':
+                default: return isShift ? 10.0 : 1.0;
+            }
         },
 
         toPixels: function(val, unit, dpi = 96) {
@@ -50,6 +117,8 @@
                     return Math.round((num / 2.54) * d);
                 case 'mm':
                     return Math.round((num / 25.4) * d);
+                case 'pt':
+                    return Math.round((num / 72) * d);
                 case 'px':
                 default:
                     return Math.round(num);
@@ -67,6 +136,8 @@
                     return (num / d) * 2.54;
                 case 'mm':
                     return (num / d) * 25.4;
+                case 'pt':
+                    return (num / d) * 72;
                 case 'px':
                 default:
                     return num;
@@ -90,10 +161,12 @@
             let inVal = num;
             if (from === 'cm') inVal = num / 2.54;
             else if (from === 'mm') inVal = num / 25.4;
+            else if (from === 'pt') inVal = num / 72;
 
             if (to === 'in') return inVal;
             if (to === 'cm') return inVal * 2.54;
             if (to === 'mm') return inVal * 25.4;
+            if (to === 'pt') return inVal * 72;
 
             return num;
         },
@@ -101,13 +174,10 @@
         formatValue: function(val, unit) {
             const num = parseFloat(val) || 0;
             const u = this.normalizeUnit(unit);
-            if (u === 'in') {
+            if (u === 'in' || u === 'cm') {
                 return parseFloat(num.toFixed(2));
             }
-            if (u === 'cm') {
-                return parseFloat(num.toFixed(2));
-            }
-            if (u === 'mm') {
+            if (u === 'mm' || u === 'pt') {
                 return parseFloat(num.toFixed(1));
             }
             return Math.round(num);
@@ -133,6 +203,9 @@
             } else if (u === 'cm') {
                 widthVal = preset.widthMm / 10;
                 heightVal = preset.heightMm / 10;
+            } else if (u === 'pt') {
+                widthVal = preset.widthIn * 72;
+                heightVal = preset.heightIn * 72;
             } else { // px
                 widthVal = this.toPixels(preset.widthIn, 'in', d);
                 heightVal = this.toPixels(preset.heightIn, 'in', d);
@@ -193,4 +266,10 @@
     };
 
     window.UnitConversionService = UnitConversionService;
+    window.setActiveMeasurementUnit = function(unit, opts) {
+        return UnitConversionService.setActiveUnit(unit, opts);
+    };
+    window.getActiveMeasurementUnit = function() {
+        return UnitConversionService.getActiveUnit();
+    };
 })();

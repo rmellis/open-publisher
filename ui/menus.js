@@ -125,12 +125,15 @@ const ContextMenuSystem = {
             html += this.buildItem('About Open Publisher', 'fa-info-circle', 'if(window.showAboutDialog) window.showAboutDialog()');
         }
         else if (isRuler) {
-            const currentUnit = (typeof state !== 'undefined' && state._userExplicitRulerUnit && state.rulerUnit) ? state.rulerUnit : 'cm';
+            const currentUnit = (window.UnitConversionService && typeof window.UnitConversionService.getActiveUnit === 'function')
+                ? window.UnitConversionService.getActiveUnit()
+                : ((typeof state !== 'undefined' && state._userExplicitRulerUnit && (state.unit || state.rulerUnit)) ? (state.unit || state.rulerUnit) : 'cm');
             const checkIcon = '<i class="fas fa-check" style="margin-left: auto; color: var(--ui-theme-color); -webkit-text-stroke: 1px var(--ui-theme-color);"></i>';
             
             html += this.buildItem('Centimeters (cm)' + (currentUnit === 'cm' ? checkIcon : ''), 'fa-ruler-horizontal', "if(window.setRulerUnit) window.setRulerUnit('cm')");
             html += this.buildItem('Inches (in)' + (currentUnit === 'in' ? checkIcon : ''), 'fa-ruler-horizontal', "if(window.setRulerUnit) window.setRulerUnit('in')");
             html += this.buildItem('Millimeters (mm)' + (currentUnit === 'mm' ? checkIcon : ''), 'fa-ruler-horizontal', "if(window.setRulerUnit) window.setRulerUnit('mm')");
+            html += this.buildItem('Points (pt)' + (currentUnit === 'pt' ? checkIcon : ''), 'fa-ruler-horizontal', "if(window.setRulerUnit) window.setRulerUnit('pt')");
             html += this.buildItem('Pixels (px)' + (currentUnit === 'px' ? checkIcon : ''), 'fa-ruler-horizontal', "if(window.setRulerUnit) window.setRulerUnit('px')");
 
             html += this.buildDivider();

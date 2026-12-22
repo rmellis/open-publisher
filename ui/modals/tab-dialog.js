@@ -1,5 +1,46 @@
 window.tabDialog = {
     tabs: [],
+
+    _getUnitContext: function() {
+        const ucs = window.UnitConversionService || null;
+        const unit = (ucs && typeof ucs.getActiveUnit === 'function')
+            ? ucs.getActiveUnit()
+            : ((typeof state !== 'undefined' && state && (state.unit || state.rulerUnit)) || 'cm');
+        let dpi = 96;
+        if (typeof state !== 'undefined' && state) {
+            const pd = (state.pages && state.pages[state.currentPageIndex])
+                ? parseFloat(state.pages[state.currentPageIndex].dpi)
+                : NaN;
+            dpi = (pd > 0) ? pd : (parseFloat(state.dpi) || 96);
+        }
+        return { unit, dpi, ucs };
+    },
+
+    _pxToUnitStr: function(px) {
+        const { unit, dpi, ucs } = this._getUnitContext();
+        const val = (ucs && typeof ucs.fromPixels === 'function')
+            ? ucs.formatValue(ucs.fromPixels(px, unit, dpi), unit)
+            : Math.round(px);
+        return `${val} ${unit}`;
+    },
+
+    _parsePosToPx: function(raw) {
+        const { unit: activeUnit, dpi, ucs } = this._getUnitContext();
+        const s = String(raw === null || raw === undefined ? '' : raw).trim();
+        if (!s) return NaN;
+        let unit = activeUnit;
+        let numStr = s;
+        const um = s.match(/(cm|mm|in|inch|inches|"|pt|px)$/i);
+        if (um) {
+            let m = um[1].toLowerCase();
+            if (m === 'inch' || m === 'inches' || m === '"') m = 'in';
+            unit = m;
+            numStr = s.slice(0, s.length - um[0].length).trim();
+        }
+        const num = parseFloat(numStr.replace(',', '.'));
+        if (isNaN(num) || num <= 0) return NaN;
+        return (ucs && typeof ucs.toPixels === 'function') ? ucs.toPixels(num, unit, dpi) : Math.round(num);
+    },
     
     open: function() {
         if (!window._activeIndentBlock) {
@@ -9,6 +50,10 @@ window.tabDialog = {
         
         const rawTabs = window._activeIndentBlock.getAttribute('data-tabs');
         this.tabs = rawTabs ? JSON.parse(rawTabs) : [];
+        const { unit, dpi, ucs } = this._getUnitContext();
+        const defaultInputVal = (ucs && typeof ucs.fromPixels === 'function')
+            ? ucs.formatValue(ucs.fromPixels(100, unit, dpi), unit)
+            : 100;
         
         const html = `
             <div style="width: 380px; font-size: 13px;">
@@ -17,8 +62,8 @@ window.tabDialog = {
                 </p>
                 <div style="display: flex; gap: 15px;">
                     <div style="flex: 1;">
-                        <label style="font-weight: bold; margin-bottom: 5px; display: block;">Tab stop position:</label>
-                        <input type="text" id="tab-position-input" value="100" style="width: 100%; box-sizing: border-box; margin-bottom: 8px; padding: 4px; border: 1px solid #999;">
+                        <label style="font-weight: bold; margin-bottom: 5px; display: block;"><span>Tab stop position:</span> <span style="font-weight: normal; color: #666;">(${unit})</span></label>
+                        <input type="text" id="tab-position-input" value="${defaultInputVal}" style="width: 100%; box-sizing: border-box; margin-bottom: 8px; padding: 4px; border: 1px solid #999;">
                         <select id="tab-list" size="8" style="width: 100%; box-sizing: border-box; height: 120px; border: 1px solid #999;"></select>
                     </div>
                     <div style="flex: 1;">
@@ -69,14 +114,14 @@ window.tabDialog = {
             const opt = document.createElement('option');
             opt.value = t.pos;
             let leaderText = t.leader === 'none' ? '' : ` (${t.leader})`;
-            opt.textContent = `${t.pos}px - ${t.align}${leaderText}`;
+            opt.textContent = `${this._pxToUnitStr(t.pos)} - ${t.align}${leaderText}`;
             list.appendChild(opt);
         });
     },
     
     setTab: function() {
         const posInput = document.getElementById('tab-position-input').value;
-        const pos = parseFloat(posInput);
+        const pos = this._parsePosToPx(posInput);
         if (isNaN(pos) || pos <= 0) return;
         
         const align = document.querySelector('input[name="tab-align"]:checked').value;

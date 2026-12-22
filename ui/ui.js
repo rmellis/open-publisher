@@ -3150,7 +3150,7 @@ window.ContextRibbonSystem = {
                                 <input type="checkbox" class="ribbon-dim-lock" id="ribbon-el-lock" style="margin:0 3px 0 0; cursor:pointer; accent-color: var(--ui-theme-color);" onchange="if(window.DimensionControlService) window.DimensionControlService.toggleAspectLock(this.checked); else if(ContextRibbonActions) ContextRibbonActions.toggleAspectLock(this.checked);">
                                 <span class="ribbon-mini-label" style="user-select:none; cursor:pointer; font-size:10px;">Lock Ratio</span>
                             </label>
-                            <span class="ribbon-mini-label ribbon-dim-unit" style="font-weight:600; font-size:10px; opacity:0.85; padding:0 2px; cursor:pointer;" onclick="if(window.showSizePositionModal) window.showSizePositionModal();" title="Active unit (Click for Size & Position dialog)">cm</span>
+                            <span class="ribbon-mini-label ribbon-dim-unit" style="font-weight:600; font-size:10px; opacity:0.85; padding:0 2px; cursor:pointer;" onclick="if(window.showSizePositionModal) window.showSizePositionModal();" title="Active unit (Click for Size & Position dialog)">${(window.UnitConversionService && window.UnitConversionService.getActiveUnit) ? window.UnitConversionService.getActiveUnit() : ((typeof state !== 'undefined' && (state.unit || state.rulerUnit)) || 'cm')}</span>
                         </div>
                     </div>
                     <div class="tool-btn" onclick="if(window.showSizePositionModal) window.showSizePositionModal();" title="Size & Position Dialog (Exact Precision)">

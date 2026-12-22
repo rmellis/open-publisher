@@ -18552,3 +18552,9 @@ body.dark-mode .modern-select.op-col-color-select .op-col-color-hex {
         display: none !important;
     }
 }
+body.dark-mode .about-directory-icon {
+    background: rgba(255, 255, 255, 0.92);
+    padding: 1px;
+    border-radius: 3px;
+    box-sizing: border-box;
+}

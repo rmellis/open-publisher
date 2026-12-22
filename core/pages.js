@@ -1209,7 +1209,9 @@ function deletePage(index, event) {
 
 function handleNewDocument() {
     const activeDpi = (typeof state !== 'undefined' && state.dpi) ? state.dpi : 96;
-    const activeUnit = (typeof state !== 'undefined' && state.unit) ? state.unit : 'cm';
+    const activeUnit = (window.UnitConversionService && typeof window.UnitConversionService.getActiveUnit === 'function')
+        ? window.UnitConversionService.getActiveUnit()
+        : ((typeof state !== 'undefined' && (state.unit || state.rulerUnit)) ? (state.unit || state.rulerUnit) : 'cm');
 
     const ucs = window.UnitConversionService || {
         toPixels: (v, u, d) => Math.round(parseFloat(v) || 0),
@@ -1262,6 +1264,7 @@ function handleNewDocument() {
                     <option value="cm" ${activeUnit === 'cm' ? 'selected' : ''}>Centimeters (cm)</option>
                     <option value="in" ${activeUnit === 'in' ? 'selected' : ''}>Inches (in)</option>
                     <option value="mm" ${activeUnit === 'mm' ? 'selected' : ''}>Millimeters (mm)</option>
+                    <option value="pt" ${activeUnit === 'pt' ? 'selected' : ''}>Points (pt)</option>
                     <option value="px" ${activeUnit === 'px' ? 'selected' : ''}>Pixels (px)</option>
                 </select>
             </div>
@@ -1320,7 +1323,12 @@ function handleNewDocument() {
             state.history = [];
             state.historyIndex = -1;
             state.dpi = d;
-            state.unit = u;
+            if (window.UnitConversionService && typeof window.UnitConversionService.setActiveUnit === 'function') {
+                window.UnitConversionService.setActiveUnit(u, { persist: true, recordHistory: false });
+            } else {
+                state.unit = u;
+                state.rulerUnit = u;
+            }
             const titleEl = document.getElementById('doc-title');
             if (titleEl) {
                 titleEl.innerText = (window.OPI18n && typeof window.OPI18n.getDefaultDocumentTitle === 'function')

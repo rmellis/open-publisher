@@ -334,13 +334,21 @@
             state.margins = loadedMargins;
             state.marginsDpi = loadedMarginsDpi;
         }
-        state.unit = data.unit || 'cm';
-        if (data.rulerUnit && data.rulerUnitExplicit) {
-            state.rulerUnit = data.rulerUnit;
+        const savedGlobalUnit = (window.UnitConversionService && typeof window.UnitConversionService.getSavedUnit === 'function')
+            ? window.UnitConversionService.getSavedUnit()
+            : null;
+        if (savedGlobalUnit) {
+            state.unit = savedGlobalUnit;
+            state.rulerUnit = savedGlobalUnit;
             state._userExplicitRulerUnit = true;
         } else {
-            state.rulerUnit = 'cm';
-            state._userExplicitRulerUnit = false;
+            const docUnit = (data.rulerUnit && data.rulerUnitExplicit) ? data.rulerUnit : (data.unit || 'cm');
+            state.unit = docUnit;
+            state.rulerUnit = docUnit;
+            state._userExplicitRulerUnit = !!(data.rulerUnit && data.rulerUnitExplicit);
+        }
+        if (window.DimensionControlService && typeof window.DimensionControlService.sync === 'function') {
+            window.DimensionControlService.sync(null, true);
         }
         
         if (data.isSpreadMode !== undefined) {

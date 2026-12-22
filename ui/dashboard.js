@@ -295,7 +295,7 @@ window.DashboardSystem = {
     loadTemplates: function() {
         const url = (typeof window.getTemplateAssetUrl === 'function')
             ? window.getTemplateAssetUrl('elements/templates/template-index.json')
-            : (window.location && window.location.protocol === 'file:' ? 'elements/templates/template-index.json' : 'elements/templates/template-index.json?v=5.31.0');
+            : (window.location && window.location.protocol === 'file:' ? 'elements/templates/template-index.json' : 'elements/templates/template-index.json?v=5.31.1');
         fetch(url)
             .then(res => res.json())
             .then(data => {
@@ -392,7 +392,7 @@ window.DashboardSystem = {
             ? window.getTemplateAssetUrl(`elements/templates/thumbnails/${thumbFile}`)
             : (window.location && window.location.protocol === 'file:' 
                 ? `elements/templates/thumbnails/${thumbFile}` 
-                : `elements/templates/thumbnails/${thumbFile}?v=5.31.0`);
+                : `elements/templates/thumbnails/${thumbFile}?v=5.31.1`);
 
         div.innerHTML = `
             <div class="dashboard-template-preview" style="height:${cardHeight}px; background:var(--ruler-bg, #f4f4f4); position:relative; overflow:hidden; display:flex; align-items:center; justify-content:center;">
@@ -428,7 +428,7 @@ window.DashboardSystem = {
         div.onclick = () => {
             const fileUrl = (typeof window.getTemplateAssetUrl === 'function')
                 ? window.getTemplateAssetUrl(`elements/templates/files/${t.file}`)
-                : (window.location && window.location.protocol === 'file:' ? `elements/templates/files/${t.file}` : `elements/templates/files/${t.file}?v=5.31.0`);
+                : (window.location && window.location.protocol === 'file:' ? `elements/templates/files/${t.file}` : `elements/templates/files/${t.file}?v=5.31.1`);
             
             const titleEl = div.querySelector('.dashboard-template-title');
             const origTitle = t.name;
@@ -463,7 +463,7 @@ window.DashboardSystem = {
         if (!previewContainer) return;
         const fileUrl = (typeof window.getTemplateAssetUrl === 'function')
             ? window.getTemplateAssetUrl(`elements/templates/files/${fileName}`)
-            : (window.location && window.location.protocol === 'file:' ? `elements/templates/files/${fileName}` : `elements/templates/files/${fileName}?v=5.31.0`);
+            : (window.location && window.location.protocol === 'file:' ? `elements/templates/files/${fileName}` : `elements/templates/files/${fileName}?v=5.31.1`);
 
         fetch(fileUrl)
             .then(res => res.json())
@@ -902,7 +902,11 @@ window.DashboardSystem = {
                     
                     const fileData = file.data || {};
                     state.dpi = fileData.dpi || (fileData.pages && fileData.pages[0] && fileData.pages[0].dpi) || 96;
-                    state.unit = fileData.unit || 'cm';
+                    const savedGlobalUnit = (window.UnitConversionService && typeof window.UnitConversionService.getSavedUnit === 'function')
+                        ? window.UnitConversionService.getSavedUnit()
+                        : null;
+                    const resolvedUnit = savedGlobalUnit || ((fileData.rulerUnit && fileData.rulerUnitExplicit) ? fileData.rulerUnit : (fileData.unit || 'cm'));
+                    state.unit = resolvedUnit;
                     state.format = fileData.format || (fileData.pages && fileData.pages[0] && fileData.pages[0].format) || (file.pageSize !== 'Custom' ? file.pageSize : null) || null;
                     state.margins = fileData.margins;
                     state.marginsDpi = fileData.marginsDpi || state.dpi;
@@ -912,8 +916,11 @@ window.DashboardSystem = {
                     state.coverPageAlone = (typeof fileData.coverPageAlone === 'boolean') ? fileData.coverPageAlone : true;
                     state.rulerOriginX = fileData.rulerOriginX || 0;
                     state.rulerOriginY = fileData.rulerOriginY || 0;
-                    state.rulerUnit = fileData.rulerUnit || 'cm';
-                    state._userExplicitRulerUnit = !!fileData.rulerUnitExplicit;
+                    state.rulerUnit = resolvedUnit;
+                    state._userExplicitRulerUnit = !!(savedGlobalUnit || fileData.rulerUnitExplicit);
+                    if (window.DimensionControlService && typeof window.DimensionControlService.sync === 'function') {
+                        window.DimensionControlService.sync(null, true);
+                    }
                     state.documentProperties = fileData.documentProperties || { author: '', company: '', subject: '', keywords: '' };
 
                     state.pages = JSON.parse(JSON.stringify(fileData.pages || []));

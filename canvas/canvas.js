@@ -115,12 +115,21 @@ window.initRulers = function() {
     setTimeout(window.syncRulers, 50);
 };
 
-window.setRulerUnit = function(unit) {
+window.setRulerUnit = function(unit, opts) {
+    if (window.UnitConversionService && typeof window.UnitConversionService.setActiveUnit === 'function') {
+        const merged = Object.assign({ persist: true, recordHistory: true }, opts || {});
+        return window.UnitConversionService.setActiveUnit(unit, merged);
+    }
     if (typeof state !== 'undefined') {
+        state.unit = unit;
         state.rulerUnit = unit;
         state._userExplicitRulerUnit = true;
+        try { localStorage.setItem('opub_ruler_unit', unit); } catch (_) {}
         if (typeof window.syncRulers === 'function') window.syncRulers();
-        if (typeof pushHistory === 'function') pushHistory();
+        if (window.DimensionControlService && typeof window.DimensionControlService.sync === 'function') {
+            window.DimensionControlService.sync(null, true);
+        }
+        if ((!opts || opts.recordHistory !== false) && typeof pushHistory === 'function') pushHistory();
     }
 };
 
@@ -207,8 +216,10 @@ window.syncRulers = function() {
         || (typeof state !== 'undefined' && parseFloat(state.dpi)) 
         || 96;
 
-    // Default ruler unit to cm (standard for desktop publishing in metric regions and Open Publisher's historical default)
-    const rulerUnit = (typeof state !== 'undefined' && state._userExplicitRulerUnit && state.rulerUnit) ? state.rulerUnit : 'cm';
+    // Resolve active measurement unit from canonical UnitConversionService (defaults to cm)
+    const rulerUnit = (window.UnitConversionService && typeof window.UnitConversionService.getActiveUnit === 'function')
+        ? window.UnitConversionService.getActiveUnit()
+        : ((typeof state !== 'undefined' && state._userExplicitRulerUnit && (state.unit || state.rulerUnit)) ? (state.unit || state.rulerUnit) : 'cm');
 
     // High-DPI screen support for ultimate crispness (Retina displays)
     const dpr = window.devicePixelRatio || 1; 
@@ -338,6 +349,64 @@ window.syncRulers = function() {
 
             if (isMajor && Math.round(roundedUnit) % labelStep === 0) {
                 vCtx.fillText(Math.round(roundedUnit), 2, lineY + 10);
+            }
+        }
+        vCtx.stroke();
+    } else if (rulerUnit === 'pt') {
+        // --- POINTS (1 in = 72 pt) RULER ---
+        const pxPerPt = pageDpi / 72;
+        let labelStepPt = 72;
+        let tickStepPt = 6;
+        if (effectiveZoom >= 1.5) {
+            labelStepPt = 36;
+            tickStepPt = 6;
+        } else if (effectiveZoom >= 0.6) {
+            labelStepPt = 72;
+            tickStepPt = 12;
+        } else if (effectiveZoom >= 0.25) {
+            labelStepPt = 144;
+            tickStepPt = 24;
+        } else {
+            labelStepPt = 288;
+            tickStepPt = 36;
+        }
+
+        const startH = Math.floor(-offsetX / (pxPerPt * zoom) / tickStepPt) * tickStepPt;
+        const endH = Math.ceil((hRect.width - offsetX) / (pxPerPt * zoom) / tickStepPt) * tickStepPt;
+
+        hCtx.beginPath();
+        for (let pt = startH; pt <= endH; pt += tickStepPt) {
+            const pos = offsetX + (pt * pxPerPt * zoom);
+            const lineX = Math.floor(pos) + 0.5;
+            let tickH = 4;
+            if (pt % labelStepPt === 0) tickH = hRect.height;
+            else if (pt % (labelStepPt / 2) === 0) tickH = hRect.height * 0.55;
+
+            hCtx.moveTo(lineX, hRect.height - tickH);
+            hCtx.lineTo(lineX, hRect.height);
+
+            if (pt % labelStepPt === 0) {
+                hCtx.fillText(pt, lineX + 3, 10);
+            }
+        }
+        hCtx.stroke();
+
+        const startV = Math.floor(-offsetY / (pxPerPt * zoom) / tickStepPt) * tickStepPt;
+        const endV = Math.ceil((vRect.height - offsetY) / (pxPerPt * zoom) / tickStepPt) * tickStepPt;
+
+        vCtx.beginPath();
+        for (let pt = startV; pt <= endV; pt += tickStepPt) {
+            const pos = offsetY + (pt * pxPerPt * zoom);
+            const lineY = Math.floor(pos) + 0.5;
+            let tickW = 4;
+            if (pt % labelStepPt === 0) tickW = vRect.width;
+            else if (pt % (labelStepPt / 2) === 0) tickW = vRect.width * 0.55;
+
+            vCtx.moveTo(vRect.width - tickW, lineY);
+            vCtx.lineTo(vRect.width, lineY);
+
+            if (pt % labelStepPt === 0) {
+                vCtx.fillText(pt, 2, lineY + 10);
             }
         }
         vCtx.stroke();

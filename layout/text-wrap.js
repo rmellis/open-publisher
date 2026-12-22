@@ -3073,6 +3073,51 @@
         let draftMode = cfg.mode;
         let draftSide = cfg.side;
 
+        const ucs = window.UnitConversionService || null;
+        const activeUnit = (ucs && typeof ucs.getActiveUnit === 'function')
+            ? ucs.getActiveUnit()
+            : ((typeof state !== 'undefined' && state && (state.unit || state.rulerUnit)) || 'cm');
+        const activeDpi = (() => {
+            if (typeof state !== 'undefined' && state) {
+                const pd = (state.pages && state.pages[state.currentPageIndex])
+                    ? parseFloat(state.pages[state.currentPageIndex].dpi)
+                    : NaN;
+                if (pd > 0) return pd;
+                if (state.dpi) return parseFloat(state.dpi) || 96;
+            }
+            return 96;
+        })();
+        const pxToActiveUnit = (px) => {
+            if (ucs && typeof ucs.fromPixels === 'function') {
+                return ucs.formatValue(ucs.fromPixels(px, activeUnit, activeDpi), activeUnit);
+            }
+            return Math.round(px);
+        };
+        const parseMarginInputToPx = (raw, fallbackPx) => {
+            const s = String(raw === null || raw === undefined ? '' : raw).trim();
+            if (!s) return clampNum(fallbackPx, 0, 200, DEFAULT_MARGIN);
+            let unit = activeUnit;
+            let numStr = s;
+            const um = s.match(/(cm|mm|in|inch|inches|"|pt|px)$/i);
+            if (um) {
+                let m = um[1].toLowerCase();
+                if (m === 'inch' || m === 'inches' || m === '"') m = 'in';
+                unit = m;
+                numStr = s.slice(0, s.length - um[0].length).trim();
+            }
+            const val = parseFloat(numStr.replace(',', '.'));
+            if (!Number.isFinite(val)) return clampNum(fallbackPx, 0, 200, DEFAULT_MARGIN);
+            const pxVal = (ucs && typeof ucs.toPixels === 'function') ? ucs.toPixels(val, unit, activeDpi) : Math.round(val);
+            return clampNum(pxVal, 0, 200, DEFAULT_MARGIN);
+        };
+        const unitStep = (ucs && typeof ucs.getStepForUnit === 'function')
+            ? ucs.getStepForUnit(activeUnit, false)
+            : (activeUnit === 'in' ? 0.05 : (activeUnit === 'cm' ? 0.1 : 1));
+        const unitShiftStep = (ucs && typeof ucs.getStepForUnit === 'function')
+            ? ucs.getStepForUnit(activeUnit, true)
+            : unitStep * 5;
+        const maxInActiveUnit = pxToActiveUnit(200);
+
         const presetCardsHtml = MODE_META.map(m => `
             <button type="button" class="op-wrap-preset-card${m.id === draftMode ? ' selected' : ''}" data-preset-mode="${m.id}" title="${tr(m.desc)}">
                 <span class="op-wrap-preset-icon">${getModeIconSvg(m.id, 28)}</span>
@@ -3094,18 +3139,18 @@
             </label>
         `).join('');
 
-        const renderMarginSpinner = (id, label, val) => `
+        const renderMarginSpinner = (id, label, valPx) => `
             <div class="op-wrap-margin-field" data-margin-field="${id}">
                 <label class="op-wrap-margin-lbl" for="${id}">${tr(label)}</label>
                 <div class="op-wrap-margin-ctrl">
                     <div class="modern-spinner op-wrap-spinner">
-                        <input type="text" inputmode="numeric" id="${id}" class="op-wrap-spin-input" value="${Math.round(val)}" aria-label="${tr(label)} (px)">
+                        <input type="text" inputmode="decimal" id="${id}" class="op-wrap-spin-input" value="${pxToActiveUnit(valPx)}" aria-label="${tr(label)} (${activeUnit})">
                         <div class="spin-btns">
                             <div class="op-wrap-spin-btn" data-spin-target="${id}" data-spin-delta="1" role="button" tabindex="-1" aria-label="Increase"><i class="fas fa-chevron-up"></i></div>
                             <div class="op-wrap-spin-btn" data-spin-target="${id}" data-spin-delta="-1" role="button" tabindex="-1" aria-label="Decrease"><i class="fas fa-chevron-down"></i></div>
                         </div>
                     </div>
-                    <span class="op-wrap-unit-lbl">px</span>
+                    <span class="op-wrap-unit-lbl">${activeUnit}</span>
                 </div>
             </div>
         `;
@@ -3160,10 +3205,10 @@
             const patch = {
                 mode: draftMode,
                 side: checkedSide ? checkedSide.value : draftSide,
-                marginTop: clampNum(topEl ? topEl.value : DEFAULT_MARGIN, 0, 200, DEFAULT_MARGIN),
-                marginBottom: clampNum(bottomEl ? bottomEl.value : DEFAULT_MARGIN, 0, 200, DEFAULT_MARGIN),
-                marginLeft: clampNum(leftEl ? leftEl.value : DEFAULT_MARGIN, 0, 200, DEFAULT_MARGIN),
-                marginRight: clampNum(rightEl ? rightEl.value : DEFAULT_MARGIN, 0, 200, DEFAULT_MARGIN)
+                marginTop: parseMarginInputToPx(topEl ? topEl.value : '', DEFAULT_MARGIN),
+                marginBottom: parseMarginInputToPx(bottomEl ? bottomEl.value : '', DEFAULT_MARGIN),
+                marginLeft: parseMarginInputToPx(leftEl ? leftEl.value : '', DEFAULT_MARGIN),
+                marginRight: parseMarginInputToPx(rightEl ? rightEl.value : '', DEFAULT_MARGIN)
             };
 
             targets.forEach(el => setWrapConfigOnElement(el, patch));
@@ -3211,11 +3256,13 @@
             if (spinHoldTimeout) { clearTimeout(spinHoldTimeout); spinHoldTimeout = null; }
             if (spinHoldInterval) { clearInterval(spinHoldInterval); spinHoldInterval = null; }
         };
-        const stepSpinnerInput = (inp, delta) => {
+        const stepSpinnerInput = (inp, dir, isShift) => {
             if (!inp || inp.disabled) return;
-            const curVal = clampNum(inp.value, 0, 200, DEFAULT_MARGIN);
-            const nextVal = Math.round(clampNum(curVal + delta, 0, 200, DEFAULT_MARGIN));
-            inp.value = String(nextVal);
+            const curPx = parseMarginInputToPx(inp.value, DEFAULT_MARGIN);
+            const curUnit = (ucs && typeof ucs.fromPixels === 'function') ? ucs.fromPixels(curPx, activeUnit, activeDpi) : curPx;
+            const step = isShift ? unitShiftStep : unitStep;
+            const nextUnit = clampNum(curUnit + (dir * step), 0, maxInActiveUnit, pxToActiveUnit(DEFAULT_MARGIN));
+            inp.value = String(ucs ? ucs.formatValue(nextUnit, activeUnit) : Math.round(nextUnit));
         };
 
         const marginsSectionEl = document.getElementById('op-wrap-margins-section');
@@ -3225,18 +3272,18 @@
                     if (inp.disabled) return;
                     if (e.key === 'ArrowUp') {
                         e.preventDefault();
-                        stepSpinnerInput(inp, e.shiftKey ? 5 : 1);
+                        stepSpinnerInput(inp, 1, e.shiftKey);
                     } else if (e.key === 'ArrowDown') {
                         e.preventDefault();
-                        stepSpinnerInput(inp, e.shiftKey ? -5 : -1);
+                        stepSpinnerInput(inp, -1, e.shiftKey);
                     }
                 });
-                inp.addEventListener('blur', () => {
-                    inp.value = String(Math.round(clampNum(inp.value, 0, 200, DEFAULT_MARGIN)));
-                });
-                inp.addEventListener('change', () => {
-                    inp.value = String(Math.round(clampNum(inp.value, 0, 200, DEFAULT_MARGIN)));
-                });
+                const normalizeField = () => {
+                    const pxVal = parseMarginInputToPx(inp.value, DEFAULT_MARGIN);
+                    inp.value = String(pxToActiveUnit(pxVal));
+                };
+                inp.addEventListener('blur', normalizeField);
+                inp.addEventListener('change', normalizeField);
             });
 
             marginsSectionEl.querySelectorAll('.op-wrap-spin-btn').forEach(btn => {
@@ -3244,16 +3291,16 @@
                     e.preventDefault();
                     stopSpinHold();
                     const targetId = btn.getAttribute('data-spin-target');
-                    const baseDelta = parseInt(btn.getAttribute('data-spin-delta'), 10) || 1;
-                    const delta = e.shiftKey ? baseDelta * 5 : baseDelta;
+                    const dir = (parseInt(btn.getAttribute('data-spin-delta'), 10) || 1) >= 0 ? 1 : -1;
+                    const isShift = !!e.shiftKey;
                     const inp = document.getElementById(targetId);
                     if (!inp || inp.disabled) return;
-                    stepSpinnerInput(inp, delta);
+                    stepSpinnerInput(inp, dir, isShift);
                     window.addEventListener('mouseup', stopSpinHold, { once: true });
                     spinHoldTimeout = setTimeout(() => {
                         spinHoldInterval = setInterval(() => {
                             if (!inp.isConnected || inp.disabled) { stopSpinHold(); return; }
-                            stepSpinnerInput(inp, delta);
+                            stepSpinnerInput(inp, dir, isShift);
                         }, 65);
                     }, 340);
                 };
@@ -3292,11 +3339,12 @@
         const resetBtn = document.getElementById('op-wrap-reset-defaults');
         if (resetBtn) {
             resetBtn.addEventListener('click', () => {
+                const defaultInUnit = pxToActiveUnit(DEFAULT_MARGIN);
                 const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = String(v); };
-                setVal('op-wrap-m-top', DEFAULT_MARGIN);
-                setVal('op-wrap-m-bottom', DEFAULT_MARGIN);
-                setVal('op-wrap-m-left', DEFAULT_MARGIN);
-                setVal('op-wrap-m-right', DEFAULT_MARGIN);
+                setVal('op-wrap-m-top', defaultInUnit);
+                setVal('op-wrap-m-bottom', defaultInUnit);
+                setVal('op-wrap-m-left', defaultInUnit);
+                setVal('op-wrap-m-right', defaultInUnit);
                 const bothRadio = document.querySelector('input[name="op-wrap-side-radio"][value="both"]');
                 if (bothRadio) {
                     bothRadio.checked = true;

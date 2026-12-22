@@ -1,4 +1,4 @@
-// Open Publisher UI Interactions (v5.31.0)
+// Open Publisher UI Interactions (v5.31.1)
 (function installRulerTrackingEngine() {
     console.log("🛠️ Ruler Tracking Engine initializing (Selection & Cursor Indicators v5.19.1)...");
 
@@ -1028,7 +1028,7 @@
             aboutGroup.id = 'about-btn-group';
             aboutGroup.className = 'group';
             aboutGroup.innerHTML = `
-                <div class="tool-btn" onclick="window.showKnowledgeBase()"><img src="ui/icons/kb.webp?v=5.31.0" style="width:22px; height:22px; object-fit:contain; pointer-events:none; margin-bottom: 0px; filter: hue-rotate(var(--ui-theme-hue-shift, 0deg)) grayscale(var(--ui-theme-grayscale, 0%));">Knowledge<br>Base</div>
+                <div class="tool-btn" onclick="window.showKnowledgeBase()"><img src="ui/icons/kb.webp?v=5.31.1" style="width:22px; height:22px; object-fit:contain; pointer-events:none; margin-bottom: 0px; filter: hue-rotate(var(--ui-theme-hue-shift, 0deg)) grayscale(var(--ui-theme-grayscale, 0%));">Knowledge<br>Base</div>
                 <div class="tool-btn" onclick="window.showAboutDialog()"><i class="fas fa-info-circle"></i>About</div>
                 <div class="group-label">Help</div>
             `;
@@ -1086,15 +1086,55 @@
     window.showAboutDialog = function() {
         const aboutHtml = `
             <style>
-                .about-container { font-family: 'Segoe UI', Roboto, Helvetica, sans-serif; color: #334155; text-align: center; padding: 5px; box-sizing: border-box; width: 100%; }
-                .about-header { margin-bottom: 16px; }
+                #custom-dialog-box:has(.about-container) {
+                    width: min(640px, 94vw) !important;
+                    max-width: 640px !important;
+                    max-height: 90vh !important;
+                    display: flex !important;
+                    flex-direction: column !important;
+                    overflow: hidden !important;
+                }
+                #custom-dialog-box:has(.about-container) .custom-dialog-header {
+                    flex-shrink: 0 !important;
+                }
+                #custom-dialog-box:has(.about-container) .custom-dialog-body {
+                    flex: 1 1 auto !important;
+                    min-height: 0 !important;
+                    overflow-y: auto !important;
+                    padding: 14px 20px 10px !important;
+                    gap: 0 !important;
+                }
+                #custom-dialog-box:has(.about-container) .custom-dialog-footer {
+                    flex-shrink: 0 !important;
+                    padding: 10px 20px 14px !important;
+                    flex-wrap: wrap !important;
+                    gap: 8px 12px !important;
+                    border-top: 1px solid var(--ui-border, #e2e8f0) !important;
+                }
+                body.dark-mode #custom-dialog-box:has(.about-container) .custom-dialog-footer {
+                    border-top-color: var(--ui-border, #334155) !important;
+                }
+
+                .about-container { font-family: 'Segoe UI', Roboto, Helvetica, sans-serif; color: #334155; text-align: center; padding: 2px 0 0; box-sizing: border-box; width: 100%; }
+                .about-header { margin-bottom: 10px; }
                 
                 /* Increased Title & Logo Size */
-                .about-title { font-size: 38px; font-weight: 700; color: var(--ui-theme-color); display: flex; align-items: center; justify-content: center; gap: 12px; line-height: 1.1; }
-                .about-title i { font-size: 46px; }
+                .about-title { font-size: 34px; font-weight: 700; color: var(--ui-theme-color); display: flex; align-items: center; justify-content: center; gap: 11px; line-height: 1.1; }
+                .about-title i { font-size: 40px; }
                 
-                .about-subtitle { font-size: 15.5px; color: #64748b; font-weight: 500; margin-top: 6px; }
-                .about-desc { font-size: 13px; line-height: 1.6; margin-bottom: 16px; padding: 0 10px; }
+                .about-subtitle { font-size: 14.5px; color: #64748b; font-weight: 500; margin-top: 4px; }
+                .about-version-link {
+                    color: inherit; text-decoration: none;
+                    transition: color 0.15s ease;
+                }
+                .about-version-link:hover {
+                    color: var(--ui-theme-color, #007670);
+                    text-decoration: underline;
+                }
+                body.dark-mode .about-version-link:hover {
+                    color: color-mix(in srgb, var(--ui-theme-color, #14b8a6) 80%, white) !important;
+                }
+                .about-desc { font-size: 13px; line-height: 1.52; margin-bottom: 11px; padding: 0 8px; }
                 .about-ext-chip {
                     display: inline-block;
                     padding: 0 6px;
@@ -1110,6 +1150,41 @@
                 .about-ext-chip.ext-doc { background: #e1efeb; color: #1e293b; }
                 .about-ext-chip.ext-docx { background: #e5e7f7; color: #1e293b; }
                 .about-action-btn { box-shadow: 0 3px 8px rgba(15, 23, 42, 0.16); }
+                .about-yt-btn {
+                    display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px;
+                    background: #FF424D; color: #fff; border-radius: 20px; text-decoration: none;
+                    font-weight: 600; font-size: 13px; transition: background-color 0.2s ease, opacity 0.2s ease;
+                }
+                .about-yt-btn:hover { background: #e03640; color: #fff; text-decoration: none; }
+
+                /* Compact Directory Row (Option A) */
+                .about-directories-row {
+                    display: flex; align-items: center; justify-content: center; flex-wrap: wrap;
+                    gap: 3px 6px; margin: 3px 0 4px; padding: 2px 6px;
+                    font-size: 11.5px; line-height: 1.35; color: #64748b;
+                }
+                .about-directories-label {
+                    font-weight: 600; color: #475569; margin-inline-end: 2px;
+                }
+                .about-directory-link {
+                    display: inline-flex; align-items: center; gap: 5px;
+                    color: #334155; text-decoration: none; font-weight: 600;
+                    padding: 1px 4px; border-radius: 4px;
+                    transition: color 0.15s ease, background-color 0.15s ease;
+                }
+                .about-directory-icon {
+                    width: 14px; height: 14px; border-radius: 3px; object-fit: contain;
+                    display: block; flex-shrink: 0;
+                }
+                .about-directory-fallback {
+                    font-size: 12px; width: 14px; text-align: center;
+                    flex-shrink: 0; opacity: 0.8;
+                }
+                .about-directory-link:hover {
+                    color: var(--ui-theme-color, #007670);
+                    background: color-mix(in srgb, var(--ui-theme-color, #007670) 10%, transparent);
+                    text-decoration: underline;
+                }
                 
                 /* ywa.app Compact Sponsor Bar */
                 .ywa-card {
@@ -1141,18 +1216,24 @@
                 .paypal-btn { background: #0079C1; }
                 .paypal-btn:hover { background: #005a9c; color: white; text-decoration: none; }
 
-                /* Footer Dev Links (GitHub & CodePen) */
-                .about-center-links { display: flex; gap: 16px; opacity: 0; align-items: center; }
+                /* Footer Dev Links (GitHub, CodePen & Status) */
+                .about-center-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; opacity: 0; align-items: center; }
                 .about-footer-link {
                     display: inline-flex; align-items: center; gap: 6px;
-                    color: #64748b; text-decoration: none; font-size: 13.5px; font-weight: 600;
+                    color: #64748b; text-decoration: none; font-size: 13px; font-weight: 600;
                     transition: color 0.2s; white-space: nowrap;
                 }
                 .about-footer-link:hover { color: #0f172a; text-decoration: none; }
-                .about-footer-link i { font-size: 16px; }
+                .about-footer-link i { font-size: 15px; }
+                .about-status-dot {
+                    width: 8px; height: 8px; border-radius: 50%;
+                    background: #10b981;
+                    box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.22);
+                    display: inline-block; flex-shrink: 0;
+                }
 
                 /* Active Contributors Section */
-                .about-contributors-section { text-align: left; margin-top: 10px; margin-bottom: 4px; }
+                .about-contributors-section { text-align: left; margin-top: 8px; margin-bottom: 4px; }
                 .about-contrib-label {
                     font-size: 10px; font-weight: 700; text-transform: uppercase;
                     letter-spacing: 0.05em; color: #1e293b; margin-bottom: 6px; padding-left: 2px;
@@ -1160,17 +1241,11 @@
                 }
                 .about-contributors-grid {
                     display: grid;
-                    grid-template-columns: repeat(2, 1fr);
-                    gap: 6px 12px;
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                    gap: 6px 10px;
                     box-sizing: border-box;
                     padding: 2px;
                 }
-                .about-contributors-grid.scrollable {
-                    max-height: 108px;
-                    overflow-y: auto;
-                }
-                .about-contributors-grid::-webkit-scrollbar { width: 4px; }
-                .about-contributors-grid::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
                 .contributor-badge {
                     display: flex; align-items: center; gap: 7px; padding: 2px 6px 2px 2px; min-height: 26px; box-sizing: border-box;
                     background: transparent; border: 1px solid transparent; border-radius: 999px;
@@ -1269,8 +1344,8 @@
 
                 /* Supporters of Open Source Card */
                 .about-supporters-card {
-                    margin-top: 10px;
-                    padding: 10px 12px;
+                    margin-top: 8px;
+                    padding: 8px 12px;
                     border-radius: 10px;
                     background: #f8fafc;
                     border: 1px solid #cbd5e1;
@@ -1345,25 +1420,105 @@
                     border-color: rgba(45, 212, 191, 0.4) !important;
                     color: #99f6e4 !important;
                 }
+                body.dark-mode .about-container,
+                body.dark-mode .about-desc {
+                    color: var(--ui-text, #e2e8f0) !important;
+                }
+                body.dark-mode .about-subtitle,
+                body.dark-mode .about-donate-label,
+                body.dark-mode .about-footer-link {
+                    color: color-mix(in srgb, var(--ui-text, #f1f5f9) 68%, transparent) !important;
+                }
+                body.dark-mode .about-footer-link:hover {
+                    color: var(--ui-text, #ffffff) !important;
+                }
+                body.dark-mode .ywa-card {
+                    background: rgba(148, 163, 184, 0.12) !important;
+                    border-color: rgba(148, 163, 184, 0.3) !important;
+                }
+                body.dark-mode .ywa-card:hover {
+                    background: rgba(148, 163, 184, 0.2) !important;
+                    border-color: rgba(148, 163, 184, 0.48) !important;
+                }
+                body.dark-mode .ywa-title { color: var(--ui-text, #f1f5f9) !important; }
+                body.dark-mode .ywa-desc { color: color-mix(in srgb, var(--ui-text, #f1f5f9) 72%, transparent) !important; }
+                body.dark-mode .about-directories-row { color: color-mix(in srgb, var(--ui-text, #f1f5f9) 62%, transparent) !important; }
+                body.dark-mode .about-directories-label { color: color-mix(in srgb, var(--ui-text, #f1f5f9) 76%, transparent) !important; }
+                body.dark-mode .about-directory-link { color: color-mix(in srgb, var(--ui-text, #f1f5f9) 90%, transparent) !important; }
+                body.dark-mode .about-directory-link:hover {
+                    color: color-mix(in srgb, var(--ui-theme-color, #14b8a6) 80%, white) !important;
+                    background: rgba(255, 255, 255, 0.08) !important;
+                }
+
+                /* RTL Layout Parity */
+                html[dir="rtl"] .about-contributors-section,
+                html[dir="rtl"] .about-supporters-card,
+                html[dir="rtl"] .ywa-card {
+                    text-align: right;
+                }
+                html[dir="rtl"] .about-contrib-label,
+                html[dir="rtl"] .about-donate-label {
+                    padding-left: 0;
+                    padding-right: 2px;
+                }
+                html[dir="rtl"] .ywa-card {
+                    padding: 3px 9px 3px 12px;
+                }
+                html[dir="rtl"] .contributor-badge {
+                    padding: 2px 2px 2px 6px;
+                }
+                html[dir="rtl"] .contributor-badge.core,
+                html[dir="rtl"] .contributor-badge.gray-pill {
+                    padding: 2px 2px 2px 9px;
+                }
+                html[dir="rtl"] .contributor-badge.gemini-pill {
+                    padding: 2px 8px 2px 10px;
+                }
+                html[dir="rtl"] .about-directory-link {
+                    direction: ltr;
+                    unicode-bidi: isolate;
+                }
+                html[dir="rtl"] .contributor-name {
+                    direction: ltr;
+                    unicode-bidi: isolate;
+                }
+                html[dir="rtl"] .about-supporter-pill {
+                    padding: 4px 5px 4px 10px;
+                }
+
+                /* Responsive Narrow Viewport Collapse */
+                @media (max-width: 560px) {
+                    .about-contributors-grid {
+                        grid-template-columns: 1fr;
+                    }
+                    .about-title {
+                        font-size: 28px;
+                    }
+                    .about-title i {
+                        font-size: 34px;
+                    }
+                }
             </style>
 
             <div class="about-container">
                 <div class="about-header">
                     <div class="about-title"><i class="v5-logo-icon"></i> Open Publisher</div>
-                    <div class="about-subtitle">Free Online Desktop Publishing Tool • v5.31.0</div>
+                    <div class="about-subtitle"><span>Free Online Desktop Publishing Tool</span> &bull; <a href="https://github.com/rmellis/open-publisher/releases/latest" target="_blank" rel="noopener noreferrer" class="about-version-link" title="View Release Notes">v5.31.1</a></div>
                 </div>
                 
                 <div class="about-desc">
                     <p style="margin: 0;">An open-source, no-signup alternative to traditional desktop publishing software. 
                     It is <strong>100% ad-free</strong> and completely free to use. Design flyers and documents locally in your browser, with support for 
                     editing <span class="about-ext-chip ext-pdf">.pdf</span> files directly, as well as <span class="about-ext-chip ext-pub">.pub</span>, <span class="about-ext-chip ext-doc">.doc</span>, and <span class="about-ext-chip ext-docx">.docx</span> files via cloud conversion.</p>
-                    <br>
-                    <div class="about-action-btns" style="display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;">
+                    <div class="about-action-btns" style="display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 10px;">
                         <a href="#" onclick="window.showKnowledgeBase(); return false;" class="about-action-btn about-kb-btn" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; background: var(--ui-theme-color); color: #fff; border-radius: 20px; text-decoration: none; font-weight: 600; font-size: 13px; transition: opacity 0.2s;" onmouseover="this.style.opacity='0.85'" onmouseout="this.style.opacity='1'">
-                            <img src="ui/icons/kb.webp?v=5.31.0" style="width:16px; height:16px; object-fit:contain; filter: brightness(0) invert(1);"> Open Knowledge Base
+                            <img src="ui/icons/kb.webp?v=5.31.1" style="width:16px; height:16px; object-fit:contain; filter: brightness(0) invert(1);"> Open Knowledge Base
                         </a>
                         <a href="https://www.facebook.com/people/OpenPublisher-Free-Desktop-Publishing/61595980781121/" target="_blank" rel="noopener noreferrer" class="about-action-btn about-fb-btn" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; background: #1877F2; color: #fff; border-radius: 20px; text-decoration: none; font-weight: 600; font-size: 13px; transition: opacity 0.2s;" onmouseover="this.style.opacity='0.85'" onmouseout="this.style.opacity='1'">
                             <i class="fab fa-facebook" style="font-size: 15px;"></i> Facebook Page
+                        </a>
+                        <a href="https://www.youtube.com/@OpenPublisher" target="_blank" rel="noopener noreferrer" class="about-action-btn about-yt-btn">
+                            <i class="fab fa-youtube" style="font-size: 15px;"></i> YouTube
                         </a>
                     </div>
                 </div>
@@ -1379,9 +1534,22 @@
                     </div>
                 </div>
 
+                <div class="about-directories-row">
+                    <span class="about-directories-label">Also listed on:</span>
+                    <a href="https://rmellis.itch.io/open-publisher/" target="_blank" rel="noopener noreferrer" class="about-directory-link"><img src="https://www.google.com/s2/favicons?domain=itch.io&amp;sz=32" width="14" height="14" loading="lazy" alt="" class="about-directory-icon" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-block';"><i class="fab fa-itch-io about-directory-fallback" style="display:none;" aria-hidden="true"></i>itch.io</a>
+                    <span class="contributor-sep">&middot;</span>
+                    <a href="https://sourceforge.net/projects/open-publisher/" target="_blank" rel="noopener noreferrer" class="about-directory-link"><img src="https://www.google.com/s2/favicons?domain=sourceforge.net&amp;sz=32" width="14" height="14" loading="lazy" alt="" class="about-directory-icon" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-block';"><i class="fas fa-cube about-directory-fallback" style="display:none;" aria-hidden="true"></i>SourceForge</a>
+                    <span class="contributor-sep">&middot;</span>
+                    <a href="https://alternativeto.net/software/open-publisher/about/" target="_blank" rel="noopener noreferrer" class="about-directory-link"><img src="https://www.google.com/s2/favicons?domain=alternativeto.net&amp;sz=32" width="14" height="14" loading="lazy" alt="" class="about-directory-icon" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-block';"><i class="fas fa-globe about-directory-fallback" style="display:none;" aria-hidden="true"></i>AlternativeTo</a>
+                    <span class="contributor-sep">&middot;</span>
+                    <a href="https://www.saashub.com/open-publisher" target="_blank" rel="noopener noreferrer" class="about-directory-link"><img src="https://www.google.com/s2/favicons?domain=saashub.com&amp;sz=32" width="14" height="14" loading="lazy" alt="" class="about-directory-icon" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-block';"><i class="fas fa-cube about-directory-fallback" style="display:none;" aria-hidden="true"></i>SaaSHub</a>
+                    <span class="contributor-sep">&middot;</span>
+                    <a href="https://idmo.app/p/open-publisher" target="_blank" rel="noopener noreferrer" class="about-directory-link"><img src="https://www.google.com/s2/favicons?domain=idmo.app&amp;sz=32" width="14" height="14" loading="lazy" alt="" class="about-directory-icon" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-block';"><i class="fas fa-globe about-directory-fallback" style="display:none;" aria-hidden="true"></i>idmo</a>
+                </div>
+
                 <div class="about-contributors-section">
                     <div class="about-contrib-label"><i class="fas fa-users" style="font-size: 10px; color: #475569;"></i> Active Contributors</div>
-                    <div class="about-contributors-grid scrollable">
+                    <div class="about-contributors-grid">
                         <a href="https://github.com/rmellis" target="_blank" rel="noopener noreferrer" class="contributor-badge core" title="@rmellis - Main Developer">
                             <div class="contributor-avatar">
                                 <img src="https://avatars.githubusercontent.com/u/41447552?s=60&v=4" alt="@rmellis" class="contributor-avatar-img" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';">
@@ -1406,7 +1574,8 @@
                         </a>
                         <a href="https://github.com/anupamme" target="_blank" rel="noopener noreferrer" class="contributor-badge gray-pill" title="@anupamme - Security Fix">
                             <div class="contributor-avatar">
-                                <span class="contributor-monogram" style="background:#b94a58;">A</span>
+                                <img src="https://avatars.githubusercontent.com/u/667857?s=64&v=4" alt="@anupamme" class="contributor-avatar-img" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';">
+                                <span class="contributor-monogram" style="display:none;background:#b94a58;">A</span>
                             </div>
                             <div class="contributor-meta">
                                 <span class="contributor-name">@anupamme</span>
@@ -1416,12 +1585,35 @@
                         </a>
                         <a href="https://github.com/lucastucious" target="_blank" rel="noopener noreferrer" class="contributor-badge gray-pill" title="@lucastucious - DPI Feature Suggestion">
                             <div class="contributor-avatar">
-                                <span class="contributor-monogram" style="background:#8e61c6;">L</span>
+                                <img src="https://avatars.githubusercontent.com/u/28046122?v=4" alt="@lucastucious" class="contributor-avatar-img" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';">
+                                <span class="contributor-monogram" style="display:none;background:#8e61c6;">L</span>
                             </div>
                             <div class="contributor-meta">
                                 <span class="contributor-name">@lucastucious</span>
                                 <span class="contributor-sep">&middot;</span>
                                 <span class="contributor-role">DPI Feature Suggestion</span>
+                            </div>
+                        </a>
+                        <a href="https://github.com/Mohammed-OMAN2026" target="_blank" rel="noopener noreferrer" class="contributor-badge gray-pill" title="@Mohammed-OMAN2026 - Arabic UI Review">
+                            <div class="contributor-avatar">
+                                <img src="https://avatars.githubusercontent.com/u/354761037?v=4" alt="@Mohammed-OMAN2026" class="contributor-avatar-img" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';">
+                                <span class="contributor-monogram" style="display:none;background:#0d9488;">M</span>
+                            </div>
+                            <div class="contributor-meta">
+                                <span class="contributor-name">@Mohammed-OMAN2026</span>
+                                <span class="contributor-sep">&middot;</span>
+                                <span class="contributor-role">Arabic UI Review</span>
+                            </div>
+                        </a>
+                        <a href="https://github.com/astraym66" target="_blank" rel="noopener noreferrer" class="contributor-badge gray-pill" title="@astraym66 - macOS &amp; Localization Testing">
+                            <div class="contributor-avatar">
+                                <img src="https://avatars.githubusercontent.com/u/227398247?v=4" alt="@astraym66" class="contributor-avatar-img" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';">
+                                <span class="contributor-monogram" style="display:none;background:#dc2626;">A</span>
+                            </div>
+                            <div class="contributor-meta">
+                                <span class="contributor-name">@astraym66</span>
+                                <span class="contributor-sep">&middot;</span>
+                                <span class="contributor-role">macOS &amp; Localization Testing</span>
                             </div>
                         </a>
                         <a href="https://gemini.google.com" target="_blank" rel="noopener noreferrer" class="contributor-badge gemini-pill" title="Gemini - Complex Problem Solver">
@@ -1441,17 +1633,6 @@
                                 <span class="contributor-name">Gemini</span>
                                 <span class="contributor-sep">&middot;</span>
                                 <span class="contributor-role">Complex Problem Solver</span>
-                            </div>
-                        </a>
-                        <a href="https://github.com/Mohammed-OMAN2026" target="_blank" rel="noopener noreferrer" class="contributor-badge gray-pill" title="@Mohammed-OMAN2026 - Arabic UI Review">
-                            <div class="contributor-avatar">
-                                <img src="https://avatars.githubusercontent.com/u/354761037?v=4" alt="@Mohammed-OMAN2026" class="contributor-avatar-img" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';">
-                                <span class="contributor-monogram" style="display:none;background:#0d9488;">M</span>
-                            </div>
-                            <div class="contributor-meta">
-                                <span class="contributor-name">@Mohammed-OMAN2026</span>
-                                <span class="contributor-sep">&middot;</span>
-                                <span class="contributor-role">Arabic UI Review</span>
                             </div>
                         </a>
                     </div>
@@ -1485,11 +1666,14 @@
                 </div>
                 
                 <div id="about-center-links" class="about-center-links">
-                    <a href="https://github.com/rmellis/open-publisher" target="_blank" class="about-footer-link">
+                    <a href="https://github.com/rmellis/open-publisher" target="_blank" rel="noopener noreferrer" class="about-footer-link">
                         <i class="fab fa-github"></i> GitHub
                     </a>
-                    <a href="https://codepen.io/rmellis/pen/bNexPwL" target="_blank" class="about-footer-link">
+                    <a href="https://codepen.io/rmellis/pen/bNexPwL" target="_blank" rel="noopener noreferrer" class="about-footer-link">
                         <i class="fab fa-codepen"></i> CodePen
+                    </a>
+                    <a href="https://stats.openpublisher.app" target="_blank" rel="noopener noreferrer" class="about-footer-link" title="Live Service Status">
+                        <span class="about-status-dot" aria-hidden="true"></span> Status
                     </a>
                 </div>
             </div>
@@ -1509,9 +1693,9 @@
             const dialogBox = document.getElementById('custom-dialog-box');
 
             if (donateBtn && centerLinks && actionRow && dialogBox) {
-                // Lock the width so the text wraps beautifully and buttons fit
-                dialogBox.style.setProperty('width', '540px', 'important');
-                dialogBox.style.setProperty('max-width', '95vw', 'important');
+                // Lock the width so both contributor columns have generous horizontal room
+                dialogBox.style.setProperty('width', 'min(640px, 94vw)', 'important');
+                dialogBox.style.setProperty('max-width', '640px', 'important');
 
                 // Adjust footer to perfectly split 3 elements: Left, Center Block, Right
                 actionRow.style.display = 'flex';

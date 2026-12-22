@@ -858,13 +858,18 @@ window.saveGlobalOptions = function(closeDialog = true) {
     const selUnit = document.getElementById('opt-ruler-unit');
     if (selUnit) {
         const unitVal = selUnit.value;
-        localStorage.setItem('opub_ruler_unit', unitVal);
-        if (typeof window.setRulerUnit === 'function') {
-            window.setRulerUnit(unitVal);
-        } else if (typeof state !== 'undefined') {
-            state.rulerUnit = unitVal;
-            state._userExplicitRulerUnit = true;
-            if (typeof window.syncRulers === 'function') window.syncRulers();
+        if (window.UnitConversionService && typeof window.UnitConversionService.setActiveUnit === 'function') {
+            window.UnitConversionService.setActiveUnit(unitVal, { persist: true, recordHistory: false });
+        } else {
+            localStorage.setItem('opub_ruler_unit', unitVal);
+            if (typeof window.setRulerUnit === 'function') {
+                window.setRulerUnit(unitVal, { persist: true, recordHistory: false });
+            } else if (typeof state !== 'undefined') {
+                state.unit = unitVal;
+                state.rulerUnit = unitVal;
+                state._userExplicitRulerUnit = true;
+                if (typeof window.syncRulers === 'function') window.syncRulers();
+            }
         }
     }
 
@@ -962,7 +967,9 @@ window.showOptionsModal = function(initialTab) {
     const confirmExit = localStorage.getItem('opub_confirm_exit') !== 'false';
     const saveToast = localStorage.getItem('opub_save_toast') !== 'false';
     const saveFolder = localStorage.getItem('opub_save_folder') || 'Documents\\OpenPublisher';
-    const currentUnit = (typeof state !== 'undefined' && state.rulerUnit) || localStorage.getItem('opub_ruler_unit') || 'cm';
+    const currentUnit = (window.UnitConversionService && typeof window.UnitConversionService.getActiveUnit === 'function')
+        ? window.UnitConversionService.getActiveUnit()
+        : ((typeof state !== 'undefined' && (state.unit || state.rulerUnit)) || localStorage.getItem('opub_ruler_unit') || 'cm');
     const proofingLang = localStorage.getItem('opub_proofing_lang') || 'en-US';
     const defaultTextDir = localStorage.getItem('opub_default_text_direction') || 'auto';
     const onlineProofing = localStorage.getItem('opub_online_proofing_enabled') !== 'false';
@@ -1336,6 +1343,7 @@ window.showOptionsModal = function(initialTab) {
                         <option value="cm" ${currentUnit === 'cm' ? 'selected' : ''}>Centimeters (cm)</option>
                         <option value="in" ${currentUnit === 'in' ? 'selected' : ''}>Inches (in)</option>
                         <option value="mm" ${currentUnit === 'mm' ? 'selected' : ''}>Millimeters (mm)</option>
+                        <option value="pt" ${currentUnit === 'pt' ? 'selected' : ''}>Points (pt)</option>
                         <option value="px" ${currentUnit === 'px' ? 'selected' : ''}>Pixels (px)</option>
                     </select>
                 </div>

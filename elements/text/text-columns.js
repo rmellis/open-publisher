@@ -123,7 +123,9 @@
     function getUnitContext() {
         const st = getState();
         const ucs = global.UnitConversionService || null;
-        let unit = (st && st.unit) ? st.unit : 'cm';
+        let unit = (ucs && typeof ucs.getActiveUnit === 'function')
+            ? ucs.getActiveUnit()
+            : ((st && (st.unit || st.rulerUnit)) ? (st.unit || st.rulerUnit) : 'cm');
         if (ucs && typeof ucs.normalizeUnit === 'function') unit = ucs.normalizeUnit(unit);
         let dpi = 96;
         if (st) {
@@ -146,9 +148,10 @@
     }
 
     function unitStep(unit) {
-        if (unit === 'in') return 0.01;
-        if (unit === 'cm') return 0.05;
+        if (unit === 'in') return 0.05;
+        if (unit === 'cm') return 0.1;
         if (unit === 'mm') return 0.5;
+        if (unit === 'pt') return 1;
         return 1;
     }
 

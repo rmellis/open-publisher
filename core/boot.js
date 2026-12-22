@@ -180,13 +180,19 @@ function bootOpenPublisher() {
                 }
             });
 
-            // Load saved ruler unit preference
+            // Load saved measurement unit preference (applies to rulers, Size & Position, sidebars, and modals)
             const savedRulerUnit = localStorage.getItem('opub_ruler_unit');
-            if (savedRulerUnit && typeof setRulerUnit === 'function') {
+            if (savedRulerUnit && window.UnitConversionService && typeof window.UnitConversionService.setActiveUnit === 'function') {
+                window.UnitConversionService.setActiveUnit(savedRulerUnit, { persist: false, recordHistory: false });
+            } else if (savedRulerUnit && typeof setRulerUnit === 'function') {
                 setRulerUnit(savedRulerUnit);
             } else if (savedRulerUnit && typeof state !== 'undefined') {
+                state.unit = savedRulerUnit;
                 state.rulerUnit = savedRulerUnit;
                 state._userExplicitRulerUnit = true;
+            }
+            if (window.DimensionControlService && typeof window.DimensionControlService.sync === 'function') {
+                window.DimensionControlService.sync(null, true);
             }
 
             // Apply customized ribbon tab visibility and custom layout order

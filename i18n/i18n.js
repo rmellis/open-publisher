@@ -59,7 +59,7 @@
                 englishName: 'Japanese',
                 dir: 'ltr',
                 status: 'community',
-                contributors: ['OpenPublisher Community']
+                contributors: ['@astraym66', 'OpenPublisher Community']
             },
             {
                 code: 'es',

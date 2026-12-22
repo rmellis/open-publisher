@@ -22,15 +22,27 @@
         _lastSyncedSidebarEl: null,
 
         getActiveUnit: function() {
-            if (typeof state !== 'undefined' && state.unit) {
-                return state.unit;
+            if (window.UnitConversionService && typeof window.UnitConversionService.getActiveUnit === 'function') {
+                return window.UnitConversionService.getActiveUnit();
             }
+            if (typeof state !== 'undefined' && state) {
+                if (state.unit) return state.unit;
+                if (state.rulerUnit) return state.rulerUnit;
+            }
+            try {
+                const saved = localStorage.getItem('opub_ruler_unit');
+                if (saved) return saved;
+            } catch (_) {}
             return 'cm';
         },
 
         getDpi: function() {
-            if (typeof state !== 'undefined' && state.dpi) {
-                return state.dpi;
+            if (typeof state !== 'undefined' && state) {
+                const pageDpi = (state.pages && state.pages[state.currentPageIndex])
+                    ? parseFloat(state.pages[state.currentPageIndex].dpi)
+                    : NaN;
+                if (pageDpi > 0) return pageDpi;
+                if (state.dpi) return state.dpi;
             }
             return 96;
         },
@@ -118,10 +130,10 @@
             let unit = defaultUnit || this.getActiveUnit();
             let numStr = str;
 
-            const unitMatch = str.match(/(cm|mm|in|inch|inches|pt|px)$/i);
+            const unitMatch = str.match(/(cm|mm|in|inch|inches|"|pt|px)$/i);
             if (unitMatch) {
                 let matched = unitMatch[1].toLowerCase();
-                if (matched === 'inch' || matched === 'inches') matched = 'in';
+                if (matched === 'inch' || matched === 'inches' || matched === '"') matched = 'in';
                 unit = matched;
                 numStr = str.substring(0, str.length - unitMatch[0].length).trim();
             }
@@ -173,9 +185,12 @@
 
         getStepForUnit: function(unit, isShift) {
             const u = (unit || this.getActiveUnit()).toLowerCase();
+            if (window.UnitConversionService && typeof window.UnitConversionService.getStepForUnit === 'function') {
+                return window.UnitConversionService.getStepForUnit(u, isShift);
+            }
             switch (u) {
+                case 'in': return isShift ? 0.25 : 0.05;
                 case 'cm': return isShift ? 0.5 : 0.1;
-                case 'in': return isShift ? 0.5 : 0.1;
                 case 'mm': return isShift ? 5.0 : 1.0;
                 case 'pt': return isShift ? 6.0 : 1.0;
                 case 'px':
@@ -778,6 +793,10 @@
                     if (dlgH) dlgH.value = values ? values.h : '0.00';
                     if (dlgRot) dlgRot.value = values ? String(values.rotation) : '0';
                     if (dlgLock) dlgLock.checked = values ? values.isLocked : false;
+                    ['x', 'y', 'w', 'h'].forEach(axis => {
+                        const badge = document.getElementById(`sp-unit-badge-${axis}`);
+                        if (badge) badge.innerText = activeUnit;
+                    });
                 }
 
                 if (typeof window.syncAspectLockUI === 'function') {
@@ -1590,7 +1609,7 @@
                 <div class="op-sidebar-section">
                     <div class="op-dim-header-row">
                         <span class="op-section-label">Size &amp; Coordinates</span>
-                        <select id="sidebar-dim-unit-select" class="op-dim-unit-select" onchange="if(typeof state!=='undefined'){state.unit=this.value;} DimensionControlService.sync(null, true);">
+                        <select id="sidebar-dim-unit-select" class="op-dim-unit-select" onchange="if(window.UnitConversionService && window.UnitConversionService.setActiveUnit){window.UnitConversionService.setActiveUnit(this.value,{persist:true,recordHistory:false});}else{if(typeof state!=='undefined'){state.unit=this.value;state.rulerUnit=this.value;state._userExplicitRulerUnit=true;}try{localStorage.setItem('opub_ruler_unit',this.value);}catch(_){}DimensionControlService.sync(null,true);}">
                             <option value="cm">cm</option>
                             <option value="in">in</option>
                             <option value="mm">mm</option>

@@ -463,7 +463,9 @@ function changeSize() {
     const currentW = parseInt(paper.style.width) || 794;
     const currentH = parseInt(paper.style.height) || 1123;
     const activeDpi = (typeof state !== 'undefined' && state.dpi) ? state.dpi : 96;
-    const activeUnit = (typeof state !== 'undefined' && state.unit) ? state.unit : 'cm';
+    const activeUnit = (window.UnitConversionService && typeof window.UnitConversionService.getActiveUnit === 'function')
+        ? window.UnitConversionService.getActiveUnit()
+        : ((typeof state !== 'undefined' && (state.unit || state.rulerUnit)) ? (state.unit || state.rulerUnit) : 'cm');
 
     const ucs = window.UnitConversionService || {
         toPixels: (v, u, d) => Math.round(parseFloat(v) || 0),
@@ -511,6 +513,7 @@ function changeSize() {
                     <option value="cm" ${activeUnit === 'cm' ? 'selected' : ''}>Centimeters (cm)</option>
                     <option value="in" ${activeUnit === 'in' ? 'selected' : ''}>Inches (in)</option>
                     <option value="mm" ${activeUnit === 'mm' ? 'selected' : ''}>Millimeters (mm)</option>
+                    <option value="pt" ${activeUnit === 'pt' ? 'selected' : ''}>Points (pt)</option>
                     <option value="px" ${activeUnit === 'px' ? 'selected' : ''}>Pixels (px)</option>
                 </select>
             </div>
@@ -585,7 +588,12 @@ function changeSize() {
             const oldDpi = (state.pages && state.pages[state.currentPageIndex] && state.pages[state.currentPageIndex].dpi) || state.dpi || state.marginsDpi || 96;
 
             state.dpi = d;
-            state.unit = u;
+            if (window.UnitConversionService && typeof window.UnitConversionService.setActiveUnit === 'function') {
+                window.UnitConversionService.setActiveUnit(u, { persist: true, recordHistory: false });
+            } else {
+                state.unit = u;
+                state.rulerUnit = u;
+            }
 
             if (d !== oldDpi && oldDpi > 0) {
                 const ratio = d / oldDpi;
@@ -1391,7 +1399,9 @@ function applyGuidesSettings() {
 }
 
 function showCustomMarginsModal() {
-    const activeUnit = (state && state.unit) ? state.unit : 'cm';
+    const activeUnit = (window.UnitConversionService && typeof window.UnitConversionService.getActiveUnit === 'function')
+        ? window.UnitConversionService.getActiveUnit()
+        : ((state && (state.unit || state.rulerUnit)) ? (state.unit || state.rulerUnit) : 'cm');
     const activeDpi = (state && state.dpi) ? state.dpi : 96;
     const marginsDpi = (state && state.marginsDpi) || 96;
     
@@ -1432,6 +1442,7 @@ function showCustomMarginsModal() {
                 <option value="cm" ${activeUnit === 'cm' ? 'selected' : ''}>Centimeters (cm)</option>
                 <option value="in" ${activeUnit === 'in' ? 'selected' : ''}>Inches (in)</option>
                 <option value="mm" ${activeUnit === 'mm' ? 'selected' : ''}>Millimeters (mm)</option>
+                <option value="pt" ${activeUnit === 'pt' ? 'selected' : ''}>Points (pt)</option>
                 <option value="px" ${activeUnit === 'px' ? 'selected' : ''}>Pixels (px)</option>
             </select>
         </div>
@@ -1479,6 +1490,9 @@ function showCustomMarginsModal() {
         
         state.margins = {top: tPx, right: rPx, bottom: bPx, left: lPx};
         state.marginsDpi = activeDpi;
+        if (window.UnitConversionService && typeof window.UnitConversionService.setActiveUnit === 'function') {
+            window.UnitConversionService.setActiveUnit(u, { persist: true, recordHistory: false });
+        }
         renderPage(state.pages[state.currentPageIndex]);
         if (typeof window.syncMarginGuideOverlay === 'function') window.syncMarginGuideOverlay();
         pushHistory();
