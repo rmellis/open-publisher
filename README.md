@@ -59,57 +59,79 @@ Open Publisher is a free, open-source (GNU GPL v2) WYSIWYG desktop publishing ap
 <table>
 <tr>
   <th align="center" width="20%">
-    <img width="24" height="24" alt="Windows" src="https://github.com/user-attachments/assets/e3ce6fc7-d69e-480a-8a62-8a7d9647e869" align="absmiddle" /> 
+    <img width="24" height="24" alt="Windows" src="https://github.com/user-attachments/assets/e3ce6fc7-d69e-480a-8a62-8a7d9647e869" align="absmiddle" />
     Windows
   </th>
   <th align="center" width="20%">
-    <img width="24" height="24" alt="MacOS" src="https://github.com/user-attachments/assets/be2c1181-67bc-4914-a976-f25f1516d649" align="absmiddle" /> 
+    <img width="24" height="24" alt="MacOS" src="https://github.com/user-attachments/assets/be2c1181-67bc-4914-a976-f25f1516d649" align="absmiddle" />
     macOS
   </th>
   <th align="center" width="20%">
-    <img width="20" height="24" alt="Linux" src="https://github.com/user-attachments/assets/573c2feb-98ce-45eb-b439-6902b3584885" align="absmiddle" /> 
+    <img width="20" height="24" alt="Linux" src="https://github.com/user-attachments/assets/573c2feb-98ce-45eb-b439-6902b3584885" align="absmiddle" />
     Linux
   </th>
   <th align="center" width="20%">
-    <img width="24" height="24" alt="FreeBSD" src="https://github.com/user-attachments/assets/d29b9007-f505-4d57-9b19-2167a6d82fe1" align="absmiddle" /> 
+    <img width="24" height="24" alt="FreeBSD" src="https://github.com/user-attachments/assets/d29b9007-f505-4d57-9b19-2167a6d82fe1" align="absmiddle" />
     FreeBSD
   </th>
   <th align="center" width="20%">
-    <img width="24" height="24" alt="Web" src="https://github.com/user-attachments/assets/f3e61f19-2f74-419a-b0bc-f9eae225cb14" align="absmiddle" /> 
+    <img width="24" height="24" alt="Web" src="https://github.com/user-attachments/assets/f3e61f19-2f74-419a-b0bc-f9eae225cb14" align="absmiddle" />
     Web
   </th>
 </tr>
 <tr>
   <td align="center" valign="top">
-    <img src="https://download.openpublisher.app/images/icon_windows_installer.png" width="48" height="48" alt="Windows"/><br/>
+    <img src="https://download.openpublisher.app/images/icon_windows_installer.png" width="48" height="48" alt="Windows"/><br/><br/>
     <a href="https://github.com/rmellis/open-publisher/releases/download/5.1.4/openpublisher5_amd64-windows.exe"><strong>NW.js Installer (.exe)</strong></a><br/>
+    <sub>Win 10/11 (64-bit) · .opub assoc.</sub><br/>
     <a href="https://github.com/rmellis/open-publisher/releases/download/5.1.4/openpublisher5_amd64-windows-portable.exe"><strong>NW.js Portable (.exe)</strong></a><br/>
+    <sub>Zero-install · USB &amp; portable</sub><br/>
     <a href="https://github.com/rmellis/open-publisher/releases/download/5.8.0/OpenPublisher5-i386-windowsXP.exe"><strong>Windows XP</strong> (.exe)</a><br/>
+    <sub>XP SP3 · 32-bit standalone</sub><br/>
     <sub>Gecko build removed - <a href="#what-happened-to-the-gecko-windows-build">read why</a></sub>
   </td>
   <td align="center" valign="top">
-    <img src="https://download.openpublisher.app/images/icon_macos_dmg.png" width="48" height="48" alt="macOS"/><br/>
+    <img src="https://download.openpublisher.app/images/icon_macos_dmg.png" width="48" height="48" alt="macOS"/><br/><br/>
     <a href="https://github.com/rmellis/open-publisher/releases/download/5.30.13/openpublisher5_arm64-macos.dmg"><strong>Apple Silicon</strong> (.dmg)</a><br/>
-    <sub>M1+, macOS 13+ · Native arm64 · 205 MB</sub><br/>
+    <sub>M1+, macOS 13+ · arm64 · 205 MB</sub><br/>
     <a href="https://github.com/rmellis/open-publisher/releases/download/5.30.13/openpublisher5_amd64-macos-tahoe.dmg"><strong>Intel Modern</strong> (.dmg)</a><br/>
-    <sub>macOS 26 Tahoe+ / 13-15 · 229 MB</sub><br/>
+    <sub>macOS 13-26 Tahoe · 229 MB</sub><br/>
     <a href="https://github.com/rmellis/open-publisher/releases/download/5.1.4/openpublisher5_amd64-macos.dmg"><strong>Intel Legacy</strong> (.dmg)</a><br/>
-    <sub>macOS 10.15 Catalina - 15 Sequoia · 222 MB</sub>
+    <sub>macOS 10.15-15 · 222 MB</sub>
   </td>
   <td align="center" valign="top">
-    <img src="https://download.openpublisher.app/images/icon_linux_deb.png" width="48" height="48" alt="Linux"/><br/>
-    <a href="https://github.com/rmellis/open-publisher/releases/download/5.1.4/openpublisher5_amd64-linux.flatpak"><strong>Flatpak</strong></a> · <a href="https://github.com/rmellis/open-publisher/releases/download/5.23.2/openpublisher5_amd64-linux.AppImage"><strong>AppImage</strong></a><br/>
-    <a href="https://github.com/rmellis/open-publisher/releases/download/5.1.4/openpublisher5_amd64-linux.deb">.deb</a> · <a href="https://github.com/rmellis/open-publisher/releases/download/5.1.4/openpublisher5_amd64-linux.rpm">.rpm</a><br/>
-    <a href="https://github.com/rmellis/open-publisher/releases/download/5.1.4/openpublisher5_amd64-linux.run">.run Installer</a>
+    <img src="https://download.openpublisher.app/images/icon_linux_deb.png" width="48" height="48" alt="Linux"/><br/><br/>
+    <a href="https://github.com/rmellis/open-publisher/releases/download/5.1.4/openpublisher5_amd64-linux.flatpak"><strong>Flatpak</strong></a><br/>
+    <sub>SteamOS, Silverblue &amp; universal</sub><br/>
+    <a href="https://github.com/rmellis/open-publisher/releases/download/5.23.2/openpublisher5_amd64-linux.AppImage"><strong>AppImage</strong></a><br/>
+    <sub>Portable · no install needed</sub><br/>
+    <a href="https://github.com/rmellis/open-publisher/releases/download/5.1.4/openpublisher5_amd64-linux.deb"><strong>.deb</strong></a> · <a href="https://github.com/rmellis/open-publisher/releases/download/5.1.4/openpublisher5_amd64-linux.rpm"><strong>.rpm</strong></a><br/>
+    <sub>Ubuntu/Debian · Fedora/openSUSE</sub><br/>
+    <a href="https://github.com/rmellis/open-publisher/releases/download/5.1.4/openpublisher5_amd64-linux.run"><strong>.run Installer</strong></a><br/>
+    <sub>Any distro · bundled emoji font</sub>
   </td>
   <td align="center" valign="top">
-    <img src="https://github.com/user-attachments/assets/5d404488-3526-48bf-905b-60c709b8ebd2" width="48" height="48" alt="FreeBSD"/><br/>
-    <a href="https://github.com/rmellis/open-publisher/releases/download/5.1.4/openpublisher5_amd64-freebsd.pkg"><strong>Installer (.pkg)</strong></a>
+    <img src="https://github.com/user-attachments/assets/5d404488-3526-48bf-905b-60c709b8ebd2" width="48" height="48" alt="FreeBSD"/><br/><br/>
+    <a href="https://github.com/rmellis/open-publisher/releases/download/5.1.4/openpublisher5_amd64-freebsd.pkg"><strong>Installer (.pkg)</strong></a><br/>
+    <sub>FreeBSD amd64 · Standalone</sub><br/><br/>
+    <sub><strong>Includes:</strong></sub><br/>
+    <sub>· Zero external deps</sub><br/>
+    <sub>· Self-contained Electron app</sub><br/>
+    <sub>· .opub file association</sub><br/>
+    <sub>· Desktop menu &amp; launcher</sub><br/>
+    <sub>· Smooth 60 FPS X11 resize</sub>
   </td>
   <td align="center" valign="top">
-    <img src="https://github.com/user-attachments/assets/07153a3f-cf3b-489e-98d3-418bf3b0ea1d" width="48" height="48" alt="Web"/><br/>
+    <img src="https://github.com/user-attachments/assets/07153a3f-cf3b-489e-98d3-418bf3b0ea1d" width="48" height="48" alt="Web"/><br/><br/>
     <a href="https://openpublisher.app"><strong>Open in Browser</strong></a><br/>
-    <sub>No install required, but slightly less features</sub>
+    <sub>No install · PWA · iPad &amp; Android</sub><br/>
+    <sub><strong>Desktop-only extras:</strong></sub><br/>
+    <sub>· Atomic save &amp; Backups</sub><br/>
+    <sub>· Previous Versions</sub><br/>
+    <sub>· System tray &amp; file watcher</sub><br/>
+    <sub>· Export Queue &amp; Preview</sub><br/>
+    <sub>· Local system fonts</sub><br/>
+    <sub>· Clippy assistant</sub>
   </td>
 </tr>
 </table>
