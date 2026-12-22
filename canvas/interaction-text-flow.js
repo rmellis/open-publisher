@@ -350,22 +350,60 @@
 
     function detachWrapSpacers(contentEl) {
         if (!contentEl || !contentEl.querySelectorAll) return [];
-        const spacers = Array.from(contentEl.querySelectorAll(WRAP_SPACER_SELECTOR));
-        spacers.forEach(sp => {
+        const allSpacers = Array.from(contentEl.querySelectorAll(WRAP_SPACER_SELECTOR));
+        const floatSpacers = [];
+        allSpacers.forEach(sp => {
             const p = sp.parentNode;
             sp.remove();
             if (p && p.normalize) p.normalize();
+            // Never prepend inline mid-gap spans at the top of a linked frame
+            if (!(sp.classList && sp.classList.contains('op-wrap-mid-gap'))) {
+                floatSpacers.push(sp);
+            }
         });
-        return spacers;
+        return floatSpacers;
     }
 
-    function prependWrapSpacers(targetEl, spacers) {
+    function prependWrapSpacers(targetEl, spacers, maxStackH) {
         if (!targetEl || !Array.isArray(spacers) || spacers.length === 0) return;
         const anchor = targetEl.firstChild || null;
+        const clampActive = typeof maxStackH === 'number' && Number.isFinite(maxStackH) && maxStackH >= 0;
+        const limitH = clampActive ? Math.floor(maxStackH) : Infinity;
+        let emittedH = 0;
+        let prevBandH = 0;
+        let prevSide = '';
+
         for (let i = 0; i < spacers.length; i++) {
             const sp = spacers[i];
             if (!sp) continue;
-            targetEl.insertBefore(sp.cloneNode(true), anchor);
+            const clone = sp.cloneNode(true);
+            if (clampActive) {
+                const rawH = parseFloat(clone.style && clone.style.height) || 0;
+                const side = String((clone.style && clone.style.float) || '').toLowerCase();
+                const clear = String((clone.style && clone.style.clear) || '').toLowerCase();
+                const isPairedRight = (side === 'right' && clear === 'right' && prevSide === 'left' && prevBandH > 0);
+                if (isPairedRight) {
+                    const pairedH = Math.min(rawH > 0 ? rawH : prevBandH, prevBandH);
+                    if (pairedH > 0) clone.style.height = pairedH + 'px';
+                    targetEl.insertBefore(clone, anchor);
+                    prevSide = side;
+                    continue;
+                }
+                const rem = limitH - emittedH;
+                if (rem <= 0) break;
+                const clampedH = rawH > 0 ? Math.min(rawH, rem) : 0;
+                if (rawH > 0) {
+                    if (clampedH < rawH) {
+                        clone.style.height = clampedH + 'px';
+                    }
+                    emittedH += clampedH;
+                    prevBandH = clampedH;
+                } else {
+                    prevBandH = 0;
+                }
+                prevSide = side;
+            }
+            targetEl.insertBefore(clone, anchor);
         }
     }
 
@@ -383,6 +421,10 @@
         if (!probeClone || typeof document.createRange !== 'function' || typeof probeClone.getBoundingClientRect !== 'function') {
             return false;
         }
+        // Never mask horizontal / multi-column overflow
+        if (probeClone.scrollWidth > probeClone.clientWidth + 0.5) {
+            return false;
+        }
         const cloneRect = probeClone.getBoundingClientRect();
         if (!cloneRect || !(cloneRect.height > 0)) return false;
         let firstNonSpacerIdx = -1;
@@ -393,6 +435,7 @@
             }
         }
         if (firstNonSpacerIdx < 0) return true;
+        if (!hasRealNonSpacerText(probeClone)) return true;
         try {
             const r = document.createRange();
             if (typeof r.getBoundingClientRect !== 'function') return false;
@@ -703,9 +746,15 @@
         return { outerEl, clone, dims };
     }
 
-    function doesCloneFit(clone) {
-        return (clone.scrollHeight <= clone.clientHeight + 0.5) &&
-               (clone.scrollWidth <= clone.clientWidth + 0.5);
+    function doesCloneFit(clone, hasWrapSpacers) {
+        if ((clone.scrollHeight <= clone.clientHeight + 0.5) &&
+            (clone.scrollWidth <= clone.clientWidth + 0.5)) {
+            return true;
+        }
+        if (hasWrapSpacers && didOnlySpacersOverflowProbe(clone)) {
+            return true;
+        }
+        return false;
     }
 
     // --- Collect Break Candidates Across Rich DOM ---
@@ -798,15 +847,18 @@
         const clone = probe.clone;
         const testClone = testProbe.clone;
         const wrapSpacers = Array.isArray(boxObj && boxObj.wrapSpacers) ? boxObj.wrapSpacers : [];
+        const hasWrapSpacers = wrapSpacers.length > 0;
+        const maxProbeSpacerH = Math.max(0, Math.floor(probe.dims.usableH) - 1);
 
-        // Keep each frame's own wrap-around float spacers at the start during fit measurement
-        prependWrapSpacers(clone, wrapSpacers);
+        // Keep each frame's own wrap-around float spacers at the start during fit measurement,
+        // clamped to inner usable height so tall spacers alone never drain the frame empty.
+        prependWrapSpacers(clone, wrapSpacers, maxProbeSpacerH);
         const storyStartOffset = clone.childNodes.length;
 
         // Place full remaining story into probe after wrap spacers
         Array.from(storyFrag.childNodes).forEach(n => clone.appendChild(n.cloneNode(true)));
 
-        if (doesCloneFit(clone)) {
+        if (doesCloneFit(clone, hasWrapSpacers)) {
             probe.outerEl.remove();
             testProbe.outerEl.remove();
             return {
@@ -831,10 +883,10 @@
                 r.setStart(clone, storyStartOffset);
                 r.setEnd(cand.node, cand.offset);
                 testClone.innerHTML = '';
-                prependWrapSpacers(testClone, wrapSpacers);
+                prependWrapSpacers(testClone, wrapSpacers, maxProbeSpacerH);
                 testClone.appendChild(r.cloneContents());
 
-                if (doesCloneFit(testClone)) {
+                if (doesCloneFit(testClone, hasWrapSpacers)) {
                     bestIdx = mid;
                     low = mid + 1;
                 } else {
@@ -856,9 +908,9 @@
                     r.setStart(clone, storyStartOffset);
                     r.setEnd(firstNode, cMid);
                     testClone.innerHTML = '';
-                    prependWrapSpacers(testClone, wrapSpacers);
+                    prependWrapSpacers(testClone, wrapSpacers, maxProbeSpacerH);
                     testClone.appendChild(r.cloneContents());
-                    if (doesCloneFit(testClone)) {
+                    if (doesCloneFit(testClone, hasWrapSpacers)) {
                         bestChar = cMid;
                         cLow = cMid + 1;
                     } else {
@@ -1022,6 +1074,12 @@
         if (content.style.boxSizing !== 'border-box') content.style.boxSizing = 'border-box';
         if (content.style.height !== '100%') content.style.height = '100%';
         if (content.style.overflow !== 'hidden') content.style.overflow = 'hidden';
+        const disp = content.style.display;
+        if (disp === 'flex' || disp === 'inline-flex' || disp === 'table-cell') {
+            content.style.display = 'block';
+            content.style.flexDirection = '';
+            content.style.justifyContent = '';
+        }
     }
 
     // --- Main Story Reflow Engine (supports single-page & cross-page chains) ---
@@ -1171,14 +1229,16 @@
                     let stillOverflows = false;
                     if (hasRealNonSpacerText(boxObj.content)) {
                         const probe = createMeasureProbe(boxObj);
+                        const hasFinalSpacers = Array.isArray(boxObj.wrapSpacers) && boxObj.wrapSpacers.length > 0;
+                        const maxFinalSpacerH = Math.max(0, Math.floor(probe.dims.usableH) - 1);
                         measureHost.appendChild(probe.outerEl);
-                        Array.from(boxObj.content.childNodes).forEach(n => probe.clone.appendChild(n.cloneNode(true)));
-                        stillOverflows = !doesCloneFit(probe.clone);
-                        if (stillOverflows && Array.isArray(boxObj.wrapSpacers) && boxObj.wrapSpacers.length > 0) {
-                            if (didOnlySpacersOverflowProbe(probe.clone)) {
-                                stillOverflows = false;
-                            }
+                        if (hasFinalSpacers) {
+                            prependWrapSpacers(probe.clone, boxObj.wrapSpacers, maxFinalSpacerH);
                         }
+                        Array.from(boxObj.content.childNodes).forEach(n => {
+                            if (!isWrapSpacerNode(n)) probe.clone.appendChild(n.cloneNode(true));
+                        });
+                        stillOverflows = !doesCloneFit(probe.clone, hasFinalSpacers);
                         probe.outerEl.remove();
                     }
 

@@ -1188,12 +1188,15 @@
     // -------------------------------------------------------------------------
 
     function buildUnifiedSpacerSpecs(leftSegments, rightSegments, fullSegments, maxH, colWidth) {
+        const maxHInt = Math.max(0, Math.floor(Number(maxH) || 0));
+        if (maxHInt < 1) return [];
+
         const ysSet = new Set();
         const addSegYs = (arr) => {
             for (let i = 0; i < arr.length; i++) {
                 const s = arr[i];
-                const y0 = Math.max(0, Math.min(maxH, Math.round(s.y0)));
-                const y1 = Math.max(0, Math.min(maxH, Math.round(s.y1)));
+                const y0 = Math.max(0, Math.min(maxHInt, Math.round(s.y0)));
+                const y1 = Math.max(0, Math.min(maxHInt, Math.round(s.y1)));
                 if (y1 > y0) {
                     ysSet.add(y0);
                     ysSet.add(y1);
@@ -1276,21 +1279,34 @@
             }
         }
 
-        // Emit one unified top-to-bottom sequence using exact relative gaps from cursorY
+        // Emit one unified top-to-bottom sequence using exact relative gaps from cursorY,
+        // strictly capping cumulative vertical float height to maxHInt so stacked spacers
+        // can never push scrollHeight past clientHeight on their own.
         const specs = [];
         let cursorY = 0;
+        let emittedH = 0;
         for (let i = 0; i < merged.length; i++) {
+            if (emittedH >= maxHInt) break;
             const b = merged[i];
             if (b.y0 > cursorY + 1) {
-                specs.push({
-                    side: 'left',
-                    clear: specs.length === 0 ? 'none' : 'both',
-                    wCss: '0px',
-                    h: Math.round(b.y0 - cursorY)
-                });
+                const remBeforeGap = maxHInt - emittedH;
+                const gapH = Math.min(Math.round(b.y0 - cursorY), remBeforeGap);
+                if (gapH > 0) {
+                    specs.push({
+                        side: 'left',
+                        clear: specs.length === 0 ? 'none' : 'both',
+                        wCss: '0px',
+                        h: gapH
+                    });
+                    emittedH += gapH;
+                }
                 cursorY = b.y0;
+                if (emittedH >= maxHInt) break;
             }
-            const h = Math.max(1, Math.round(b.y1 - b.y0));
+            const rem = maxHInt - emittedH;
+            if (rem <= 0) break;
+            const h = Math.min(Math.max(1, Math.round(b.y1 - b.y0)), rem);
+            if (h <= 0) break;
             const clearMode = specs.length === 0 ? 'none' : 'both';
             if (b.fullWidth) {
                 specs.push({ side: 'left', clear: clearMode, wCss: '100%', h });
@@ -1302,6 +1318,7 @@
             } else if (b.rightW > 0) {
                 specs.push({ side: 'right', clear: clearMode, wCss: `${b.rightW}px`, h });
             }
+            emittedH += h;
             cursorY = b.y1;
         }
         return specs;
@@ -1780,6 +1797,13 @@
         if (!editable || !window.getComputedStyle) return;
         const cs = window.getComputedStyle(editable);
         if (!cs || (cs.display !== 'flex' && cs.display !== 'inline-flex')) return;
+        const ownerBox = editable.closest ? editable.closest('.pub-element') : null;
+        if (ownerBox && isLinkedTextElement(ownerBox)) {
+            editable.style.display = 'block';
+            editable.style.flexDirection = '';
+            editable.style.justifyContent = '';
+            return;
+        }
         const parent = editable.parentElement;
         if (parent && parent.classList && parent.classList.contains('element-content')) {
             const jc = (cs.justifyContent || '').toLowerCase();
@@ -2132,17 +2156,32 @@
                 const padLeft = tbStyle ? (parseFloat(tbStyle.paddingLeft) || 0) : 0;
                 const padRight = tbStyle ? (parseFloat(tbStyle.paddingRight) || 0) : 0;
                 const padTop = tbStyle ? (parseFloat(tbStyle.paddingTop) || 0) : 0;
-                const ec = tbEl.querySelector('.element-content');
-                const ecStyle = (ec && window.getComputedStyle) ? window.getComputedStyle(ec) : null;
-                const ecPadLeft = ecStyle ? (parseFloat(ecStyle.paddingLeft) || 0) : 0;
-                const ecPadRight = ecStyle ? (parseFloat(ecStyle.paddingRight) || 0) : 0;
-                const ecPadTop = ecStyle ? (parseFloat(ecStyle.paddingTop) || 0) : 0;
+                const padBottom = tbStyle ? (parseFloat(tbStyle.paddingBottom) || 0) : 0;
+                const cBorderLeft = tbStyle ? (parseFloat(tbStyle.borderLeftWidth) || 0) : 0;
+                const cBorderRight = tbStyle ? (parseFloat(tbStyle.borderRightWidth) || 0) : 0;
+                const cBorderTop = tbStyle ? (parseFloat(tbStyle.borderTopWidth) || 0) : 0;
+                const cBorderBottom = tbStyle ? (parseFloat(tbStyle.borderBottomWidth) || 0) : 0;
 
-                const contentLeft = tbX + padLeft + ecPadLeft;
-                const contentRight = tbX + tbW - padRight - ecPadRight;
-                const contentTop = tbY + padTop + ecPadTop;
+                const ec = tbEl.querySelector('.element-content');
+                const ecDiffers = Boolean(ec && ec !== editable);
+                const ecStyle = (ec && window.getComputedStyle) ? window.getComputedStyle(ec) : null;
+                const ecPadLeft = (ecDiffers && ecStyle) ? (parseFloat(ecStyle.paddingLeft) || 0) : 0;
+                const ecPadRight = (ecDiffers && ecStyle) ? (parseFloat(ecStyle.paddingRight) || 0) : 0;
+                const ecPadTop = (ecDiffers && ecStyle) ? (parseFloat(ecStyle.paddingTop) || 0) : 0;
+                const ecPadBottom = (ecDiffers && ecStyle) ? (parseFloat(ecStyle.paddingBottom) || 0) : 0;
+                const ecBorderLeft = (ecDiffers && ecStyle) ? (parseFloat(ecStyle.borderLeftWidth) || 0) : 0;
+                const ecBorderRight = (ecDiffers && ecStyle) ? (parseFloat(ecStyle.borderRightWidth) || 0) : 0;
+                const ecBorderTop = (ecDiffers && ecStyle) ? (parseFloat(ecStyle.borderTopWidth) || 0) : 0;
+                const ecBorderBottom = (ecDiffers && ecStyle) ? (parseFloat(ecStyle.borderBottomWidth) || 0) : 0;
+
+                const contentLeft = tbX + ecBorderLeft + ecPadLeft + cBorderLeft + padLeft;
+                const contentRight = tbX + tbW - ecBorderRight - ecPadRight - cBorderRight - padRight;
+                const contentTop = tbY + ecBorderTop + ecPadTop + cBorderTop + padTop;
+                const innerH = tbH - ecBorderTop - ecBorderBottom - ecPadTop - ecPadBottom - cBorderTop - cBorderBottom - padTop - padBottom;
                 const colWidth = Math.max(20, contentRight - contentLeft);
-                const usableH = Math.max(20, tbH - padTop - ecPadTop);
+                const usableH = Math.max(2, Math.floor(innerH));
+                const spacerMaxH = isLinkedBox ? Math.max(2, usableH - 1) : usableH;
+                const contentBottom = contentTop + usableH;
 
                 const candidateObs = primaryObstacles.slice();
                 if (isLinkedBox && linkedForegroundObstacles.length > 0) {
@@ -2164,6 +2203,12 @@
                         const tbRightHalf = tbX >= spreadSplitX;
                         if ((obsLeftHalf && tbRightHalf) || (obsRightHalf && tbLeftHalf)) return false;
                     }
+                    // Implicit .pub linked-foreground heuristics must physically overlap the text box
+                    if (obs.isLinkedForegroundAuto) {
+                        const rawOvX = Math.min(tbX + tbW, obs.aabb.maxX) - Math.max(tbX, obs.aabb.minX);
+                        const rawOvY = Math.min(tbY + tbH, obs.aabb.maxY) - Math.max(tbY, obs.aabb.minY);
+                        if (rawOvX < 12 || rawOvY < 8) return false;
+                    }
                     const cfg = obs.cfg;
                     const oLeft = obs.aabb.minX - cfg.marginLeft;
                     const oRight = obs.aabb.maxX + cfg.marginRight;
@@ -2171,7 +2216,7 @@
                     const oBottom = obs.aabb.maxY + cfg.marginBottom;
 
                     const ovX = Math.min(contentRight, oRight) - Math.max(contentLeft, oLeft);
-                    const ovY = Math.min(tbY + tbH, oBottom) - Math.max(contentTop, oTop);
+                    const ovY = Math.min(contentBottom, oBottom) - Math.max(contentTop, oTop);
                     return ovX > 4 && ovY > 4;
                 });
 
@@ -2195,7 +2240,8 @@
                 const fullSegments = [];
                 const bothSidesObstacles = [];
                 const computedTextAlign = (tbStyle && tbStyle.textAlign ? tbStyle.textAlign : 'left').toLowerCase();
-                const allowInlineBothSides = (
+                // Linked text boxes detach/reflow text across frames via flowTextBoxes(), so keep them on float spacers
+                const allowInlineBothSides = !isLinkedBox && (
                     computedTextAlign === 'left' ||
                     computedTextAlign === 'start' ||
                     computedTextAlign === 'justify' ||
@@ -2250,7 +2296,7 @@
                     for (let b = 0; b < bands.length; b++) {
                         const band = bands[b];
                         const relY0 = Math.max(0, band.y0 - contentTop);
-                        const relY1 = Math.min(usableH, band.y1 - contentTop);
+                        const relY1 = Math.min(spacerMaxH, band.y1 - contentTop);
                         if (relY1 - relY0 < 1) continue;
 
                         if (chosenSide === 'full') {
@@ -2277,7 +2323,7 @@
                     }
                 });
 
-                const unifiedSpecs = buildUnifiedSpacerSpecs(leftSegments, rightSegments, fullSegments, usableH, colWidth);
+                const unifiedSpecs = buildUnifiedSpacerSpecs(leftSegments, rightSegments, fullSegments, spacerMaxH, colWidth);
                 const midContext = bothSidesObstacles.length > 0
                     ? { obstacles: bothSidesObstacles, contentLeft, contentTop, padLeft, padTop, colWidth }
                     : null;
