@@ -2,9 +2,192 @@
 // DASHBOARD (START SCREEN) SYSTEM
 // ==========================================
 
+const RecentFilesStore = (function() {
+    const DB_NAME = 'OpenPublisherRecentDB';
+    const DB_VERSION = 1;
+    const STORE_NAME = 'recent_files';
+    const MAX_ITEMS = 12;
+    const LEGACY_LS_KEY = 'op_recent_files';
+
+    let _dbPromise = null;
+    let _migrationPromise = null;
+
+    function sortNewestFirst(items) {
+        return items.sort((a, b) => {
+            const ta = Date.parse(a && a.lastModified) || 0;
+            const tb = Date.parse(b && b.lastModified) || 0;
+            return tb - ta;
+        });
+    }
+
+    function readLegacyLocalStorage() {
+        try {
+            const raw = localStorage.getItem(LEGACY_LS_KEY);
+            if (!raw) return [];
+            const parsed = JSON.parse(raw);
+            return Array.isArray(parsed) ? parsed : [];
+        } catch (e) {
+            return [];
+        }
+    }
+
+    function writeLegacyLocalStorage(items) {
+        try {
+            localStorage.setItem(LEGACY_LS_KEY, JSON.stringify(items.slice(0, MAX_ITEMS)));
+        } catch (e) {
+            console.warn('Failed to save to recent files fallback storage', e);
+        }
+    }
+
+    function openDB() {
+        if (typeof indexedDB === 'undefined') {
+            return Promise.resolve(null);
+        }
+        if (_dbPromise) return _dbPromise;
+
+        _dbPromise = new Promise((resolve) => {
+            try {
+                const req = indexedDB.open(DB_NAME, DB_VERSION);
+                req.onupgradeneeded = (event) => {
+                    const db = event.target.result;
+                    if (!db.objectStoreNames.contains(STORE_NAME)) {
+                        db.createObjectStore(STORE_NAME, { keyPath: 'name' });
+                    }
+                };
+                req.onsuccess = (event) => {
+                    const db = event.target.result;
+                    db.onclose = () => { _dbPromise = null; };
+                    db.onversionchange = () => {
+                        try { db.close(); } catch (e) {}
+                        _dbPromise = null;
+                    };
+                    resolve(db);
+                };
+                req.onerror = () => {
+                    _dbPromise = null;
+                    resolve(null);
+                };
+                req.onblocked = () => {
+                    _dbPromise = null;
+                    resolve(null);
+                };
+            } catch (e) {
+                _dbPromise = null;
+                resolve(null);
+            }
+        });
+        return _dbPromise;
+    }
+
+    function migrateLegacyIfNeeded() {
+        if (_migrationPromise) return _migrationPromise;
+        _migrationPromise = (async () => {
+            const legacyItems = readLegacyLocalStorage();
+            if (!legacyItems.length) return;
+            const db = await openDB();
+            if (!db) return;
+
+            await new Promise((resolve) => {
+                try {
+                    const tx = db.transaction(STORE_NAME, 'readwrite');
+                    const store = tx.objectStore(STORE_NAME);
+                    legacyItems.forEach((item) => {
+                        if (!item || typeof item !== 'object') return;
+                        const cleanName = String(item.name || '').trim();
+                        if (!cleanName) return;
+                        store.put({
+                            name: cleanName,
+                            thumbnail: item.thumbnail || '',
+                            lastModified: item.lastModified || new Date().toISOString(),
+                            pageSize: item.pageSize || 'Custom',
+                            data: item.data || null
+                        });
+                    });
+                    tx.oncomplete = () => {
+                        try { localStorage.removeItem(LEGACY_LS_KEY); } catch (e) {}
+                        resolve();
+                    };
+                    tx.onerror = () => resolve();
+                    tx.onabort = () => resolve();
+                } catch (e) {
+                    resolve();
+                }
+            });
+        })();
+        return _migrationPromise;
+    }
+
+    async function getAll() {
+        await migrateLegacyIfNeeded();
+        const db = await openDB();
+        if (!db) {
+            return sortNewestFirst(readLegacyLocalStorage()).slice(0, MAX_ITEMS);
+        }
+        return new Promise((resolve) => {
+            try {
+                const tx = db.transaction(STORE_NAME, 'readonly');
+                const store = tx.objectStore(STORE_NAME);
+                const req = store.getAll();
+                req.onsuccess = () => {
+                    const rows = Array.isArray(req.result) ? req.result : [];
+                    resolve(sortNewestFirst(rows).slice(0, MAX_ITEMS));
+                };
+                req.onerror = () => {
+                    resolve(sortNewestFirst(readLegacyLocalStorage()).slice(0, MAX_ITEMS));
+                };
+            } catch (e) {
+                resolve(sortNewestFirst(readLegacyLocalStorage()).slice(0, MAX_ITEMS));
+            }
+        });
+    }
+
+    async function upsert(entry) {
+        await migrateLegacyIfNeeded();
+        const db = await openDB();
+        if (!db) {
+            const items = readLegacyLocalStorage().filter(f => f && f.name !== entry.name);
+            items.unshift(entry);
+            writeLegacyLocalStorage(sortNewestFirst(items).slice(0, MAX_ITEMS));
+            return;
+        }
+        return new Promise((resolve) => {
+            try {
+                const tx = db.transaction(STORE_NAME, 'readwrite');
+                const store = tx.objectStore(STORE_NAME);
+                store.put(entry);
+                const getAllReq = store.getAll();
+                getAllReq.onsuccess = () => {
+                    const rows = sortNewestFirst(Array.isArray(getAllReq.result) ? getAllReq.result : []);
+                    if (rows.length > MAX_ITEMS) {
+                        rows.slice(MAX_ITEMS).forEach((stale) => {
+                            if (stale && stale.name) {
+                                try { store.delete(stale.name); } catch (e) {}
+                            }
+                        });
+                    }
+                };
+                tx.oncomplete = () => resolve();
+                tx.onerror = () => resolve();
+                tx.onabort = () => resolve();
+            } catch (e) {
+                const items = readLegacyLocalStorage().filter(f => f && f.name !== entry.name);
+                items.unshift(entry);
+                writeLegacyLocalStorage(sortNewestFirst(items).slice(0, MAX_ITEMS));
+                resolve();
+            }
+        });
+    }
+
+    return {
+        getAll,
+        upsert
+    };
+})();
+
 window.DashboardSystem = {
     initialized: false,
     templateData: null,
+    _recentRenderGen: 0,
     
     init: function() {
         if (this.initialized) return;
@@ -26,6 +209,11 @@ window.DashboardSystem = {
                 const targetId = tab.getAttribute('data-tab');
                 document.getElementById(targetId).classList.add('active');
                 
+                // Refresh recent files list whenever user opens the Recent tab
+                if (targetId === 'dashboard-tab-recent') {
+                    this.loadRecentFiles();
+                }
+
                 // Handle category specific view if triggered from nav
                 if (tab.hasAttribute('data-category')) {
                     this.renderCategoryGrid(tab.getAttribute('data-category'));
@@ -194,7 +382,11 @@ window.DashboardSystem = {
             }
         }, 50);
         
-        if (!this.initialized) this.init();
+        if (!this.initialized) {
+            this.init();
+        } else {
+            this.loadRecentFiles();
+        }
     },
     
     hide: function(immediate) {
@@ -295,7 +487,7 @@ window.DashboardSystem = {
     loadTemplates: function() {
         const url = (typeof window.getTemplateAssetUrl === 'function')
             ? window.getTemplateAssetUrl('elements/templates/template-index.json')
-            : (window.location && window.location.protocol === 'file:' ? 'elements/templates/template-index.json' : 'elements/templates/template-index.json?v=5.31.4');
+            : (window.location && window.location.protocol === 'file:' ? 'elements/templates/template-index.json' : 'elements/templates/template-index.json?v=5.31.5');
         fetch(url)
             .then(res => res.json())
             .then(data => {
@@ -392,7 +584,7 @@ window.DashboardSystem = {
             ? window.getTemplateAssetUrl(`elements/templates/thumbnails/${thumbFile}`)
             : (window.location && window.location.protocol === 'file:' 
                 ? `elements/templates/thumbnails/${thumbFile}` 
-                : `elements/templates/thumbnails/${thumbFile}?v=5.31.4`);
+                : `elements/templates/thumbnails/${thumbFile}?v=5.31.5`);
 
         div.innerHTML = `
             <div class="dashboard-template-preview" style="height:${cardHeight}px; background:var(--ruler-bg, #f4f4f4); position:relative; overflow:hidden; display:flex; align-items:center; justify-content:center;">
@@ -428,7 +620,7 @@ window.DashboardSystem = {
         div.onclick = () => {
             const fileUrl = (typeof window.getTemplateAssetUrl === 'function')
                 ? window.getTemplateAssetUrl(`elements/templates/files/${t.file}`)
-                : (window.location && window.location.protocol === 'file:' ? `elements/templates/files/${t.file}` : `elements/templates/files/${t.file}?v=5.31.4`);
+                : (window.location && window.location.protocol === 'file:' ? `elements/templates/files/${t.file}` : `elements/templates/files/${t.file}?v=5.31.5`);
             
             const titleEl = div.querySelector('.dashboard-template-title');
             const origTitle = t.name;
@@ -439,6 +631,7 @@ window.DashboardSystem = {
                 .then(opubData => {
                     this.hide();
                     if (typeof window.handlePublisherFileLoad === 'function') {
+                        window._opSuppressRecentOnNextLoad = true;
                         window.handlePublisherFileLoad(opubData);
                     } else if (typeof loadTemplate === 'function') {
                         loadTemplate(opubData);
@@ -463,7 +656,7 @@ window.DashboardSystem = {
         if (!previewContainer) return;
         const fileUrl = (typeof window.getTemplateAssetUrl === 'function')
             ? window.getTemplateAssetUrl(`elements/templates/files/${fileName}`)
-            : (window.location && window.location.protocol === 'file:' ? `elements/templates/files/${fileName}` : `elements/templates/files/${fileName}?v=5.31.4`);
+            : (window.location && window.location.protocol === 'file:' ? `elements/templates/files/${fileName}` : `elements/templates/files/${fileName}?v=5.31.5`);
 
         fetch(fileUrl)
             .then(res => res.json())
@@ -847,19 +1040,32 @@ window.DashboardSystem = {
         }
     },
     
-    loadRecentFiles: function() {
+    _escapeHtml: function(str) {
+        return String(str == null ? '' : str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    },
+
+    loadRecentFiles: async function() {
         const recentContainer = document.getElementById('dashboard-recent-grid');
         if (!recentContainer) return;
-        
+
+        const renderGen = ++this._recentRenderGen;
+
         let recentFiles = [];
         try {
-            const stored = localStorage.getItem('op_recent_files');
-            if (stored) recentFiles = JSON.parse(stored);
+            recentFiles = await RecentFilesStore.getAll();
         } catch (e) {
             console.warn("Failed to load recent files", e);
         }
-        
-        if (recentFiles.length === 0) {
+
+        // Discard stale async reads if a newer loadRecentFiles() call started
+        if (renderGen !== this._recentRenderGen) return;
+
+        if (!recentFiles || recentFiles.length === 0) {
             recentContainer.innerHTML = `
                 <div class="dashboard-recent-empty" style="grid-column: 1/-1;">
                     <i class="far fa-folder-open"></i>
@@ -869,30 +1075,110 @@ window.DashboardSystem = {
             `;
             return;
         }
-        
+
         recentContainer.innerHTML = '';
-        
+
+        const isMobile = window.innerWidth <= 768;
+        const baseCardW = isMobile ? 155 : 200;
+
         recentFiles.forEach(file => {
             const date = new Date(file.lastModified);
-            const dateStr = date.toLocaleDateString() + ' ' + date.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
-            
+            const dateStr = isNaN(date.getTime())
+                ? ''
+                : (date.toLocaleDateString() + ' ' + date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+
             const card = document.createElement('div');
             card.className = 'dashboard-template-card';
-            
-            const badge = file.pageSize ? `<div class="dashboard-template-badge">${file.pageSize}</div>` : '';
-            const thumbSrc = file.thumbnail || 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiPjxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbGw9IiNlZWVlZWUiLz48L3N2Zz4='; // Fallback grey rect
-            
-            card.innerHTML = `
-                <div class="dashboard-template-preview" style="background-image: url('${thumbSrc}'); background-size: cover;">
-                    ${badge}
-                </div>
-                <div class="dashboard-template-title">${file.name}</div>
-                <div style="font-size: 0.75rem; color: var(--ui-text-muted); margin-top: 2px;">${dateStr}</div>
-            `;
-            
+
+            const docData = (file && file.data && typeof file.data === 'object') ? file.data : null;
+            const isEncrypted = Boolean(docData && docData.encrypted);
+            const pages = (!isEncrypted && docData && Array.isArray(docData.pages)) ? docData.pages : [];
+            const hasMaster = Boolean(docData && docData.hasMasterPage && pages.length > 1);
+            const previewPage = hasMaster ? pages[1] : (pages[0] || null);
+
+            const pW = (previewPage && parseFloat(previewPage.width)) || 794;
+            const pH = (previewPage && parseFloat(previewPage.height)) || 1123;
+            const rawCardH = Math.round(pH * (baseCardW / pW));
+            const cardHeight = Math.max(110, Math.min(290, rawCardH));
+            const fitScale = Math.min(baseCardW / pW, cardHeight / pH);
+            const stageW = Math.max(1, Math.round(pW * fitScale));
+            const stageH = Math.max(1, Math.round(pH * fitScale));
+
+            const previewEl = document.createElement('div');
+            previewEl.className = 'dashboard-template-preview';
+            previewEl.style.height = `${cardHeight}px`;
+            previewEl.style.display = 'flex';
+            previewEl.style.alignItems = 'center';
+            previewEl.style.justifyContent = 'center';
+            previewEl.style.background = 'var(--ruler-bg, #f4f4f4)';
+            previewEl.style.position = 'relative';
+            previewEl.style.overflow = 'hidden';
+
+            let renderedThumb = false;
+            if (!isEncrypted && previewPage && typeof window.renderThumbnailHTML === 'function') {
+                try {
+                    // Merge only this Recent document's own Master Page (never state.pages[0])
+                    let previewPageForThumb = previewPage;
+                    if (hasMaster && !previewPage.ignoreMasterPage && pages[0] && Array.isArray(pages[0].elements) && pages[0].elements.length > 0) {
+                        const ownMasterEls = pages[0].elements.map(e => Object.assign({}, e, { _isMaster: true }));
+                        previewPageForThumb = Object.assign({}, previewPage, {
+                            elements: ownMasterEls.concat(previewPage.elements || [])
+                        });
+                    }
+
+                    // Pass pageIndex = null so renderThumbnailHTML never reads the currently open document's Master Page or headers/footers
+                    const thumbEl = window.renderThumbnailHTML(previewPageForThumb, null, stageW);
+                    if (thumbEl) {
+                        const stage = document.createElement('div');
+                        stage.className = 'dashboard-recent-thumb-stage';
+                        stage.style.cssText = `width:${stageW}px; height:${stageH}px; position:relative; overflow:hidden; flex-shrink:0; pointer-events:none; user-select:none; background:${previewPage.background || '#ffffff'};`;
+                        thumbEl.style.position = 'absolute';
+                        thumbEl.style.top = '0';
+                        thumbEl.style.left = '0';
+                        stage.appendChild(thumbEl);
+                        previewEl.appendChild(stage);
+                        renderedThumb = true;
+                    }
+                } catch (thumbErr) {
+                    renderedThumb = false;
+                }
+            }
+
+            if (!renderedThumb) {
+                if (isEncrypted) {
+                    previewEl.innerHTML = `<div class="dashboard-recent-fallback"><i class="fas fa-lock"></i></div>`;
+                } else if (file.thumbnail) {
+                    previewEl.style.backgroundImage = `url('${file.thumbnail}')`;
+                    previewEl.style.backgroundSize = 'cover';
+                } else {
+                    previewEl.innerHTML = `<div class="dashboard-recent-fallback"><i class="far fa-file-alt"></i></div>`;
+                }
+            }
+
+            if (file.pageSize) {
+                const badgeEl = document.createElement('div');
+                badgeEl.className = 'dashboard-template-badge';
+                badgeEl.textContent = String(file.pageSize);
+                previewEl.appendChild(badgeEl);
+            }
+
+            const titleEl = document.createElement('div');
+            titleEl.className = 'dashboard-template-title';
+            titleEl.textContent = String(file.name || 'Untitled.opub');
+            titleEl.title = String(file.name || '');
+
+            const dateEl = document.createElement('div');
+            dateEl.style.cssText = 'font-size: 0.75rem; color: var(--ui-text-muted); margin-top: 2px;';
+            dateEl.textContent = dateStr;
+
+            card.appendChild(previewEl);
+            card.appendChild(titleEl);
+            card.appendChild(dateEl);
+
             card.onclick = () => {
                 this.hide();
                 if (file.data && typeof window.handlePublisherFileLoad === 'function') {
+                    window._opSuppressRecentOnNextLoad = true;
                     window.handlePublisherFileLoad(file.data);
                 } else if (file.data) {
                     // Fallback direct load
@@ -940,44 +1226,34 @@ window.DashboardSystem = {
                     updateSidebar();
                 }
             };
-            
+
             recentContainer.appendChild(card);
         });
     },
-    
+
     // Call this whenever a file is saved or opened to update the recent list
     addToRecent: function(name, opubData, thumbDataUrl, pageSizeLabel) {
         if (typeof name === 'object' && name !== null && !opubData) {
             opubData = name;
             name = opubData.title || 'Untitled';
         }
-        try {
-            let recentFiles = [];
-            const stored = localStorage.getItem('op_recent_files');
-            if (stored) recentFiles = JSON.parse(stored);
-            
-            // Remove if already exists (to bump to top)
-            recentFiles = recentFiles.filter(f => f.name !== name);
-            
-            const explicitSizeLabel = (pageSizeLabel && pageSizeLabel !== 'Custom')
-                ? pageSizeLabel
-                : ((opubData && opubData.format) || (typeof state !== 'undefined' && state.format) || pageSizeLabel || 'Custom');
+        const cleanName = String(name || 'Untitled').trim() || 'Untitled';
+        const explicitSizeLabel = (pageSizeLabel && pageSizeLabel !== 'Custom')
+            ? pageSizeLabel
+            : ((opubData && opubData.format) || (typeof state !== 'undefined' && state.format) || pageSizeLabel || 'Custom');
 
-            recentFiles.unshift({
-                name: name,
-                thumbnail: thumbDataUrl,
-                lastModified: new Date().toISOString(),
-                pageSize: explicitSizeLabel,
-                data: opubData
+        const entry = {
+            name: cleanName,
+            thumbnail: thumbDataUrl || '',
+            lastModified: new Date().toISOString(),
+            pageSize: explicitSizeLabel,
+            data: opubData
+        };
+
+        return RecentFilesStore.upsert(entry)
+            .then(() => this.loadRecentFiles())
+            .catch((e) => {
+                console.warn("Failed to save to recent files", e);
             });
-            
-            // Keep only last 12
-            if (recentFiles.length > 12) recentFiles = recentFiles.slice(0, 12);
-            
-            localStorage.setItem('op_recent_files', JSON.stringify(recentFiles));
-            this.loadRecentFiles(); // Refresh UI
-        } catch (e) {
-            console.warn("Failed to save to recent files (possibly too large for localStorage)", e);
-        }
     }
 };

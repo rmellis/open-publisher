@@ -460,6 +460,27 @@ body.dark-mode .dashboard-template-preview {
     transform: scale(1.02);
 }
 
+.dashboard-template-card:hover .dashboard-recent-thumb-stage img {
+    transform: none;
+}
+
+.dashboard-recent-fallback {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    color: var(--ui-text-muted, #666666);
+    font-size: 2rem;
+    opacity: 0.65;
+    pointer-events: none;
+    user-select: none;
+}
+
+body.dark-mode .dashboard-recent-grid .dashboard-template-preview {
+    background: #2a2a2a !important;
+}
+
 .dashboard-template-title {
     font-weight: 500;
     font-size: 0.95rem;
@@ -513,6 +534,7 @@ body.dark-mode .dashboard-template-preview {
     font-weight: bold;
     pointer-events: none;
     box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    z-index: 2;
 }
 
 .dashboard-template-pages-badge {
@@ -529,6 +551,7 @@ body.dark-mode .dashboard-template-preview {
     font-weight: bold;
     pointer-events: none;
     box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    z-index: 2;
 }
 
 .dashboard-template-link-btn {

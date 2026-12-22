@@ -3312,12 +3312,6 @@ window.decryptDocumentData = async function(encryptedObj, password) {
             if (vfExport) docData.variableFonts = vfExport;
         }
 
-        if (window.DashboardSystem) {
-            try {
-                DashboardSystem.addToRecent(currentTitle + '.opub', docData, '', detectedFormat);
-            } catch(e) {}
-        }
-        
         let savePayload = docData;
         if (state.documentPassword) {
             try {
@@ -3364,10 +3358,16 @@ window.decryptDocumentData = async function(encryptedObj, password) {
                 clearTimeout(window._desktopSaveInFlightTimer);
             }
             window._desktopSaveInFlight = true;
+            window._pendingDesktopRecentSave = {
+                docData: savePayload,
+                isEncrypted: !!state.documentPassword,
+                detectedFormat: detectedFormat
+            };
             window._desktopSaveInFlightTimer = setTimeout(() => {
                 // Clear in-flight flag if user cancels the native nwsaveas dialog without falsely marking as saved.
                 window._desktopSaveInFlight = false;
                 window._desktopSaveInFlightTimer = null;
+                window._pendingDesktopRecentSave = null;
             }, 30000);
 
             if (typeof window._updateDirtyBaseline === 'function') {
@@ -3413,6 +3413,16 @@ window.decryptDocumentData = async function(encryptedObj, password) {
                 if (typeof state !== 'undefined' && state) {
                     state._wrapperBoundTitle = newName;
                 }
+
+                if (window.DashboardSystem && typeof window.DashboardSystem.addToRecent === 'function') {
+                    try {
+                        const recentName = /\.opub$/i.test(fileHandle.name) ? fileHandle.name : (newName + '.opub');
+                        const recentPayload = state.documentPassword
+                            ? savePayload
+                            : Object.assign({}, docData, { title: newName });
+                        window.DashboardSystem.addToRecent(recentName, recentPayload, '', detectedFormat);
+                    } catch (e) {}
+                }
                 
                 // Optional: Flash a quick success message
                 if (typeof DialogSystem !== 'undefined') {
@@ -3426,6 +3436,11 @@ window.decryptDocumentData = async function(encryptedObj, password) {
                     return;
                 }
                 console.warn('showSaveFilePicker failed, falling back to download:', err);
+                if (window.DashboardSystem && typeof window.DashboardSystem.addToRecent === 'function') {
+                    try {
+                        window.DashboardSystem.addToRecent(currentTitle + '.opub', savePayload, '', detectedFormat);
+                    } catch (e) {}
+                }
                 const a = document.createElement('a');
                 a.href = URL.createObjectURL(blob);
                 a.download = currentTitle + '.opub';
@@ -3437,6 +3452,11 @@ window.decryptDocumentData = async function(encryptedObj, password) {
         } 
         // 3. FALLBACK for Firefox/Safari (They don't fully support the new API yet)
         else {
+            if (window.DashboardSystem && typeof window.DashboardSystem.addToRecent === 'function') {
+                try {
+                    window.DashboardSystem.addToRecent(currentTitle + '.opub', savePayload, '', detectedFormat);
+                } catch (e) {}
+            }
             const a = document.createElement('a');
             a.href = URL.createObjectURL(blob);
             a.download = currentTitle + '.opub';
@@ -3600,6 +3620,7 @@ window.decryptDocumentData = async function(encryptedObj, password) {
         window._wrapperHasSavedOnDisk = false;
         window._userManuallyRenamedTitle = false;
         window._desktopSaveInFlight = false;
+        window._pendingDesktopRecentSave = null;
         window._desktopActivePathCleared = true;
         if (typeof state !== 'undefined' && state) {
             state._wrapperBoundTitle = null;
@@ -3656,6 +3677,22 @@ window.decryptDocumentData = async function(encryptedObj, password) {
         setTimeout(syncDesktopSavedStateFromDom, 0);
         setTimeout(() => {
             syncDesktopSavedStateFromDom();
+            const pending = window._pendingDesktopRecentSave;
+            if (pending) {
+                window._pendingDesktopRecentSave = null;
+                const titleEl = document.getElementById('doc-title');
+                const domTitle = titleEl ? (titleEl.innerText || '').replace(/ \*$/, '').trim() : '';
+                const confirmedTitle = domTitle || (typeof state !== 'undefined' && state && state.title) || 'Untitled Publication';
+                const recentName = /\.opub$/i.test(confirmedTitle) ? confirmedTitle : (confirmedTitle + '.opub');
+                const recentPayload = pending.isEncrypted
+                    ? pending.docData
+                    : Object.assign({}, pending.docData, { title: confirmedTitle });
+                if (window.DashboardSystem && typeof window.DashboardSystem.addToRecent === 'function') {
+                    try {
+                        window.DashboardSystem.addToRecent(recentName, recentPayload, '', pending.detectedFormat);
+                    } catch (e) {}
+                }
+            }
             window._desktopSaveInFlight = false;
             if (window._desktopSaveInFlightTimer) {
                 clearTimeout(window._desktopSaveInFlightTimer);

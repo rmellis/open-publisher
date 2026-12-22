@@ -538,6 +538,7 @@ document.getElementById('file-open').addEventListener('change', (e) => {
     // 3. Handle OpenPublisher Native Files (.json or .opub)
     if (fileName.endsWith('.json') || fileName.endsWith('.opub')) {
         const reader = new FileReader();
+        window._pendingOpenedOpubName = file.name;
         reader.onload = window.handlePublisherFileLoad;
         reader.readAsText(file);
         e.target.value = ''; 

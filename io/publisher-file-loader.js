@@ -687,11 +687,28 @@
                 encrypted: Boolean(rawData && rawData.encrypted)
             });
 
+            const suppressRecent = Boolean(window._opSuppressRecentOnNextLoad);
+            window._opSuppressRecentOnNextLoad = false;
+            const pendingOpenedName = window._pendingOpenedOpubName || window._pendingStartupPublicationName || null;
+            window._pendingOpenedOpubName = null;
+            window._pendingStartupPublicationName = null;
+            const openedFromDisk = Boolean(
+                !suppressRecent && (
+                    pendingOpenedName ||
+                    window._pendingStartupIsFromDisk ||
+                    typeof evt === 'string' ||
+                    (evt && evt.target && typeof evt.target.result === 'string')
+                )
+            );
+            window._pendingStartupIsFromDisk = false;
+
             const paperEl = document.getElementById('paper');
             const waitingForBoot = !window._opBootCompleted && (document.readyState === 'loading' || typeof window.bootOpenPublisher === 'function');
             if (!document.body || !paperEl || waitingForBoot) {
                 // Early startup invocation: defer deterministically until bootOpenPublisher finishes
                 window._pendingStartupPublication = rawData;
+                window._pendingStartupPublicationName = pendingOpenedName;
+                window._pendingStartupIsFromDisk = openedFromDisk;
                 window._hasLoadedInitialDocument = true;
                 window._documentLoadingActive = true;
                 console.info('[OP-ColdStart] Queued early .opub handoff until bootOpenPublisher finishes', {
@@ -701,6 +718,15 @@
                     readyState: document.readyState
                 });
                 return;
+            }
+
+            if (openedFromDisk && rawData && (rawData.encrypted || (Array.isArray(rawData.pages) && rawData.pages.length > 0)) && window.DashboardSystem && typeof window.DashboardSystem.addToRecent === 'function') {
+                try {
+                    const baseTitle = (pendingOpenedName ? String(pendingOpenedName).split(/[\\/]/).pop() : '') || (rawData.title || 'Untitled Publication');
+                    const recentName = /\.(opub|json)$/i.test(baseTitle) ? baseTitle : (baseTitle + '.opub');
+                    const formatLabel = rawData.format || (rawData.pages && rawData.pages[0] && rawData.pages[0].format) || '';
+                    window.DashboardSystem.addToRecent(recentName, rawData, '', formatLabel);
+                } catch (recentErr) {}
             }
 
             if (rawData.encrypted) {
@@ -775,6 +801,7 @@
                     window._documentLoadingActive = true;
                     window._hasLoadedInitialDocument = true;
                     const fileContent = fs.readFileSync(targetPath, 'utf8');
+                    window._pendingOpenedOpubName = String(targetPath).split(/[\\/]/).pop();
                     window.handlePublisherFileLoad(fileContent);
                 }
             }
@@ -796,6 +823,7 @@
                             const fs = require('fs');
                             if (fs && fs.existsSync(rawPath)) {
                                 const content = fs.readFileSync(rawPath, 'utf8');
+                                window._pendingOpenedOpubName = String(rawPath).split(/[\\/]/).pop();
                                 window.handlePublisherFileLoad(content);
                             }
                         }

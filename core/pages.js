@@ -1585,7 +1585,7 @@ function renderThumbnailHTML(pageData, pageIndex, targetThumbWidth = 100) {
 
     // 2. Render Page Elements (including master page elements if applicable)
     let elementsToRender = [];
-    if (state.hasMasterPage && pageIndex !== 0 && state.pages && state.pages[0] && !pageData.ignoreMasterPage) {
+    if (typeof pageIndex === 'number' && pageIndex > 0 && state.hasMasterPage && state.pages && state.pages[0] && !pageData.ignoreMasterPage) {
         elementsToRender = (state.pages[0].elements || []).map(e => Object.assign({}, e, { _isMaster: true }));
     }
     if (pageData.elements && pageData.elements.length > 0) {
