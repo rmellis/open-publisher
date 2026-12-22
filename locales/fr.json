@@ -108,7 +108,16 @@
     "Open all {0} pages as pages": "Ouvrir les {0} pages en tant que pages",
     "Add all {0} pages to current publication": "Ajouter les {0} pages à la composition actuelle",
     "Decoding TIFF page {0} of {1}...": "Décodage de la page TIFF {0} sur {1}...",
-    "Imported {0} TIFF pages": "{0} pages TIFF importées"
+    "Imported {0} TIFF pages": "{0} pages TIFF importées",
+    "{0} pages -> {1} landscape sheet": "{0} pages -> {1} feuille paysage",
+    "{0} pages -> {1} landscape sheets": "{0} pages -> {1} feuilles paysage",
+    "{0} blank back page padded automatically on print only; your document is not modified.": "{0} page vierge ajoutée automatiquement à l'impression uniquement ; votre document n'est pas modifié.",
+    "{0} blank back pages padded automatically on print only; your document is not modified.": "{0} pages vierges ajoutées automatiquement à l'impression uniquement ; votre document n'est pas modifié.",
+    "Blank (Page {0})": "Vierge (Page {0})",
+    "Sheet {0} - Front": "Feuille {0} - Recto",
+    "Sheet {0} - Back": "Feuille {0} - Verso",
+    "Auto-detected: {0}": "Détecté automatiquement : {0}",
+    "Pad to {0} Pages (+{1})": "Compléter à {0} pages (+{1})"
   },
   "phrases": {
     "ribbon_and_menus": {
@@ -613,7 +622,10 @@
       "WordArt Gallery Help": "Aide de la galerie WordArt",
       "WordArt New": "WordArt moderne",
       "WordArt Old": "WordArt classique",
-      "Zero (0\")": "Nulles (0\")"
+      "Zero (0\")": "Nulles (0\")",
+      "Insert 2 Pages (Spread)": "Insérer 2 pages (double page)",
+      "Insert 4 Pages (Booklet Sheet)": "Insérer 4 pages (feuille de livret)",
+      "More page options": "Plus d'options de page"
     },
     "dashboard": {
       "➕ Insert as New Page (After Target)": "➕ Insérer comme nouvelle page (après la cible)",
@@ -5161,7 +5173,21 @@
       "TIFF decoding session has already been closed.": "La session de décodage TIFF est déjà fermée.",
       "TIFF Import Error": "Erreur d'importation TIFF",
       "TIFF page has invalid dimensions.": "La page TIFF a des dimensions non valides.",
-      "Use selected page": "Utiliser la page sélectionnée"
+      "Use selected page": "Utiliser la page sélectionnée",
+      "Actual Size (2x Page Width - A3 / Tabloid / Exact Half-Size)": "Taille réelle (2x largeur de page - A3 / Tabloïd / Demi-format exact)",
+      "Add 1 Page": "Ajouter 1 page",
+      "Add 2 Pages (Facing Spread)": "Ajouter 2 pages (pages en vis-à-vis)",
+      "Add 4 Pages (Booklet Sheet)": "Ajouter 4 pages (feuille de livret)",
+      "Auto-Fit Landscape Sheet (Recommended)": "Ajustement auto feuille paysage (Recommandé)",
+      "In your printer dialog, select Landscape and Print on both sides (Flip on short edge).": "Dans la boîte de dialogue d'impression, choisissez Paysage et Recto verso (retourner sur les bords courts).",
+      "Include center fold guide line": "Inclure le repère de pliure centrale",
+      "Landscape A4 (297 x 210 mm)": "A4 paysage (297 x 210 mm)",
+      "Landscape US Letter (11 x 8.5 in)": "Lettre US paysage (11 x 8,5 po)",
+      "No blank pages needed (exact multiple of 4).": "Aucune page vierge requise (multiple exact de 4).",
+      "Output Sheet Paper Size": "Format du papier de sortie",
+      "Print Booklet (Saddle-Stitch)": "Imprimer le livret (piqûre à cheval)",
+      "Print Reading-Order Spreads": "Imprimer les doubles pages en ordre de lecture",
+      "Sheet Folding Order": "Ordre de pliage des feuilles"
     },
     "desktop_wrapper": {
       "(Backup)": "(Sauvegarde)",

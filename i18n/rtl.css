@@ -1629,3 +1629,37 @@ html[dir="rtl"] .modern-select.op-col-color-select .op-col-color-hex {
     direction: ltr;
     unicode-bidi: isolate;
 }
+
+/* Booklet Printing Modal & Add Page Split Menu (GitHub Issue #29) RTL mirroring */
+html[dir="rtl"] .page-add-split-group .page-add-main-btn {
+    border-radius: 0 8px 8px 0;
+}
+html[dir="rtl"] .page-add-split-btn {
+    border-left: none;
+    border-right: 1px solid rgba(255, 255, 255, 0.28);
+    border-radius: 8px 0 0 8px;
+}
+html[dir="rtl"] body.bright-theme .page-add-split-btn {
+    border-right-color: rgba(0, 0, 0, 0.22);
+}
+html[dir="rtl"] body.dark-mode .page-add-split-group .page-add-main-btn {
+    border-left: none;
+    border-right: 1px solid rgba(255, 255, 255, 0.15);
+}
+html[dir="rtl"] body.dark-mode .page-add-split-btn {
+    border-left: 1px solid rgba(255, 255, 255, 0.15);
+    border-right: 1px solid rgba(255, 255, 255, 0.26);
+}
+html[dir="rtl"] .op-add-page-menu-item {
+    text-align: right;
+}
+html[dir="rtl"] .op-booklet-info-dialog {
+    direction: rtl;
+}
+html[dir="rtl"] .op-booklet-footer-actions {
+    margin-left: 0;
+    margin-right: auto;
+}
+html[dir="rtl"] .op-booklet-sheet-pair {
+    justify-content: flex-start;
+}

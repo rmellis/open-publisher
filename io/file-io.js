@@ -382,8 +382,57 @@ window.printFullDocumentDirect = async function(isImposed = false) {
     printSpooler.innerHTML = '';
 }
 
-function printBooklet() {
+window.resolveBookletSheetInches = function(sheetMode, samplePage, isLegacySpread) {
+    const mode = sheetMode || 'auto-landscape';
+    if (mode === 'actual-2x') return null;
+    if (mode === 'letter-landscape') return { wIn: 11, hIn: 8.5, family: 'letter' };
+    if (mode === 'a4-landscape') return { wIn: 11.693, hIn: 8.268, family: 'a4' };
+
+    // Auto-Fit Landscape Sheet: detect US Letter/Legal/Half-Letter family vs ISO A4/A5 family
+    const page = samplePage || (typeof state !== 'undefined' && state && state.pages && (state.hasMasterPage && state.pages.length > 1 ? state.pages[1] : state.pages[0])) || null;
+    const fmtStr = String((page && page.format) || (typeof state !== 'undefined' && state && state.format) || '').toLowerCase();
+    if (fmtStr && (fmtStr.includes('letter') || fmtStr.includes('legal') || fmtStr.includes('statement') || fmtStr.includes('tabloid') || fmtStr.includes('half-letter'))) {
+        return { wIn: 11, hIn: 8.5, family: 'letter' };
+    }
+    if (fmtStr && (/\ba[0-6]\b/.test(fmtStr) || fmtStr.includes('iso'))) {
+        return { wIn: 11.693, hIn: 8.268, family: 'a4' };
+    }
+
+    if (page) {
+        const dpi = parseFloat(page.dpi) || (typeof state !== 'undefined' && state && parseFloat(state.dpi)) || 96;
+        let pW = parseFloat(page.width) || 794;
+        const pH = parseFloat(page.height) || 1123;
+        if (isLegacySpread) pW = pW / 2;
+        const wIn = pW / dpi;
+        const hIn = pH / dpi;
+        const shortIn = Math.min(wIn, hIn);
+        const longIn = Math.max(wIn, hIn);
+        const isUsLetter = Math.abs(shortIn - 8.5) <= 0.35 && Math.abs(longIn - 11) <= 0.35;
+        const isUsHalfLetter = Math.abs(shortIn - 5.5) <= 0.35 && Math.abs(longIn - 8.5) <= 0.35;
+        const isUsLegal = Math.abs(shortIn - 8.5) <= 0.35 && Math.abs(longIn - 14) <= 0.35;
+        const isUsTabloid = Math.abs(shortIn - 11) <= 0.35 && Math.abs(longIn - 17) <= 0.35;
+        if (isUsLetter || isUsHalfLetter || isUsLegal || isUsTabloid) {
+            return { wIn: 11, hIn: 8.5, family: 'letter' };
+        }
+    }
+
+    return { wIn: 11.693, hIn: 8.268, family: 'a4' };
+};
+
+function printBooklet(opts) {
     if (state.pages.length === 0) return;
+
+    const options = (opts && typeof opts === 'object') ? opts : {};
+    let savedSheetMode = 'auto-landscape';
+    let savedFoldLine = false;
+    try {
+        savedSheetMode = localStorage.getItem('op_booklet_sheet_mode') || 'auto-landscape';
+        savedFoldLine = localStorage.getItem('op_booklet_fold_line') === 'true';
+    } catch (e) {}
+
+    const sheetMode = options.sheetMode || savedSheetMode;
+    const showFoldLine = (typeof options.showFoldLine === 'boolean') ? options.showFoldLine : savedFoldLine;
+    const skipSpreadPrompt = Boolean(options.skipSpreadPrompt);
     
     const executeBookletPrint = () => {
         if (typeof serializeCurrentPage === 'function') {
@@ -409,7 +458,11 @@ function printBooklet() {
                 let leftPage = {
                     width: singleW + 'px',
                     height: spread.height,
+                    dpi: spread.dpi || state.dpi || 96,
+                    format: leftMeta.format || spread.format || state.format || '',
                     background: leftMeta.background || spread.background,
+                    themeSettings: leftMeta.themeSettings || spread.themeSettings || null,
+                    ignoreBackground: !!(leftMeta.ignoreBackground !== undefined ? leftMeta.ignoreBackground : spread.ignoreBackground),
                     header: leftMeta.header || spread.header || '',
                     footer: leftMeta.footer || spread.footer || '',
                     ignoreMasterPage: leftIgnoreMaster,
@@ -420,7 +473,11 @@ function printBooklet() {
                 let rightPage = {
                     width: singleW + 'px',
                     height: spread.height,
+                    dpi: spread.dpi || state.dpi || 96,
+                    format: (rightMeta && rightMeta.format) || spread.format || state.format || '',
                     background: (rightMeta && rightMeta.background) || spread.background,
+                    themeSettings: (rightMeta && rightMeta.themeSettings) || spread.themeSettings || null,
+                    ignoreBackground: !!(rightMeta && rightMeta.ignoreBackground !== undefined ? rightMeta.ignoreBackground : spread.ignoreBackground),
                     header: (rightMeta && rightMeta.header) || spread.header || '',
                     footer: (rightMeta && rightMeta.footer) || spread.footer || '',
                     ignoreMasterPage: rightIgnoreMaster,
@@ -481,21 +538,31 @@ function printBooklet() {
             }
         }
         
+        if (singlePages.length === 0) return;
+
+        const baseDpi = parseFloat(singlePages[0].dpi) || (typeof state !== 'undefined' && parseFloat(state.dpi)) || 96;
+        const baseFormat = singlePages[0].format || (typeof state !== 'undefined' && state.format) || '';
+        const targetSheetInches = window.resolveBookletSheetInches(sheetMode, singlePages[0], false);
+
         const totalDocPages = Math.max(1, singlePages.length);
         singlePages.forEach((p, idx) => {
             p.docPageNum = idx + 1;
             p.isBlankPad = false;
+            if (!p.dpi) p.dpi = baseDpi;
         });
 
-        // 2. Pad to multiple of 4
+        // 2. Pad to multiple of 4 (in print memory only; never mutates state.pages)
         while (singlePages.length % 4 !== 0) {
             singlePages.push({
                 width: singlePages[0].width,
                 height: singlePages[0].height,
+                dpi: baseDpi,
+                format: baseFormat,
                 background: '#ffffff',
                 elements: [],
                 isBlankPad: true,
                 ignoreMasterPage: true,
+                ignoreBackground: true,
                 docPageNum: null
             });
         }
@@ -521,14 +588,19 @@ function printBooklet() {
             let spread = {
                 width: (singleW * 2) + 'px',
                 height: leftPage.height,
+                dpi: baseDpi,
                 background: '#ffffff',
+                ignoreBackground: true,
                 elements: [],
                 _bookletHalves: {
                     singleW,
                     totalDocPages,
                     left: {
                         docPageNum: leftPage.docPageNum,
+                        isBlankPad: !!leftPage.isBlankPad,
                         ignoreMasterPage: !!(leftPage.ignoreMasterPage || leftPage.isBlankPad),
+                        ignoreBackground: !!(leftPage.ignoreBackground || leftPage.isBlankPad),
+                        themeSettings: (!leftPage.isBlankPad && !leftPage.ignoreBackground && leftPage.themeSettings && leftPage.themeSettings.saved) ? leftPage.themeSettings : null,
                         header: leftPage.header || '',
                         footer: leftPage.footer || '',
                         borderStyle: (!leftPage.isBlankPad && leftPage.borderStyle) ? leftPage.borderStyle : 'none',
@@ -536,7 +608,10 @@ function printBooklet() {
                     },
                     right: {
                         docPageNum: rightPage.docPageNum,
+                        isBlankPad: !!rightPage.isBlankPad,
                         ignoreMasterPage: !!(rightPage.ignoreMasterPage || rightPage.isBlankPad),
+                        ignoreBackground: !!(rightPage.ignoreBackground || rightPage.isBlankPad),
+                        themeSettings: (!rightPage.isBlankPad && !rightPage.ignoreBackground && rightPage.themeSettings && rightPage.themeSettings.saved) ? rightPage.themeSettings : null,
                         header: rightPage.header || '',
                         footer: rightPage.footer || '',
                         borderStyle: (!rightPage.isBlankPad && rightPage.borderStyle) ? rightPage.borderStyle : 'none',
@@ -545,48 +620,56 @@ function printBooklet() {
                 }
             };
 
-            if (leftPage.background && leftPage.background !== 'transparent') {
+            if (targetSheetInches) {
+                spread._targetSheetInches = { wIn: targetSheetInches.wIn, hIn: targetSheetInches.hIn };
+            }
+
+            const leftBg = leftPage.isBlankPad ? '#ffffff' : (leftPage.background || '#ffffff');
+            if (leftBg && leftBg !== 'transparent') {
                 spread.elements.push({
                     left: '0px',
                     top: '0px',
                     width: singleW + 'px',
                     height: spread.height,
                     zIndex: -9999,
-                    innerHTML: `<div style="width:100%; height:100%; background: ${leftPage.background};"></div>`
+                    innerHTML: `<div style="width:100%; height:100%; background: ${leftBg};"></div>`
                 });
             }
 
-            if (rightPage.background && rightPage.background !== 'transparent') {
+            const rightBg = rightPage.isBlankPad ? '#ffffff' : (rightPage.background || '#ffffff');
+            if (rightBg && rightBg !== 'transparent') {
                 spread.elements.push({
                     left: singleW + 'px',
                     top: '0px',
                     width: singleW + 'px',
                     height: spread.height,
                     zIndex: -9999,
-                    innerHTML: `<div style="width:100%; height:100%; background: ${rightPage.background};"></div>`
+                    innerHTML: `<div style="width:100%; height:100%; background: ${rightBg};"></div>`
                 });
             }
             
-            leftPage.elements.forEach(el => {
+            (leftPage.elements || []).forEach(el => {
                 if (el.innerHTML && el.innerHTML.includes('spread-fold-line')) return;
                 spread.elements.push(JSON.parse(JSON.stringify(el)));
             });
-            rightPage.elements.forEach(el => {
+            (rightPage.elements || []).forEach(el => {
                 if (el.innerHTML && el.innerHTML.includes('spread-fold-line')) return;
                 let newEl = JSON.parse(JSON.stringify(el));
                 newEl.left = (parseFloat(newEl.left) + singleW) + 'px';
                 spread.elements.push(newEl);
             });
             
-            // Add the fold line down the center
-            spread.elements.push({
-                left: singleW + 'px',
-                top: '0px',
-                width: '1px',
-                height: spread.height,
-                zIndex: 9999,
-                innerHTML: "<div style='width:1px; height:100%; border-left: 1px dashed #999; pointer-events:none;' class='spread-fold-line'></div>"
-            });
+            // Optional center fold guide line (off by default for clean finished booklets)
+            if (showFoldLine) {
+                spread.elements.push({
+                    left: singleW + 'px',
+                    top: '0px',
+                    width: '1px',
+                    height: spread.height,
+                    zIndex: 9999,
+                    innerHTML: "<div style='width:1px; height:100%; border-left: 1px dashed #999; pointer-events:none;' class='spread-fold-line'></div>"
+                });
+            }
             
             imposedSpreads.push(spread);
         }
@@ -596,7 +679,7 @@ function printBooklet() {
         printFullDocument(true); // Trigger the print hook
     };
 
-    if (!state.isSpreadMode && typeof DialogSystem !== 'undefined') {
+    if (!skipSpreadPrompt && !state.isSpreadMode && typeof DialogSystem !== 'undefined') {
         const dialogHtml = `
             <div style="display: flex; align-items: center; gap: 20px; margin-bottom: 5px;">
                 <div style="flex: 1;">
@@ -6111,7 +6194,7 @@ function uploadAndConvertPub(file) {
             </style>
             <div style="text-align:center; padding: 10px;">
                 <div id="convert-doodle-wrap-pub">
-                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.31.5" alt="" />
+                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.31.6" alt="" />
                 </div>
                 <p id="convert-status-pub">Processing Publisher Document...</p>
                 <div style="display:flex; align-items:center; gap:10px; width:100%;">
@@ -6138,18 +6221,18 @@ function uploadAndConvertPub(file) {
         };
 
         const PUB_WAIT_STATUS_STEPS = [
-            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.31.5" },
-            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.31.5" },
-            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.31.5" },
-            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.31.5" },
-            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.31.5" },
-            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.31.5" },
-            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.31.5" },
-            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.31.5" },
-            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.31.5" },
-            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.31.5" },
-            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.31.5" },
-            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.31.5" }
+            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.31.6" },
+            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.31.6" },
+            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.31.6" },
+            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.31.6" },
+            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.31.6" },
+            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.31.6" },
+            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.31.6" },
+            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.31.6" },
+            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.31.6" },
+            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.31.6" },
+            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.31.6" },
+            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.31.6" }
         ];
 
         // Preload doodle webp frames so transitions swap cleanly without flash

@@ -154,6 +154,8 @@ const ContextMenuSystem = {
         }
         else if (isSidebarBlank) {
             html += this.buildItem('Insert Blank Page', 'fa-file-medical', 'addNewPage()');
+            html += this.buildItem('Insert 2 Pages (Spread)', 'fa-columns', 'if(window.addMultiplePages) window.addMultiplePages(2)');
+            html += this.buildItem('Insert 4 Pages (Booklet Sheet)', 'fa-book-open', 'if(window.addMultiplePages) window.addMultiplePages(4)');
             html += this.buildItem('Insert Template Page...', 'fa-columns', 'if(window.showInsertTemplateModal) window.showInsertTemplateModal()');
             html += this.buildItem('Duplicate Current Page', 'fa-copy', 'if(window.contextDuplicatePage) window.contextDuplicatePage()');
             html += this.buildItem('Delete Current Page', 'fa-trash-alt', `deletePage(${state.currentPageIndex}, event)`);

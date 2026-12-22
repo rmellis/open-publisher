@@ -1164,7 +1164,112 @@ window.showBookletPrintInfoModal = function() {
         return;
     }
 
+    const tr = (key, params) => {
+        if (window.OPI18n && typeof window.OPI18n.t === 'function') {
+            return window.OPI18n.t(key, params);
+        }
+        let out = String(key || '');
+        if (Array.isArray(params)) {
+            params.forEach((v, i) => {
+                out = out.replace(new RegExp('\\{' + i + '\\}', 'g'), String(v));
+            });
+        }
+        return out;
+    };
+
+    const escapeHtml = (str) => String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+
+    const pages = (typeof state !== 'undefined' && state && Array.isArray(state.pages)) ? state.pages : [];
+    const hasMaster = !!(typeof state !== 'undefined' && state && state.hasMasterPage);
     const isSpreadOn = !!(typeof state !== 'undefined' && state && state.isSpreadMode);
+    const hasLegacySpreads = !!(isSpreadOn && typeof window.isLegacyMergedSpreadList === 'function' && window.isLegacyMergedSpreadList(pages, hasMaster));
+
+    let docCount = 0;
+    let samplePage = null;
+    if (hasLegacySpreads) {
+        pages.forEach((spread, idx) => {
+            if (hasMaster && idx === 0) return;
+            if (!samplePage) samplePage = spread;
+            docCount += 1;
+            const halfW = (parseFloat(spread.width) || 0) / 2;
+            const hasRightEl = Array.isArray(spread.elements) && spread.elements.some(el => parseFloat(el.left) >= halfW);
+            if (spread._spreadRightPageMeta !== null || hasRightEl) {
+                docCount += 1;
+            }
+        });
+    } else {
+        const startIdx = (hasMaster && pages.length > 1) ? 1 : 0;
+        docCount = Math.max(0, pages.length - startIdx);
+        samplePage = pages[startIdx] || pages[0] || null;
+    }
+
+    const effectiveDocCount = Math.max(1, docCount);
+    const paddedCount = Math.ceil(effectiveDocCount / 4) * 4;
+    const blankCount = Math.max(0, paddedCount - docCount);
+    const sheetCount = paddedCount / 4;
+
+    let savedSheetMode = 'auto-landscape';
+    let savedFoldLine = false;
+    try {
+        const storedMode = localStorage.getItem('op_booklet_sheet_mode');
+        if (storedMode === 'auto-landscape' || storedMode === 'letter-landscape' || storedMode === 'a4-landscape' || storedMode === 'actual-2x') {
+            savedSheetMode = storedMode;
+        }
+        savedFoldLine = localStorage.getItem('op_booklet_fold_line') === 'true';
+    } catch (e) {}
+
+    const autoDims = (typeof window.resolveBookletSheetInches === 'function')
+        ? window.resolveBookletSheetInches('auto-landscape', samplePage, hasLegacySpreads)
+        : { wIn: 11.693, hIn: 8.268, family: 'a4' };
+    const autoTargetLabel = (autoDims && autoDims.family === 'letter')
+        ? tr('Landscape US Letter (11 x 8.5 in)')
+        : tr('Landscape A4 (297 x 210 mm)');
+
+    const headlineText = sheetCount === 1
+        ? tr('{0} pages -> {1} landscape sheet', [docCount, sheetCount])
+        : tr('{0} pages -> {1} landscape sheets', [docCount, sheetCount]);
+    let padSubtext = '';
+    if (blankCount === 0) {
+        padSubtext = tr('No blank pages needed (exact multiple of 4).');
+    } else if (blankCount === 1) {
+        padSubtext = tr('{0} blank back page padded automatically on print only; your document is not modified.', [1]);
+    } else {
+        padSubtext = tr('{0} blank back pages padded automatically on print only; your document is not modified.', [blankCount]);
+    }
+
+    const formatSlot = (pageNum) => {
+        const isBlank = pageNum > docCount;
+        const label = isBlank
+            ? tr('Blank (Page {0})', [pageNum])
+            : tr('Page {0}', [pageNum]);
+        return `<span class="op-booklet-slot ${isBlank ? 'is-blank' : ''}">${escapeHtml(label)}</span>`;
+    };
+
+    let sheetRowsHtml = '';
+    for (let s = 0; s < sheetCount; s++) {
+        const frontIdx = s * 2;
+        const frontLeft = paddedCount - frontIdx;
+        const frontRight = frontIdx + 1;
+        const backIdx = s * 2 + 1;
+        const backLeft = backIdx + 1;
+        const backRight = paddedCount - backIdx;
+
+        sheetRowsHtml += `
+            <div class="op-booklet-sheet-row">
+                <span class="op-booklet-sheet-side">${escapeHtml(tr('Sheet {0} - Front', [s + 1]))}</span>
+                <span class="op-booklet-sheet-pair">${formatSlot(frontLeft)}<span class="op-booklet-sheet-sep">|</span>${formatSlot(frontRight)}</span>
+            </div>
+            <div class="op-booklet-sheet-row">
+                <span class="op-booklet-sheet-side">${escapeHtml(tr('Sheet {0} - Back', [s + 1]))}</span>
+                <span class="op-booklet-sheet-pair">${formatSlot(backLeft)}<span class="op-booklet-sheet-sep">|</span>${formatSlot(backRight)}</span>
+            </div>
+        `;
+    }
 
     const overlay = document.createElement('div');
     overlay.id = 'op-booklet-info-overlay';
@@ -1174,45 +1279,61 @@ window.showBookletPrintInfoModal = function() {
     overlay.setAttribute('aria-modal', 'true');
     overlay.setAttribute('aria-labelledby', 'op-booklet-info-title');
 
-    const statusHtml = isSpreadOn
-        ? `<div class="op-booklet-status-callout op-booklet-status-on">
-                <i class="fas fa-check-circle" aria-hidden="true"></i>
-                <span><strong>Spreads Mode is currently ON:</strong> your document is ready for booklet printing via <strong>File &rarr; Print</strong>.</span>
-           </div>`
-        : `<div class="op-booklet-status-callout op-booklet-status-off">
-                <i class="fas fa-info-circle" aria-hidden="true"></i>
-                <span><strong>Spreads Mode is currently OFF:</strong> enable Spreads Mode to make your print output booklet-ready.</span>
-           </div>`;
-
-    const primaryLabel = isSpreadOn ? 'Open Print' : 'Enable Spreads Mode';
-    const secondaryLabel = isSpreadOn ? 'Got It' : 'Close';
+    const readingOrderLinkHtml = isSpreadOn
+        ? `<span role="button" tabindex="0" class="op-booklet-saddle-link" id="op-booklet-reading-spreads">${escapeHtml(tr('Print Reading-Order Spreads'))}</span>`
+        : '';
 
     overlay.innerHTML = `
         <div class="custom-dialog op-booklet-info-dialog" id="op-booklet-info-dialog" style="transform: translate(0px, 0px);">
             <div class="custom-dialog-header" id="op-booklet-info-header">
                 <span class="op-spreads-info-title" id="op-booklet-info-title">
                     <i class="fas fa-book-open" aria-hidden="true"></i>
-                    <span>Booklet Printing &amp; Spreads Mode</span>
+                    <span>${escapeHtml(tr('Print Booklet (Saddle-Stitch)'))}</span>
                 </span>
-                <span role="button" tabindex="0" class="custom-dialog-close" id="op-booklet-info-close" title="Close" aria-label="Close">
+                <span role="button" tabindex="0" class="custom-dialog-close" id="op-booklet-info-close" title="${escapeHtml(tr('Close'))}" aria-label="${escapeHtml(tr('Close'))}">
                     <i class="fas fa-times" aria-hidden="true"></i>
                 </span>
             </div>
             <div class="custom-dialog-body op-booklet-info-body">
-                <p class="op-spreads-info-lead">
-                    Booklet printing is now unified with the standard <strong>Print</strong> button.
-                </p>
-                <ul class="op-spreads-info-list">
-                    <li><strong>Automatic Booklet Spreads:</strong> When <strong>Spreads Mode</strong> is enabled (via <strong>View &rarr; Spreads</strong>), clicking <strong>File &rarr; Print</strong> automatically prepares your publication in booklet-ready spread format, keeping your Front and Back covers solo and pairing facing interior pages side by side.</li>
-                    <li><strong>2-Page Folded Flyers:</strong> If you want Page 1 and Page 2 paired side by side instead, toggle <strong>Cover Solo</strong> off next to <strong>Spreads</strong> on the View ribbon.</li>
-                </ul>
-                ${statusHtml}
+                <div class="op-booklet-status-callout op-booklet-status-on op-booklet-summary-banner">
+                    <i class="fas fa-layer-group" aria-hidden="true"></i>
+                    <div class="op-booklet-summary-text">
+                        <div class="op-booklet-summary-headline">${escapeHtml(headlineText)}</div>
+                        <div class="op-booklet-summary-sub">${escapeHtml(padSubtext)}</div>
+                    </div>
+                </div>
+
+                <div class="op-booklet-section">
+                    <div class="op-booklet-section-label">${escapeHtml(tr('Sheet Folding Order'))}</div>
+                    <div class="op-booklet-sheet-map">${sheetRowsHtml}</div>
+                </div>
+
+                <div class="op-booklet-section">
+                    <label class="op-booklet-section-label" for="op-booklet-sheet-mode">${escapeHtml(tr('Output Sheet Paper Size'))}</label>
+                    <select id="op-booklet-sheet-mode" class="op-booklet-select">
+                        <option value="auto-landscape"${savedSheetMode === 'auto-landscape' ? ' selected' : ''}>${escapeHtml(tr('Auto-Fit Landscape Sheet (Recommended)'))}</option>
+                        <option value="letter-landscape"${savedSheetMode === 'letter-landscape' ? ' selected' : ''}>${escapeHtml(tr('Landscape US Letter (11 x 8.5 in)'))}</option>
+                        <option value="a4-landscape"${savedSheetMode === 'a4-landscape' ? ' selected' : ''}>${escapeHtml(tr('Landscape A4 (297 x 210 mm)'))}</option>
+                        <option value="actual-2x"${savedSheetMode === 'actual-2x' ? ' selected' : ''}>${escapeHtml(tr('Actual Size (2x Page Width - A3 / Tabloid / Exact Half-Size)'))}</option>
+                    </select>
+                    <div class="op-booklet-auto-hint" id="op-booklet-auto-hint"${savedSheetMode === 'auto-landscape' ? '' : ' style="display:none;"'}>${escapeHtml(tr('Auto-detected: {0}', [autoTargetLabel]))}</div>
+                </div>
+
+                <label class="op-booklet-checkbox-row" for="op-booklet-fold-line">
+                    <input type="checkbox" id="op-booklet-fold-line"${savedFoldLine ? ' checked' : ''}>
+                    <span>${escapeHtml(tr('Include center fold guide line'))}</span>
+                </label>
+
+                <div class="op-booklet-status-callout op-booklet-status-off op-booklet-duplex-tip">
+                    <i class="fas fa-print" aria-hidden="true"></i>
+                    <span>${escapeHtml(tr('In your printer dialog, select Landscape and Print on both sides (Flip on short edge).'))}</span>
+                </div>
             </div>
             <div class="custom-dialog-footer op-booklet-info-footer">
-                <span role="button" tabindex="0" class="op-booklet-saddle-link" id="op-booklet-info-saddle" title="Print physical 8|1, 2|7 folded sheets">Print Folded Sheets (Saddle-Stitch)</span>
+                ${readingOrderLinkHtml}
                 <div class="op-booklet-footer-actions">
-                    <button type="button" class="btn-secondary" id="op-booklet-info-secondary">${secondaryLabel}</button>
-                    <button type="button" class="btn-primary" id="op-booklet-info-primary">${primaryLabel}</button>
+                    <button type="button" class="btn-secondary" id="op-booklet-info-secondary">${escapeHtml(tr('Cancel'))}</button>
+                    <button type="button" class="btn-primary" id="op-booklet-info-primary">${escapeHtml(tr('Print Booklet (Saddle-Stitch)'))}</button>
                 </div>
             </div>
         </div>
@@ -1229,7 +1350,29 @@ window.showBookletPrintInfoModal = function() {
     const closeBtn = document.getElementById('op-booklet-info-close');
     const secondaryBtn = document.getElementById('op-booklet-info-secondary');
     const primaryBtn = document.getElementById('op-booklet-info-primary');
-    const saddleLink = document.getElementById('op-booklet-info-saddle');
+    const readingLink = document.getElementById('op-booklet-reading-spreads');
+    const sheetSelect = document.getElementById('op-booklet-sheet-mode');
+    const autoHint = document.getElementById('op-booklet-auto-hint');
+    const foldCheckbox = document.getElementById('op-booklet-fold-line');
+
+    function persistPrefs() {
+        try {
+            if (sheetSelect) localStorage.setItem('op_booklet_sheet_mode', sheetSelect.value);
+            if (foldCheckbox) localStorage.setItem('op_booklet_fold_line', foldCheckbox.checked ? 'true' : 'false');
+        } catch (e) {}
+    }
+
+    if (sheetSelect) {
+        sheetSelect.addEventListener('change', () => {
+            persistPrefs();
+            if (autoHint) {
+                autoHint.style.display = (sheetSelect.value === 'auto-landscape') ? '' : 'none';
+            }
+        });
+    }
+    if (foldCheckbox) {
+        foldCheckbox.addEventListener('change', persistPrefs);
+    }
 
     function closeModal() {
         document.removeEventListener('keydown', onKeyDown);
@@ -1258,28 +1401,31 @@ window.showBookletPrintInfoModal = function() {
     if (secondaryBtn) secondaryBtn.addEventListener('click', closeModal);
     if (primaryBtn) {
         primaryBtn.addEventListener('click', () => {
+            const chosenSheetMode = sheetSelect ? sheetSelect.value : savedSheetMode;
+            const chosenFoldLine = foldCheckbox ? !!foldCheckbox.checked : savedFoldLine;
+            persistPrefs();
             closeModal();
-            if (isSpreadOn) {
-                if (typeof printFullDocument === 'function') {
-                    printFullDocument();
-                }
-            } else if (typeof state === 'undefined' || !state.isSpreadMode) {
-                toggleSpreadMode();
+            if (typeof printBooklet === 'function') {
+                printBooklet({
+                    sheetMode: chosenSheetMode,
+                    showFoldLine: chosenFoldLine,
+                    skipSpreadPrompt: true
+                });
             }
         });
     }
-    if (saddleLink) {
-        const triggerSaddleStitch = () => {
+    if (readingLink) {
+        const triggerReadingSpreads = () => {
             closeModal();
-            if (typeof printBooklet === 'function') {
-                printBooklet();
+            if (typeof printFullDocument === 'function') {
+                printFullDocument(false);
             }
         };
-        saddleLink.addEventListener('click', triggerSaddleStitch);
-        saddleLink.addEventListener('keydown', (e) => {
+        readingLink.addEventListener('click', triggerReadingSpreads);
+        readingLink.addEventListener('keydown', (e) => {
             if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
-                triggerSaddleStitch();
+                triggerReadingSpreads();
             }
         });
     }

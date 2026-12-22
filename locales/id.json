@@ -108,7 +108,16 @@
     "Open all {0} pages as pages": "Buka semua {0} halaman sebagai halaman",
     "Add all {0} pages to current publication": "Tambahkan semua {0} halaman ke publikasi saat ini",
     "Decoding TIFF page {0} of {1}...": "Mendekode halaman TIFF {0} dari {1}...",
-    "Imported {0} TIFF pages": "{0} halaman TIFF berhasil diimpor"
+    "Imported {0} TIFF pages": "{0} halaman TIFF berhasil diimpor",
+    "{0} pages -> {1} landscape sheet": "{0} halaman -> {1} lembar lanskap",
+    "{0} pages -> {1} landscape sheets": "{0} halaman -> {1} lembar lanskap",
+    "{0} blank back page padded automatically on print only; your document is not modified.": "{0} halaman belakang kosong ditambahkan otomatis saat mencetak saja; dokumen Anda tidak diubah.",
+    "{0} blank back pages padded automatically on print only; your document is not modified.": "{0} halaman belakang kosong ditambahkan otomatis saat mencetak saja; dokumen Anda tidak diubah.",
+    "Blank (Page {0})": "Kosong (Halaman {0})",
+    "Sheet {0} - Front": "Lembar {0} - Depan",
+    "Sheet {0} - Back": "Lembar {0} - Belakang",
+    "Auto-detected: {0}": "Terdeteksi otomatis: {0}",
+    "Pad to {0} Pages (+{1})": "Lengkapi ke {0} Halaman (+{1})"
   },
   "phrases": {
     "ribbon_and_menus": {
@@ -613,7 +622,10 @@
       "WordArt Gallery Help": "Bantuan Galeri WordArt",
       "WordArt New": "WordArt Baru",
       "WordArt Old": "WordArt Lama",
-      "Zero (0\")": "Nol (0\")"
+      "Zero (0\")": "Nol (0\")",
+      "Insert 2 Pages (Spread)": "Sisipkan 2 Halaman (Spread)",
+      "Insert 4 Pages (Booklet Sheet)": "Sisipkan 4 Halaman (Lembar Buklet)",
+      "More page options": "Opsi halaman lainnya"
     },
     "dashboard": {
       "➕ Insert as New Page (After Target)": "➕ Sisipkan sebagai Halaman Baru (Setelah Target)",
@@ -5161,7 +5173,21 @@
       "TIFF decoding session has already been closed.": "Sesi dekode TIFF sudah ditutup.",
       "TIFF Import Error": "Kesalahan Impor TIFF",
       "TIFF page has invalid dimensions.": "Halaman TIFF memiliki dimensi yang tidak valid.",
-      "Use selected page": "Gunakan halaman yang dipilih"
+      "Use selected page": "Gunakan halaman yang dipilih",
+      "Actual Size (2x Page Width - A3 / Tabloid / Exact Half-Size)": "Ukuran Asli (2x Lebar Halaman - A3 / Tabloid / Setengah Ukuran Tepat)",
+      "Add 1 Page": "Tambah 1 Halaman",
+      "Add 2 Pages (Facing Spread)": "Tambah 2 Halaman (Spread Berhadap-hadapan)",
+      "Add 4 Pages (Booklet Sheet)": "Tambah 4 Halaman (Lembar Buklet)",
+      "Auto-Fit Landscape Sheet (Recommended)": "Sesuaikan Otomatis ke Lembar Lanskap (Disarankan)",
+      "In your printer dialog, select Landscape and Print on both sides (Flip on short edge).": "Di dialog printer Anda, pilih Lanskap dan Cetak bolak-balik (Balik di tepi pendek).",
+      "Include center fold guide line": "Sertakan garis panduan lipatan tengah",
+      "Landscape A4 (297 x 210 mm)": "A4 Lanskap (297 x 210 mm)",
+      "Landscape US Letter (11 x 8.5 in)": "US Letter Lanskap (11 x 8,5 in)",
+      "No blank pages needed (exact multiple of 4).": "Tidak perlu halaman kosong (kelipatan tepat dari 4).",
+      "Output Sheet Paper Size": "Ukuran Kertas Lembar Cetak",
+      "Print Booklet (Saddle-Stitch)": "Cetak Buklet (Jilid Lipat Tengah)",
+      "Print Reading-Order Spreads": "Cetak Spread Urutan Baca",
+      "Sheet Folding Order": "Urutan Lipatan Lembar"
     },
     "desktop_wrapper": {
       "(Backup)": "(Cadangan)",

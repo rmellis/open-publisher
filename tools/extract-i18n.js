@@ -141,7 +141,16 @@ const BASE_PATTERNS = {
     'Select Style Preset ({0} Professional Styles)': 'Select Style Preset ({0} Professional Styles)',
     'Tip: {0}px': 'Tip: {0}px',
     'Image Fit: {0} (click to cycle Fill / Fit / Stretch)': 'Image Fit: {0} (click to cycle Fill / Fit / Stretch)',
-    '{0} ({1}) - Click to change color': '{0} ({1}) - Click to change color'
+    '{0} ({1}) - Click to change color': '{0} ({1}) - Click to change color',
+    '{0} pages -> {1} landscape sheet': '{0} pages -> {1} landscape sheet',
+    '{0} pages -> {1} landscape sheets': '{0} pages -> {1} landscape sheets',
+    '{0} blank back page padded automatically on print only; your document is not modified.': '{0} blank back page padded automatically on print only; your document is not modified.',
+    '{0} blank back pages padded automatically on print only; your document is not modified.': '{0} blank back pages padded automatically on print only; your document is not modified.',
+    'Blank (Page {0})': 'Blank (Page {0})',
+    'Sheet {0} - Front': 'Sheet {0} - Front',
+    'Sheet {0} - Back': 'Sheet {0} - Back',
+    'Auto-detected: {0}': 'Auto-detected: {0}',
+    'Pad to {0} Pages (+{1})': 'Pad to {0} Pages (+{1})'
 };
 
 const HTML_ENTITIES = {

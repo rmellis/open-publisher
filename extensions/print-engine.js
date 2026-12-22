@@ -627,8 +627,9 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
         }
     });
 
-    // Maintain imposition state until user interaction
+    // Maintain imposition state until user interaction (never wipe mid-flight during an active print job)
     const clearImpositionState = () => {
+        if (window._isPrintJobRunning) return;
         window._isBookletPrinting = false;
         window._isMultiUpPrinting = false;
         window._imposedSpreads = null;
@@ -2984,6 +2985,7 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
     };
 
     window.printFullDocumentDirect = async function(isImposed = false) {
+        window._isPrintJobRunning = true;
         if (window.is3DViewActive && typeof window.exit3DView === 'function') {
             window.exit3DView();
         }
@@ -3141,7 +3143,12 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
                 return { wInNum: wIn, hInNum: hIn, wIn: wIn.toFixed(3), hIn: hIn.toFixed(3) };
             };
 
-            const masterSheetDims = resolveSheetInches(masterPW, masterPH, masterDpi, !masterPage._isSpreadExportSheet);
+            const masterTargetIn = (masterPage && masterPage._targetSheetInches && masterPage._targetSheetInches.wIn > 0 && masterPage._targetSheetInches.hIn > 0)
+                ? masterPage._targetSheetInches
+                : null;
+            const masterSheetDims = masterTargetIn
+                ? { wInNum: masterTargetIn.wIn, hInNum: masterTargetIn.hIn, wIn: masterTargetIn.wIn.toFixed(3), hIn: masterTargetIn.hIn.toFixed(3) }
+                : resolveSheetInches(masterPW, masterPH, masterDpi, !masterPage._isSpreadExportSheet);
             const widthInches = masterSheetDims.wIn;
             const heightInches = masterSheetDims.hIn;
 
@@ -3212,7 +3219,30 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
                 }
 
                 // If theme is active and not ignored, bake it into a physical raster image so html2canvas renders exact adjusted colors
-                if (currentThemeSettings && !page.ignoreBackground) {
+                if (page._bookletHalves && page._bookletHalves.singleW > 0) {
+                    const halves = page._bookletHalves;
+                    const halfW = halves.singleW;
+                    const halfSpecs = [
+                        { side: halves.left, leftPx: 0 },
+                        { side: halves.right, leftPx: halfW }
+                    ];
+                    for (const spec of halfSpecs) {
+                        if (!spec.side || spec.side.isBlankPad || spec.side.ignoreBackground) continue;
+                        const halfTheme = (spec.side.themeSettings && spec.side.themeSettings.saved)
+                            ? spec.side.themeSettings
+                            : (masterThemeSettings && masterThemeSettings.saved ? masterThemeSettings : null);
+                        if (!halfTheme) continue;
+                        const bakedHalfUrl = await window.bakeThemeBackgroundForPrint(halfTheme, halfW, pH);
+                        if (bakedHalfUrl) {
+                            const halfThemeHtml = `
+                                <div class="op-theme-container op-theme-baked-wrap" style="position:absolute; top:0; left:${spec.leftPx}px; width:${halfW}px; height:${pH}px; pointer-events:none; z-index:-10;">
+                                    <img class="op-theme-baked-bg" src="${bakedHalfUrl}" style="position:absolute; top:0; left:0; width:100%; height:100%; object-fit:fill; display:block; border:none; outline:none; margin:0; padding:0; -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important;">
+                                </div>
+                            `;
+                            pageWrapper.insertAdjacentHTML('afterbegin', halfThemeHtml);
+                        }
+                    }
+                } else if (currentThemeSettings && !page.ignoreBackground) {
                     const bakedDataUrl = await window.bakeThemeBackgroundForPrint(currentThemeSettings, pW, pH);
                     if (bakedDataUrl) {
                         const pageThemeHtml = `
@@ -4354,7 +4384,12 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
                     ? 'page-break-after: avoid; break-after: avoid;' 
                     : 'page-break-after: always; break-after: page;';
 
-                const sheetDims = resolveSheetInches(pW, pH, pageDpi, !(page && page._isSpreadExportSheet));
+                const pageTargetIn = (page && page._targetSheetInches && page._targetSheetInches.wIn > 0 && page._targetSheetInches.hIn > 0)
+                    ? page._targetSheetInches
+                    : null;
+                const sheetDims = pageTargetIn
+                    ? { wInNum: pageTargetIn.wIn, hInNum: pageTargetIn.hIn, wIn: pageTargetIn.wIn.toFixed(3), hIn: pageTargetIn.hIn.toFixed(3) }
+                    : resolveSheetInches(pW, pH, pageDpi, !(page && page._isSpreadExportSheet));
                 const pageWIn = sheetDims.wIn;
                 const pageHIn = sheetDims.hIn;
                 maxSheetWidthIn = Math.max(maxSheetWidthIn, sheetDims.wInNum);
@@ -4476,17 +4511,22 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
                     }
                 } catch (_) {}
                 
-                if (window.OP_Desktop_API) {
-                    await window.OP_Desktop_API.triggerCustomPrint();
-                } else {
-                    printIframe.contentWindow.focus();
-                    printIframe.contentWindow.print();
+                try {
+                    if (window.OP_Desktop_API) {
+                        await window.OP_Desktop_API.triggerCustomPrint();
+                    } else {
+                        printIframe.contentWindow.focus();
+                        printIframe.contentWindow.print();
+                    }
+                } finally {
+                    window._isPrintJobRunning = false;
                 }
                 
                 setTimeout(cleanupPrintFrame, 2000);
             }, 500);
 
         } catch (err) {
+            window._isPrintJobRunning = false;
             console.error("[Print Engine] Assembly Failed:", err);
             revokeActivePrintBlobUrls();
             if (typeof DialogSystem !== 'undefined') DialogSystem.alert('Print Error', 'Failed to generate print file.');

@@ -883,6 +883,221 @@ function addNewPage() {
     }, 50);
 }
 
+window.getBookletPadCount = function() {
+    const pages = (typeof state !== 'undefined' && state && Array.isArray(state.pages)) ? state.pages : [];
+    const hasMaster = !!(typeof state !== 'undefined' && state && state.hasMasterPage);
+    const docPages = (hasMaster && pages.length > 0) ? Math.max(0, pages.length - 1) : pages.length;
+    if (docPages === 0) return 4;
+    return (4 - (docPages % 4)) % 4;
+};
+
+window.addMultiplePages = function(count) {
+    const n = Math.max(1, Math.min(40, parseInt(count, 10) || 1));
+    if (n === 1) {
+        addNewPage();
+        return;
+    }
+
+    if (state.pages.length > 0 && typeof serializeCurrentPage === 'function') {
+        state.pages[state.currentPageIndex] = serializeCurrentPage();
+    }
+
+    let defaultW = '794px';
+    let defaultH = '1123px';
+    let inheritPage = null;
+
+    if (state.pages.length > 0) {
+        const activePage = state.pages[state.currentPageIndex];
+        if (state.hasMasterPage && state.currentPageIndex === 0 && state.pages.length > 1) {
+            inheritPage = state.pages[state.pages.length - 1];
+        } else {
+            inheritPage = activePage || state.pages[state.pages.length - 1];
+        }
+        if (inheritPage) {
+            defaultW = inheritPage.width || defaultW;
+            defaultH = inheritPage.height || defaultH;
+        }
+    } else {
+        const paperElem = document.getElementById('paper');
+        if (paperElem && paperElem.style.width && paperElem.style.height) {
+            defaultW = paperElem.style.width;
+            defaultH = paperElem.style.height;
+            if (typeof window.isPaperPairedSpread === 'function' && window.isPaperPairedSpread(paperElem)) {
+                const splitX = parseFloat(paperElem.dataset.spreadSplitX);
+                defaultW = (splitX > 0 ? splitX : (parseInt(defaultW, 10) / 2)) + 'px';
+            }
+        }
+    }
+
+    const prevPaperW = (typeof paper !== 'undefined' && paper) ? (parseFloat(paper.style.width) || 0) : 0;
+    const isLand = parseFloat(defaultW) >= parseFloat(defaultH);
+    const inheritDpi = (inheritPage && inheritPage.dpi) ? inheritPage.dpi : (state.dpi || 96);
+    const inheritFormat = (inheritPage && inheritPage.format) ? inheritPage.format : (state.format || 'A4');
+    const baseId = Date.now();
+    const firstNewIdx = state.pages.length;
+
+    for (let i = 0; i < n; i++) {
+        state.pages.push({
+            id: baseId + i,
+            orientation: isLand ? 'landscape' : 'portrait',
+            width: defaultW,
+            height: defaultH,
+            dpi: inheritDpi,
+            format: inheritFormat,
+            background: '#ffffff',
+            header: '',
+            footer: '',
+            borderStyle: 'none',
+            elements: []
+        });
+    }
+
+    state.currentPageIndex = firstNewIdx;
+    renderPage(state.pages[firstNewIdx]);
+    updateSidebar();
+    const nextPaperW = (typeof paper !== 'undefined' && paper) ? (parseFloat(paper.style.width) || 0) : 0;
+    if (Math.abs(nextPaperW - prevPaperW) > 10 && typeof window.returnToPage === 'function') {
+        window.returnToPage(true);
+    }
+
+    setTimeout(() => {
+        updateThumbnails();
+        pushHistory();
+    }, 50);
+};
+
+window.closeAddPageMenu = function() {
+    const existing = document.getElementById('op-add-page-menu');
+    if (existing && existing.parentNode) {
+        existing.parentNode.removeChild(existing);
+    }
+    const splitBtn = document.getElementById('add-page-split-btn');
+    if (splitBtn) {
+        splitBtn.setAttribute('aria-expanded', 'false');
+        splitBtn.classList.remove('active');
+    }
+    if (window._opAddPageMenuDocDown) {
+        document.removeEventListener('mousedown', window._opAddPageMenuDocDown, true);
+        window._opAddPageMenuDocDown = null;
+    }
+    if (window._opAddPageMenuKeyDown) {
+        document.removeEventListener('keydown', window._opAddPageMenuKeyDown, true);
+        window._opAddPageMenuKeyDown = null;
+    }
+};
+
+window.toggleAddPageMenu = function(triggerBtn, evt) {
+    if (evt) {
+        evt.preventDefault();
+        evt.stopPropagation();
+    }
+    const existing = document.getElementById('op-add-page-menu');
+    if (existing) {
+        window.closeAddPageMenu();
+        return;
+    }
+
+    const tr = (key, params) => {
+        if (window.OPI18n && typeof window.OPI18n.t === 'function') {
+            return window.OPI18n.t(key, params);
+        }
+        let out = String(key || '');
+        if (Array.isArray(params)) {
+            params.forEach((v, idx) => {
+                out = out.replace(new RegExp('\\{' + idx + '\\}', 'g'), String(v));
+            });
+        }
+        return out;
+    };
+
+    const pages = (typeof state !== 'undefined' && state && Array.isArray(state.pages)) ? state.pages : [];
+    const hasMaster = !!(typeof state !== 'undefined' && state && state.hasMasterPage);
+    const docPages = (hasMaster && pages.length > 0) ? Math.max(0, pages.length - 1) : pages.length;
+    const padCount = window.getBookletPadCount();
+    const targetMultiple = docPages + padCount;
+
+    const menu = document.createElement('div');
+    menu.id = 'op-add-page-menu';
+    menu.className = 'op-add-page-menu';
+    menu.setAttribute('role', 'menu');
+
+    const items = [
+        { icon: 'fa-file-medical', label: tr('Add 1 Page'), action: () => addNewPage() },
+        { icon: 'fa-columns', label: tr('Add 2 Pages (Facing Spread)'), action: () => window.addMultiplePages(2) },
+        { icon: 'fa-book-open', label: tr('Add 4 Pages (Booklet Sheet)'), action: () => window.addMultiplePages(4) }
+    ];
+
+    items.forEach(item => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'op-add-page-menu-item';
+        btn.setAttribute('role', 'menuitem');
+        btn.innerHTML = `<i class="fas ${item.icon}" aria-hidden="true"></i><span></span>`;
+        btn.querySelector('span').textContent = item.label;
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            window.closeAddPageMenu();
+            item.action();
+        });
+        menu.appendChild(btn);
+    });
+
+    if (padCount > 0) {
+        const divider = document.createElement('div');
+        divider.className = 'op-add-page-menu-divider';
+        menu.appendChild(divider);
+
+        const padBtn = document.createElement('button');
+        padBtn.type = 'button';
+        padBtn.className = 'op-add-page-menu-item op-add-page-menu-pad';
+        padBtn.setAttribute('role', 'menuitem');
+        padBtn.innerHTML = `<i class="fas fa-magic" aria-hidden="true"></i><span></span>`;
+        padBtn.querySelector('span').textContent = tr('Pad to {0} Pages (+{1})', [targetMultiple, padCount]);
+        padBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            window.closeAddPageMenu();
+            window.addMultiplePages(padCount);
+        });
+        menu.appendChild(padBtn);
+    }
+
+    document.body.appendChild(menu);
+
+    const anchorEl = (triggerBtn && triggerBtn.closest && triggerBtn.closest('.page-add-split-group')) || triggerBtn;
+    const rect = anchorEl ? anchorEl.getBoundingClientRect() : { left: 10, right: 200, top: window.innerHeight - 60, bottom: window.innerHeight - 20 };
+    const menuRect = menu.getBoundingClientRect();
+    const isRtl = document.documentElement.dir === 'rtl';
+
+    let left = isRtl ? (rect.right - menuRect.width) : rect.left;
+    left = Math.max(8, Math.min(left, window.innerWidth - menuRect.width - 8));
+    let top = rect.top - menuRect.height - 6;
+    if (top < 8) {
+        top = Math.min(window.innerHeight - menuRect.height - 8, rect.bottom + 6);
+    }
+
+    menu.style.left = Math.round(left) + 'px';
+    menu.style.top = Math.round(top) + 'px';
+
+    if (triggerBtn) {
+        triggerBtn.setAttribute('aria-expanded', 'true');
+        triggerBtn.classList.add('active');
+    }
+
+    window._opAddPageMenuDocDown = (e) => {
+        if (!menu.contains(e.target) && (!triggerBtn || !triggerBtn.contains(e.target))) {
+            window.closeAddPageMenu();
+        }
+    };
+    window._opAddPageMenuKeyDown = (e) => {
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            window.closeAddPageMenu();
+        }
+    };
+    document.addEventListener('mousedown', window._opAddPageMenuDocDown, true);
+    document.addEventListener('keydown', window._opAddPageMenuKeyDown, true);
+};
+
 function addMasterPage() {
     if (state.hasMasterPage) {
         switchPage(0);
@@ -1732,6 +1947,8 @@ function renderThumbnailHTML(pageData, pageIndex, targetThumbWidth = 100) {
 
 function updateSidebar() {
     const sb = document.getElementById('sidebar');
+    const addSplitGroup = sb.querySelector('.page-add-split-group');
+    const masterBtn = sb.querySelector('#master-page-btn');
     const btns = Array.from(sb.querySelectorAll('.page-add-btn'));
     sb.innerHTML = '';
     
@@ -1938,14 +2155,19 @@ function updateSidebar() {
 
     const wrapper = document.createElement('div');
     wrapper.className = 'add-page-btns-wrapper';
-    if (btns.length > 0) wrapper.appendChild(btns[0]);
-    if (btns.length > 1) {
+    if (addSplitGroup) {
+        wrapper.appendChild(addSplitGroup);
+    } else if (btns.length > 0) {
+        wrapper.appendChild(btns[0]);
+    }
+    const targetMasterBtn = masterBtn || (btns.length > 1 ? btns[1] : null);
+    if (targetMasterBtn) {
         if (state.hasMasterPage) {
-            btns[1].innerHTML = '<i class="fas fa-arrow-right"></i> Master';
+            targetMasterBtn.innerHTML = '<i class="fas fa-arrow-right"></i> Master';
         } else {
-            btns[1].innerHTML = '<i class="fas fa-plus"></i> Master';
+            targetMasterBtn.innerHTML = '<i class="fas fa-plus"></i> Master';
         }
-        wrapper.appendChild(btns[1]);
+        wrapper.appendChild(targetMasterBtn);
     }
     sb.appendChild(wrapper);
 }

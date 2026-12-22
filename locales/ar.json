@@ -108,7 +108,16 @@
     "Open all {0} pages as pages": "فتح جميع الصفحات ({0}) كصفحات",
     "Add all {0} pages to current publication": "إضافة جميع الصفحات ({0}) إلى المنشور الحالي",
     "Decoding TIFF page {0} of {1}...": "جاري فك ترميز صفحة TIFF {0} من {1}...",
-    "Imported {0} TIFF pages": "تم استيراد {0} صفحات TIFF"
+    "Imported {0} TIFF pages": "تم استيراد {0} صفحات TIFF",
+    "{0} pages -> {1} landscape sheet": "{0} صفحات -> ورقة أفقية واحدة ({1})",
+    "{0} pages -> {1} landscape sheets": "{0} صفحات -> {1} أوراق أفقية",
+    "{0} blank back page padded automatically on print only; your document is not modified.": "تتم إضافة {0} صفحة خلفية فارغة تلقائيا عند الطباعة فقط؛ لن يتم تعديل المستند.",
+    "{0} blank back pages padded automatically on print only; your document is not modified.": "تتم إضافة {0} صفحات خلفية فارغة تلقائيا عند الطباعة فقط؛ لن يتم تعديل المستند.",
+    "Blank (Page {0})": "فارغة (صفحة {0})",
+    "Sheet {0} - Front": "الورقة {0} - الوجه الأمامي",
+    "Sheet {0} - Back": "الورقة {0} - الوجه الخلفي",
+    "Auto-detected: {0}": "تم الاكتشاف تلقائيا: {0}",
+    "Pad to {0} Pages (+{1})": "إكمال إلى {0} صفحات (+{1})"
   },
   "phrases": {
     "ribbon_and_menus": {
@@ -613,7 +622,10 @@
       "WordArt Gallery Help": "تعليمات معرض WordArt",
       "WordArt New": "WordArt جديد",
       "WordArt Old": "WordArt كلاسيكي",
-      "Zero (0\")": "صفر (0\")"
+      "Zero (0\")": "صفر (0\")",
+      "Insert 2 Pages (Spread)": "إدراج صفحتين (صفحة مزدوجة)",
+      "Insert 4 Pages (Booklet Sheet)": "إدراج 4 صفحات (ورقة كتيب)",
+      "More page options": "خيارات صفحات إضافية"
     },
     "dashboard": {
       "➕ Insert as New Page (After Target)": "➕ إدراج كصفحة جديدة (بعد الهدف)",
@@ -5161,7 +5173,21 @@
       "TIFF decoding session has already been closed.": "تم إغلاق جلسة فك ترميز TIFF بالفعل.",
       "TIFF Import Error": "خطأ في استيراد TIFF",
       "TIFF page has invalid dimensions.": "صفحة TIFF لها أبعاد غير صالحة.",
-      "Use selected page": "استخدام الصفحة المحددة"
+      "Use selected page": "استخدام الصفحة المحددة",
+      "Actual Size (2x Page Width - A3 / Tabloid / Exact Half-Size)": "الحجم الفعلي (ضعف عرض الصفحة - A3 / Tabloid / نصف الحجم الفعلي)",
+      "Add 1 Page": "إضافة صفحة واحدة",
+      "Add 2 Pages (Facing Spread)": "إضافة صفحتين (صفحتان متقابلتان)",
+      "Add 4 Pages (Booklet Sheet)": "إضافة 4 صفحات (ورقة كتيب)",
+      "Auto-Fit Landscape Sheet (Recommended)": "ملاءمة تلقائية لورقة أفقية (موصى به)",
+      "In your printer dialog, select Landscape and Print on both sides (Flip on short edge).": "في مربع حوار الطابعة، اختر اتجاه أفقي والطباعة على الوجهين (القلب على الحافة القصيرة).",
+      "Include center fold guide line": "تضمين خط إرشادي للطي في المنتصف",
+      "Landscape A4 (297 x 210 mm)": "A4 أفقي (297 × 210 مم)",
+      "Landscape US Letter (11 x 8.5 in)": "US Letter أفقي (11 × 8.5 بوصة)",
+      "No blank pages needed (exact multiple of 4).": "لا حاجة لصفحات فارغة (مضاعف دقيق للرقم 4).",
+      "Output Sheet Paper Size": "حجم ورق ورقة الإخراج",
+      "Print Booklet (Saddle-Stitch)": "طباعة الكتيب (التدبيس الوسطي)",
+      "Print Reading-Order Spreads": "طباعة الصفحات المزدوجة بترتيب القراءة",
+      "Sheet Folding Order": "ترتيب طي الأوراق"
     },
     "desktop_wrapper": {
       "(Backup)": "(نسخة احتياطية)",

@@ -108,7 +108,16 @@
     "Open all {0} pages as pages": "Відкрити всі {0} стор. як сторінки",
     "Add all {0} pages to current publication": "Додати всі {0} стор. до поточної публікації",
     "Decoding TIFF page {0} of {1}...": "Декодування сторінки TIFF {0} із {1}...",
-    "Imported {0} TIFF pages": "Імпортовано {0} сторінок TIFF"
+    "Imported {0} TIFF pages": "Імпортовано {0} сторінок TIFF",
+    "{0} pages -> {1} landscape sheet": "{0} стор. -> {1} альбомний аркуш",
+    "{0} pages -> {1} landscape sheets": "{0} стор. -> {1} альбомних аркушів",
+    "{0} blank back page padded automatically on print only; your document is not modified.": "{0} порожню задню сторінку буде додано автоматично лише під час друку; ваш документ не змінюється.",
+    "{0} blank back pages padded automatically on print only; your document is not modified.": "{0} порожні задні сторінки буде додано автоматично лише під час друку; ваш документ не змінюється.",
+    "Blank (Page {0})": "Порожня (Стор. {0})",
+    "Sheet {0} - Front": "Аркуш {0} - Лицьовий бік",
+    "Sheet {0} - Back": "Аркуш {0} - Зворотний бік",
+    "Auto-detected: {0}": "Визначено автоматично: {0}",
+    "Pad to {0} Pages (+{1})": "Доповнити до {0} стор. (+{1})"
   },
   "phrases": {
     "ribbon_and_menus": {
@@ -613,7 +622,10 @@
       "WordArt Gallery Help": "Довідка з колекції WordArt",
       "WordArt New": "Новий WordArt",
       "WordArt Old": "Класичний WordArt",
-      "Zero (0\")": "Нульові (0\")"
+      "Zero (0\")": "Нульові (0\")",
+      "Insert 2 Pages (Spread)": "Вставити 2 сторінки (розворот)",
+      "Insert 4 Pages (Booklet Sheet)": "Вставити 4 сторінки (аркуш брошури)",
+      "More page options": "Більше параметрів сторінки"
     },
     "dashboard": {
       "➕ Insert as New Page (After Target)": "➕ Вставити як нову сторінку (після цільової)",
@@ -5161,7 +5173,21 @@
       "TIFF decoding session has already been closed.": "Сеанс декодування TIFF уже закрито.",
       "TIFF Import Error": "Помилка імпорту TIFF",
       "TIFF page has invalid dimensions.": "Сторінка TIFF має неприпустимі розміри.",
-      "Use selected page": "Використати вибрану сторінку"
+      "Use selected page": "Використати вибрану сторінку",
+      "Actual Size (2x Page Width - A3 / Tabloid / Exact Half-Size)": "Фактичний розмір (2x ширина сторінки - A3 / Tabloid / Точний півформат)",
+      "Add 1 Page": "Додати 1 сторінку",
+      "Add 2 Pages (Facing Spread)": "Додати 2 сторінки (розворот)",
+      "Add 4 Pages (Booklet Sheet)": "Додати 4 сторінки (аркуш брошури)",
+      "Auto-Fit Landscape Sheet (Recommended)": "Автопідбір альбомного аркуша (Рекомендовано)",
+      "In your printer dialog, select Landscape and Print on both sides (Flip on short edge).": "У діалоговому вікні друку виберіть Альбомну орієнтацію та Двосторонній друк (перевертати по короткому краю).",
+      "Include center fold guide line": "Додати центральну лінію згину",
+      "Landscape A4 (297 x 210 mm)": "Альбомний A4 (297 x 210 мм)",
+      "Landscape US Letter (11 x 8.5 in)": "Альбомний US Letter (11 x 8,5 дюйма)",
+      "No blank pages needed (exact multiple of 4).": "Порожні сторінки не потрібні (точне кратне 4).",
+      "Output Sheet Paper Size": "Розмір паперу друкованого аркуша",
+      "Print Booklet (Saddle-Stitch)": "Друк брошури (зшивання на скобу)",
+      "Print Reading-Order Spreads": "Друк розворотів у порядку читання",
+      "Sheet Folding Order": "Порядок складання аркушів"
     },
     "desktop_wrapper": {
       "(Backup)": "(Резервна копія)",

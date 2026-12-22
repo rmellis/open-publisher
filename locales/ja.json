@@ -108,7 +108,16 @@
     "Open all {0} pages as pages": "全 {0} ページをページとして開く",
     "Add all {0} pages to current publication": "現在の文書に全 {0} ページを追加",
     "Decoding TIFF page {0} of {1}...": "TIFF ページ {0} / {1} をデコード中...",
-    "Imported {0} TIFF pages": "{0} ページの TIFF を読み込みました"
+    "Imported {0} TIFF pages": "{0} ページの TIFF を読み込みました",
+    "{0} pages -> {1} landscape sheet": "{0} ページ -> 横向き用紙 {1} 枚",
+    "{0} pages -> {1} landscape sheets": "{0} ページ -> 横向き用紙 {1} 枚",
+    "{0} blank back page padded automatically on print only; your document is not modified.": "印刷時のみ白紙の裏ページが {0} ページ自動追加されます（文書自体は変更されません）。",
+    "{0} blank back pages padded automatically on print only; your document is not modified.": "印刷時のみ白紙の裏ページが {0} ページ自動追加されます（文書自体は変更されません）。",
+    "Blank (Page {0})": "白紙（{0} ページ）",
+    "Sheet {0} - Front": "用紙 {0} - 表面",
+    "Sheet {0} - Back": "用紙 {0} - 裏面",
+    "Auto-detected: {0}": "自動検出: {0}",
+    "Pad to {0} Pages (+{1})": "{0} ページまで補完 (+{1})"
   },
   "phrases": {
     "ribbon_and_menus": {
@@ -613,7 +622,10 @@
       "WordArt Gallery Help": "WordArt ギャラリーのヘルプ",
       "WordArt New": "WordArt (新)",
       "WordArt Old": "WordArt (旧)",
-      "Zero (0\")": "なし (0\")"
+      "Zero (0\")": "なし (0\")",
+      "Insert 2 Pages (Spread)": "2 ページを挿入（見開き）",
+      "Insert 4 Pages (Booklet Sheet)": "4 ページを挿入（小冊子 1 枚分）",
+      "More page options": "その他のページ追加オプション"
     },
     "dashboard": {
       "➕ Insert as New Page (After Target)": "➕ 新しいページとして挿入 (対象の後)",
@@ -5161,7 +5173,21 @@
       "TIFF decoding session has already been closed.": "TIFF デコードセッションはすでに終了しています。",
       "TIFF Import Error": "TIFF インポートエラー",
       "TIFF page has invalid dimensions.": "TIFF ページのサイズが無効です。",
-      "Use selected page": "選択したページを使用"
+      "Use selected page": "選択したページを使用",
+      "Actual Size (2x Page Width - A3 / Tabloid / Exact Half-Size)": "実際のサイズ（ページ幅 2 倍 - A3 / タブロイド / 半折り原寸）",
+      "Add 1 Page": "1 ページを追加",
+      "Add 2 Pages (Facing Spread)": "2 ページを追加（見開き）",
+      "Add 4 Pages (Booklet Sheet)": "4 ページを追加（小冊子 1 枚分）",
+      "Auto-Fit Landscape Sheet (Recommended)": "横向き用紙に自動調整（推奨）",
+      "In your printer dialog, select Landscape and Print on both sides (Flip on short edge).": "印刷ダイアログで「横向き」と「両面印刷（短辺とじ）」を選択してください。",
+      "Include center fold guide line": "中央の折り目ガイド線を含める",
+      "Landscape A4 (297 x 210 mm)": "A4 横向き (297 x 210 mm)",
+      "Landscape US Letter (11 x 8.5 in)": "US レター 横向き (11 x 8.5 インチ)",
+      "No blank pages needed (exact multiple of 4).": "白紙ページの追加は不要です（4 の倍数です）。",
+      "Output Sheet Paper Size": "出力用紙サイズ",
+      "Print Booklet (Saddle-Stitch)": "小冊子を印刷（中とじ）",
+      "Print Reading-Order Spreads": "閲覧順の見開きで印刷",
+      "Sheet Folding Order": "用紙の折り順"
     },
     "desktop_wrapper": {
       "(Backup)": "(バックアップ)",
