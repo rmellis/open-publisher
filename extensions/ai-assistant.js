@@ -1,5 +1,5 @@
 /* ============================================================================
-   OpenPublisher AI Layout & Command Assistant (v5.31.3)
+   OpenPublisher AI Layout & Command Assistant (v5.31.4)
    - 7-Node Cloudflare Worker Load-Balanced Client with Instant 503 Rollover
    - Dedicated FLUX.1 AI Image Worker (openpub-img-1) & Vector (SVG) Engine
    - Persistent Device UUID (opub_device_id) & 20-Second Local Cooldown
@@ -2442,8 +2442,13 @@
                 else if (typeof global.pushHistory === 'function') global.pushHistory(true);
             } else {
                 const activeSnap = global.state.history[global.state.historyIndex];
-                const curPage = typeof global.serializeCurrentPage === 'function' ? JSON.stringify(global.serializeCurrentPage()) : null;
-                const snapPage = activeSnap?.pages?.[activeSnap.idx] ? JSON.stringify(activeSnap.pages[activeSnap.idx]) : null;
+                const rawCurPage = typeof global.serializeCurrentPage === 'function' ? global.serializeCurrentPage() : null;
+                const dehydratedCurPage = (rawCurPage && global.OPImagePool && typeof global.OPImagePool.dehydrateSnapshot === 'function')
+                    ? global.OPImagePool.dehydrateSnapshot(rawCurPage)
+                    : rawCurPage;
+                const keyFn = typeof global.getCanonicalSnapshotKey === 'function' ? global.getCanonicalSnapshotKey : JSON.stringify;
+                const curPage = dehydratedCurPage ? keyFn(dehydratedCurPage) : null;
+                const snapPage = activeSnap?.pages?.[activeSnap.idx] ? keyFn(activeSnap.pages[activeSnap.idx]) : null;
                 if (curPage && curPage !== snapPage && typeof global.originalPushHistory === 'function') {
                     global.originalPushHistory();
                 }
@@ -3193,7 +3198,7 @@
     global.generateAIImage = generateAIImage;
     global.generateAIVectorSVG = generateAIVectorSVG;
     global.AIAssistant = {
-        VERSION: '5.31.3',
+        VERSION: '5.31.4',
         WORKER_NODES: AI_WORKER_NODES.slice(),
         IMAGE_WORKER_NODES: AI_IMAGE_WORKER_NODES.slice(),
         COOLDOWN_MS,

@@ -53,6 +53,8 @@ function computeMultiDragBounds(els) {
 
 (function installEventShield() {
 
+    let _suppressModClickUntil = 0;
+
     function isShiftSelectingTextInside(e, el) {
         if (!e.shiftKey || e.ctrlKey || e.metaKey) return false;
         const active = document.activeElement;
@@ -62,6 +64,11 @@ function computeMultiDragBounds(els) {
     // 1. Intercept Mousedown to toggle items or saved groups into multi-select
     window.addEventListener('mousedown', function(e) {
         if (e.button !== 0) return;
+        // Allow resize/rotate handle and quick-action clicks (including Ctrl+drag scale-from-center)
+        if (e.target && typeof e.target.closest === 'function' &&
+            e.target.closest('.resize-handle, .rotate-handle, .rotate-stick, .element-quick-actions')) {
+            return;
+        }
         // v5.4.8: If user is clicking highlighted text, allow TextDragSystem to handle text drag / copy
         if (window.TextDragSystem && window.TextDragSystem.isPointInSelection(e.clientX, e.clientY)) {
             return;
@@ -141,6 +148,15 @@ function computeMultiDragBounds(els) {
 
     // 2. Capture-phase click blocker
     window.addEventListener('click', function(e) {
+        if (_suppressModClickUntil > 0) {
+            const withinWindow = Date.now() <= _suppressModClickUntil;
+            _suppressModClickUntil = 0;
+            if (withinWindow) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                return;
+            }
+        }
         const el = (e.target && typeof e.target.closest === 'function') ? e.target.closest('.pub-element') : null;
         const hasMod = !!(e.ctrlKey || e.metaKey || (e.shiftKey && !isShiftSelectingTextInside(e, el)));
         if (hasMod && el) {
@@ -155,6 +171,13 @@ function computeMultiDragBounds(els) {
 
     // 3. Capture-phase mouseup blocker
     window.addEventListener('mouseup', function(e) {
+        // Never block mouseup while an active canvas drag/resize/rotate/marquee/pan is in progress
+        if (typeof state !== 'undefined' && state && state.dragMode) {
+            if (e.ctrlKey || e.metaKey || e.shiftKey) {
+                _suppressModClickUntil = Date.now() + 80;
+            }
+            return;
+        }
         const el = (e.target && typeof e.target.closest === 'function') ? e.target.closest('.pub-element') : null;
         const hasMod = !!(e.ctrlKey || e.metaKey || (e.shiftKey && !isShiftSelectingTextInside(e, el)));
         if (hasMod && el) {
@@ -884,7 +907,10 @@ function computeMultiDragBounds(els) {
         const incBtn = sliderPill.querySelector('.arrow-thickness-inc');
 
         sliderPill.addEventListener('mousedown', e => e.stopPropagation());
-        sliderPill.addEventListener('mouseup', e => e.stopPropagation());
+        sliderPill.addEventListener('mouseup', (e) => {
+            if (typeof state !== 'undefined' && state && state.dragMode) return;
+            e.stopPropagation();
+        });
         if (rangeInput) rangeInput.addEventListener('mousedown', e => e.stopPropagation());
 
         if (rangeInput) {
@@ -986,7 +1012,10 @@ function computeMultiDragBounds(els) {
         // Fill button handlers
         if (fillBtn) {
             fillBtn.addEventListener('mousedown', e => e.stopPropagation());
-            fillBtn.addEventListener('mouseup', e => e.stopPropagation());
+            fillBtn.addEventListener('mouseup', (e) => {
+                if (typeof state !== 'undefined' && state && state.dragMode) return;
+                e.stopPropagation();
+            });
             fillBtn.addEventListener('click', (e) => {
                 e.preventDefault();
                 e.stopPropagation();
@@ -1041,7 +1070,10 @@ function computeMultiDragBounds(els) {
         // Outline button handlers
         if (strokeBtn) {
             strokeBtn.addEventListener('mousedown', e => e.stopPropagation());
-            strokeBtn.addEventListener('mouseup', e => e.stopPropagation());
+            strokeBtn.addEventListener('mouseup', (e) => {
+                if (typeof state !== 'undefined' && state && state.dragMode) return;
+                e.stopPropagation();
+            });
             strokeBtn.addEventListener('click', (e) => {
                 e.preventDefault();
                 e.stopPropagation();
@@ -1386,6 +1418,7 @@ function computeMultiDragBounds(els) {
         // Prevent canvas drag/deselect/double-click modal when interacting with controls
         ['mousedown', 'pointerdown', 'mouseup', 'click', 'dblclick', 'touchstart'].forEach(evtName => {
             box.addEventListener(evtName, (e) => {
+                if (evtName === 'mouseup' && typeof state !== 'undefined' && state && state.dragMode) return;
                 e.stopPropagation();
             });
         });
@@ -2558,9 +2591,11 @@ function computeMultiDragBounds(els) {
             e.stopPropagation();
         });
         pill.addEventListener('pointerup', (e) => {
+            if (typeof state !== 'undefined' && state && state.dragMode) return;
             e.stopPropagation();
         });
         pill.addEventListener('mouseup', (e) => {
+            if (typeof state !== 'undefined' && state && state.dragMode) return;
             e.stopPropagation();
         });
 
@@ -7572,6 +7607,11 @@ window.decryptDocumentData = async function(encryptedObj, password) {
 
     // --- 2. MOUSE MOVE: Perfectly mapped counter-translation ---
     window.handleMouseMove = function(e) {
+        if (typeof state !== 'undefined' && state && state.dragMode && typeof e.buttons === 'number' && (e.buttons & 1) === 0) {
+            const upFn = window.handleMouseUp || (typeof handleMouseUp === 'function' ? handleMouseUp : null);
+            if (typeof upFn === 'function') upFn(e);
+            return;
+        }
         const cd = document.getElementById('coord-display'); 
         if(cd) cd.innerText = `X: ${e.clientX} | Y: ${e.clientY}`;
         

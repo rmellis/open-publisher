@@ -633,7 +633,11 @@ window.handleMouseDown = function(e) {
 
 
 window.handleMouseMove = function(e) {
-    console.log('[DEBUG handleMouseMove entry] dragMode:', state.dragMode);
+    if (typeof state !== 'undefined' && state && state.dragMode && typeof e.buttons === 'number' && (e.buttons & 1) === 0) {
+        const upFn = window.handleMouseUp || (typeof handleMouseUp === 'function' ? handleMouseUp : null);
+        if (typeof upFn === 'function') upFn(e);
+        return;
+    }
     const cd = document.getElementById('coord-display');
     if(cd) cd.innerText = `X: ${e.clientX} | Y: ${e.clientY}`;
 
@@ -1500,7 +1504,6 @@ window.handleMouseUp = function(e) {
                 window.BorderArtEngine.refreshElement(state.selectedEl);
             }
         }
-        setTimeout(() => { if(typeof updateThumbnails === 'function') updateThumbnails(); }, 50);
         if (window.TextWrapEngine && typeof window.TextWrapEngine.scheduleRefresh === 'function') {
             window.TextWrapEngine.scheduleRefresh(paper, { immediate: true });
         } else if (window.OpenPubImporter && typeof window.OpenPubImporter.refreshPageTextWrap === 'function') {
@@ -1515,8 +1518,11 @@ window.handleMouseUp = function(e) {
                 state.selectedEl.setAttribute('data-aspect-ratio', String(fw / fh));
             }
         }
-        if ((!isTransformDrag || didTransformMove) && typeof pushHistory === 'function') {
+        const shouldPush = !isTransformDrag || didTransformMove;
+        if (shouldPush && typeof pushHistory === 'function') {
             pushHistory();
+        } else if (didTransformMove && typeof updateThumbnails === 'function') {
+            updateThumbnails();
         }
         if(state.selectedEl && (!state.multiSelected || state.multiSelected.length === 0) && typeof showFloatToolbar === 'function') showFloatToolbar();
         if(typeof window.renderSelectionOverlays === 'function') window.renderSelectionOverlays();
@@ -1603,6 +1609,18 @@ window.handleMouseUp = function(e) {
         });
     }
 })();
+
+if (!window._opDragBlurGuardBound) {
+    window._opDragBlurGuardBound = true;
+    window.addEventListener('blur', function() {
+        if (typeof state !== 'undefined' && state && state.dragMode) {
+            const upFn = window.handleMouseUp || (typeof handleMouseUp === 'function' ? handleMouseUp : null);
+            if (typeof upFn === 'function') {
+                upFn({ type: 'blur', buttons: 0 });
+            }
+        }
+    });
+}
 
 document.addEventListener('contextmenu', function(e) {
     if (window.ShapeDrawMode && typeof window.ShapeDrawMode.isActive === 'function' && window.ShapeDrawMode.isActive()) {

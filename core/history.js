@@ -1,3 +1,295 @@
+// Deduplicated in-memory image pool for lightweight tokenized undo/redo snapshots
+// and cached sidebar thumbnail previews (never alters #paper or saved .opub files).
+const OPImagePool = (function createOPImagePool() {
+    const ASSET_PREFIX = '__op_asset__:';
+    const MIN_POOL_LEN = 8192;
+    const THUMB_THRESHOLD_LEN = 51200;
+    const EMBEDDED_DATA_URI_RE = /data:image\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]{8000,}/g;
+    const EMBEDDED_TOKEN_RE = /__op_asset__:[a-zA-Z0-9_-]+/g;
+
+    const idToData = new Map();
+    const sigToId = new Map();
+    const idToSig = new Map();
+    const idToThumb = new Map();
+    const pendingThumbs = new Map();
+    let nextId = 1;
+
+    function computeFastSignature(str) {
+        const len = str.length;
+        // Sample 96 evenly-spaced characters + head/mid/tail slices for fast collision-safe lookup
+        let hash = 2166136261 >>> 0;
+        const step = Math.max(1, Math.floor(len / 96));
+        for (let i = 0; i < len; i += step) {
+            hash ^= str.charCodeAt(i);
+            hash = Math.imul(hash, 16777619) >>> 0;
+        }
+        const mid = len >> 1;
+        return len + ':' + hash.toString(36) + ':' +
+            str.slice(0, 48) + '|' +
+            str.slice(Math.max(0, mid - 16), mid + 16) + '|' +
+            str.slice(Math.max(0, len - 48));
+    }
+
+    function intern(dataUrl) {
+        if (typeof dataUrl !== 'string' || dataUrl.length <= MIN_POOL_LEN || !dataUrl.startsWith('data:image/')) {
+            return dataUrl;
+        }
+        const baseSig = computeFastSignature(dataUrl);
+        let probeSig = baseSig;
+        let salt = 0;
+        while (sigToId.has(probeSig)) {
+            const existingId = sigToId.get(probeSig);
+            if (idToData.get(existingId) === dataUrl) {
+                return ASSET_PREFIX + existingId;
+            }
+            salt++;
+            probeSig = baseSig + '#' + salt;
+        }
+        const id = 'a' + (nextId++);
+        idToData.set(id, dataUrl);
+        sigToId.set(probeSig, id);
+        idToSig.set(id, probeSig);
+        return ASSET_PREFIX + id;
+    }
+
+    function resolve(val) {
+        if (typeof val === 'string' && val.startsWith(ASSET_PREFIX)) {
+            const id = val.slice(ASSET_PREFIX.length);
+            return idToData.has(id) ? idToData.get(id) : val;
+        }
+        return val;
+    }
+
+    function internStringEmbedded(str) {
+        if (typeof str !== 'string' || str.length <= MIN_POOL_LEN || str.indexOf('data:image/') === -1) {
+            return str;
+        }
+        return str.replace(EMBEDDED_DATA_URI_RE, (match) => intern(match));
+    }
+
+    function resolveStringEmbedded(str) {
+        if (typeof str !== 'string' || str.indexOf(ASSET_PREFIX) === -1) {
+            return str;
+        }
+        return str.replace(EMBEDDED_TOKEN_RE, (token) => resolve(token));
+    }
+
+    function dehydrateValue(val) {
+        if (val === null || val === undefined) return val;
+        const t = typeof val;
+        if (t === 'string') {
+            if (val.length <= MIN_POOL_LEN) return val;
+            if (val.startsWith('data:image/')) return intern(val);
+            if (val.indexOf('data:image/') !== -1) return internStringEmbedded(val);
+            return val;
+        }
+        if (t !== 'object') return val;
+        if (Array.isArray(val)) {
+            const outArr = new Array(val.length);
+            for (let i = 0; i < val.length; i++) {
+                outArr[i] = dehydrateValue(val[i]);
+            }
+            return outArr;
+        }
+        const outObj = {};
+        const keys = Object.keys(val);
+        for (let i = 0; i < keys.length; i++) {
+            const k = keys[i];
+            if (k === '_thumbCache') continue;
+            outObj[k] = dehydrateValue(val[k]);
+        }
+        return outObj;
+    }
+
+    function rehydrateValue(val) {
+        if (val === null || val === undefined) return val;
+        const t = typeof val;
+        if (t === 'string') {
+            if (val.indexOf(ASSET_PREFIX) === -1) return val;
+            if (val.startsWith(ASSET_PREFIX) && val.indexOf(' ') === -1) return resolve(val);
+            return resolveStringEmbedded(val);
+        }
+        if (t !== 'object') return val;
+        if (Array.isArray(val)) {
+            const outArr = new Array(val.length);
+            for (let i = 0; i < val.length; i++) {
+                outArr[i] = rehydrateValue(val[i]);
+            }
+            return outArr;
+        }
+        const outObj = {};
+        const keys = Object.keys(val);
+        for (let i = 0; i < keys.length; i++) {
+            const k = keys[i];
+            outObj[k] = rehydrateValue(val[k]);
+        }
+        return outObj;
+    }
+
+    function collectReferencedIds(val, usedSet) {
+        if (!val) return;
+        const t = typeof val;
+        if (t === 'string') {
+            if (val.indexOf(ASSET_PREFIX) !== -1) {
+                const matches = val.match(EMBEDDED_TOKEN_RE);
+                if (matches) {
+                    for (let i = 0; i < matches.length; i++) {
+                        usedSet.add(matches[i].slice(ASSET_PREFIX.length));
+                    }
+                }
+            } else if (val.length > MIN_POOL_LEN && val.startsWith('data:image/')) {
+                const baseSig = computeFastSignature(val);
+                let probeSig = baseSig;
+                let salt = 0;
+                while (sigToId.has(probeSig)) {
+                    const id = sigToId.get(probeSig);
+                    if (idToData.get(id) === val) {
+                        usedSet.add(id);
+                        break;
+                    }
+                    salt++;
+                    probeSig = baseSig + '#' + salt;
+                }
+            } else if (val.length > MIN_POOL_LEN && val.indexOf('data:image/') !== -1) {
+                const uris = val.match(EMBEDDED_DATA_URI_RE);
+                if (uris) {
+                    for (let i = 0; i < uris.length; i++) {
+                        collectReferencedIds(uris[i], usedSet);
+                    }
+                }
+            }
+            return;
+        }
+        if (t !== 'object') return;
+        if (Array.isArray(val)) {
+            for (let i = 0; i < val.length; i++) collectReferencedIds(val[i], usedSet);
+            return;
+        }
+        const keys = Object.keys(val);
+        for (let i = 0; i < keys.length; i++) {
+            collectReferencedIds(val[keys[i]], usedSet);
+        }
+    }
+
+    function pruneUnreferenced() {
+        if (idToData.size === 0) return 0;
+        const used = new Set();
+        if (typeof state !== 'undefined' && state) {
+            if (Array.isArray(state.history)) collectReferencedIds(state.history, used);
+            if (Array.isArray(state.pages)) collectReferencedIds(state.pages, used);
+            if (state.watermark) collectReferencedIds(state.watermark, used);
+        }
+        if (typeof document !== 'undefined') {
+            const paperEl = document.getElementById('paper');
+            if (paperEl && paperEl.querySelectorAll) {
+                paperEl.querySelectorAll('img').forEach((imgEl) => {
+                    const src = imgEl.getAttribute('src') || imgEl.src || '';
+                    if (src.length > MIN_POOL_LEN && src.startsWith('data:image/')) {
+                        collectReferencedIds(src, used);
+                    }
+                });
+            }
+        }
+        let pruned = 0;
+        Array.from(idToData.keys()).forEach((id) => {
+            if (!used.has(id)) {
+                idToData.delete(id);
+                idToThumb.delete(id);
+                pendingThumbs.delete(id);
+                const sig = idToSig.get(id);
+                if (sig) sigToId.delete(sig);
+                idToSig.delete(id);
+                pruned++;
+            }
+        });
+        return pruned;
+    }
+
+    function getThumbnailSrc(dataUrl, maxEdge, onReady) {
+        if (typeof dataUrl !== 'string') return '';
+        const resolved = dataUrl.startsWith(ASSET_PREFIX) ? resolve(dataUrl) : dataUrl;
+        if (!resolved.startsWith('data:image/') || resolved.length <= THUMB_THRESHOLD_LEN) {
+            return resolved;
+        }
+        const token = intern(resolved);
+        if (!token.startsWith(ASSET_PREFIX)) return resolved;
+        const id = token.slice(ASSET_PREFIX.length);
+
+        if (idToThumb.has(id)) {
+            return idToThumb.get(id);
+        }
+
+        const cap = (typeof maxEdge === 'number' && maxEdge > 0) ? maxEdge : 240;
+        if (pendingThumbs.has(id)) {
+            if (typeof onReady === 'function') pendingThumbs.get(id).add(onReady);
+            return '';
+        }
+
+        const waiters = new Set();
+        if (typeof onReady === 'function') waiters.add(onReady);
+        pendingThumbs.set(id, waiters);
+
+        const img = new Image();
+        img.onload = () => {
+            try {
+                const nw = img.naturalWidth || 1;
+                const nh = img.naturalHeight || 1;
+                const scale = Math.min(1, cap / Math.max(nw, nh));
+                const tw = Math.max(1, Math.round(nw * scale));
+                const th = Math.max(1, Math.round(nh * scale));
+                const canvas = document.createElement('canvas');
+                canvas.width = tw;
+                canvas.height = th;
+                const ctx = canvas.getContext('2d');
+                if (ctx) {
+                    ctx.imageSmoothingEnabled = true;
+                    if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
+                    ctx.drawImage(img, 0, 0, tw, th);
+                }
+                const header = resolved.slice(0, 32).toLowerCase();
+                const keepAlpha = header.indexOf('image/png') !== -1 || header.indexOf('image/webp') !== -1 || header.indexOf('image/gif') !== -1;
+                const thumbUrl = keepAlpha ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.8);
+                canvas.width = 0;
+                canvas.height = 0;
+                if (idToData.has(id)) {
+                    idToThumb.set(id, thumbUrl);
+                }
+                const cbs = pendingThumbs.get(id);
+                pendingThumbs.delete(id);
+                if (cbs) {
+                    cbs.forEach((cb) => {
+                        try { cb(thumbUrl); } catch (_) {}
+                    });
+                }
+            } catch (err) {
+                pendingThumbs.delete(id);
+            }
+        };
+        img.onerror = () => {
+            pendingThumbs.delete(id);
+        };
+        img.src = resolved;
+        return '';
+    }
+
+    return {
+        ASSET_PREFIX,
+        intern,
+        resolve,
+        dehydrateSnapshot: dehydrateValue,
+        rehydrateSnapshot: rehydrateValue,
+        dehydrateValue,
+        rehydrateValue,
+        pruneUnreferenced,
+        getThumbnailSrc,
+        getStats: () => ({ pooledAssets: idToData.size, cachedThumbs: idToThumb.size })
+    };
+})();
+if (typeof window !== 'undefined') {
+    window.OPImagePool = OPImagePool;
+}
+
+const MAX_HISTORY_ENTRIES = 50;
 const _snapshotKeyCache = (typeof WeakMap === 'function') ? new WeakMap() : null;
 
 function getCanonicalSnapshotKey(snapshot) {
@@ -41,7 +333,7 @@ function pushHistory() {
 
     state.pages[state.currentPageIndex] = serializeCurrentPage();
 
-    const snapshot = JSON.parse(JSON.stringify({
+    const snapshot = OPImagePool.dehydrateSnapshot({
         pages: state.pages,
         idx: state.currentPageIndex,
         isSpreadMode: state.isSpreadMode,
@@ -52,7 +344,7 @@ function pushHistory() {
         pageNumberFormat: state.pageNumberFormat || 'page-n-of-total',
         fontScheme: state.fontScheme ? state.fontScheme : null,
         watermark: state.watermark ? state.watermark : null
-    }));
+    });
 
     const nextKey = getSnapshotKey(snapshot);
     const headSnap = (Array.isArray(state.history) && state.historyIndex >= 0 && state.history[state.historyIndex])
@@ -62,15 +354,31 @@ function pushHistory() {
         return;
     }
 
+    let didEvict = false;
     if (state.historyIndex < state.history.length - 1) {
         state.history = state.history.slice(0, state.historyIndex + 1);
+        didEvict = true;
     }
 
     state.history.push(snapshot);
     state.historyIndex++;
+
+    if (state.history.length > MAX_HISTORY_ENTRIES) {
+        const excess = state.history.length - MAX_HISTORY_ENTRIES;
+        state.history.splice(0, excess);
+        state.historyIndex = Math.max(0, state.historyIndex - excess);
+        didEvict = true;
+    }
+
+    if (didEvict || state.history.length === 1) {
+        OPImagePool.pruneUnreferenced();
+    }
+
     updateUndoRedoButtonStates();
 
-    if (typeof generateThumbnail === 'function') {
+    if (typeof window.scheduleThumbnailGenerate === 'function') {
+        window.scheduleThumbnailGenerate(state.currentPageIndex);
+    } else if (typeof generateThumbnail === 'function') {
         generateThumbnail(state.currentPageIndex);
     }
 }
@@ -116,7 +424,7 @@ function restoreSnapshot(snap) {
         window._isRestoringHistory = true;
     }
     try {
-        state.pages = JSON.parse(JSON.stringify(snap.pages));
+        state.pages = OPImagePool.rehydrateSnapshot(snap.pages);
         if (!window._orientedPagesRegistry) window._orientedPagesRegistry = new Set();
         state.pages.forEach(p => {
             if (!p.id) p.id = Date.now() + Math.random();
@@ -156,7 +464,7 @@ function restoreSnapshot(snap) {
         }
 
         if (snap.watermark) {
-            state.watermark = JSON.parse(JSON.stringify(snap.watermark));
+            state.watermark = OPImagePool.rehydrateSnapshot(snap.watermark);
         } else {
             delete state.watermark;
         }
@@ -430,7 +738,8 @@ function serializeElementNode(el, offsetX = 0) {
             data.type = 'image';
         }
         data.isImage = true;
-        data.innerHTML = content ? content.innerHTML : '';
+        // Avoid duplicating full base64 <img src> inside innerHTML when imgSrc is set
+        data.innerHTML = data.imgSrc ? '' : (content ? content.innerHTML : '');
     } else if (shapeDiv && shapeDiv.style.clipPath && data.type === 'shape' && shapeDiv.children.length === 0 && !shapeDiv.textContent.trim() && !shapeDiv.style.backgroundImage) {
         data.clipPath = shapeDiv.style.clipPath;
         data.bg = shapeDiv.style.background;

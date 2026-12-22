@@ -2936,12 +2936,15 @@ if (!window._sliderFillListenerInstalled) {
         if (typeof serializeCurrentPage !== 'function') return false;
         state.pages[state.currentPageIndex] = serializeCurrentPage();
         const prevSnap = state.history[idx];
-        // Fresh object reference avoids stale cached keys in core/history.js WeakMap
-        state.history[idx] = JSON.parse(JSON.stringify({
+        // Fresh dehydrated object reference avoids stale cached keys and keeps image strings pooled
+        const rawMerged = {
             ...prevSnap,
             pages: state.pages,
             idx: state.currentPageIndex
-        }));
+        };
+        state.history[idx] = (window.OPImagePool && typeof window.OPImagePool.dehydrateSnapshot === 'function')
+            ? window.OPImagePool.dehydrateSnapshot(rawMerged)
+            : JSON.parse(JSON.stringify(rawMerged));
         if (typeof window.syncLastSavedHistory === 'function') {
             window.syncLastSavedHistory();
         }

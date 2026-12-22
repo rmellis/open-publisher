@@ -1639,7 +1639,21 @@ function renderThumbnailHTML(pageData, pageIndex, targetThumbWidth = 100) {
                     scaleBox.style.clipPath = `inset(0 round ${effectiveRadius})`;
                 }
                 thumbImg.style.cssText = thumbImgCss;
-                thumbImg.src = data.imgSrc;
+                if (window.OPImagePool && typeof window.OPImagePool.getThumbnailSrc === 'function') {
+                    const cachedThumb = window.OPImagePool.getThumbnailSrc(data.imgSrc, 240, (readyThumbUrl) => {
+                        if (readyThumbUrl && thumbImg && thumbImg.isConnected) {
+                            thumbImg.src = readyThumbUrl;
+                            thumbImg.style.background = '';
+                        }
+                    });
+                    if (cachedThumb) {
+                        thumbImg.src = cachedThumb;
+                    } else {
+                        thumbImg.style.background = 'rgba(148, 163, 184, 0.18)';
+                    }
+                } else {
+                    thumbImg.src = data.imgSrc;
+                }
                 if (data.altText) thumbImg.alt = data.altText;
                 scaleBox.appendChild(thumbImg);
 
@@ -1936,8 +1950,34 @@ function updateSidebar() {
     sb.appendChild(wrapper);
 }
 
+const _queuedThumbIndices = new Set();
+let _thumbRafId = 0;
+
+function scheduleThumbnailGenerate(index) {
+    if (typeof index === 'number' && !Number.isNaN(index)) {
+        _queuedThumbIndices.add(index);
+    }
+    if (_thumbRafId) return;
+    const flush = () => {
+        _thumbRafId = 0;
+        if (typeof state !== 'undefined' && (state.dragMode || state.cropMode)) {
+            _thumbRafId = requestAnimationFrame(flush);
+            return;
+        }
+        const indices = Array.from(_queuedThumbIndices);
+        _queuedThumbIndices.clear();
+        indices.forEach((idx) => generateThumbnail(idx));
+    };
+    if (typeof requestAnimationFrame === 'function') {
+        _thumbRafId = requestAnimationFrame(flush);
+    } else {
+        _thumbRafId = setTimeout(flush, 16);
+    }
+}
+window.scheduleThumbnailGenerate = scheduleThumbnailGenerate;
+
 function updateThumbnails() {
-    // Keep it fast: serialize the current page/spread and update affected thumbnails directly
+    // Keep it fast: serialize the current page/spread and coalesce thumbnail updates into one rAF
     if (typeof serializeCurrentPage === 'function' && state.pages && state.pages[state.currentPageIndex]) {
         state.pages[state.currentPageIndex] = serializeCurrentPage();
     }
@@ -1945,14 +1985,15 @@ function updateThumbnails() {
     if (typeof window.isPaperPairedSpread === 'function' && window.isPaperPairedSpread(paperEl)) {
         const leftIdx = parseInt(paperEl.dataset.spreadLeftIndex, 10);
         const rightIdx = parseInt(paperEl.dataset.spreadRightIndex, 10);
-        if (!Number.isNaN(leftIdx)) generateThumbnail(leftIdx);
-        if (!Number.isNaN(rightIdx) && rightIdx !== leftIdx) generateThumbnail(rightIdx);
+        if (!Number.isNaN(leftIdx)) scheduleThumbnailGenerate(leftIdx);
+        if (!Number.isNaN(rightIdx) && rightIdx !== leftIdx) scheduleThumbnailGenerate(rightIdx);
         return;
     }
-    generateThumbnail(state.currentPageIndex);
+    scheduleThumbnailGenerate(state.currentPageIndex);
 }
 
 function generateThumbnail(index) {
+    _queuedThumbIndices.delete(index);
     const pageData = state.pages[index];
     if (!pageData) return;
     const thumbEl = document.getElementById(`thumb-${index}`);
