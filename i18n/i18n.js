@@ -51,7 +51,7 @@
                 englishName: 'German',
                 dir: 'ltr',
                 status: 'community',
-                contributors: ['OpenPublisher Community']
+                contributors: ['@frankreibold', 'OpenPublisher Community']
             },
             {
                 code: 'ja',
