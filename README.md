@@ -1,7 +1,7 @@
 <p align="center">
   <img src="https://github.com/user-attachments/assets/bbedf7fb-a92a-4628-b117-25d729f62f66" alt="Open Publisher Logo" width="500"/>
 </p>
-&nbsp;
+
 <p align="center">
   <strong>Open Publisher</strong> - Free, professional-grade desktop publishing<br>
   Available for Windows, macOS, Linux, FreeBSD, and the Web.<br>
