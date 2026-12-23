@@ -3256,6 +3256,9 @@ window.decryptDocumentData = async function(encryptedObj, password) {
         if (typeof serializeCurrentPage === 'function' && !isDashOpen()) {
             try { state.pages[state.currentPageIndex] = serializeCurrentPage(); } catch(e) {}
         }
+        if (!isDashOpen() && typeof window.flushHistory === 'function') {
+            try { window.flushHistory(); } catch(e) {}
+        }
         
         const firstPage = state.pages[0] || {};
         const curDpi = state.dpi || (firstPage && firstPage.dpi) || 96;
@@ -3357,22 +3360,41 @@ window.decryptDocumentData = async function(encryptedObj, password) {
             if (window._desktopSaveInFlightTimer) {
                 clearTimeout(window._desktopSaveInFlightTimer);
             }
+            const isLargeDoc = isLargeSavePayload(savePayload);
             window._desktopSaveInFlight = true;
+            window._desktopSaveWriteStarted = false;
             window._pendingDesktopRecentSave = {
                 docData: savePayload,
                 isEncrypted: !!state.documentPassword,
-                detectedFormat: detectedFormat
+                detectedFormat: detectedFormat,
+                isLargeDoc: isLargeDoc
             };
             window._desktopSaveInFlightTimer = setTimeout(() => {
                 // Clear in-flight flag if user cancels the native nwsaveas dialog without falsely marking as saved.
                 window._desktopSaveInFlight = false;
+                window._desktopSaveWriteStarted = false;
                 window._desktopSaveInFlightTimer = null;
                 window._pendingDesktopRecentSave = null;
+                hideDesktopSavingPill();
             }, 600000);
 
-            if (typeof window._updateDirtyBaseline === 'function') {
-                try { window._updateDirtyBaseline(); } catch(e) {}
+            // For direct saves (no Save As dialog), paint the progress bar & large-file pill BEFORE heavy JSON.stringify + sync disk write.
+            // Never mark clean prematurely when needsDetach is true so canceling Save As preserves unsaved dirty state.
+            if (!needsDetach) {
+                window._desktopSaveWriteStarted = true;
+                wrappedStartDesktopSaveAnimation();
+                if (isLargeDoc) {
+                    showDesktopSavingPill('Saving...');
+                }
+                await new Promise((resolve) => {
+                    if (typeof requestAnimationFrame === 'function') {
+                        requestAnimationFrame(() => setTimeout(resolve, 16));
+                    } else {
+                        setTimeout(resolve, 16);
+                    }
+                });
             }
+
             const payloadStr = JSON.stringify(savePayload);
             console.log('OP_IPC:' + JSON.stringify({ type: 'OP_SAVE_DATA', payload: payloadStr }));
             return;
@@ -3478,6 +3500,9 @@ window.decryptDocumentData = async function(encryptedObj, password) {
         };
         if (typeof serializeCurrentPage === 'function' && !isDashOpen()) {
             try { state.pages[state.currentPageIndex] = serializeCurrentPage(); } catch(e) {}
+        }
+        if (!isDashOpen() && typeof window.flushHistory === 'function') {
+            try { window.flushHistory(); } catch(e) {}
         }
         const titleEl = document.getElementById('doc-title');
         const docTitle = titleEl ? titleEl.innerText.replace(/ \*$/, '') : 'Publication';
@@ -3620,8 +3645,10 @@ window.decryptDocumentData = async function(encryptedObj, password) {
         window._wrapperHasSavedOnDisk = false;
         window._userManuallyRenamedTitle = false;
         window._desktopSaveInFlight = false;
+        window._desktopSaveWriteStarted = false;
         window._pendingDesktopRecentSave = null;
         window._desktopActivePathCleared = true;
+        hideDesktopSavingPill();
         if (typeof state !== 'undefined' && state) {
             state._wrapperBoundTitle = null;
             state._wrapperHasSavedOnDisk = false;
@@ -3716,15 +3743,389 @@ window.decryptDocumentData = async function(encryptedObj, password) {
         document.addEventListener('change', onDocTitleMutationEvent, true);
     }
 
+    // --- NON-BLOCKING DESKTOP SAVING PILL & PROGRESS BAR PAINT HELPERS ---
+    function isLargeSavePayload(payload) {
+        if (!payload || typeof payload !== 'object') return false;
+        const THRESHOLD = 2 * 1024 * 1024;
+        if (typeof payload.ciphertext === 'string' && payload.ciphertext.length > THRESHOLD) {
+            return true;
+        }
+        const pages = Array.isArray(payload.pages) ? payload.pages : [];
+        let approxChars = 0;
+        let imageCount = 0;
+        for (let i = 0; i < pages.length; i++) {
+            const p = pages[i];
+            if (!p) continue;
+            if (p.themeSettings && typeof p.themeSettings.url === 'string') {
+                approxChars += p.themeSettings.url.length;
+                if (approxChars > THRESHOLD) return true;
+            }
+            const els = Array.isArray(p.elements) ? p.elements : [];
+            for (let j = 0; j < els.length; j++) {
+                const el = els[j];
+                if (!el) continue;
+                if (typeof el.imgSrc === 'string') {
+                    approxChars += el.imgSrc.length;
+                    if (el.imgSrc.length > 50000) imageCount++;
+                }
+                if (typeof el.animSrc === 'string') approxChars += el.animSrc.length;
+                if (typeof el.bgImage === 'string') approxChars += el.bgImage.length;
+                if (typeof el.innerHTML === 'string') approxChars += el.innerHTML.length;
+                if (approxChars > THRESHOLD) return true;
+            }
+        }
+        return pages.length >= 12 && imageCount >= 3;
+    }
+
+    function ensureDesktopSavingPillStyle() {
+        if (typeof document === 'undefined' || !document.head) return;
+        if (document.getElementById('op-desktop-saving-pill-style')) return;
+        const st = document.createElement('style');
+        st.id = 'op-desktop-saving-pill-style';
+        st.textContent = `
+            @keyframes op-desktop-save-spin {
+                from { transform: rotate(0deg); }
+                to { transform: rotate(360deg); }
+            }
+            #op-desktop-saving-pill {
+                position: fixed;
+                right: 16px;
+                bottom: 36px;
+                z-index: 99999;
+                pointer-events: none;
+                display: inline-flex;
+                align-items: center;
+                gap: 8px;
+                padding: 6px 12px;
+                border-radius: 999px;
+                background: var(--ui-panel-bg, #ffffff);
+                color: var(--ui-text, #1f2937);
+                border: 1px solid var(--ui-border, rgba(0, 0, 0, 0.14));
+                box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+                font-family: inherit;
+                font-size: 12px;
+                font-weight: 600;
+                line-height: 1;
+                opacity: 1;
+            }
+            #op-desktop-saving-pill .op-save-pill-spinner {
+                width: 12px;
+                height: 12px;
+                border-radius: 50%;
+                border: 2px solid color-mix(in srgb, var(--ui-theme-color, #007670) 24%, transparent);
+                border-top-color: var(--ui-theme-color, #007670);
+                animation: op-desktop-save-spin 0.75s linear infinite;
+                flex-shrink: 0;
+            }
+            body.dark-mode #op-desktop-saving-pill {
+                background: var(--ui-panel-bg, #1f2429);
+                color: var(--ui-text, #f1f5f9);
+                border-color: var(--ui-border, rgba(255, 255, 255, 0.14));
+                box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+            }
+            body.bright-theme #op-desktop-saving-pill {
+                color: #111111;
+            }
+            html[dir="rtl"] #op-desktop-saving-pill {
+                right: auto;
+                left: 16px;
+            }
+        `;
+        document.head.appendChild(st);
+    }
+
+    function showDesktopSavingPill(text) {
+        if (typeof document === 'undefined' || !document.body) return;
+        ensureDesktopSavingPillStyle();
+        let pill = document.getElementById('op-desktop-saving-pill');
+        if (!pill) {
+            pill = document.createElement('div');
+            pill.id = 'op-desktop-saving-pill';
+            pill.setAttribute('role', 'status');
+            pill.setAttribute('aria-live', 'polite');
+            pill.innerHTML = '<span class="op-save-pill-spinner" aria-hidden="true"></span><span class="op-save-pill-label"></span>';
+            document.body.appendChild(pill);
+        }
+        const labelEl = pill.querySelector('.op-save-pill-label');
+        if (labelEl) {
+            labelEl.textContent = text || 'Saving...';
+        }
+        pill.style.display = 'inline-flex';
+        try { void pill.offsetWidth; } catch (e) {}
+    }
+
+    function hideDesktopSavingPill() {
+        if (typeof document === 'undefined') return;
+        const pill = document.getElementById('op-desktop-saving-pill');
+        if (pill && pill.parentNode) {
+            pill.parentNode.removeChild(pill);
+        }
+    }
+
+    function forcePaintDesktopSaveBar() {
+        if (typeof document === 'undefined') return;
+        const bar = document.getElementById('desktop-save-progress-bar');
+        if (!bar) return;
+        bar.style.transition = 'width 0.35s ease, opacity 0.1s ease';
+        bar.style.opacity = '1';
+        bar.style.width = '70%';
+        try { void bar.offsetWidth; } catch (e) {}
+    }
+
+    // --- CANONICAL POST-SAVE DIRTY STATE TRACKING & _checkDirtyStatus WRAPPERS ---
+    if (typeof window._opHasConfirmedCleanState !== 'boolean') {
+        window._opHasConfirmedCleanState = false;
+    }
+    if (typeof window._opUserEditedSinceSave !== 'boolean') {
+        window._opUserEditedSinceSave = false;
+    }
+    if (typeof window._opLastConfirmedCleanKey === 'undefined') {
+        window._opLastConfirmedCleanKey = null;
+    }
+
+    let _origUpdateDirtyBaseline = (typeof window._updateDirtyBaseline === 'function') ? window._updateDirtyBaseline : null;
+    let _origCheckDirtyStatus = (typeof window._checkDirtyStatus === 'function') ? window._checkDirtyStatus : null;
+
+    function isDashboardOverlayVisible() {
+        if (typeof document === 'undefined') return false;
+        const dash = document.getElementById('dashboard-overlay');
+        if (!dash) return false;
+        try {
+            return window.getComputedStyle(dash).display !== 'none';
+        } catch (e) {
+            return dash.style.display !== 'none';
+        }
+    }
+
+    function hasDocumentUserContent() {
+        if (typeof state !== 'undefined' && state && Array.isArray(state.pages)) {
+            for (let i = 0; i < state.pages.length; i++) {
+                const p = state.pages[i];
+                if (!p) continue;
+                if (Array.isArray(p.elements) && p.elements.length > 0) return true;
+                if (Array.isArray(p.layers) && p.layers.length > 0) return true;
+            }
+        }
+        if (typeof document !== 'undefined') {
+            const paperEl = document.getElementById('paper');
+            if (paperEl && typeof paperEl.querySelector === 'function' && paperEl.querySelector('.pub-element:not(.master-page-element)')) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    function computeCanonicalDirtyPagesKey() {
+        if (typeof state === 'undefined' || !state || !Array.isArray(state.pages)) return '';
+        if (!isDashboardOverlayVisible() && typeof serializeCurrentPage === 'function' && state.pages[state.currentPageIndex]) {
+            try {
+                state.pages[state.currentPageIndex] = serializeCurrentPage();
+            } catch (e) {}
+        }
+        const stripTransient = (k, v) => (k === 'thumb' || k === '_thumbCache' ? undefined : v);
+        try {
+            if (window.OPImagePool && typeof window.OPImagePool.dehydrateSnapshot === 'function') {
+                const dehydrated = window.OPImagePool.dehydrateSnapshot({ pages: state.pages });
+                if (typeof window.getCanonicalSnapshotKey === 'function') {
+                    return window.getCanonicalSnapshotKey(dehydrated);
+                }
+                return JSON.stringify(dehydrated, stripTransient);
+            }
+            if (typeof window.getCanonicalSnapshotKey === 'function') {
+                return window.getCanonicalSnapshotKey({ pages: state.pages });
+            }
+            return JSON.stringify(state.pages, stripTransient);
+        } catch (e) {
+            return '';
+        }
+    }
+
+    function wrappedUpdateDirtyBaseline() {
+        if (typeof _origUpdateDirtyBaseline === 'function' && _origUpdateDirtyBaseline !== wrappedUpdateDirtyBaseline) {
+            try {
+                _origUpdateDirtyBaseline.apply(this, arguments);
+            } catch (e) {}
+        }
+        window._opLastConfirmedCleanKey = computeCanonicalDirtyPagesKey();
+        window._opHasConfirmedCleanState = true;
+        window._opUserEditedSinceSave = false;
+    }
+
+    window.markDesktopDocumentClean = function(opts) {
+        window._opHasConfirmedCleanState = true;
+        window._opUserEditedSinceSave = false;
+        window._opLastConfirmedCleanKey = computeCanonicalDirtyPagesKey();
+        if (typeof _origUpdateDirtyBaseline === 'function' && _origUpdateDirtyBaseline !== wrappedUpdateDirtyBaseline) {
+            try {
+                _origUpdateDirtyBaseline();
+            } catch (e) {}
+        }
+        if (isDesktopEnvironment()) {
+            console.log('OP_IPC:' + JSON.stringify({ type: 'OP_DIRTY_STATE_CHANGE', payload: false }));
+        }
+    };
+
+    if (typeof window._desktopSaveWriteStarted !== 'boolean') {
+        window._desktopSaveWriteStarted = false;
+    }
+
+    function wrappedCheckDirtyStatus() {
+        const emitDirtyResponse = (dirty) => {
+            const val = Boolean(dirty);
+            console.log('OP_IPC:' + JSON.stringify({ type: 'OP_DIRTY_RESPONSE', payload: val }));
+            return val;
+        };
+
+        // 1. Blank empty publication -> never prompt on close
+        if (!hasDocumentUserContent()) {
+            return emitDirtyResponse(false);
+        }
+
+        // 2. Active desktop disk write in progress -> do not exit mid-write
+        if (window._desktopSaveWriteStarted) {
+            return emitDirtyResponse(true);
+        }
+
+        // 3. Confirmed clean state with no real user edits since last save/load -> close cleanly
+        if (window._opHasConfirmedCleanState && !window._opUserEditedSinceSave) {
+            return emitDirtyResponse(false);
+        }
+
+        // 4. Compare canonical dehydrated key against last confirmed clean baseline
+        if (window._opLastConfirmedCleanKey !== null && window._opLastConfirmedCleanKey !== undefined) {
+            const currentKey = computeCanonicalDirtyPagesKey();
+            const isDirty = currentKey !== window._opLastConfirmedCleanKey;
+            if (!isDirty) {
+                window._opUserEditedSinceSave = false;
+            }
+            return emitDirtyResponse(isDirty);
+        }
+
+        // 5. Fallback to wrapper's original dirty checker if no clean baseline exists yet
+        if (typeof _origCheckDirtyStatus === 'function' && _origCheckDirtyStatus !== wrappedCheckDirtyStatus) {
+            return _origCheckDirtyStatus.apply(this, arguments);
+        }
+        return emitDirtyResponse(true);
+    }
+
+    try {
+        Object.defineProperty(window, '_updateDirtyBaseline', {
+            get: function() { return wrappedUpdateDirtyBaseline; },
+            set: function(fn) {
+                if (typeof fn === 'function' && fn !== wrappedUpdateDirtyBaseline) {
+                    _origUpdateDirtyBaseline = fn;
+                }
+            },
+            configurable: true,
+            enumerable: true
+        });
+    } catch (e) {
+        window._updateDirtyBaseline = wrappedUpdateDirtyBaseline;
+    }
+
+    try {
+        Object.defineProperty(window, '_checkDirtyStatus', {
+            get: function() { return wrappedCheckDirtyStatus; },
+            set: function(fn) {
+                if (typeof fn === 'function' && fn !== wrappedCheckDirtyStatus) {
+                    _origCheckDirtyStatus = fn;
+                }
+            },
+            configurable: true,
+            enumerable: true
+        });
+    } catch (e) {
+        window._checkDirtyStatus = wrappedCheckDirtyStatus;
+    }
+
+    window._opNotifyHistoryMutation = function(prevLen, prevIdx) {
+        if (window._isRestoringHistory || window._documentLoadingActive) return;
+        if (typeof state === 'undefined' || !state || !Array.isArray(state.history)) return;
+        const curLen = state.history.length;
+        const curIdx = state.historyIndex;
+        if (curLen === prevLen && curIdx === prevIdx) return;
+        // Ignore the very first baseline history snapshot pushed on fresh load/init
+        if (prevLen === 0 && curLen === 1 && curIdx === 0) return;
+        window._opUserEditedSinceSave = true;
+    };
+
+    function wrapHistoryNavMethod(methodName) {
+        const fn = window[methodName];
+        if (typeof fn !== 'function' || fn._opDirtyHooked) return;
+        const wrapped = function() {
+            const prevIdx = (typeof state !== 'undefined' && state) ? state.historyIndex : -1;
+            const res = fn.apply(this, arguments);
+            if (!window._documentLoadingActive && typeof state !== 'undefined' && state && state.historyIndex !== prevIdx) {
+                window._opUserEditedSinceSave = true;
+            }
+            return res;
+        };
+        wrapped._opDirtyHooked = true;
+        window[methodName] = wrapped;
+    }
+
+    wrapHistoryNavMethod('undo');
+    wrapHistoryNavMethod('redo');
+
+    if (!window._opRealEditListenersAttached && typeof document !== 'undefined') {
+        window._opRealEditListenersAttached = true;
+
+        const isInsidePaper = (target) => {
+            if (!target) return false;
+            const paperEl = document.getElementById('paper');
+            if (!paperEl || typeof paperEl.contains !== 'function') return false;
+            return paperEl.contains(target);
+        };
+
+        const markPaperUserEdit = (e) => {
+            if (!e || !e.isTrusted) return;
+            if (window._documentLoadingActive || window._isRestoringHistory) return;
+            if (!isInsidePaper(e.target)) return;
+            window._opUserEditedSinceSave = true;
+        };
+
+        const NON_EDIT_KEYS = new Set([
+            'Control', 'Shift', 'Alt', 'Meta', 'CapsLock', 'NumLock', 'ScrollLock', 'OS', 'AltGraph',
+            'Escape', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+            'Home', 'End', 'PageUp', 'PageDown', 'Insert', 'ContextMenu', 'Pause', 'PrintScreen',
+            'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12'
+        ]);
+
+        const onPaperKeyDown = (e) => {
+            if (!e || !e.isTrusted) return;
+            if (window._documentLoadingActive || window._isRestoringHistory) return;
+            if (!isInsidePaper(e.target)) return;
+            const key = e.key || '';
+            if (!key || NON_EDIT_KEYS.has(key)) return;
+            if (e.ctrlKey || e.metaKey) {
+                const lower = key.toLowerCase();
+                if (lower === 's' || lower === 'c' || lower === 'a' || lower === 'p' || lower === 'f' || lower === '+' || lower === '-' || lower === '=' || lower === '0') {
+                    return;
+                }
+            }
+            window._opUserEditedSinceSave = true;
+        };
+
+        document.addEventListener('input', markPaperUserEdit, true);
+        document.addEventListener('paste', markPaperUserEdit, true);
+        document.addEventListener('drop', markPaperUserEdit, true);
+        document.addEventListener('keydown', onPaperKeyDown, true);
+    }
+
     let _origStartDesktopSaveAnim = (typeof window.startDesktopSaveAnimation === 'function') ? window.startDesktopSaveAnimation : function() {};
     let _origFinishDesktopSaveAnim = (typeof window.finishDesktopSaveAnimation === 'function') ? window.finishDesktopSaveAnimation : function() {};
 
     function wrappedStartDesktopSaveAnimation() {
+        window._desktopSaveWriteStarted = true;
         try {
             if (typeof _origStartDesktopSaveAnim === 'function' && _origStartDesktopSaveAnim !== wrappedStartDesktopSaveAnimation) {
                 _origStartDesktopSaveAnim.apply(this, arguments);
             }
         } catch(e) {}
+        forcePaintDesktopSaveBar();
+        if (window._pendingDesktopRecentSave && window._pendingDesktopRecentSave.isLargeDoc) {
+            showDesktopSavingPill('Saving...');
+        }
         Promise.resolve().then(() => { syncDesktopSavedStateFromDom(); });
         setTimeout(syncDesktopSavedStateFromDom, 0);
         setTimeout(syncDesktopSavedStateFromDom, 60);
@@ -3736,9 +4137,20 @@ window.decryptDocumentData = async function(encryptedObj, password) {
                 _origFinishDesktopSaveAnim.apply(this, arguments);
             }
         } catch(e) {}
+        hideDesktopSavingPill();
+        window._desktopSaveInFlight = false;
+        window._desktopSaveWriteStarted = false;
+        if (window._desktopSaveInFlightTimer) {
+            clearTimeout(window._desktopSaveInFlightTimer);
+            window._desktopSaveInFlightTimer = null;
+        }
         syncDesktopSavedStateFromDom();
         // Commit Recent entry synchronously so Save & Exit starts IndexedDB writes before app shutdown
         commitPendingDesktopRecentSave();
+        // Immediately mark clean so clicking [X] / macOS close right after Save never false-positives
+        if (typeof window.markDesktopDocumentClean === 'function') {
+            window.markDesktopDocumentClean();
+        }
         setTimeout(() => {
             syncDesktopSavedStateFromDom();
             const dt = document.getElementById('doc-title');
@@ -3748,12 +4160,12 @@ window.decryptDocumentData = async function(encryptedObj, password) {
             syncDesktopSavedStateFromDom();
             const dt = document.getElementById('doc-title');
             if (dt) reconcileLateDesktopRecentTitle(dt.innerText);
-            window._desktopSaveInFlight = false;
-            if (window._desktopSaveInFlightTimer) {
-                clearTimeout(window._desktopSaveInFlightTimer);
-                window._desktopSaveInFlightTimer = null;
-            }
         }, 60);
+        setTimeout(() => {
+            if (!window._opUserEditedSinceSave && !window._desktopSaveInFlight && typeof window.markDesktopDocumentClean === 'function') {
+                window.markDesktopDocumentClean();
+            }
+        }, 180);
     }
 
     try {
@@ -8598,8 +9010,13 @@ window.cancelPendingHistory = function() {
 window.flushHistory = function() {
     window.cancelPendingHistory();
     if (window._isRestoringHistory === true) return;
+    const prevLen = (typeof state !== 'undefined' && state && Array.isArray(state.history)) ? state.history.length : 0;
+    const prevIdx = (typeof state !== 'undefined' && state) ? state.historyIndex : -1;
     originalPushHistory();
     window.syncLastSavedHistory();
+    if (typeof window._opNotifyHistoryMutation === 'function') {
+        window._opNotifyHistoryMutation(prevLen, prevIdx);
+    }
 };
 
 pushHistory = function(immediate = false) {
@@ -8618,8 +9035,13 @@ pushHistory = function(immediate = false) {
     historyTimer = setTimeout(() => {
         historyTimer = null;
         if (window._isRestoringHistory === true) return;
+        const prevLen = (typeof state !== 'undefined' && state && Array.isArray(state.history)) ? state.history.length : 0;
+        const prevIdx = (typeof state !== 'undefined' && state) ? state.historyIndex : -1;
         originalPushHistory();
         window.syncLastSavedHistory();
+        if (typeof window._opNotifyHistoryMutation === 'function') {
+            window._opNotifyHistoryMutation(prevLen, prevIdx);
+        }
     }, 250);
 };
 window.pushHistory = pushHistory;

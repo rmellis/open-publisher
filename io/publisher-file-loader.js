@@ -634,8 +634,15 @@
             if (loadSeq !== _activeLoadSeq) return;
             updateStage('Ready!', 'Publication loaded', 100);
             if (typeof generateAllThumbnails === 'function') generateAllThumbnails();
-            if (typeof pushHistory === 'function') pushHistory();
+            if (typeof window.flushHistory === 'function') {
+                window.flushHistory();
+            } else if (typeof pushHistory === 'function') {
+                pushHistory(true);
+            }
             window._documentLoadingActive = false;
+            if (typeof window.markDesktopDocumentClean === 'function') {
+                window.markDesktopDocumentClean();
+            }
             verifyCanvasRenderedAndVisible(loadSeq, 'stage-6-ready');
             if (typeof onComplete === 'function') onComplete();
         }, 920);
