@@ -3368,7 +3368,7 @@ window.decryptDocumentData = async function(encryptedObj, password) {
                 window._desktopSaveInFlight = false;
                 window._desktopSaveInFlightTimer = null;
                 window._pendingDesktopRecentSave = null;
-            }, 30000);
+            }, 600000);
 
             if (typeof window._updateDirtyBaseline === 'function') {
                 try { window._updateDirtyBaseline(); } catch(e) {}
@@ -3631,14 +3631,77 @@ window.decryptDocumentData = async function(encryptedObj, password) {
         }
     };
 
+    function isDefaultUntitledDocName(name) {
+        return /^(Untitled(\s+Publication)?|Publication\s*\d*)$/i.test(String(name || '').trim());
+    }
+
+    function commitPendingDesktopRecentSave() {
+        const pending = window._pendingDesktopRecentSave;
+        if (!pending) return;
+        window._pendingDesktopRecentSave = null;
+        const titleEl = document.getElementById('doc-title');
+        const domTitle = titleEl ? (titleEl.innerText || '').replace(/ \*$/, '').trim() : '';
+        const confirmedTitle = domTitle || (typeof state !== 'undefined' && state && state.title) || 'Untitled Publication';
+        const recentName = /\.opub$/i.test(confirmedTitle) ? confirmedTitle : (confirmedTitle + '.opub');
+        const recentPayload = pending.isEncrypted
+            ? pending.docData
+            : Object.assign({}, pending.docData, { title: confirmedTitle });
+        window._lastDesktopRecentCommit = {
+            recentName: recentName,
+            confirmedTitle: confirmedTitle,
+            pending: pending,
+            committedAt: Date.now()
+        };
+        if (window.DashboardSystem && typeof window.DashboardSystem.addToRecent === 'function') {
+            try {
+                window.DashboardSystem.addToRecent(recentName, recentPayload, '', pending.detectedFormat);
+            } catch (e) {}
+        }
+    }
+
+    function reconcileLateDesktopRecentTitle(nextTitle) {
+        const last = window._lastDesktopRecentCommit;
+        if (!last) return;
+        if ((Date.now() - last.committedAt) > 100) {
+            window._lastDesktopRecentCommit = null;
+            return;
+        }
+        const cleanNext = String(nextTitle || '').replace(/ \*$/, '').trim();
+        if (!cleanNext || cleanNext === last.confirmedTitle || isDefaultUntitledDocName(cleanNext)) {
+            return;
+        }
+        const prevRecentName = last.recentName;
+        const nextRecentName = /\.opub$/i.test(cleanNext) ? cleanNext : (cleanNext + '.opub');
+        last.confirmedTitle = cleanNext;
+        last.recentName = nextRecentName;
+        const updatedPayload = last.pending.isEncrypted
+            ? last.pending.docData
+            : Object.assign({}, last.pending.docData, { title: cleanNext });
+        if (window.DashboardSystem) {
+            try {
+                if (prevRecentName && prevRecentName !== nextRecentName && typeof window.DashboardSystem.removeFromRecent === 'function') {
+                    window.DashboardSystem.removeFromRecent(prevRecentName);
+                }
+                if (typeof window.DashboardSystem.addToRecent === 'function') {
+                    window.DashboardSystem.addToRecent(nextRecentName, updatedPayload, '', last.pending.detectedFormat);
+                }
+            } catch (e) {}
+        }
+    }
+
     function onDocTitleMutationEvent(e) {
         if (!e || !e.target || e.target.id !== 'doc-title') return;
         const cleanTitle = (e.target.innerText || '').replace(/ \*$/, '').trim();
         if (!e.isTrusted) {
-            // Wrapper updateTitleScript dispatches synthetic input/change events after nwsaveas:
+            // Wrapper updateTitleScript dispatches synthetic input/change events after nwsaveas or file open:
             // never treat them as manual user renames.
             if (window._desktopSaveInFlight && cleanTitle) {
                 syncDesktopSavedStateFromDom();
+                reconcileLateDesktopRecentTitle(cleanTitle);
+            } else if (cleanTitle && !isDefaultUntitledDocName(cleanTitle)) {
+                window._wrapperIncomingFileTitle = cleanTitle;
+                window._wrapperIncomingFileTitleAt = Date.now();
+                reconcileLateDesktopRecentTitle(cleanTitle);
             }
             return;
         }
@@ -3674,25 +3737,17 @@ window.decryptDocumentData = async function(encryptedObj, password) {
             }
         } catch(e) {}
         syncDesktopSavedStateFromDom();
-        setTimeout(syncDesktopSavedStateFromDom, 0);
+        // Commit Recent entry synchronously so Save & Exit starts IndexedDB writes before app shutdown
+        commitPendingDesktopRecentSave();
         setTimeout(() => {
             syncDesktopSavedStateFromDom();
-            const pending = window._pendingDesktopRecentSave;
-            if (pending) {
-                window._pendingDesktopRecentSave = null;
-                const titleEl = document.getElementById('doc-title');
-                const domTitle = titleEl ? (titleEl.innerText || '').replace(/ \*$/, '').trim() : '';
-                const confirmedTitle = domTitle || (typeof state !== 'undefined' && state && state.title) || 'Untitled Publication';
-                const recentName = /\.opub$/i.test(confirmedTitle) ? confirmedTitle : (confirmedTitle + '.opub');
-                const recentPayload = pending.isEncrypted
-                    ? pending.docData
-                    : Object.assign({}, pending.docData, { title: confirmedTitle });
-                if (window.DashboardSystem && typeof window.DashboardSystem.addToRecent === 'function') {
-                    try {
-                        window.DashboardSystem.addToRecent(recentName, recentPayload, '', pending.detectedFormat);
-                    } catch (e) {}
-                }
-            }
+            const dt = document.getElementById('doc-title');
+            if (dt) reconcileLateDesktopRecentTitle(dt.innerText);
+        }, 0);
+        setTimeout(() => {
+            syncDesktopSavedStateFromDom();
+            const dt = document.getElementById('doc-title');
+            if (dt) reconcileLateDesktopRecentTitle(dt.innerText);
             window._desktopSaveInFlight = false;
             if (window._desktopSaveInFlightTimer) {
                 clearTimeout(window._desktopSaveInFlightTimer);

@@ -692,9 +692,33 @@
             const pendingOpenedName = window._pendingOpenedOpubName || window._pendingStartupPublicationName || null;
             window._pendingOpenedOpubName = null;
             window._pendingStartupPublicationName = null;
+
+            // Resolve real OS disk filename in priority order so renamed/copied .opub files do not revert to stale JSON data.title
+            const defaultDocTitleRe = /^(Untitled(\s+Publication)?|Publication\s*\d*)$/i;
+            let resolvedDiskName = pendingOpenedName;
+            if (!resolvedDiskName && !suppressRecent && window._wrapperIncomingFileTitle && (Date.now() - (window._wrapperIncomingFileTitleAt || 0)) < 20000) {
+                resolvedDiskName = window._wrapperIncomingFileTitle;
+                window._wrapperIncomingFileTitle = null;
+                window._wrapperIncomingFileTitleAt = 0;
+            }
+            if (!resolvedDiskName && !suppressRecent && !window._hasLoadedInitialDocument) {
+                const earlyTitleEl = document.getElementById('doc-title');
+                const earlyDomTitle = earlyTitleEl ? (earlyTitleEl.innerText || '').replace(/ \*$/, '').trim() : '';
+                if (earlyDomTitle && !defaultDocTitleRe.test(earlyDomTitle)) {
+                    resolvedDiskName = earlyDomTitle;
+                }
+            }
+
+            const resolvedDiskBase = resolvedDiskName ? String(resolvedDiskName).split(/[\\/]/).pop().trim() : '';
+            const resolvedDiskTitle = resolvedDiskBase ? resolvedDiskBase.replace(/\.(opub|json)$/i, '').trim() : '';
+
+            if (rawData && typeof rawData === 'object' && !rawData.isTemplate && resolvedDiskTitle) {
+                rawData.title = resolvedDiskTitle;
+            }
+
             const openedFromDisk = Boolean(
                 !suppressRecent && (
-                    pendingOpenedName ||
+                    resolvedDiskBase ||
                     window._pendingStartupIsFromDisk ||
                     typeof evt === 'string' ||
                     (evt && evt.target && typeof evt.target.result === 'string')
@@ -707,7 +731,7 @@
             if (!document.body || !paperEl || waitingForBoot) {
                 // Early startup invocation: defer deterministically until bootOpenPublisher finishes
                 window._pendingStartupPublication = rawData;
-                window._pendingStartupPublicationName = pendingOpenedName;
+                window._pendingStartupPublicationName = resolvedDiskBase || null;
                 window._pendingStartupIsFromDisk = openedFromDisk;
                 window._hasLoadedInitialDocument = true;
                 window._documentLoadingActive = true;
@@ -722,7 +746,7 @@
 
             if (openedFromDisk && rawData && (rawData.encrypted || (Array.isArray(rawData.pages) && rawData.pages.length > 0)) && window.DashboardSystem && typeof window.DashboardSystem.addToRecent === 'function') {
                 try {
-                    const baseTitle = (pendingOpenedName ? String(pendingOpenedName).split(/[\\/]/).pop() : '') || (rawData.title || 'Untitled Publication');
+                    const baseTitle = resolvedDiskBase || (rawData.title || 'Untitled Publication');
                     const recentName = /\.(opub|json)$/i.test(baseTitle) ? baseTitle : (baseTitle + '.opub');
                     const formatLabel = rawData.format || (rawData.pages && rawData.pages[0] && rawData.pages[0].format) || '';
                     window.DashboardSystem.addToRecent(recentName, rawData, '', formatLabel);
@@ -730,6 +754,7 @@
             }
 
             if (rawData.encrypted) {
+                const diskTitleForDecrypted = resolvedDiskTitle;
                 const promptForPassword = () => {
                     const html = `
                         <div style="padding: 10px; display: flex; align-items: flex-start; gap: 20px;">
@@ -747,6 +772,9 @@
                                 DialogSystem.alert('Decrypting...', 'Decrypting document with AES-GCM...');
                                 const decryptedData = await window.decryptDocumentData(rawData, pw);
                                 DialogSystem.close();
+                                if (decryptedData && typeof decryptedData === 'object' && !decryptedData.isTemplate && diskTitleForDecrypted) {
+                                    decryptedData.title = diskTitleForDecrypted;
+                                }
                                 state.documentPassword = pw;
                                 if (typeof window.updateProtectionIndicator === 'function') {
                                     window.updateProtectionIndicator();

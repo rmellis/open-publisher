@@ -4,10 +4,17 @@
 
 const RecentFilesStore = (function() {
     const DB_NAME = 'OpenPublisherRecentDB';
-    const DB_VERSION = 1;
-    const STORE_NAME = 'recent_files';
+    const DB_VERSION = 2;
+    const META_STORE = 'recent_meta';
+    const PAYLOAD_STORE = 'recent_payloads';
+    const LEGACY_V1_STORE = 'recent_files';
     const MAX_ITEMS = 12;
     const LEGACY_LS_KEY = 'op_recent_files';
+    const MAX_SYNC_IMG_LEN = 50000;
+    const MAX_CACHED_THUMB_LEN = 120000;
+    const THUMB_MAX_EDGE = 240;
+    const THUMB_TIMEOUT_MS = 2500;
+    const DATA_IMG_URI_RE = /data:image\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+/g;
 
     let _dbPromise = null;
     let _migrationPromise = null;
@@ -17,6 +24,14 @@ const RecentFilesStore = (function() {
             const ta = Date.parse(a && a.lastModified) || 0;
             const tb = Date.parse(b && b.lastModified) || 0;
             return tb - ta;
+        });
+    }
+
+    function sortOldestFirst(items) {
+        return items.sort((a, b) => {
+            const ta = Date.parse(a && a.lastModified) || 0;
+            const tb = Date.parse(b && b.lastModified) || 0;
+            return ta - tb;
         });
     }
 
@@ -35,8 +50,174 @@ const RecentFilesStore = (function() {
         try {
             localStorage.setItem(LEGACY_LS_KEY, JSON.stringify(items.slice(0, MAX_ITEMS)));
         } catch (e) {
-            console.warn('Failed to save to recent files fallback storage', e);
+            console.warn('[RecentFilesStore] Failed to save to localStorage fallback:', e);
         }
+    }
+
+    function getCachedThumbSync(dataUrl) {
+        if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) return null;
+        try {
+            if (window.OPImagePool && typeof window.OPImagePool.getThumbnailSrc === 'function') {
+                const candidate = window.OPImagePool.getThumbnailSrc(dataUrl, THUMB_MAX_EDGE);
+                if (typeof candidate === 'string' && candidate.length > 0 && candidate.length < MAX_CACHED_THUMB_LEN && candidate.length < dataUrl.length) {
+                    return candidate;
+                }
+            }
+        } catch (e) {}
+        return null;
+    }
+
+    function buildLightweightPreviewMeta(opubData, resolvedThumbMap) {
+        const result = {
+            isEncrypted: false,
+            format: '',
+            hasMasterPage: false,
+            previewPage: null,
+            masterElements: null,
+            needsEnrich: false,
+            largeUrls: []
+        };
+        if (!opubData || typeof opubData !== 'object') return result;
+
+        result.format = opubData.format || '';
+        if (opubData.encrypted) {
+            result.isEncrypted = true;
+            return result;
+        }
+
+        const pages = Array.isArray(opubData.pages) ? opubData.pages : [];
+        const hasMasterPage = Boolean(opubData.hasMasterPage && pages.length > 1);
+        const rawPreviewPage = hasMasterPage ? pages[1] : (pages[0] || null);
+        if (!rawPreviewPage || typeof rawPreviewPage !== 'object') return result;
+
+        result.hasMasterPage = hasMasterPage;
+        if (!result.format && rawPreviewPage.format) {
+            result.format = rawPreviewPage.format;
+        }
+
+        const seenLarge = new Set();
+        const resolveUri = (uri) => {
+            if (typeof uri !== 'string' || uri.length <= MAX_SYNC_IMG_LEN) return uri;
+            if (resolvedThumbMap && resolvedThumbMap.has(uri)) {
+                return resolvedThumbMap.get(uri);
+            }
+            const cached = getCachedThumbSync(uri);
+            if (cached) return cached;
+            result.needsEnrich = true;
+            if (!seenLarge.has(uri)) {
+                seenLarge.add(uri);
+                result.largeUrls.push(uri);
+            }
+            return '';
+        };
+
+        const sanitizeStringField = (val) => {
+            if (typeof val !== 'string' || val.length <= MAX_SYNC_IMG_LEN) return val;
+            if (val.startsWith('data:image/')) {
+                return resolveUri(val);
+            }
+            if (val.indexOf('data:image/') !== -1) {
+                return val.replace(DATA_IMG_URI_RE, (match) => {
+                    if (match.length <= MAX_SYNC_IMG_LEN) return match;
+                    return resolveUri(match);
+                });
+            }
+            return val;
+        };
+
+        const cloneLightElement = (el) => {
+            if (!el || typeof el !== 'object') return el;
+            const out = Object.assign({}, el);
+            if (out.imgSrc) {
+                // Strip duplicate innerHTML on image elements when imgSrc is present
+                if (typeof out.innerHTML === 'string' && out.innerHTML.length > 0) {
+                    out.innerHTML = '';
+                }
+                out.imgSrc = sanitizeStringField(out.imgSrc);
+            }
+            if (out.animSrc) {
+                out.animSrc = sanitizeStringField(out.animSrc);
+            }
+            if (out.bgImage) {
+                out.bgImage = sanitizeStringField(out.bgImage);
+            }
+            if (typeof out.contentCssText === 'string' && out.contentCssText.length > MAX_SYNC_IMG_LEN) {
+                out.contentCssText = sanitizeStringField(out.contentCssText);
+            }
+            if (typeof out.innerHTML === 'string' && out.innerHTML.length > MAX_SYNC_IMG_LEN) {
+                out.innerHTML = sanitizeStringField(out.innerHTML);
+            }
+            return out;
+        };
+
+        const lightPage = Object.assign({}, rawPreviewPage);
+        if (typeof lightPage.background === 'string' && lightPage.background.length > MAX_SYNC_IMG_LEN) {
+            lightPage.background = sanitizeStringField(lightPage.background) || '#ffffff';
+        }
+        if (lightPage.themeSettings && typeof lightPage.themeSettings === 'object') {
+            const ts = Object.assign({}, lightPage.themeSettings);
+            if (typeof ts.url === 'string' && ts.url.length > MAX_SYNC_IMG_LEN) {
+                ts.url = sanitizeStringField(ts.url);
+            }
+            lightPage.themeSettings = ts;
+        }
+        lightPage.elements = Array.isArray(rawPreviewPage.elements)
+            ? rawPreviewPage.elements.map(cloneLightElement)
+            : [];
+        result.previewPage = lightPage;
+
+        if (hasMasterPage && !rawPreviewPage.ignoreMasterPage && pages[0] && Array.isArray(pages[0].elements) && pages[0].elements.length > 0) {
+            result.masterElements = pages[0].elements.map(cloneLightElement);
+        }
+
+        return result;
+    }
+
+    function downscaleDataUrl(dataUrl, maxEdge, timeoutMs) {
+        return new Promise((resolve) => {
+            if (typeof document === 'undefined' || typeof Image === 'undefined' || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) {
+                resolve('');
+                return;
+            }
+            let settled = false;
+            const finish = (val) => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                resolve(val || '');
+            };
+            const timer = setTimeout(() => finish(''), timeoutMs || THUMB_TIMEOUT_MS);
+            try {
+                const img = new Image();
+                img.onload = () => {
+                    try {
+                        const natW = img.naturalWidth || img.width || 0;
+                        const natH = img.naturalHeight || img.height || 0;
+                        if (!natW || !natH) { finish(''); return; }
+                        const scale = Math.min(1, (maxEdge || THUMB_MAX_EDGE) / Math.max(natW, natH));
+                        const w = Math.max(1, Math.round(natW * scale));
+                        const h = Math.max(1, Math.round(natH * scale));
+                        const canvas = document.createElement('canvas');
+                        canvas.width = w;
+                        canvas.height = h;
+                        const ctx = canvas.getContext('2d');
+                        if (!ctx) { finish(''); return; }
+                        ctx.drawImage(img, 0, 0, w, h);
+                        const isAlpha = /^data:image\/(png|webp|gif)/i.test(dataUrl);
+                        const out = isAlpha
+                            ? canvas.toDataURL('image/png')
+                            : canvas.toDataURL('image/jpeg', 0.78);
+                        finish((out && out.length < dataUrl.length) ? out : '');
+                    } catch (e) {
+                        finish('');
+                    }
+                };
+                img.onerror = () => finish('');
+                img.src = dataUrl;
+            } catch (e) {
+                finish('');
+            }
+        });
     }
 
     function openDB() {
@@ -50,8 +231,11 @@ const RecentFilesStore = (function() {
                 const req = indexedDB.open(DB_NAME, DB_VERSION);
                 req.onupgradeneeded = (event) => {
                     const db = event.target.result;
-                    if (!db.objectStoreNames.contains(STORE_NAME)) {
-                        db.createObjectStore(STORE_NAME, { keyPath: 'name' });
+                    if (!db.objectStoreNames.contains(META_STORE)) {
+                        db.createObjectStore(META_STORE, { keyPath: 'name' });
+                    }
+                    if (!db.objectStoreNames.contains(PAYLOAD_STORE)) {
+                        db.createObjectStore(PAYLOAD_STORE, { keyPath: 'name' });
                     }
                 };
                 req.onsuccess = (event) => {
@@ -64,14 +248,17 @@ const RecentFilesStore = (function() {
                     resolve(db);
                 };
                 req.onerror = () => {
+                    console.warn('[RecentFilesStore] IndexedDB open error:', req.error);
                     _dbPromise = null;
                     resolve(null);
                 };
                 req.onblocked = () => {
+                    console.warn('[RecentFilesStore] IndexedDB open blocked by another tab');
                     _dbPromise = null;
                     resolve(null);
                 };
             } catch (e) {
+                console.warn('[RecentFilesStore] IndexedDB open threw:', e);
                 _dbPromise = null;
                 resolve(null);
             }
@@ -79,108 +266,373 @@ const RecentFilesStore = (function() {
         return _dbPromise;
     }
 
+    function txPut(db, storeName, record) {
+        return new Promise((resolve, reject) => {
+            try {
+                const tx = db.transaction(storeName, 'readwrite');
+                tx.objectStore(storeName).put(record);
+                tx.oncomplete = () => resolve();
+                tx.onerror = () => {
+                    const err = tx.error || new Error('IndexedDB transaction error on ' + storeName);
+                    console.warn('[RecentFilesStore] tx.onerror (' + storeName + '):', err);
+                    reject(err);
+                };
+                tx.onabort = () => {
+                    const err = tx.error || new Error('IndexedDB transaction aborted on ' + storeName);
+                    console.warn('[RecentFilesStore] tx.onabort (' + storeName + '):', err);
+                    reject(err);
+                };
+            } catch (e) {
+                console.warn('[RecentFilesStore] txPut threw (' + storeName + '):', e);
+                reject(e);
+            }
+        });
+    }
+
+    function txDelete(db, storeName, key) {
+        return new Promise((resolve) => {
+            try {
+                const tx = db.transaction(storeName, 'readwrite');
+                tx.objectStore(storeName).delete(key);
+                tx.oncomplete = () => resolve(true);
+                tx.onerror = () => {
+                    console.warn('[RecentFilesStore] txDelete error (' + storeName + '):', tx.error);
+                    resolve(false);
+                };
+                tx.onabort = () => {
+                    console.warn('[RecentFilesStore] txDelete abort (' + storeName + '):', tx.error);
+                    resolve(false);
+                };
+            } catch (e) {
+                console.warn('[RecentFilesStore] txDelete threw (' + storeName + '):', e);
+                resolve(false);
+            }
+        });
+    }
+
+    function txGet(db, storeName, key) {
+        return new Promise((resolve) => {
+            try {
+                const tx = db.transaction(storeName, 'readonly');
+                const req = tx.objectStore(storeName).get(key);
+                req.onsuccess = () => resolve(req.result || null);
+                req.onerror = () => {
+                    console.warn('[RecentFilesStore] txGet error (' + storeName + '):', req.error);
+                    resolve(null);
+                };
+                tx.onabort = () => {
+                    console.warn('[RecentFilesStore] txGet abort (' + storeName + '):', tx.error);
+                    resolve(null);
+                };
+            } catch (e) {
+                console.warn('[RecentFilesStore] txGet threw (' + storeName + '):', e);
+                resolve(null);
+            }
+        });
+    }
+
+    function txGetAll(db, storeName) {
+        return new Promise((resolve) => {
+            try {
+                const tx = db.transaction(storeName, 'readonly');
+                const req = tx.objectStore(storeName).getAll();
+                req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+                req.onerror = () => {
+                    console.warn('[RecentFilesStore] txGetAll error (' + storeName + '):', req.error);
+                    resolve([]);
+                };
+                tx.onabort = () => {
+                    console.warn('[RecentFilesStore] txGetAll abort (' + storeName + '):', tx.error);
+                    resolve([]);
+                };
+            } catch (e) {
+                console.warn('[RecentFilesStore] txGetAll threw (' + storeName + '):', e);
+                resolve([]);
+            }
+        });
+    }
+
+    function makeMetaRecord(entry, light, payloadBytes, hasPayload) {
+        return {
+            name: entry.name,
+            lastModified: entry.lastModified || new Date().toISOString(),
+            pageSize: entry.pageSize || 'Custom',
+            thumbnail: entry.thumbnail || '',
+            isEncrypted: Boolean(light && light.isEncrypted),
+            format: (light && light.format) || '',
+            payloadBytes: payloadBytes || 0,
+            hasPayload: Boolean(hasPayload),
+            previewPage: (light && light.previewPage) || null,
+            hasMasterPage: Boolean(light && light.hasMasterPage),
+            masterElements: (light && light.masterElements) || null
+        };
+    }
+
+    async function writeEntryV2(db, entry, opubData) {
+        let payloadBlob = null;
+        if (opubData && typeof opubData === 'object') {
+            try {
+                const jsonStr = JSON.stringify(opubData);
+                payloadBlob = new Blob([jsonStr], { type: 'application/json' });
+            } catch (serErr) {
+                console.warn('[RecentFilesStore] Failed to serialize payload blob:', serErr);
+                payloadBlob = null;
+            }
+        }
+
+        const light = buildLightweightPreviewMeta(opubData);
+        const metaRec = makeMetaRecord(entry, light, payloadBlob ? payloadBlob.size : 0, Boolean(payloadBlob));
+
+        // 1. Write lightweight meta record first (tiny, < 150 KB, commits quickly)
+        await txPut(db, META_STORE, metaRec);
+
+        // 2. Prune both stores to MAX_ITEMS newest using ONLY recent_meta (never recent_payloads.getAll())
+        const allMeta = sortNewestFirst(await txGetAll(db, META_STORE));
+        if (allMeta.length > MAX_ITEMS) {
+            const staleRows = allMeta.slice(MAX_ITEMS);
+            for (const stale of staleRows) {
+                if (stale && stale.name && stale.name !== entry.name) {
+                    await txDelete(db, META_STORE, stale.name);
+                    await txDelete(db, PAYLOAD_STORE, stale.name);
+                }
+            }
+        }
+
+        // 3. Write UTF-8 Blob payload with automatic quota recovery (evict oldest payloads up to 3x)
+        if (payloadBlob) {
+            const payloadRec = {
+                name: entry.name,
+                blob: payloadBlob,
+                sizeBytes: payloadBlob.size
+            };
+            let storedPayload = false;
+            const maxAttempts = 4; // 1 initial + up to 3 eviction retries
+            for (let attempt = 0; attempt < maxAttempts; attempt++) {
+                try {
+                    await txPut(db, PAYLOAD_STORE, payloadRec);
+                    storedPayload = true;
+                    break;
+                } catch (err) {
+                    console.warn('[RecentFilesStore] Payload write failed (attempt ' + (attempt + 1) + '):', err);
+                    if (attempt >= maxAttempts - 1) break;
+
+                    const candidates = sortOldestFirst(
+                        (await txGetAll(db, META_STORE)).filter((m) => m && m.name !== entry.name && m.hasPayload !== false)
+                    );
+                    if (!candidates.length) break;
+
+                    const victim = candidates[0];
+                    console.warn('[RecentFilesStore] Evicting oldest cached payload to reclaim quota:', victim.name);
+                    await txDelete(db, PAYLOAD_STORE, victim.name);
+                    victim.hasPayload = false;
+                    victim.payloadBytes = 0;
+                    try { await txPut(db, META_STORE, victim); } catch (e) {}
+                }
+            }
+
+            if (!storedPayload) {
+                console.warn('[RecentFilesStore] Keeping metadata card without cached payload due to storage quota:', entry.name);
+                metaRec.hasPayload = false;
+                metaRec.payloadBytes = 0;
+                try { await txPut(db, META_STORE, metaRec); } catch (e) {}
+            }
+        }
+
+        // 4. Non-blocking background downscale pass for oversized Page 1 images
+        if (light.needsEnrich && light.largeUrls.length > 0) {
+            enrichMetaThumbnails(entry.name, opubData, metaRec.lastModified, light.largeUrls);
+        }
+    }
+
+    function enrichMetaThumbnails(name, opubData, expectedLastModified, largeUrls) {
+        if (!name || !opubData || !Array.isArray(largeUrls) || !largeUrls.length) return;
+        Promise.resolve().then(async () => {
+            try {
+                const resolvedMap = new Map();
+                for (const url of largeUrls) {
+                    const small = await downscaleDataUrl(url, THUMB_MAX_EDGE, THUMB_TIMEOUT_MS);
+                    if (small) resolvedMap.set(url, small);
+                }
+                if (resolvedMap.size === 0) return;
+
+                const db = await openDB();
+                if (!db) return;
+                const currentMeta = await txGet(db, META_STORE, name);
+                if (!currentMeta) return;
+                if (expectedLastModified && currentMeta.lastModified !== expectedLastModified) return;
+
+                const enriched = buildLightweightPreviewMeta(opubData, resolvedMap);
+                currentMeta.previewPage = enriched.previewPage;
+                currentMeta.masterElements = enriched.masterElements;
+                currentMeta.hasMasterPage = enriched.hasMasterPage;
+                await txPut(db, META_STORE, currentMeta);
+
+                if (typeof document !== 'undefined' && document.body && document.body.classList.contains('dashboard-open') && window.DashboardSystem && typeof window.DashboardSystem.loadRecentFiles === 'function') {
+                    window.DashboardSystem.loadRecentFiles();
+                }
+            } catch (e) {
+                console.warn('[RecentFilesStore] Background thumbnail enrichment skipped:', e);
+            }
+        });
+    }
+
     function migrateLegacyIfNeeded() {
         if (_migrationPromise) return _migrationPromise;
         _migrationPromise = (async () => {
-            const legacyItems = readLegacyLocalStorage();
-            if (!legacyItems.length) return;
             const db = await openDB();
             if (!db) return;
 
-            await new Promise((resolve) => {
-                try {
-                    const tx = db.transaction(STORE_NAME, 'readwrite');
-                    const store = tx.objectStore(STORE_NAME);
-                    legacyItems.forEach((item) => {
-                        if (!item || typeof item !== 'object') return;
-                        const cleanName = String(item.name || '').trim();
-                        if (!cleanName) return;
-                        store.put({
+            // 1. Migrate legacy v1 IndexedDB store (recent_files) -> v2 (recent_meta + recent_payloads)
+            if (db.objectStoreNames.contains(LEGACY_V1_STORE)) {
+                const v1Rows = await txGetAll(db, LEGACY_V1_STORE);
+                if (v1Rows.length > 0) {
+                    const sortedV1 = sortNewestFirst(v1Rows).slice(0, MAX_ITEMS);
+                    for (const row of sortedV1) {
+                        if (!row || typeof row !== 'object') continue;
+                        const cleanName = String(row.name || '').trim();
+                        if (!cleanName) continue;
+                        try {
+                            await writeEntryV2(db, {
+                                name: cleanName,
+                                thumbnail: row.thumbnail || '',
+                                lastModified: row.lastModified || new Date().toISOString(),
+                                pageSize: row.pageSize || 'Custom'
+                            }, row.data || null);
+                        } catch (migErr) {
+                            console.warn('[RecentFilesStore] v1 row migration failed for ' + cleanName + ':', migErr);
+                        }
+                    }
+                    // Clear legacy v1 store after migration completes
+                    await new Promise((resolve) => {
+                        try {
+                            const tx = db.transaction(LEGACY_V1_STORE, 'readwrite');
+                            tx.objectStore(LEGACY_V1_STORE).clear();
+                            tx.oncomplete = () => resolve();
+                            tx.onerror = () => {
+                                console.warn('[RecentFilesStore] Clearing legacy v1 store failed:', tx.error);
+                                resolve();
+                            };
+                            tx.onabort = () => {
+                                console.warn('[RecentFilesStore] Clearing legacy v1 store aborted:', tx.error);
+                                resolve();
+                            };
+                        } catch (e) {
+                            resolve();
+                        }
+                    });
+                }
+            }
+
+            // 2. Migrate legacy localStorage (op_recent_files) -> v2 stores
+            const legacyItems = readLegacyLocalStorage();
+            if (legacyItems.length > 0) {
+                let migratedAny = false;
+                const sortedLs = sortNewestFirst(legacyItems).slice(0, MAX_ITEMS);
+                for (const item of sortedLs) {
+                    if (!item || typeof item !== 'object') continue;
+                    const cleanName = String(item.name || '').trim();
+                    if (!cleanName) continue;
+                    try {
+                        await writeEntryV2(db, {
                             name: cleanName,
                             thumbnail: item.thumbnail || '',
                             lastModified: item.lastModified || new Date().toISOString(),
-                            pageSize: item.pageSize || 'Custom',
-                            data: item.data || null
-                        });
-                    });
-                    tx.oncomplete = () => {
-                        try { localStorage.removeItem(LEGACY_LS_KEY); } catch (e) {}
-                        resolve();
-                    };
-                    tx.onerror = () => resolve();
-                    tx.onabort = () => resolve();
-                } catch (e) {
-                    resolve();
+                            pageSize: item.pageSize || 'Custom'
+                        }, item.data || null);
+                        migratedAny = true;
+                    } catch (lsErr) {
+                        console.warn('[RecentFilesStore] localStorage row migration failed for ' + cleanName + ':', lsErr);
+                    }
                 }
-            });
+                if (migratedAny) {
+                    try { localStorage.removeItem(LEGACY_LS_KEY); } catch (e) {}
+                }
+            }
         })();
         return _migrationPromise;
     }
 
-    async function getAll() {
+    async function getAllMeta() {
         await migrateLegacyIfNeeded();
         const db = await openDB();
         if (!db) {
             return sortNewestFirst(readLegacyLocalStorage()).slice(0, MAX_ITEMS);
         }
-        return new Promise((resolve) => {
-            try {
-                const tx = db.transaction(STORE_NAME, 'readonly');
-                const store = tx.objectStore(STORE_NAME);
-                const req = store.getAll();
-                req.onsuccess = () => {
-                    const rows = Array.isArray(req.result) ? req.result : [];
-                    resolve(sortNewestFirst(rows).slice(0, MAX_ITEMS));
-                };
-                req.onerror = () => {
-                    resolve(sortNewestFirst(readLegacyLocalStorage()).slice(0, MAX_ITEMS));
-                };
-            } catch (e) {
-                resolve(sortNewestFirst(readLegacyLocalStorage()).slice(0, MAX_ITEMS));
-            }
-        });
+        const rows = await txGetAll(db, META_STORE);
+        return sortNewestFirst(rows).slice(0, MAX_ITEMS);
     }
 
-    async function upsert(entry) {
+    async function getPayload(name) {
+        if (!name) return null;
         await migrateLegacyIfNeeded();
         const db = await openDB();
         if (!db) {
-            const items = readLegacyLocalStorage().filter(f => f && f.name !== entry.name);
-            items.unshift(entry);
+            const match = readLegacyLocalStorage().find((f) => f && f.name === name);
+            return (match && match.data) ? match.data : null;
+        }
+        const row = await txGet(db, PAYLOAD_STORE, name);
+        if (!row) return null;
+        try {
+            if (row.blob && typeof row.blob.text === 'function') {
+                const txt = await row.blob.text();
+                return JSON.parse(txt);
+            }
+            if (row.blob && typeof FileReader !== 'undefined') {
+                const txt = await new Promise((resolve, reject) => {
+                    const fr = new FileReader();
+                    fr.onload = () => resolve(fr.result);
+                    fr.onerror = () => reject(fr.error);
+                    fr.readAsText(row.blob);
+                });
+                return JSON.parse(txt);
+            }
+            if (row.data) return row.data;
+        } catch (e) {
+            console.warn('[RecentFilesStore] Failed to read/parse payload blob for ' + name + ':', e);
+        }
+        return null;
+    }
+
+    async function upsert(entry, opubData) {
+        const docPayload = (opubData !== undefined) ? opubData : (entry ? entry.data : null);
+        await migrateLegacyIfNeeded();
+        const db = await openDB();
+        if (!db) {
+            const fallbackEntry = {
+                name: entry.name,
+                thumbnail: entry.thumbnail || '',
+                lastModified: entry.lastModified || new Date().toISOString(),
+                pageSize: entry.pageSize || 'Custom',
+                data: docPayload
+            };
+            const items = readLegacyLocalStorage().filter((f) => f && f.name !== fallbackEntry.name);
+            items.unshift(fallbackEntry);
             writeLegacyLocalStorage(sortNewestFirst(items).slice(0, MAX_ITEMS));
             return;
         }
-        return new Promise((resolve) => {
-            try {
-                const tx = db.transaction(STORE_NAME, 'readwrite');
-                const store = tx.objectStore(STORE_NAME);
-                store.put(entry);
-                const getAllReq = store.getAll();
-                getAllReq.onsuccess = () => {
-                    const rows = sortNewestFirst(Array.isArray(getAllReq.result) ? getAllReq.result : []);
-                    if (rows.length > MAX_ITEMS) {
-                        rows.slice(MAX_ITEMS).forEach((stale) => {
-                            if (stale && stale.name) {
-                                try { store.delete(stale.name); } catch (e) {}
-                            }
-                        });
-                    }
-                };
-                tx.oncomplete = () => resolve();
-                tx.onerror = () => resolve();
-                tx.onabort = () => resolve();
-            } catch (e) {
-                const items = readLegacyLocalStorage().filter(f => f && f.name !== entry.name);
-                items.unshift(entry);
-                writeLegacyLocalStorage(sortNewestFirst(items).slice(0, MAX_ITEMS));
-                resolve();
-            }
-        });
+        await writeEntryV2(db, entry, docPayload);
+    }
+
+    async function remove(name) {
+        if (!name) return;
+        await migrateLegacyIfNeeded();
+        const db = await openDB();
+        if (!db) {
+            const items = readLegacyLocalStorage().filter((f) => f && f.name !== name);
+            writeLegacyLocalStorage(items);
+            return;
+        }
+        await txDelete(db, META_STORE, name);
+        await txDelete(db, PAYLOAD_STORE, name);
     }
 
     return {
-        getAll,
-        upsert
+        getAll: getAllMeta,
+        getAllMeta,
+        getPayload,
+        upsert,
+        remove,
+        buildLightweightPreviewMeta
     };
 })();
 
@@ -487,7 +939,7 @@ window.DashboardSystem = {
     loadTemplates: function() {
         const url = (typeof window.getTemplateAssetUrl === 'function')
             ? window.getTemplateAssetUrl('elements/templates/template-index.json')
-            : (window.location && window.location.protocol === 'file:' ? 'elements/templates/template-index.json' : 'elements/templates/template-index.json?v=5.31.6');
+            : (window.location && window.location.protocol === 'file:' ? 'elements/templates/template-index.json' : 'elements/templates/template-index.json?v=5.31.7');
         fetch(url)
             .then(res => res.json())
             .then(data => {
@@ -584,7 +1036,7 @@ window.DashboardSystem = {
             ? window.getTemplateAssetUrl(`elements/templates/thumbnails/${thumbFile}`)
             : (window.location && window.location.protocol === 'file:' 
                 ? `elements/templates/thumbnails/${thumbFile}` 
-                : `elements/templates/thumbnails/${thumbFile}?v=5.31.6`);
+                : `elements/templates/thumbnails/${thumbFile}?v=5.31.7`);
 
         div.innerHTML = `
             <div class="dashboard-template-preview" style="height:${cardHeight}px; background:var(--ruler-bg, #f4f4f4); position:relative; overflow:hidden; display:flex; align-items:center; justify-content:center;">
@@ -620,7 +1072,7 @@ window.DashboardSystem = {
         div.onclick = () => {
             const fileUrl = (typeof window.getTemplateAssetUrl === 'function')
                 ? window.getTemplateAssetUrl(`elements/templates/files/${t.file}`)
-                : (window.location && window.location.protocol === 'file:' ? `elements/templates/files/${t.file}` : `elements/templates/files/${t.file}?v=5.31.6`);
+                : (window.location && window.location.protocol === 'file:' ? `elements/templates/files/${t.file}` : `elements/templates/files/${t.file}?v=5.31.7`);
             
             const titleEl = div.querySelector('.dashboard-template-title');
             const origTitle = t.name;
@@ -656,7 +1108,7 @@ window.DashboardSystem = {
         if (!previewContainer) return;
         const fileUrl = (typeof window.getTemplateAssetUrl === 'function')
             ? window.getTemplateAssetUrl(`elements/templates/files/${fileName}`)
-            : (window.location && window.location.protocol === 'file:' ? `elements/templates/files/${fileName}` : `elements/templates/files/${fileName}?v=5.31.6`);
+            : (window.location && window.location.protocol === 'file:' ? `elements/templates/files/${fileName}` : `elements/templates/files/${fileName}?v=5.31.7`);
 
         fetch(fileUrl)
             .then(res => res.json())
@@ -1057,9 +1509,9 @@ window.DashboardSystem = {
 
         let recentFiles = [];
         try {
-            recentFiles = await RecentFilesStore.getAll();
+            recentFiles = await RecentFilesStore.getAllMeta();
         } catch (e) {
-            console.warn("Failed to load recent files", e);
+            console.warn('[RecentFilesStore] Failed to load recent files metadata:', e);
         }
 
         // Discard stale async reads if a newer loadRecentFiles() call started
@@ -1090,11 +1542,25 @@ window.DashboardSystem = {
             const card = document.createElement('div');
             card.className = 'dashboard-template-card';
 
-            const docData = (file && file.data && typeof file.data === 'object') ? file.data : null;
-            const isEncrypted = Boolean(docData && docData.encrypted);
-            const pages = (!isEncrypted && docData && Array.isArray(docData.pages)) ? docData.pages : [];
-            const hasMaster = Boolean(docData && docData.hasMasterPage && pages.length > 1);
-            const previewPage = hasMaster ? pages[1] : (pages[0] || null);
+            // Support v2 lightweight metadata records AND legacy localStorage fallback records with inline file.data
+            const legacyData = (file && file.data && typeof file.data === 'object') ? file.data : null;
+            const isEncrypted = Boolean((file && file.isEncrypted) || (legacyData && legacyData.encrypted));
+            let previewPage = (!isEncrypted && file && file.previewPage && typeof file.previewPage === 'object')
+                ? file.previewPage
+                : null;
+            let masterElements = (!isEncrypted && file && Array.isArray(file.masterElements))
+                ? file.masterElements
+                : null;
+            let hasMaster = Boolean(file && file.hasMasterPage);
+
+            if (!previewPage && !isEncrypted && legacyData && Array.isArray(legacyData.pages)) {
+                const legacyPages = legacyData.pages;
+                hasMaster = Boolean(legacyData.hasMasterPage && legacyPages.length > 1);
+                previewPage = hasMaster ? legacyPages[1] : (legacyPages[0] || null);
+                if (hasMaster && previewPage && !previewPage.ignoreMasterPage && legacyPages[0] && Array.isArray(legacyPages[0].elements)) {
+                    masterElements = legacyPages[0].elements;
+                }
+            }
 
             const pW = (previewPage && parseFloat(previewPage.width)) || 794;
             const pH = (previewPage && parseFloat(previewPage.height)) || 1123;
@@ -1117,10 +1583,10 @@ window.DashboardSystem = {
             let renderedThumb = false;
             if (!isEncrypted && previewPage && typeof window.renderThumbnailHTML === 'function') {
                 try {
-                    // Merge only this Recent document's own Master Page (never state.pages[0])
+                    // Merge only this Recent document's own Master Page elements (never state.pages[0])
                     let previewPageForThumb = previewPage;
-                    if (hasMaster && !previewPage.ignoreMasterPage && pages[0] && Array.isArray(pages[0].elements) && pages[0].elements.length > 0) {
-                        const ownMasterEls = pages[0].elements.map(e => Object.assign({}, e, { _isMaster: true }));
+                    if (hasMaster && !previewPage.ignoreMasterPage && Array.isArray(masterElements) && masterElements.length > 0) {
+                        const ownMasterEls = masterElements.map(e => Object.assign({}, e, { _isMaster: true }));
                         previewPageForThumb = Object.assign({}, previewPage, {
                             elements: ownMasterEls.concat(previewPage.elements || [])
                         });
@@ -1175,18 +1641,41 @@ window.DashboardSystem = {
             card.appendChild(titleEl);
             card.appendChild(dateEl);
 
-            card.onclick = () => {
+            card.onclick = async () => {
                 this.hide();
-                if (file.data && typeof window.handlePublisherFileLoad === 'function') {
+                let docData = (file && file.data && typeof file.data === 'object') ? file.data : null;
+                if (!docData) {
+                    try {
+                        docData = await RecentFilesStore.getPayload(file.name);
+                    } catch (loadErr) {
+                        console.warn('[RecentFilesStore] Failed to load recent payload:', loadErr);
+                        docData = null;
+                    }
+                }
+
+                if (!docData) {
+                    if (typeof DialogSystem !== 'undefined' && typeof DialogSystem.alert === 'function') {
+                        DialogSystem.alert(
+                            'File Not Cached Locally',
+                            `The cached copy of "${file.name}" is no longer available in browser storage. Please open it directly using File -> Open.`
+                        );
+                    } else {
+                        alert(`The cached copy of "${file.name}" is no longer available. Please open it directly using File -> Open.`);
+                    }
+                    return;
+                }
+
+                if (typeof window.handlePublisherFileLoad === 'function') {
                     window._opSuppressRecentOnNextLoad = true;
-                    window.handlePublisherFileLoad(file.data);
-                } else if (file.data) {
+                    window._pendingOpenedOpubName = file.name;
+                    window.handlePublisherFileLoad(docData);
+                } else {
                     // Fallback direct load
                     state.pages = [];
                     state.history = [];
                     state.historyIndex = -1;
                     
-                    const fileData = file.data || {};
+                    const fileData = docData || {};
                     state.dpi = fileData.dpi || (fileData.pages && fileData.pages[0] && fileData.pages[0].dpi) || 96;
                     const savedGlobalUnit = (window.UnitConversionService && typeof window.UnitConversionService.getSavedUnit === 'function')
                         ? window.UnitConversionService.getSavedUnit()
@@ -1246,14 +1735,24 @@ window.DashboardSystem = {
             name: cleanName,
             thumbnail: thumbDataUrl || '',
             lastModified: new Date().toISOString(),
-            pageSize: explicitSizeLabel,
-            data: opubData
+            pageSize: explicitSizeLabel
         };
 
-        return RecentFilesStore.upsert(entry)
+        return RecentFilesStore.upsert(entry, opubData)
             .then(() => this.loadRecentFiles())
             .catch((e) => {
-                console.warn("Failed to save to recent files", e);
+                console.warn('[RecentFilesStore] Failed to save to recent files:', e);
             });
-    }
+    },
+
+    removeFromRecent: function(name) {
+        if (!name) return Promise.resolve();
+        return RecentFilesStore.remove(name)
+            .then(() => this.loadRecentFiles())
+            .catch((e) => {
+                console.warn('[RecentFilesStore] Failed to remove recent file:', e);
+            });
+    },
+
+    _buildLightweightPreviewMeta: RecentFilesStore.buildLightweightPreviewMeta
 };
