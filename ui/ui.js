@@ -1145,12 +1145,13 @@ window.ContextMenuActions = {
         if(!state.selectedEl) return;
         const form = `
             <div class="input-group" style="margin-bottom:10px;"><label>Fill Color:</label>
-                <input type="hidden" id="ctx-box-bg" value="#ffffff"><div style="background-color:#ffffff; width:40px; height:24px; border:1px solid #ccc; border-radius:4px; cursor:pointer; display:inline-block; vertical-align:middle;" onclick="CustomColorPicker.open(this, document.getElementById('ctx-box-bg').value, (c) => { document.getElementById('ctx-box-bg').value = c; this.style.backgroundColor = c; })"></div>
+                <input type="hidden" id="ctx-box-bg" value="#ffffff"><div id="ctx-box-bg-preview" style="background-color:#ffffff; width:40px; height:24px; border:1px solid #ccc; border-radius:4px; cursor:pointer; display:inline-block; vertical-align:middle;" onclick="CustomColorPicker.open(this, document.getElementById('ctx-box-bg').value, (c) => { document.getElementById('ctx-box-bg').value = c; this.style.backgroundColor = c; })"></div>
+                <button type="button" class="btn" style="padding:4px 8px; font-size:11.5px; margin-left:8px; cursor:pointer;" onclick="document.getElementById('ctx-box-bg').value='transparent'; const p=document.getElementById('ctx-box-bg-preview'); if(p) p.style.backgroundColor='transparent';"><i class="fas fa-ban" style="color:#ef4444; margin-right:3px;"></i>No Fill</button>
             </div>
             <div class="input-group" style="margin-bottom:10px;"><label>Border Color:</label>
                 <input type="hidden" id="ctx-box-bc" value="#000000"><div style="background-color:#000000; width:40px; height:24px; border:1px solid #ccc; border-radius:4px; cursor:pointer; display:inline-block; vertical-align:middle;" onclick="CustomColorPicker.open(this, document.getElementById('ctx-box-bc').value, (c) => { document.getElementById('ctx-box-bc').value = c; this.style.backgroundColor = c; })"></div>
             </div>
-            <div class="input-group"><label>Border Thickness (px):</label><div class="modern-spinner"><input type="text" id="ctx-box-bt" value="0" onchange="this.value = Math.max(0, Math.min(20, parseInt(this.value)||0))"><div class="spin-btns"><div onclick="document.getElementById('ctx-box-bt').value=Math.min(20, parseInt(document.getElementById('ctx-box-bt').value||0)+1)"><i class="fas fa-chevron-up"></i></div><div onclick="document.getElementById('ctx-box-bt').value=Math.max(0, parseInt(document.getElementById('ctx-box-bt').value||0)-1)"><i class="fas fa-chevron-down"></i></div></div></div></div>
+            <div class="input-group"><label>Border Thickness (px):</label><div class="modern-spinner"><input type="text" id="ctx-box-bt" value="0" onchange="this.value = Math.max(0, Math.min(72, parseInt(this.value)||0))"><div class="spin-btns"><div onclick="document.getElementById('ctx-box-bt').value=Math.min(72, parseInt(document.getElementById('ctx-box-bt').value||0)+1)"><i class="fas fa-chevron-up"></i></div><div onclick="document.getElementById('ctx-box-bt').value=Math.max(0, parseInt(document.getElementById('ctx-box-bt').value||0)-1)"><i class="fas fa-chevron-down"></i></div></div></div></div>
             <div style="margin-top:12px; padding-top:10px; border-top:1px solid #eee; display:flex; justify-content:space-between; align-items:center;">
                 <button type="button" class="btn" style="padding:6px 12px; font-size:12px; font-weight:600; background:var(--ui-bg, #f8fafc); border:1px solid var(--ui-theme-color); color:var(--ui-theme-color); border-radius:4px; cursor:pointer; display:inline-flex; align-items:center; gap:6px;" onclick="DialogSystem.close(); if(window.BorderArtEngine) window.BorderArtEngine.openForElement(state.selectedEl);"><i class="fas fa-palette"></i> Border Art...</button>
             </div>
@@ -1158,9 +1159,10 @@ window.ContextMenuActions = {
         DialogSystem.show('Format Text Box', form, () => {
             const bg = document.getElementById('ctx-box-bg').value;
             const bc = document.getElementById('ctx-box-bc').value;
-            const bt = document.getElementById('ctx-box-bt').value;
+            const bt = Math.max(0, Math.min(72, parseInt(document.getElementById('ctx-box-bt').value, 10) || 0));
             const content = state.selectedEl.querySelector('.element-content');
             
+            content.style.boxSizing = 'border-box';
             content.style.background = bg;
             content.style.border = bt > 0 ? `${bt}px solid ${bc}` : 'none';
             pushHistory();

@@ -630,7 +630,14 @@ function initBasicBorders() {
     dropdown.style.boxShadow = 'none';
     dropdown.style.padding = '0';
 
-    if (dropdown.dataset.ready === 'true') return;
+    if (dropdown.dataset.ready === 'true') {
+        const existingAbove = document.getElementById('border-above-elements');
+        const existingBp = document.getElementById('native-blueprint-border');
+        if (existingAbove) {
+            existingAbove.checked = !!(existingBp && (existingBp.getAttribute('data-border-above') === 'true' || parseInt(existingBp.style.zIndex, 10) >= 2500));
+        }
+        return;
+    }
     dropdown.dataset.ready = 'true';
 
     // Extracted full style block
@@ -648,7 +655,11 @@ function initBasicBorders() {
                 <span id="border-weight-label" style="font-size:12px; color:#666;">10px</span>
             </div>
             
-            <input type="range" id="border-weight" min="1" max="50" value="10" style="width:100%; margin-bottom:15px; cursor:pointer; accent-color: var(--ui-theme-color);">
+            <input type="range" id="border-weight" min="1" max="50" value="10" style="width:100%; margin-bottom:12px; cursor:pointer; accent-color: var(--ui-theme-color);">
+            <label style="display:flex; align-items:center; gap:7px; font-size:11.5px; font-weight:600; color:#333; margin-bottom:14px; cursor:pointer; user-select:none;">
+                <input type="checkbox" id="border-above-elements" style="accent-color:var(--ui-theme-color); cursor:pointer; margin:0;">
+                <span>Layer above elements (Window Frame)</span>
+            </label>
             
             <label style="font-size:12px; font-weight:bold; display:block; margin-bottom:10px; color:#333;">Color</label>
             ${swatchesHTML}
@@ -661,6 +672,7 @@ function initBasicBorders() {
         </div>`;
 
     const weightInput = document.getElementById('border-weight');
+    const aboveInput = document.getElementById('border-above-elements');
     const colorInput = document.getElementById('border-color');
     const colorWrapper = document.getElementById('custom-color-wrapper');
     const grid = document.getElementById('border-grid');
@@ -1204,16 +1216,19 @@ function initBasicBorders() {
         const vH = pHeight - (inset * 2);
 
         const wrapper = document.createElement('div');
+        const layerAbove = !!(aboveInput && aboveInput.checked);
         wrapper.id = 'native-blueprint-border';
         wrapper.className = 'pub-element';
         wrapper.setAttribute('data-type', 'shape');
+        wrapper.setAttribute('data-is-border', 'true');
+        if (layerAbove) wrapper.setAttribute('data-border-above', 'true');
         wrapper.style.cssText = `
             position: absolute;
             left: ${inset}px;
             top: ${inset}px;
             width: ${vW}px;
             height: ${vH}px;
-            z-index: 0;
+            z-index: ${layerAbove ? 2500 : 0};
             pointer-events: none !important;
         `;
         wrapper.innerHTML = `
@@ -1227,7 +1242,11 @@ function initBasicBorders() {
                 </svg>
             </div>
         `;
-        paper.insertBefore(wrapper, paper.firstChild);
+        if (layerAbove) {
+            paper.appendChild(wrapper);
+        } else {
+            paper.insertBefore(wrapper, paper.firstChild);
+        }
     };
 
     // --- 5. BUILD ACCURATE UI BUTTONS ---
@@ -1269,6 +1288,25 @@ function initBasicBorders() {
 
     // --- 6. EVENT LISTENERS ---
     window.currentBorderStyle = 'Solid';
+    if (aboveInput) {
+        const existingBp = document.getElementById('native-blueprint-border');
+        aboveInput.checked = !!(existingBp && (existingBp.getAttribute('data-border-above') === 'true' || parseInt(existingBp.style.zIndex, 10) >= 2500));
+        aboveInput.onchange = () => {
+            const b = document.getElementById('native-blueprint-border');
+            if (b) {
+                const layerAbove = !!aboveInput.checked;
+                b.style.zIndex = layerAbove ? '2500' : '0';
+                if (layerAbove) {
+                    b.setAttribute('data-border-above', 'true');
+                    if (b.parentNode) b.parentNode.appendChild(b);
+                } else {
+                    b.removeAttribute('data-border-above');
+                    if (b.parentNode) b.parentNode.insertBefore(b, b.parentNode.firstChild);
+                }
+                if (typeof pushHistory === 'function') pushHistory();
+            }
+        };
+    }
     weightInput.oninput = () => applyNativeBlueprint(window.currentBorderStyle);
     
     colorInput.oninput = (e) => {

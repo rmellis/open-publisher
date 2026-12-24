@@ -124,7 +124,7 @@ function initFontDropdownKeyNav() {
     fontKeyNavInitialized = true;
 }
 
-// --- UNIFIED PRESERVED PARTIAL-TEXT SELECTION & GHOST HIGHLIGHT (v5.31.8) ---
+// --- UNIFIED PRESERVED PARTIAL-TEXT SELECTION & GHOST HIGHLIGHT (v5.31.9) ---
 (function installTextSelectionKeeper() {
     if (typeof window === 'undefined' || window.TextSelectionKeeper) return;
 
@@ -6655,7 +6655,7 @@ window.TextBoxStylesSystem = {
         } else {
             let currentW = parseInt(target.style.borderWidth || target.style.borderTopWidth || target.style.borderLeftWidth) || 0;
             if (currentW <= 0) currentW = 1;
-            let currentS = target.style.borderStyle || 'solid';
+            let currentS = (target.style.borderStyle && target.style.borderStyle !== 'none') ? target.style.borderStyle : 'solid';
             target.style.border = `${currentW}px ${currentS} ${color}`;
         }
 
@@ -6683,7 +6683,7 @@ window.TextBoxStylesSystem = {
             if (target !== content) content.style.border = 'none';
         } else {
             let currentC = target.style.borderColor || target.style.borderTopColor || target.style.borderLeftColor || '#000000';
-            let currentS = target.style.borderStyle || 'solid';
+            let currentS = (target.style.borderStyle && target.style.borderStyle !== 'none') ? target.style.borderStyle : 'solid';
             target.style.boxSizing = 'border-box';
             target.style.border = `${px}px ${currentS} ${currentC}`;
         }
@@ -6950,6 +6950,10 @@ window.TextBoxStylesSystem = {
                     <button type="button" class="border-opt-btn" onclick="TextBoxStylesSystem.applyBorderWidth(2); document.getElementById('textbox-border-dropdown').style.display='none'; event.stopPropagation();">2px</button>
                     <button type="button" class="border-opt-btn" onclick="TextBoxStylesSystem.applyBorderWidth(3); document.getElementById('textbox-border-dropdown').style.display='none'; event.stopPropagation();">3px</button>
                     <button type="button" class="border-opt-btn" onclick="TextBoxStylesSystem.applyBorderWidth(5); document.getElementById('textbox-border-dropdown').style.display='none'; event.stopPropagation();">5px</button>
+                    <button type="button" class="border-opt-btn" onclick="TextBoxStylesSystem.applyBorderWidth(8); document.getElementById('textbox-border-dropdown').style.display='none'; event.stopPropagation();">8px</button>
+                    <button type="button" class="border-opt-btn" onclick="TextBoxStylesSystem.applyBorderWidth(12); document.getElementById('textbox-border-dropdown').style.display='none'; event.stopPropagation();">12px</button>
+                    <button type="button" class="border-opt-btn" onclick="TextBoxStylesSystem.applyBorderWidth(24); document.getElementById('textbox-border-dropdown').style.display='none'; event.stopPropagation();">24px</button>
+                    <button type="button" class="border-opt-btn" onclick="TextBoxStylesSystem.applyBorderWidth(36); document.getElementById('textbox-border-dropdown').style.display='none'; event.stopPropagation();">36px</button>
                 </div>
 
                 <div class="styled-section-label">Border Style</div>

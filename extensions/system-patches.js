@@ -1772,7 +1772,7 @@ function computeMultiDragBounds(els) {
         widthSlider.type = 'range';
         widthSlider.className = 'arrow-stroke-width-input shape-stroke-width-input';
         widthSlider.min = '0';
-        widthSlider.max = '24';
+        widthSlider.max = '72';
         widthSlider.step = '1';
         widthSlider.value = String(styleState.strokeWidth);
         widthSlider.setAttribute('aria-label', tr('Outline Width'));
@@ -1788,7 +1788,7 @@ function computeMultiDragBounds(els) {
         widthVal.textContent = styleState.strokeWidth + 'px';
 
         const applyWidthLive = (val, commitHistory) => {
-            const clamped = Math.max(0, Math.min(24, Math.round(parseFloat(val) || 0)));
+            const clamped = Math.max(0, Math.min(72, Math.round(parseFloat(val) || 0)));
             window.AutoShapes.setShapeStrokeWidth(el, clamped);
             window.updateShapeControlOverlay(overlay, el);
             if (commitHistory) {

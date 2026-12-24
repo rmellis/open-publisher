@@ -1643,18 +1643,27 @@ window.initShapes = function() {
                     currentBt = st.strokeWidth;
                 }
             } else if (content) {
-                const bg = content.style.background;
-                if (bg === 'transparent' || bg === 'rgba(0, 0, 0, 0)') {
+                const bg = (content.style.background || '').trim();
+                const bgColor = (content.style.backgroundColor || '').trim();
+                if (bg === 'transparent' || bg === 'rgba(0, 0, 0, 0)' || bg === 'none' || (!bg && (!bgColor || bgColor === 'transparent' || bgColor === 'rgba(0, 0, 0, 0)'))) {
                     currentFillType = 'none';
                 } else if (bg && bg.includes('gradient')) {
                     if (bg.includes('repeating') || bg.includes('conic')) currentFillType = 'pattern';
                     else currentFillType = 'gradient';
                 } else if (bg) {
                     currentBg = bg;
+                } else if (bgColor) {
+                    currentBg = bgColor;
                 }
                 
-                if (content.style.borderWidth) currentBt = parseInt(content.style.borderWidth) || 0;
-                if (content.style.borderColor) currentBc = content.style.borderColor;
+                if (content.style.borderStyle === 'none') {
+                    currentBt = 0;
+                } else if (content.style.borderWidth || content.style.borderTopWidth || content.style.borderLeftWidth) {
+                    currentBt = parseInt(content.style.borderWidth || content.style.borderTopWidth || content.style.borderLeftWidth, 10) || 0;
+                }
+                if (content.style.borderColor || content.style.borderTopColor || content.style.borderLeftColor) {
+                    currentBc = content.style.borderColor || content.style.borderTopColor || content.style.borderLeftColor;
+                }
             }
             
             let current3dRx = 0; let current3dRy = 0; let current3dRz = 0; let current3dP = 800;
@@ -1671,6 +1680,7 @@ window.initShapes = function() {
             let originalCssBackgroundColor = '';
             let originalCssBackgroundSize = '';
             let originalCssBorder = '';
+            let originalCssBoxSizing = '';
             let originalCssTransform = '';
             let originalCssOpacity = '';
             let originalDataSchemeFill = '';
@@ -1713,6 +1723,7 @@ window.initShapes = function() {
                 originalCssBackgroundColor = content.style.backgroundColor || '';
                 originalCssBackgroundSize = content.style.backgroundSize || '';
                 originalCssBorder = content.style.border || '';
+                originalCssBoxSizing = content.style.boxSizing || '';
                 originalCssOpacity = content.style.opacity || '';
             }
             originalDataSchemeFill = state.selectedEl.getAttribute('data-scheme-fill') || '';
@@ -1774,6 +1785,7 @@ window.initShapes = function() {
                     content.style.backgroundColor = originalCssBackgroundColor;
                     content.style.backgroundSize = originalCssBackgroundSize;
                     content.style.border = originalCssBorder;
+                    content.style.boxSizing = originalCssBoxSizing;
                     content.style.opacity = originalCssOpacity;
                 }
                 
@@ -1807,17 +1819,32 @@ window.initShapes = function() {
                         <!-- Fill Type -->
                         <div class="fp-row">
                             <label class="fp-label">Fill Type:</label>
-                            <select id="ctx-box-fill-type" class="fp-select" style="width:185px;" onchange="
-                                document.getElementById('ctx-box-solid-panel').style.display = this.value==='solid' ? 'block' : 'none';
-                                document.getElementById('ctx-box-gradient-panel').style.display = this.value==='gradient' ? 'flex' : 'none';
-                                document.getElementById('ctx-box-pattern-panel').style.display = this.value==='pattern' ? 'flex' : 'none';
-                                window._applyFormatPreview();
-                            ">
-                                <option value="none" ${currentFillType==='none'?'selected':''}>No Fill (Transparent)</option>
-                                <option value="solid" ${currentFillType==='solid'?'selected':''}>Solid Color</option>
-                                <option value="gradient" ${currentFillType==='gradient'?'selected':''}>Gradient Fill</option>
-                                <option value="pattern" ${currentFillType==='pattern'?'selected':''}>Pattern Fill</option>
-                            </select>
+                            <div style="display:flex; align-items:center; gap:6px; flex:0 0 auto;">
+                                <select id="ctx-box-fill-type" class="fp-select" style="width:150px;" onchange="
+                                    document.getElementById('ctx-box-solid-panel').style.display = this.value==='solid' ? 'block' : 'none';
+                                    document.getElementById('ctx-box-gradient-panel').style.display = this.value==='gradient' ? 'flex' : 'none';
+                                    document.getElementById('ctx-box-pattern-panel').style.display = this.value==='pattern' ? 'flex' : 'none';
+                                ">
+                                    <option value="none" ${currentFillType==='none'?'selected':''}>No Fill (Transparent)</option>
+                                    <option value="solid" ${currentFillType==='solid'?'selected':''}>Solid Color</option>
+                                    <option value="gradient" ${currentFillType==='gradient'?'selected':''}>Gradient Fill</option>
+                                    <option value="pattern" ${currentFillType==='pattern'?'selected':''}>Pattern Fill</option>
+                                </select>
+                                <button type="button" class="btn-secondary" style="padding:4px 8px; font-size:11.5px; line-height:1.2; white-space:nowrap; border-radius:6px; cursor:pointer; flex-shrink:0;" title="Remove Fill (Keep Border)" onclick="
+                                    const sel = document.getElementById('ctx-box-fill-type');
+                                    if (sel) {
+                                        sel.value = 'none';
+                                        const cw = sel.nextElementSibling;
+                                        if (cw && cw.classList && cw.classList.contains('custom-dom-select')) {
+                                            const sp = cw.querySelector('span');
+                                            if (sp && sel.options[sel.selectedIndex]) sp.innerText = sel.options[sel.selectedIndex].text;
+                                            const ol = cw.querySelector('.custom-dom-select-list');
+                                            if (ol) Array.from(ol.children).forEach((ch, idx) => ch.classList.toggle('is-selected', idx === sel.selectedIndex));
+                                        }
+                                        sel.dispatchEvent(new Event('change'));
+                                    }
+                                "><i class="fas fa-ban" style="color:#ef4444; margin-right:3px;"></i>No Fill</button>
+                            </div>
                         </div>
 
                         <!-- Fill Color (Solid) -->
@@ -1907,6 +1934,7 @@ window.initShapes = function() {
                             <input type="range" class="fp-slider" id="ctx-box-opacity" min="0" max="100" step="1" value="${Math.round(currentOpacity * 100)}" oninput="document.getElementById('ctx-box-opacity-val').innerText = this.value + '%'; window._applyFormatPreview && window._applyFormatPreview();">
                             <span id="ctx-box-opacity-val" class="fp-readout">${Math.round(currentOpacity * 100)}%</span>
                         </div>
+                        <div class="fp-tip">Note: Object Opacity fades both fill and border. Use "No Fill" to make only the interior transparent.</div>
 
                         <!-- Border / Stroke Color -->
                         <div class="fp-row-top">
@@ -1921,17 +1949,20 @@ window.initShapes = function() {
                         </div>
 
                         <!-- Border Thickness -->
-                        <div class="fp-row">
+                        <div class="fp-row fp-row-slider">
                             <label class="fp-label">Border Thickness (px):</label>
-                            <div class="fp-spinner">
-                                <input type="text" id="ctx-box-bt" value="${currentBt}" onchange="this.value = Math.max(0, Math.min(20, parseInt(this.value)||0)); window._applyFormatPreview && window._applyFormatPreview();">
-                                <div class="spin-btns">
-                                    <div onclick="document.getElementById('ctx-box-bt').value=Math.min(20, parseInt(document.getElementById('ctx-box-bt').value||0)+1); window._applyFormatPreview && window._applyFormatPreview();"><i class="fas fa-chevron-up"></i></div>
-                                    <div onclick="document.getElementById('ctx-box-bt').value=Math.max(0, parseInt(document.getElementById('ctx-box-bt').value||0)-1); window._applyFormatPreview && window._applyFormatPreview();"><i class="fas fa-chevron-down"></i></div>
+                            <div style="display:flex; align-items:center; gap:8px; flex:1; justify-content:flex-end; min-width:0;">
+                                <input type="range" class="fp-slider" id="ctx-box-bt-slider" min="0" max="72" step="1" value="${Math.min(72, Math.max(0, currentBt))}" oninput="const n=document.getElementById('ctx-box-bt'); if(n) n.value=this.value;">
+                                <div class="fp-spinner">
+                                    <input type="text" id="ctx-box-bt" value="${Math.min(72, Math.max(0, currentBt))}" oninput="const raw=parseInt(this.value, 10); if(!isNaN(raw)){ const s=document.getElementById('ctx-box-bt-slider'); if(s) s.value=Math.max(0, Math.min(72, raw)); }" onchange="const v=Math.max(0, Math.min(72, parseInt(this.value, 10)||0)); this.value=v; const s=document.getElementById('ctx-box-bt-slider'); if(s) s.value=v;">
+                                    <div class="spin-btns">
+                                        <div onclick="const n=document.getElementById('ctx-box-bt'); const v=Math.min(72, parseInt(n.value||0, 10)+1); n.value=v; const s=document.getElementById('ctx-box-bt-slider'); if(s) s.value=v; window._applyFormatPreview && window._applyFormatPreview();"><i class="fas fa-chevron-up"></i></div>
+                                        <div onclick="const n=document.getElementById('ctx-box-bt'); const v=Math.max(0, parseInt(n.value||0, 10)-1); n.value=v; const s=document.getElementById('ctx-box-bt-slider'); if(s) s.value=v; window._applyFormatPreview && window._applyFormatPreview();"><i class="fas fa-chevron-down"></i></div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
-                        <div class="fp-tip">Tip: Set thickness to 0 to remove the border.</div>
+                        <div class="fp-tip">Tip: Set thickness to 0 to remove the border (max 72px for thick frame borders).</div>
 
                         ${dashFieldHtml}
 
@@ -2044,7 +2075,7 @@ window.initShapes = function() {
                 const bg = bgInput ? bgInput.value : '#ffffff';
                 const bc = bcInput ? bcInput.value : '#000000';
                 const btInput = document.getElementById('ctx-box-bt');
-                const bt = btInput ? (parseInt(btInput.value) || 0) : 0;
+                const bt = btInput ? Math.max(0, Math.min(72, parseInt(btInput.value, 10) || 0)) : 0;
                 
                 const schemeFill = bgInput ? bgInput.getAttribute('data-scheme-index') : null;
                 if (schemeFill !== null && fillType === 'solid') state.selectedEl.setAttribute('data-scheme-fill', schemeFill);
@@ -2091,7 +2122,6 @@ window.initShapes = function() {
                 const stops = presets[gradPreset] || presets.custom;
 
                 if (isShape && svgOuter) {
-                    const isHollow = svgOuter.querySelector('g[fill="transparent"]') !== null;
                     const svgRoot = svgOuter.closest('svg');
                     
                     // Cleanup old gradients
@@ -2106,19 +2136,14 @@ window.initShapes = function() {
                     };
 
                     if (fillType === 'none') {
-                        svgOuter.setAttribute('fill', 'transparent');
+                        svgOuter.setAttribute('fill', 'none');
                         cleanChildren('fill');
                     } else if (fillType === 'solid') {
-                        if (isHollow && bg === "#ffffff") {
-                            svgOuter.setAttribute('fill', 'transparent');
-                            cleanChildren('fill');
-                        } else {
-                            svgOuter.setAttribute('fill', bg);
-                            cleanChildren('fill');
-                            svgOuter.querySelectorAll('[fill="transparent"]').forEach(child => {
-                                if (child.getAttribute('data-shape-overlay') !== 'shade') child.removeAttribute('fill');
-                            });
-                        }
+                        svgOuter.setAttribute('fill', bg);
+                        cleanChildren('fill');
+                        svgOuter.querySelectorAll('[fill="transparent"]').forEach(child => {
+                            if (child.getAttribute('data-shape-overlay') !== 'shade') child.removeAttribute('fill');
+                        });
                     } else if (fillType === 'gradient') {
                         const gradId = 'grad-' + Math.random().toString(36).substr(2, 9);
                         let defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
@@ -2309,6 +2334,7 @@ window.initShapes = function() {
                             content.style.backgroundSize = `${20 * patScale}px ${20 * patScale}px`;
                         }
                     }
+                    content.style.boxSizing = 'border-box';
                     content.style.border = bt > 0 ? `${bt}px solid ${bc}` : 'none';
                 }
 

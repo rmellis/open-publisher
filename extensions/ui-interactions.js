@@ -1,4 +1,4 @@
-// Open Publisher UI Interactions (v5.31.8)
+// Open Publisher UI Interactions (v5.31.9)
 (function installRulerTrackingEngine() {
     console.log("🛠️ Ruler Tracking Engine initializing (Selection & Cursor Indicators v5.19.1)...");
 
@@ -1067,7 +1067,7 @@
             aboutGroup.id = 'about-btn-group';
             aboutGroup.className = 'group';
             aboutGroup.innerHTML = `
-                <div class="tool-btn" onclick="window.showKnowledgeBase()"><img src="ui/icons/kb.webp?v=5.31.8" style="width:22px; height:22px; object-fit:contain; pointer-events:none; margin-bottom: 0px; filter: hue-rotate(var(--ui-theme-hue-shift, 0deg)) grayscale(var(--ui-theme-grayscale, 0%));">Knowledge<br>Base</div>
+                <div class="tool-btn" onclick="window.showKnowledgeBase()"><img src="ui/icons/kb.webp?v=5.31.9" style="width:22px; height:22px; object-fit:contain; pointer-events:none; margin-bottom: 0px; filter: hue-rotate(var(--ui-theme-hue-shift, 0deg)) grayscale(var(--ui-theme-grayscale, 0%));">Knowledge<br>Base</div>
                 <div class="tool-btn" onclick="window.showAboutDialog()"><i class="fas fa-info-circle"></i>About</div>
                 <div class="group-label">Help</div>
             `;
@@ -1542,7 +1542,7 @@
             <div class="about-container">
                 <div class="about-header">
                     <div class="about-title"><i class="v5-logo-icon"></i> Open Publisher</div>
-                    <div class="about-subtitle"><span>Free Online Desktop Publishing Tool</span> &bull; <a href="https://github.com/rmellis/open-publisher/releases/latest" target="_blank" rel="noopener noreferrer" class="about-version-link" title="View Release Notes">v5.31.8</a></div>
+                    <div class="about-subtitle"><span>Free Online Desktop Publishing Tool</span> &bull; <a href="https://github.com/rmellis/open-publisher/releases/latest" target="_blank" rel="noopener noreferrer" class="about-version-link" title="View Release Notes">v5.31.9</a></div>
                 </div>
                 
                 <div class="about-desc">
@@ -1551,7 +1551,7 @@
                     editing <span class="about-ext-chip ext-pdf">.pdf</span> files directly, as well as <span class="about-ext-chip ext-pub">.pub</span>, <span class="about-ext-chip ext-doc">.doc</span>, and <span class="about-ext-chip ext-docx">.docx</span> files via cloud conversion.</p>
                     <div class="about-action-btns" style="display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 10px;">
                         <a href="#" onclick="window.showKnowledgeBase(); return false;" class="about-action-btn about-kb-btn" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; background: var(--ui-theme-color); color: #fff; border-radius: 20px; text-decoration: none; font-weight: 600; font-size: 13px; transition: opacity 0.2s;" onmouseover="this.style.opacity='0.85'" onmouseout="this.style.opacity='1'">
-                            <img src="ui/icons/kb.webp?v=5.31.8" style="width:16px; height:16px; object-fit:contain; filter: brightness(0) invert(1);"> Open Knowledge Base
+                            <img src="ui/icons/kb.webp?v=5.31.9" style="width:16px; height:16px; object-fit:contain; filter: brightness(0) invert(1);"> Open Knowledge Base
                         </a>
                         <a href="https://www.facebook.com/people/OpenPublisher-Free-Desktop-Publishing/61595980781121/" target="_blank" rel="noopener noreferrer" class="about-action-btn about-fb-btn" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; background: #1877F2; color: #fff; border-radius: 20px; text-decoration: none; font-weight: 600; font-size: 13px; transition: opacity 0.2s;" onmouseover="this.style.opacity='0.85'" onmouseout="this.style.opacity='1'">
                             <i class="fab fa-facebook" style="font-size: 15px;"></i> Facebook Page
@@ -4564,13 +4564,26 @@
             const scan = el ? this.scanElement(el) : { gradients: [], fills: [], borders: [], svgs: [], texts: [], bars: [], images: [], allSwatches: [] };
             const pagePalette = this.scanPagePalette();
             const visualBox = (el && window.TextBoxStylesSystem) ? window.TextBoxStylesSystem.getVisualBoxTarget(el) : (el && el.querySelector('.element-content'));
+            const isShapeEl = !!(el && (el.getAttribute('data-type') === 'shape' || el.hasAttribute('data-shape-id')) && el.querySelector('svg'));
+            const shapeStyleState = (isShapeEl && window.AutoShapes && typeof window.AutoShapes.getShapeStyleState === 'function')
+                ? window.AutoShapes.getShapeStyleState(el)
+                : null;
             const curRadius = visualBox ? (parseInt(visualBox.style.borderRadius) || 0) : 0;
             const isRefBox = !!(el && (el.getAttribute('data-toc-box') === 'true' || el.getAttribute('data-footnote-box') === 'true' || el.getAttribute('data-endnote-box') === 'true'));
-            const curBorderStyleRaw = (visualBox && visualBox.style.borderStyle && visualBox.style.borderStyle !== 'none')
-                ? visualBox.style.borderStyle
-                : (isRefBox ? (el.getAttribute('data-ref-outline') === 'none' ? 'none' : 'dashed') : 'none');
-            const curOutlineStyle = ['solid', 'dashed', 'dotted'].includes(curBorderStyleRaw) ? curBorderStyleRaw : 'none';
-            const curOutlineWidth = (visualBox && parseFloat(visualBox.style.borderWidth)) ? Math.round(parseFloat(visualBox.style.borderWidth)) : 1;
+            const curBorderStyleRaw = shapeStyleState
+                ? (shapeStyleState.strokeIsNone ? 'none' : (shapeStyleState.dashMode === 'dash-dot' ? 'dashed' : (shapeStyleState.dashMode || 'solid')))
+                : ((visualBox && visualBox.style.borderStyle && visualBox.style.borderStyle !== 'none')
+                    ? visualBox.style.borderStyle
+                    : (isRefBox ? (el.getAttribute('data-ref-outline') === 'none' ? 'none' : 'dashed') : 'none'));
+            const curOutlineStyle = ['solid', 'dashed', 'dotted', 'double'].includes(curBorderStyleRaw) ? curBorderStyleRaw : 'none';
+            const rawCurOutlineWidth = shapeStyleState
+                ? shapeStyleState.strokeWidth
+                : ((visualBox && (parseFloat(visualBox.style.borderWidth) || parseFloat(visualBox.style.borderTopWidth) || parseFloat(visualBox.style.borderLeftWidth)))
+                    ? Math.round(parseFloat(visualBox.style.borderWidth || visualBox.style.borderTopWidth || visualBox.style.borderLeftWidth))
+                    : 0);
+            const curOutlineWidth = curOutlineStyle === 'none'
+                ? Math.max(0, Math.min(72, rawCurOutlineWidth))
+                : Math.max(1, Math.min(72, rawCurOutlineWidth || 1));
 
             const uiHtml = `
                 <style>
@@ -4603,32 +4616,46 @@
                             <div class="css-studio-sec-title">
                                 <span><i class="fas fa-vector-square" style="margin-right:6px;"></i> Box Fill, Outline &amp; Corner Styling</span>
                             </div>
-                            <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:center;">
-                                <button type="button" class="btn-secondary" style="padding:5px 10px; font-size:12px; cursor:pointer;" onclick="if(window.TextBoxStylesSystem) window.TextBoxStylesSystem.pickCustomSolidFill(this);">
-                                    <i class="fas fa-fill-drip" style="color:var(--ui-theme-color); margin-right:4px;"></i> Set Solid Box Fill...
-                                </button>
-                                <button type="button" class="btn-secondary" style="padding:5px 10px; font-size:12px; cursor:pointer;" onclick="if(window.TextBoxStylesSystem) window.TextBoxStylesSystem.pickCustomBorderColor(this);">
-                                    <i class="fas fa-border-style" style="color:var(--ui-theme-color); margin-right:4px;"></i> Set Box Outline Color...
-                                </button>
-                                <div style="display:flex; align-items:center; gap:6px; font-size:12px; font-weight:600;">
-                                    <span>Outline Style:</span>
-                                    <select id="css-studio-outline-style" style="padding:3px 6px; border:1px solid var(--ui-border,#cbd5e1); border-radius:4px; font-size:12px;">
+                            <div style="display:flex; flex-direction:column; gap:10px;">
+                                <!-- Row 1: Fill & Outline Color Actions -->
+                                <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+                                    <button type="button" class="btn-secondary" style="padding:5px 10px; font-size:12px; cursor:pointer;" onclick="if(window.TextBoxStylesSystem) window.TextBoxStylesSystem.pickCustomSolidFill(this);">
+                                        <i class="fas fa-fill-drip" style="color:var(--ui-theme-color); margin-right:4px;"></i> Set Solid Box Fill...
+                                    </button>
+                                    <button type="button" class="btn-secondary" id="css-studio-no-fill-btn" style="padding:5px 10px; font-size:12px; cursor:pointer;" title="Remove Fill (Transparent)">
+                                        <i class="fas fa-ban" style="color:#ef4444; margin-right:4px;"></i> No Fill
+                                    </button>
+                                    <button type="button" class="btn-secondary" style="padding:5px 10px; font-size:12px; cursor:pointer;" onclick="if(window.TextBoxStylesSystem) window.TextBoxStylesSystem.pickCustomBorderColor(this);">
+                                        <i class="fas fa-border-style" style="color:var(--ui-theme-color); margin-right:4px;"></i> Set Box Outline Color...
+                                    </button>
+                                </div>
+                                <!-- Row 2: Outline Style & Thickness (kept together) -->
+                                <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; font-size:12px; font-weight:600;">
+                                    <label for="css-studio-outline-style" style="white-space:nowrap; margin:0;">Outline Style:</label>
+                                    <select id="css-studio-outline-style" style="width:108px; min-width:90px; max-width:120px; flex:0 0 auto; padding:3px 6px; border:1px solid var(--ui-border,#cbd5e1); border-radius:4px; font-size:12px; background:var(--ui-panel-bg,#fff); color:var(--ui-text,#1e293b);">
                                         <option value="none" ${curOutlineStyle === 'none' ? 'selected' : ''}>None</option>
                                         <option value="solid" ${curOutlineStyle === 'solid' ? 'selected' : ''}>Solid</option>
                                         <option value="dashed" ${curOutlineStyle === 'dashed' ? 'selected' : ''}>Dashed</option>
                                         <option value="dotted" ${curOutlineStyle === 'dotted' ? 'selected' : ''}>Dotted</option>
+                                        ${!isShapeEl ? `<option value="double" ${curOutlineStyle === 'double' ? 'selected' : ''}>Double</option>` : ''}
                                     </select>
-                                    <input type="range" id="css-studio-outline-width" min="1" max="6" value="${Math.min(6, Math.max(1, curOutlineWidth))}" style="width:60px; accent-color:var(--ui-theme-color);" title="Outline Width">
-                                    <span id="css-studio-outline-wval" style="min-width:26px;">${Math.min(6, Math.max(1, curOutlineWidth))}px</span>
+                                    <input type="range" id="css-studio-outline-width" min="0" max="72" step="1" value="${curOutlineWidth}" style="flex:1 1 120px; min-width:100px; max-width:220px; accent-color:var(--ui-theme-color); margin:0;" title="Outline Width (0-72px)">
+                                    <div style="display:inline-flex; align-items:center; gap:3px; flex-shrink:0;">
+                                        <input type="number" id="css-studio-outline-winput" min="0" max="72" step="1" value="${curOutlineWidth}" style="width:52px; padding:3px 4px; border:1px solid var(--ui-border,#cbd5e1); border-radius:4px; font-size:12px; text-align:center; background:var(--ui-panel-bg,#fff); color:var(--ui-text,#1e293b);" aria-label="Outline Width in pixels">
+                                        <span style="font-size:11px; color:var(--ui-text-muted,#64748b);">px</span>
+                                    </div>
                                 </div>
-                                <div style="display:flex; align-items:center; gap:6px; font-size:12px; font-weight:600;">
-                                    <span>Corner Radius:</span>
-                                    <input type="range" id="css-studio-radius-slider" min="0" max="60" value="${Math.min(60, curRadius)}" style="width:90px; accent-color:var(--ui-theme-color);">
-                                    <span id="css-studio-radius-val" style="min-width:32px;">${curRadius}px</span>
+                                <!-- Row 3: Corner Radius & Border Art (strictly after Outline controls) -->
+                                <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; font-size:12px; font-weight:600;">
+                                    <div style="display:flex; align-items:center; gap:8px; flex:1 1 220px; min-width:0;">
+                                        <label for="css-studio-radius-slider" style="white-space:nowrap; margin:0;">Corner Radius:</label>
+                                        <input type="range" id="css-studio-radius-slider" min="0" max="60" value="${Math.min(60, curRadius)}" style="flex:1 1 100px; min-width:90px; max-width:200px; accent-color:var(--ui-theme-color); margin:0;">
+                                        <span id="css-studio-radius-val" style="min-width:34px; font-variant-numeric:tabular-nums;">${curRadius}px</span>
+                                    </div>
+                                    <button type="button" class="btn-secondary" style="padding:5px 10px; font-size:12px; cursor:pointer; flex-shrink:0;" onclick="DialogSystem.close(); if(window.BorderArtEngine) window.BorderArtEngine.openForElement(state.selectedEl);">
+                                        <i class="fas fa-palette" style="color:var(--ui-theme-color); margin-right:4px;"></i> Border Art...
+                                    </button>
                                 </div>
-                                <button type="button" class="btn-secondary" style="padding:5px 10px; font-size:12px; cursor:pointer;" onclick="DialogSystem.close(); if(window.BorderArtEngine) window.BorderArtEngine.openForElement(state.selectedEl);">
-                                    <i class="fas fa-Sparkles" style="color:var(--ui-theme-color);"></i> Border Art...
-                                </button>
                             </div>
                         </div>
                     ` : ''}
@@ -4806,46 +4833,168 @@
                     };
                 }
 
-                // Outline style & width wiring
+                // No Fill button wiring (keeps border/outline completely intact for both text boxes and shapes)
+                const noFillBtn = document.getElementById('css-studio-no-fill-btn');
+                if (noFillBtn && el) {
+                    noFillBtn.addEventListener('click', (ev) => {
+                        ev.stopPropagation();
+                        if (isShapeEl && window.AutoShapes && typeof window.AutoShapes.setShapeFill === 'function') {
+                            window.AutoShapes.setShapeFill(el, 'none');
+                            if (typeof window.updateShapeControlOverlay === 'function') {
+                                window.updateShapeControlOverlay(null, el);
+                            }
+                        } else if (window.TextBoxStylesSystem && typeof window.TextBoxStylesSystem.applyFill === 'function') {
+                            window.TextBoxStylesSystem.applyFill('transparent');
+                        } else if (visualBox) {
+                            visualBox.style.background = 'transparent';
+                            visualBox.style.backgroundImage = 'none';
+                            visualBox.style.backgroundColor = 'transparent';
+                        }
+                        this.refreshRibbonPanel(el);
+                        if (typeof pushHistory === 'function') pushHistory();
+                        if (typeof updateThumbnails === 'function') updateThumbnails();
+                    });
+                }
+
+                // Outline style & width wiring (supports 0-72px thick frame borders cleanly)
                 const oStyleSel = document.getElementById('css-studio-outline-style');
                 const oWidthSlider = document.getElementById('css-studio-outline-width');
-                const oWidthVal = document.getElementById('css-studio-outline-wval');
-                const applyBoxOutline = () => {
-                    if (!visualBox) return;
-                    const st = oStyleSel ? oStyleSel.value : 'none';
-                    const w = oWidthSlider ? (parseInt(oWidthSlider.value, 10) || 1) : 1;
-                    if (oWidthVal) oWidthVal.textContent = w + 'px';
-                    if (st === 'none') {
-                        visualBox.style.borderStyle = 'none';
-                        visualBox.style.borderWidth = '0px';
-                        if (isRefBox && el) {
-                            el.setAttribute('data-ref-outline', 'none');
-                            el.style.borderStyle = '';
-                            el.style.borderWidth = '';
-                            el.style.borderColor = '';
+                const oWidthInput = document.getElementById('css-studio-outline-winput');
+                const clampOutlinePx = (raw) => {
+                    const n = parseInt(raw, 10);
+                    if (isNaN(n)) return 0;
+                    return Math.max(0, Math.min(72, n));
+                };
+                const syncOutlineStyleSelectUI = (nextVal) => {
+                    if (!oStyleSel) return;
+                    if (oStyleSel.value !== nextVal) oStyleSel.value = nextVal;
+                    const idx = oStyleSel.selectedIndex;
+                    const customWrap = oStyleSel.nextElementSibling;
+                    if (customWrap && customWrap.classList && customWrap.classList.contains('custom-dom-select')) {
+                        const labelSpan = customWrap.querySelector('span');
+                        if (labelSpan && idx >= 0 && oStyleSel.options[idx]) {
+                            labelSpan.innerText = oStyleSel.options[idx].text;
                         }
-                    } else {
-                        const existingCol = (visualBox.style.borderColor && visualBox.style.borderColor !== 'transparent') ? visualBox.style.borderColor : '#94a3b8';
-                        visualBox.style.boxSizing = 'border-box';
-                        visualBox.style.borderStyle = st;
-                        visualBox.style.borderWidth = w + 'px';
-                        visualBox.style.borderColor = existingCol;
-                        if (isRefBox && el) {
-                            el.setAttribute('data-ref-outline', 'custom');
-                            el.style.borderStyle = '';
-                            el.style.borderWidth = '';
-                            el.style.borderColor = '';
+                        const optList = customWrap.querySelector('.custom-dom-select-list');
+                        if (optList) {
+                            Array.from(optList.children).forEach((child, i) => {
+                                child.classList.toggle('is-selected', i === idx);
+                            });
                         }
                     }
-                    if (typeof pushHistory === 'function') pushHistory();
-                    if (typeof updateThumbnails === 'function') updateThumbnails();
                 };
-                if (oStyleSel) oStyleSel.addEventListener('change', applyBoxOutline);
+                const applyBoxOutline = (commitHistory = true, rawWidthOverride = undefined) => {
+                    const st = oStyleSel ? oStyleSel.value : 'none';
+                    const rawW = (rawWidthOverride !== undefined)
+                        ? rawWidthOverride
+                        : (oWidthSlider ? oWidthSlider.value : (oWidthInput ? oWidthInput.value : 0));
+                    const w = clampOutlinePx(rawW);
+                    if (oWidthSlider && String(oWidthSlider.value) !== String(w)) oWidthSlider.value = String(w);
+                    if (oWidthInput && document.activeElement !== oWidthInput) oWidthInput.value = String(w);
+
+                    if (isShapeEl && window.AutoShapes) {
+                        if (st === 'none' || w <= 0) {
+                            if (typeof window.AutoShapes.setShapeStrokeWidth === 'function') {
+                                window.AutoShapes.setShapeStrokeWidth(el, 0);
+                            }
+                        } else {
+                            if (typeof window.AutoShapes.setShapeStrokeWidth === 'function') {
+                                window.AutoShapes.setShapeStrokeWidth(el, w);
+                            }
+                            if (typeof window.AutoShapes.setShapeDash === 'function') {
+                                window.AutoShapes.setShapeDash(el, st === 'double' ? 'solid' : st);
+                            }
+                        }
+                        if (typeof window.updateShapeControlOverlay === 'function') {
+                            window.updateShapeControlOverlay(null, el);
+                        }
+                    } else if (visualBox) {
+                        if (st === 'none' || w <= 0) {
+                            visualBox.style.borderStyle = 'none';
+                            visualBox.style.borderWidth = '0px';
+                            if (isRefBox && el) {
+                                el.setAttribute('data-ref-outline', 'none');
+                                el.style.borderStyle = '';
+                                el.style.borderWidth = '';
+                                el.style.borderColor = '';
+                            }
+                        } else {
+                            const existingCol = (visualBox.style.borderColor && visualBox.style.borderColor !== 'transparent')
+                                ? visualBox.style.borderColor
+                                : (visualBox.style.borderTopColor && visualBox.style.borderTopColor !== 'transparent' ? visualBox.style.borderTopColor : '#334155');
+                            visualBox.style.boxSizing = 'border-box';
+                            visualBox.style.borderStyle = st;
+                            visualBox.style.borderWidth = w + 'px';
+                            visualBox.style.borderColor = existingCol;
+                            if (isRefBox && el) {
+                                el.setAttribute('data-ref-outline', 'custom');
+                                el.style.borderStyle = '';
+                                el.style.borderWidth = '';
+                                el.style.borderColor = '';
+                            }
+                        }
+                    }
+                    if (window.TextBoxStylesSystem && typeof window.TextBoxStylesSystem.updateRibbonIndicators === 'function') {
+                        window.TextBoxStylesSystem.updateRibbonIndicators(el);
+                    }
+                    if (commitHistory) {
+                        if (typeof pushHistory === 'function') pushHistory();
+                        if (typeof updateThumbnails === 'function') updateThumbnails();
+                    }
+                };
+                if (oStyleSel) {
+                    oStyleSel.addEventListener('change', () => {
+                        if (oStyleSel.value !== 'none') {
+                            const curW = clampOutlinePx(oWidthInput ? oWidthInput.value : (oWidthSlider ? oWidthSlider.value : 0));
+                            applyBoxOutline(true, curW > 0 ? curW : 1);
+                        } else {
+                            if (oWidthSlider) oWidthSlider.value = '0';
+                            if (oWidthInput) oWidthInput.value = '0';
+                            applyBoxOutline(true, 0);
+                        }
+                    });
+                }
                 if (oWidthSlider) {
                     oWidthSlider.addEventListener('input', () => {
-                        if (oWidthVal) oWidthVal.textContent = oWidthSlider.value + 'px';
-                        if (oStyleSel && oStyleSel.value === 'none') oStyleSel.value = 'solid';
-                        applyBoxOutline();
+                        const w = clampOutlinePx(oWidthSlider.value);
+                        if (oWidthInput) oWidthInput.value = String(w);
+                        if (w > 0 && oStyleSel && oStyleSel.value === 'none') {
+                            syncOutlineStyleSelectUI('solid');
+                        } else if (w === 0 && oStyleSel && oStyleSel.value !== 'none') {
+                            syncOutlineStyleSelectUI('none');
+                        }
+                        applyBoxOutline(false, w);
+                    });
+                    oWidthSlider.addEventListener('change', () => {
+                        const w = clampOutlinePx(oWidthSlider.value);
+                        if (w > 0 && oStyleSel && oStyleSel.value === 'none') {
+                            syncOutlineStyleSelectUI('solid');
+                        } else if (w === 0 && oStyleSel && oStyleSel.value !== 'none') {
+                            syncOutlineStyleSelectUI('none');
+                        }
+                        applyBoxOutline(true, w);
+                    });
+                }
+                if (oWidthInput) {
+                    oWidthInput.addEventListener('input', () => {
+                        if (oWidthInput.value === '') return;
+                        const w = clampOutlinePx(oWidthInput.value);
+                        if (w > 0 && oStyleSel && oStyleSel.value === 'none') {
+                            syncOutlineStyleSelectUI('solid');
+                        } else if (w === 0 && oStyleSel && oStyleSel.value !== 'none') {
+                            syncOutlineStyleSelectUI('none');
+                        }
+                        applyBoxOutline(false, w);
+                    });
+                    oWidthInput.addEventListener('change', () => {
+                        const w = clampOutlinePx(oWidthInput.value);
+                        oWidthInput.value = String(w);
+                        if (w > 0 && oStyleSel && oStyleSel.value === 'none') {
+                            syncOutlineStyleSelectUI('solid');
+                        } else if (w === 0 && oStyleSel && oStyleSel.value !== 'none') {
+                            syncOutlineStyleSelectUI('none');
+                        }
+                        applyBoxOutline(true, w);
                     });
                 }
             }

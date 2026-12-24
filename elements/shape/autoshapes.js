@@ -4058,7 +4058,7 @@
         const targets = getShapeSvgTargets(el);
         if (!targets) return false;
 
-        const nextW = Math.max(0, Math.min(24, Math.round(parseFloat(widthPx) || 0)));
+        const nextW = Math.max(0, Math.min(72, Math.round(parseFloat(widthPx) || 0)));
         const curState = getShapeStyleState(el);
 
         if (nextW === 0) {
