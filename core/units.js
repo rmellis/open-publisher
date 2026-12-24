@@ -26,12 +26,14 @@
     };
 
     const STORAGE_KEY = 'opub_ruler_unit';
+    const PAPER_SIZE_STORAGE_KEY = 'opub_default_paper_size';
 
     const UnitConversionService = {
         PRESETS: PRESETS,
         DPI_PRESETS: DPI_PRESETS,
         UNIT_LABELS: UNIT_LABELS,
         STORAGE_KEY: STORAGE_KEY,
+        PAPER_SIZE_STORAGE_KEY: PAPER_SIZE_STORAGE_KEY,
 
         normalizeUnit: function(unit) {
             if (!unit) return 'in';
@@ -181,6 +183,59 @@
                 return parseFloat(num.toFixed(1));
             }
             return Math.round(num);
+        },
+
+        normalizePaperSizePreference: function(val) {
+            if (val === null || val === undefined) return 'auto';
+            const raw = String(val).trim();
+            if (!raw || raw.toLowerCase() === 'auto') return 'auto';
+            const compact = raw.toLowerCase().replace(/[\s_-]+/g, '');
+            const key = Object.keys(PRESETS).find(k => k.toLowerCase() === compact);
+            return key || 'auto';
+        },
+
+        detectRegionalPaperSize: function() {
+            try {
+                const locale = (typeof navigator !== 'undefined' && (navigator.language || navigator.userLanguage)) || '';
+                const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+                const letterRegions = ['en-US', 'es-MX', 'en-CA', 'fr-CA', 'es-CO', 'es-VE', 'es-CL', 'en-PH', 'es-PR', 'en-BZ'];
+
+                let isLetter = letterRegions.includes(locale) || locale.endsWith('-US') || locale.endsWith('-CA') || locale.endsWith('-MX');
+
+                if (tz.startsWith('Europe/') || tz.startsWith('Australia/') || tz.startsWith('Africa/') || tz.startsWith('Asia/')) {
+                    if (tz !== 'Asia/Manila') {
+                        isLetter = false;
+                    }
+                }
+                return isLetter ? 'Letter' : 'A4';
+            } catch (_) {
+                return 'A4';
+            }
+        },
+
+        getSavedPaperSizePreference: function() {
+            let raw = null;
+            try { raw = localStorage.getItem(PAPER_SIZE_STORAGE_KEY); } catch (_) {}
+            return this.normalizePaperSizePreference(raw);
+        },
+
+        getDefaultPaperSize: function() {
+            const pref = this.getSavedPaperSizePreference();
+            if (pref !== 'auto') return pref;
+            return this.detectRegionalPaperSize();
+        },
+
+        setDefaultPaperSize: function(pref) {
+            const normalized = this.normalizePaperSizePreference(pref);
+            try { localStorage.setItem(PAPER_SIZE_STORAGE_KEY, normalized); } catch (_) {}
+            try {
+                if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+                    window.dispatchEvent(new CustomEvent('op:default-paper-size-changed', {
+                        detail: { preference: normalized, resolved: this.getDefaultPaperSize() }
+                    }));
+                }
+            } catch (_) {}
+            return normalized;
         },
 
         getPresetDimensions: function(formatKey, unit = 'in', dpi = 96) {

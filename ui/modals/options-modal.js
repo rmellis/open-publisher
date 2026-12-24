@@ -690,6 +690,29 @@ window.resetIgnoredRulesAction = function() {
 };
 
 // Global options saving logic
+// True only for a pristine, never-edited, never-saved single-page blank document.
+function _optIsUntouchedBlankDocument() {
+    try {
+        if (typeof state === 'undefined' || !state || !Array.isArray(state.pages)) return false;
+        if (state.pages.length !== 1 || state.hasMasterPage) return false;
+        const pg = state.pages[0];
+        if (!pg) return false;
+        if (Array.isArray(pg.elements) && pg.elements.length > 0) return false;
+        if (document.querySelector('#paper .pub-element')) return false;
+        if (window._wrapperHasSavedOnDisk || state._wrapperHasSavedOnDisk) return false;
+        if (state.watermark || document.getElementById('page-watermark')) return false;
+        if (state.fontScheme) return false;
+        if (state.currentScheme && state.currentScheme !== 'Classic') return false;
+        const bg = String(pg.background || '#ffffff').trim().toLowerCase();
+        if (bg !== '#ffffff' && bg !== '#fff' && bg !== 'white') return false;
+        if (pg.borderStyle && pg.borderStyle !== 'none') return false;
+        if (pg.header || pg.footer) return false;
+        return true;
+    } catch (_) {
+        return false;
+    }
+}
+
 window.saveGlobalOptions = function(closeDialog = true) {
     // 1. General Tab Settings
     const cbStart = document.getElementById('opt-start-screen');
@@ -755,6 +778,25 @@ window.saveGlobalOptions = function(closeDialog = true) {
         } else {
             if (chosenFam) localStorage.setItem('opub_default_font_family', chosenFam);
             if (!isNaN(chosenSize)) localStorage.setItem('opub_default_font_size', String(Math.max(6, Math.min(144, chosenSize))));
+        }
+    }
+
+    // Default Paper Size (New Documents): persist preference; refresh pristine blank documents only
+    const selPaper = document.getElementById('opt-default-paper-size');
+    const ucsPaper = window.UnitConversionService;
+    if (selPaper && ucsPaper && typeof ucsPaper.setDefaultPaperSize === 'function') {
+        const prevPaperPref = ucsPaper.getSavedPaperSizePreference();
+        const nextPaperPref = ucsPaper.setDefaultPaperSize(selPaper.value);
+        if (prevPaperPref !== nextPaperPref && _optIsUntouchedBlankDocument()) {
+            try {
+                const resolvedPaper = ucsPaper.getDefaultPaperSize();
+                const curPaperFormat = state.pages[0].format || state.format;
+                if (resolvedPaper && curPaperFormat !== resolvedPaper && typeof setPageSize === 'function') {
+                    setPageSize(resolvedPaper);
+                    if (typeof updateThumbnails === 'function') updateThumbnails();
+                    if (typeof window.markDesktopDocumentClean === 'function') window.markDesktopDocumentClean();
+                }
+            } catch (_) {}
         }
     }
 
@@ -1135,6 +1177,33 @@ window.showOptionsModal = function(initialTab) {
                             <span style="font-size: 12px; opacity: 0.75;">px</span>
                         </div>
                         <p style="${subtextStyle}">Saved locally and applied automatically to newly created documents and new text boxes unless overridden by a Page Design Font Scheme.</p>
+                    `;
+                })()}
+
+                <hr style="${dividerStyle}">
+                <strong style="${sectionHeadingStyle}">${_optEscapeHtml(tr('Default Paper Size (New Documents)'))}</strong>
+                ${(() => {
+                    const ucsSvc = window.UnitConversionService;
+                    const savedPaperPref = (ucsSvc && typeof ucsSvc.getSavedPaperSizePreference === 'function') ? ucsSvc.getSavedPaperSizePreference() : 'auto';
+                    const regionalPaper = (ucsSvc && typeof ucsSvc.detectRegionalPaperSize === 'function') ? ucsSvc.detectRegionalPaperSize() : 'A4';
+                    const paperChoices = [
+                        ['auto', tr('Auto (Region Default - ' + regionalPaper + ')')],
+                        ['A4', tr('A4 (210 x 297 mm)')],
+                        ['Letter', tr('US Letter (8.5 x 11 in)')],
+                        ['Legal', tr('US Legal (8.5 x 14 in)')],
+                        ['Tabloid', tr('Tabloid (11 x 17 in)')],
+                        ['A3', tr('A3 (297 x 420 mm)')],
+                        ['A5', tr('A5 (148 x 210 mm)')],
+                        ['BusinessCard', tr('Business Card (3.5 x 2 in)')],
+                        ['Square', tr('Square (210 x 210 mm)')]
+                    ];
+                    const paperOptsHtml = paperChoices.map(([val, label]) => `<option value="${val}" ${val === savedPaperPref ? 'selected' : ''}>${_optEscapeHtml(label)}</option>`).join('');
+                    return `
+                        <div style="margin-top: 10px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                            <span style="width: 100px; flex-shrink: 0;">${_optEscapeHtml(tr('Paper Size:'))}</span>
+                            <select id="opt-default-paper-size" class="no-custom-select" style="padding: 5px 8px; border: 1px solid var(--ui-border, #ccc); border-radius: 4px; width: 220px; background: var(--ui-panel-bg, #fff); color: var(--ui-text, #222); font-size: 13px;">${paperOptsHtml}</select>
+                        </div>
+                        <p style="${subtextStyle}">${_optEscapeHtml(tr('Applied automatically to blank startup documents, Skip / Open Editor, and File -> New.'))}</p>
                     `;
                 })()}
             `;

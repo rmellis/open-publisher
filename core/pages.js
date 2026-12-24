@@ -810,43 +810,66 @@ function addNewPage() {
         state.pages[state.currentPageIndex] = serializeCurrentPage();
     }
 
-    let defaultW = '794px'; 
+    let defaultW = '794px';
     let defaultH = '1123px';
-    
+    let resolvedFormat = null;
+
     // Inherit from current page if one exists
     if (state.pages.length > 0) {
         defaultW = state.pages[state.currentPageIndex].width || defaultW;
         defaultH = state.pages[state.currentPageIndex].height || defaultH;
     } else {
-        // Automatically detect optimal default page size based on user's region
-        try {
-            const locale = navigator.language || navigator.userLanguage || '';
-            const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
-            const letterRegions = ['en-US', 'es-MX', 'en-CA', 'fr-CA', 'es-CO', 'es-VE', 'es-CL', 'en-PH', 'es-PR', 'en-BZ'];
-            
-            let isLetter = letterRegions.includes(locale) || locale.endsWith('-US') || locale.endsWith('-CA') || locale.endsWith('-MX');
-            
-            if (tz.startsWith('Europe/') || tz.startsWith('Australia/') || tz.startsWith('Africa/') || tz.startsWith('Asia/')) {
-                if (tz !== 'Asia/Manila') {
-                    isLetter = false;
-                }
-            }
-            
-            if (isLetter) {
-                defaultW = '816px'; // US Letter
-                defaultH = '1056px';
-            }
-        } catch(e) {}
-        
-        // If the paper element was already explicitly sized (e.g. by Dashboard), respect that over defaults
+        // First page: honor the saved Default Paper Size preference (File -> Options), falling back to regional detection
+        const ucsSvc = window.UnitConversionService;
+        const curDpi = state.dpi || 96;
+        resolvedFormat = (ucsSvc && typeof ucsSvc.getDefaultPaperSize === 'function') ? ucsSvc.getDefaultPaperSize() : 'A4';
+
+        const standardSizes96 = {
+            'A4': { w: '794px', h: '1123px' },
+            'Letter': { w: '816px', h: '1056px' },
+            'A3': { w: '1123px', h: '1587px' },
+            'A5': { w: '559px', h: '794px' },
+            'Legal': { w: '816px', h: '1344px' },
+            'Tabloid': { w: '1056px', h: '1632px' },
+            'BusinessCard': { w: '336px', h: '192px' },
+            'Square': { w: '794px', h: '794px' }
+        };
+        if (curDpi === 96 && standardSizes96[resolvedFormat]) {
+            defaultW = standardSizes96[resolvedFormat].w;
+            defaultH = standardSizes96[resolvedFormat].h;
+        } else if (ucsSvc && typeof ucsSvc.getPresetDimensions === 'function') {
+            const prefDims = ucsSvc.getPresetDimensions(resolvedFormat, 'px', curDpi);
+            defaultW = prefDims.widthPx + 'px';
+            defaultH = prefDims.heightPx + 'px';
+        }
+
+        // If the paper element was already explicitly sized (e.g. by Dashboard setPageSize), respect that over defaults
         const paperElem = document.getElementById('paper');
+        let hasExplicitPaperSize = false;
         if (paperElem && paperElem.style.width && paperElem.style.height) {
+            hasExplicitPaperSize = true;
             defaultW = paperElem.style.width;
             defaultH = paperElem.style.height;
             if (typeof window.isPaperPairedSpread === 'function' && window.isPaperPairedSpread(paperElem)) {
                 const splitX = parseFloat(paperElem.dataset.spreadSplitX);
                 defaultW = (splitX > 0 ? splitX : (parseInt(defaultW, 10) / 2)) + 'px';
             }
+            resolvedFormat = state.format
+                || ((ucsSvc && typeof ucsSvc.detectFormat === 'function') ? ucsSvc.detectFormat(parseFloat(defaultW), parseFloat(defaultH), curDpi) : null)
+                || 'A4';
+        }
+
+        if (!hasExplicitPaperSize) {
+            state.format = resolvedFormat;
+            const defaultMarginInches = (resolvedFormat === 'BusinessCard') ? 0.125 : 0.5;
+            state.margins = {
+                top: Math.round(defaultMarginInches * curDpi),
+                right: Math.round(defaultMarginInches * curDpi),
+                bottom: Math.round(defaultMarginInches * curDpi),
+                left: Math.round(defaultMarginInches * curDpi)
+            };
+            state.marginsDpi = curDpi;
+            if (typeof window.setPageFormatIcon === 'function') window.setPageFormatIcon(resolvedFormat);
         }
     }
 
@@ -860,7 +883,7 @@ function addNewPage() {
         orientation: isLand ? 'landscape' : 'portrait',
         width: pageW, height: defaultH,
         dpi: (state.pages.length > 0 && state.pages[state.currentPageIndex] && state.pages[state.currentPageIndex].dpi) ? state.pages[state.currentPageIndex].dpi : (state.dpi || 96),
-        format: (state.pages.length > 0 && state.pages[state.currentPageIndex] && state.pages[state.currentPageIndex].format) ? state.pages[state.currentPageIndex].format : (state.format || 'A4'),
+        format: (state.pages.length > 0 && state.pages[state.currentPageIndex] && state.pages[state.currentPageIndex].format) ? state.pages[state.currentPageIndex].format : (resolvedFormat || state.format || 'A4'),
         background: '#ffffff',
         header: '', 
         footer: '',
@@ -1165,25 +1188,18 @@ function addMasterPage() {
                 defaultH = minD;
             }
         } else {
-            defaultW = '794px'; 
-            defaultH = '1123px';
-            try {
-                const locale = navigator.language || navigator.userLanguage || '';
-                const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
-                const letterRegions = ['en-US', 'es-MX', 'en-CA', 'fr-CA', 'es-CO', 'es-VE', 'es-CL', 'en-PH', 'es-PR', 'en-BZ'];
-                let isLetter = letterRegions.includes(locale) || locale.endsWith('-US') || locale.endsWith('-CA') || locale.endsWith('-MX');
-                if (tz.startsWith('Europe/') || tz.startsWith('Australia/') || tz.startsWith('Africa/') || tz.startsWith('Asia/')) {
-                    if (tz !== 'Asia/Manila') isLetter = false;
-                }
-                if (isLetter) {
-                    defaultW = '816px'; 
-                    defaultH = '1056px';
-                    targetFormat = 'Letter';
-                } else {
-                    targetFormat = 'A4';
-                }
-            } catch(e) {
-                targetFormat = 'A4';
+            const ucsSvc = window.UnitConversionService;
+            let prefFormat = (ucsSvc && typeof ucsSvc.getDefaultPaperSize === 'function') ? ucsSvc.getDefaultPaperSize() : 'A4';
+            if (!standardSizes96[prefFormat]) prefFormat = 'A4';
+            targetFormat = prefFormat;
+            const prefDpi = parseFloat(targetDpi) || 96;
+            if (ucsSvc && typeof ucsSvc.getPresetDimensions === 'function' && Math.round(prefDpi) !== 96) {
+                const prefDims = ucsSvc.getPresetDimensions(prefFormat, 'px', prefDpi);
+                defaultW = prefDims.widthPx + 'px';
+                defaultH = prefDims.heightPx + 'px';
+            } else {
+                defaultW = standardSizes96[prefFormat].w;
+                defaultH = standardSizes96[prefFormat].h;
             }
         }
     }
@@ -1436,16 +1452,13 @@ function handleNewDocument() {
         getPresetDimensions: () => ({ width: 8.27, height: 11.69, widthPx: 794, heightPx: 1123 })
     };
 
-    let defaultPreset = 'A4';
-    try {
-        const locale = navigator.language || navigator.userLanguage || '';
-        if (locale.endsWith('-US') || locale.endsWith('-CA') || locale.endsWith('-MX')) {
-            defaultPreset = 'Letter';
-        }
-    } catch(e) {}
+    let defaultPreset = (window.UnitConversionService && typeof window.UnitConversionService.getDefaultPaperSize === 'function')
+        ? window.UnitConversionService.getDefaultPaperSize()
+        : 'A4';
 
     let currentPreset = defaultPreset;
     const initDims = ucs.getPresetDimensions(defaultPreset, activeUnit, activeDpi);
+    const initOrient = initDims.widthPx >= initDims.heightPx ? 'landscape' : 'portrait';
 
     const formHtml = `
         <div style="margin-bottom:12px;">
@@ -1453,21 +1466,21 @@ function handleNewDocument() {
             <div style="display:flex; flex-wrap:wrap; gap:6px;">
                 <button type="button" class="btn-secondary newdoc-preset-btn ${defaultPreset === 'A4' ? 'active' : ''}" data-preset="A4" style="padding:4px 8px; font-size:12px;">A4</button>
                 <button type="button" class="btn-secondary newdoc-preset-btn ${defaultPreset === 'Letter' ? 'active' : ''}" data-preset="Letter" style="padding:4px 8px; font-size:12px;">Letter</button>
-                <button type="button" class="btn-secondary newdoc-preset-btn" data-preset="A3" style="padding:4px 8px; font-size:12px;">A3</button>
-                <button type="button" class="btn-secondary newdoc-preset-btn" data-preset="A5" style="padding:4px 8px; font-size:12px;">A5</button>
-                <button type="button" class="btn-secondary newdoc-preset-btn" data-preset="Legal" style="padding:4px 8px; font-size:12px;">Legal</button>
-                <button type="button" class="btn-secondary newdoc-preset-btn" data-preset="Tabloid" style="padding:4px 8px; font-size:12px;">Tabloid</button>
-                <button type="button" class="btn-secondary newdoc-preset-btn" data-preset="BusinessCard" style="padding:4px 8px; font-size:12px;">Business Card</button>
-                <button type="button" class="btn-secondary newdoc-preset-btn" data-preset="Square" style="padding:4px 8px; font-size:12px;">Square</button>
+                <button type="button" class="btn-secondary newdoc-preset-btn ${defaultPreset === 'A3' ? 'active' : ''}" data-preset="A3" style="padding:4px 8px; font-size:12px;">A3</button>
+                <button type="button" class="btn-secondary newdoc-preset-btn ${defaultPreset === 'A5' ? 'active' : ''}" data-preset="A5" style="padding:4px 8px; font-size:12px;">A5</button>
+                <button type="button" class="btn-secondary newdoc-preset-btn ${defaultPreset === 'Legal' ? 'active' : ''}" data-preset="Legal" style="padding:4px 8px; font-size:12px;">Legal</button>
+                <button type="button" class="btn-secondary newdoc-preset-btn ${defaultPreset === 'Tabloid' ? 'active' : ''}" data-preset="Tabloid" style="padding:4px 8px; font-size:12px;">Tabloid</button>
+                <button type="button" class="btn-secondary newdoc-preset-btn ${defaultPreset === 'BusinessCard' ? 'active' : ''}" data-preset="BusinessCard" style="padding:4px 8px; font-size:12px;">Business Card</button>
+                <button type="button" class="btn-secondary newdoc-preset-btn ${defaultPreset === 'Square' ? 'active' : ''}" data-preset="Square" style="padding:4px 8px; font-size:12px;">Square</button>
             </div>
         </div>
         <div style="margin-bottom:12px;">
             <label style="font-weight:600; font-size:12px; color:var(--ui-theme-dark); display:block; margin-bottom:6px;">Orientation:</label>
             <div style="display:flex; gap:10px;">
-                <button type="button" id="newdoc-orient-portrait" class="btn-secondary newdoc-orient-btn active" data-orient="portrait" style="flex:1; padding:6px; font-size:12px; display:flex; align-items:center; justify-content:center; gap:6px;">
+                <button type="button" id="newdoc-orient-portrait" class="btn-secondary newdoc-orient-btn ${initOrient === 'portrait' ? 'active' : ''}" data-orient="portrait" style="flex:1; padding:6px; font-size:12px; display:flex; align-items:center; justify-content:center; gap:6px;">
                     <i class="far fa-file"></i> Portrait
                 </button>
-                <button type="button" id="newdoc-orient-landscape" class="btn-secondary newdoc-orient-btn" data-orient="landscape" style="flex:1; padding:6px; font-size:12px; display:flex; align-items:center; justify-content:center; gap:6px;">
+                <button type="button" id="newdoc-orient-landscape" class="btn-secondary newdoc-orient-btn ${initOrient === 'landscape' ? 'active' : ''}" data-orient="landscape" style="flex:1; padding:6px; font-size:12px; display:flex; align-items:center; justify-content:center; gap:6px;">
                     <i class="far fa-file" style="transform:rotate(90deg);"></i> Landscape
                 </button>
             </div>
@@ -1510,7 +1523,7 @@ function handleNewDocument() {
             </div>
         </div>
         <div id="newdoc-canvas-preview" style="background:#e8f4f2; border:1px solid #b2dfdb; border-radius:6px; padding:8px 12px; font-size:12px; color:#004d40; text-align:center;">
-            Resulting Canvas: <strong id="newdoc-preview-text">${initDims.widthPx} &times; ${initDims.heightPx} px (${activeDpi} DPI, Portrait)</strong>
+            Resulting Canvas: <strong id="newdoc-preview-text">${initDims.widthPx} &times; ${initDims.heightPx} px (${activeDpi} DPI, ${initOrient === 'landscape' ? 'Landscape' : 'Portrait'})</strong>
         </div>
     `;
 
@@ -1628,7 +1641,7 @@ function handleNewDocument() {
 
     setTimeout(() => {
         let currentUnit = activeUnit;
-        let currentOrient = 'portrait';
+        let currentOrient = initOrient;
         currentPreset = defaultPreset;
 
         const getDialogDpi = () => {
