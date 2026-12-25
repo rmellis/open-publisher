@@ -18437,6 +18437,86 @@ html[lang="th"] .group-label {
     line-height: 1.25;
 }
 
+/* =========================================================================
+   Hindi (hi) UI Chrome Typography & Ribbon Line-Height Polish
+   Strictly scoped to UI chrome; never affects #paper, #viewport, or .pub-element
+   ========================================================================= */
+html[lang="hi"] .title-bar,
+html[lang="hi"] .ribbon-container,
+html[lang="hi"] #dashboard-overlay,
+html[lang="hi"] .sidebar,
+html[lang="hi"] .status-bar,
+html[lang="hi"] .dropdown-menu,
+html[lang="hi"] .pub-context-menu,
+html[lang="hi"] #minimap-context-menu,
+html[lang="hi"] .custom-dialog,
+html[lang="hi"] .modal,
+html[lang="hi"] .op-lang-modal-card,
+html[lang="hi"] .op-desktop-close-card,
+html[lang="hi"] .op-3d-hud,
+html[lang="hi"] #op-table-sidebar,
+html[lang="hi"] #op-image-sidebar,
+html[lang="hi"] #op-selection-sidebar,
+html[lang="hi"] #op-shadow-sidebar,
+html[lang="hi"] #op-a11y-sidebar,
+html[lang="hi"] #op-design-checker-sidebar,
+html[lang="hi"] #op-writing-analyzer-sidebar,
+html[lang="hi"] #op-graphics-sidebar,
+html[lang="hi"] #op-thesaurus-sidebar,
+html[lang="hi"] #op-dimensions-sidebar,
+html[lang="hi"] #op-wordart-sidebar,
+html[lang="hi"] .op-sidebar,
+html[lang="hi"] .sidebar-panel {
+    font-family: 'Nirmala UI', 'Kohinoor Devanagari', 'ITF Devanagari', 'Noto Sans Devanagari', 'Mangal', sans-serif;
+}
+
+html[lang="hi"] .ribbon-toolbar .group > .tool-btn {
+    line-height: 1.28;
+}
+
+html[lang="hi"] .ribbon-toolbar .group-label,
+html[lang="hi"] .group-label {
+    line-height: 1.26;
+    padding-top: 1px;
+}
+
+/* =========================================================================
+   Simplified Chinese (zh-cn) UI Chrome Typography & Ribbon Polish
+   Strictly scoped to UI chrome; never affects #paper, #viewport, or .pub-element
+   ========================================================================= */
+html[lang="zh-cn"] .title-bar,
+html[lang="zh-cn"] .ribbon-container,
+html[lang="zh-cn"] #dashboard-overlay,
+html[lang="zh-cn"] .sidebar,
+html[lang="zh-cn"] .status-bar,
+html[lang="zh-cn"] .dropdown-menu,
+html[lang="zh-cn"] .pub-context-menu,
+html[lang="zh-cn"] #minimap-context-menu,
+html[lang="zh-cn"] .custom-dialog,
+html[lang="zh-cn"] .modal,
+html[lang="zh-cn"] .op-lang-modal-card,
+html[lang="zh-cn"] .op-desktop-close-card,
+html[lang="zh-cn"] .op-3d-hud,
+html[lang="zh-cn"] #op-table-sidebar,
+html[lang="zh-cn"] #op-image-sidebar,
+html[lang="zh-cn"] #op-selection-sidebar,
+html[lang="zh-cn"] #op-shadow-sidebar,
+html[lang="zh-cn"] #op-a11y-sidebar,
+html[lang="zh-cn"] #op-design-checker-sidebar,
+html[lang="zh-cn"] #op-writing-analyzer-sidebar,
+html[lang="zh-cn"] #op-graphics-sidebar,
+html[lang="zh-cn"] #op-thesaurus-sidebar,
+html[lang="zh-cn"] #op-dimensions-sidebar,
+html[lang="zh-cn"] #op-wordart-sidebar,
+html[lang="zh-cn"] .op-sidebar,
+html[lang="zh-cn"] .sidebar-panel {
+    font-family: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans SC', 'Source Han Sans SC', sans-serif;
+}
+
+html[lang="zh-cn"] .ribbon-toolbar .group > .tool-btn {
+    line-height: 1.22;
+}
+
 
 
 

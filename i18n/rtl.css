@@ -350,9 +350,10 @@ body.dark-mode .op-lang-search-clear:hover {
 }
 
 .op-lang-auto-icon {
-    width: 30px;
-    min-width: 30px;
-    height: 30px;
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
+    border-radius: 50%;
 }
 
 .op-lang-auto-text {
@@ -489,12 +490,12 @@ body.dark-mode .op-lang-option-card.selected {
 }
 
 .op-lang-option-icon {
-    width: 32px;
-    min-width: 32px;
-    height: 32px;
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
     padding: 0 4px;
     box-sizing: border-box;
-    border-radius: 7px;
+    border-radius: 50%;
     background: color-mix(in srgb, var(--ui-theme-color, #007670) 14%, transparent);
     color: var(--ui-theme-color, #007670);
     display: inline-flex;
@@ -506,6 +507,58 @@ body.dark-mode .op-lang-option-card.selected {
     flex-shrink: 0;
 }
 body.dark-mode .op-lang-option-icon {
+    background: rgba(255, 255, 255, 0.1);
+    color: #ffffff;
+}
+
+.op-lang-option-icon.op-lang-flag-ball {
+    padding: 0;
+    background: transparent;
+    overflow: hidden;
+    box-shadow: 0 2px 5px rgba(15, 23, 42, 0.14);
+    transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.op-lang-option-card:hover .op-lang-flag-ball {
+    transform: scale(1.05);
+    box-shadow: 0 3px 7px rgba(15, 23, 42, 0.20);
+}
+
+.op-lang-flag-svg {
+    display: block;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+}
+
+.op-lang-flag-rim {
+    stroke: rgba(15, 23, 42, 0.16);
+}
+
+body.dark-mode .op-lang-flag-rim {
+    stroke: rgba(255, 255, 255, 0.24);
+}
+
+body.dark-mode .op-lang-option-icon.op-lang-flag-ball {
+    background: transparent;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+.op-lang-code-fallback {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: color-mix(in srgb, var(--ui-theme-color, #007670) 14%, transparent);
+    color: var(--ui-theme-color, #007670);
+    font-weight: 700;
+    font-size: 11px;
+    letter-spacing: 0.35px;
+}
+
+body.dark-mode .op-lang-code-fallback {
     background: rgba(255, 255, 255, 0.1);
     color: #ffffff;
 }

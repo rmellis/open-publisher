@@ -23,7 +23,7 @@
   <img src="https://img.shields.io/badge/Release-v5+-teal?style=flat-square" alt="Release v5+"/>
   <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20FreeBSD%20%7C%20Web-teal?style=flat-square" alt="Platforms"/>
   <img src="https://img.shields.io/badge/License-GNU%20GPL%20v2-teal?style=flat-square" alt="GNU GPL v2"/>
-  <img src="https://img.shields.io/badge/Languages-13%20Built--In-teal?style=flat-square" alt="13 Built-In Languages"/>
+  <img src="https://img.shields.io/badge/Languages-19%20Built--In-teal?style=flat-square" alt="19 Built-In Languages"/>
   <img src="https://img.shields.io/badge/Formats-.opub%20%7C%20.pub%20%7C%20.pdf%20%7C%20.docx-teal?style=flat-square" alt="Supported Formats"/>
   <img src="https://img.shields.io/badge/Export-Vector%20PDF%20%7C%20384%20DPI%20%7C%20HTML%20%7C%20XPS-teal?style=flat-square" alt="Export Formats"/>
   <a href="https://kb.openpublisher.app"><img src="https://img.shields.io/badge/Documentation-Knowledge%20Base-teal?style=flat-square&logo=gitbook&logoColor=white" alt="Knowledge Base"/></a>
@@ -43,7 +43,7 @@
 <a id="overview"></a>
 ## Overview
 
-Open Publisher is a free, open-source (GNU GPL v2) WYSIWYG desktop publishing application built as a modern alternative to Microsoft Publisher. Create newsletters, flyers, booklets, business cards, posters, and worksheets from scratch, or open and edit existing **Microsoft Publisher (`.pub` 1995-2021)**, **PDF**, and **Word (`.docx`)** files across **13 built-in languages**, then print at 384 DPI or export **selectable Vector Text & Clickable Links PDFs** with zero watermarks or paywalls.
+Open Publisher is a free, open-source (GNU GPL v2) WYSIWYG desktop publishing application built as a modern alternative to Microsoft Publisher. Create newsletters, flyers, booklets, business cards, posters, and worksheets from scratch, or open and edit existing **Microsoft Publisher (`.pub` 1995-2021)**, **PDF**, and **Word (`.docx`)** files across **19 built-in languages**, then print at 384 DPI or export **selectable Vector Text & Clickable Links PDFs** with zero watermarks or paywalls.
 
 <p align="center">
   <img src="https://github.com/user-attachments/assets/f0b61b5b-26d5-40d6-8cd9-c17092d52471" alt="Open Publisher running on Windows, macOS, Linux and FreeBSD" width="700"/>
@@ -165,12 +165,12 @@ Open Publisher is a free, open-source (GNU GPL v2) WYSIWYG desktop publishing ap
 <a id="why-openpublisher"></a>
 ## Why OpenPublisher?
 
-| Pillar | What You Get Today (v5.31.12+) |
+| Pillar | What You Get Today (v5.32.0+) |
 |---|---|
 | **Microsoft Publisher, PDF & Word Import** | Open and edit classic and modern **Microsoft Publisher (`.pub` / `.pubx`, 1995-2021)**, **PDF** (100% locally in your browser), and **Word (`.doc` / `.docx`)** files in Editable or Flattened mode with zero watermarks or trials. |
 | **Vector Text PDF & 384 DPI Print** | Choose **Opt-In Vector Text & Clickable Links PDF Export** (selectable/searchable text, live `<a href>` hyperlinks, Variable Fonts, CJK/RTL/Thai shaping, 150 DPI email-friendly or 384 DPI print-quality graphics) alongside 384 DPI print, Booklet imposition, and multi-up card/label sheets with crop marks. |
 | **Precision DTP Layout Engine** | Microsoft Publisher-style **Wrap Text** (Square, Tight, Through, Top & Bottom, Both Sides, interactive Edit Wrap Points), **Multi-Column Text Boxes** (1-12 columns with full-height dividers), **Object Grouping (`Ctrl+Shift+G`)**, **Spreads Mode** with solo cover, **Master Pages**, and app-wide physical units (**`cm`, `mm`, `in`, `pt`, `px`**) up to 300+ DPI. |
-| **13 Built-In Languages + Full RTL** | Native UI localization in **English**, **Arabic** (with complete RTL workspace mirroring), **Filipino**, **German**, **Japanese**, **Spanish**, **Thai**, **Portuguese**, **Italian**, **French**, **Ukrainian**, **Dutch**, and **Indonesian**, with live instant switching and OS/browser auto-detection. |
+| **19 Built-In Languages + Full RTL** | Native UI localization in **English**, **Arabic** (with complete RTL workspace mirroring), **Filipino**, **German**, **Japanese**, **Spanish**, **Thai**, **Portuguese**, **Italian**, **French**, **Ukrainian**, **Dutch**, **Indonesian**, **Polish**, **Hindi**, **Simplified Chinese**, **Romanian**, **Turkish**, and **Danish**, with live instant switching and OS/browser auto-detection. |
 | **Built-In Creative Libraries** | **280+** multi-layer editable templates, **700+** Theme Studio backgrounds with 6 live sliders, **129** Variable Fonts, **214** WordArt styles, **200+** SVG shapes + **98** parametric Smart Arrows, **3,403** transparent clipart items, and a dedicated **Fun** puzzle, Bingo & Raffle ticket studio. |
 | **Free AI Studio & Tablet Touch** | Built-in **AI Studio** (natural-language layouts, FLUX.1 raster images, and SVG vectors with no sign-up or API keys) plus full touch gestures and pen-friendly controls on **iPad and Android tablets**. |
 | **Privacy-First & Open Source** | Licensed under **GNU GPL v2** with zero ads and zero accounts. Local `.opub` and `.pdf` processing, **Web Crypto AES-GCM** password encryption, Document Inspector, and a **4-step crash-safe atomic save** pipeline with 15-minute Previous Versions on desktop. |
@@ -244,17 +244,17 @@ Looking for version-by-version changelogs and release binaries? **[View All GitH
 - Work comfortably day or night in **Studio Dark Mode** paired with **50+ UI accent themes** featuring automatic high-contrast text adaptation on bright themes (such as Gold and Lime).
 - Assign independent page themes per page or click **Ignore Theme** for full-bleed covers and photo spreads. See [Themes & Appearance Guides](https://kb.openpublisher.app).
 
-### 6. 13 Languages, Arabic RTL & Vector PDF Export
+### 6. 19 Languages, Arabic RTL & Vector PDF Export
 
 <p align="center">
-  <img src="docs/screenshots/op-multilingual-rtl.png" alt="Open Publisher Arabic Right-to-Left mirrored workspace and 13-language selector" width="780"/>
+  <img src="docs/screenshots/op-multilingual-rtl.png" alt="Open Publisher Arabic Right-to-Left mirrored workspace and 19-language selector" width="780"/>
 </p>
 
 <p align="center">
   <img src="docs/screenshots/op-vector-pdf-export.png" alt="Open Publisher Export PDF modal with Standard 384 DPI Print PDF and Opt-In Vector Text and Clickable Links PDF" width="780"/>
 </p>
 
-- Switch instantaneously among **13 built-in languages** (`en`, `ar`, `fil`, `de`, `ja`, `es`, `th`, `pt`, `it`, `fr`, `uk`, `nl`, `id`), including complete **Arabic RTL workspace mirroring** across ribbons, dialogs, sidebars, rulers, and text flow.
+- Switch instantaneously among **19 built-in languages** (`en`, `ar`, `fil`, `de`, `ja`, `es`, `th`, `pt`, `it`, `fr`, `uk`, `nl`, `id`, `pl`, `hi`, `zh-cn`, `ro`, `tr`, `da`), including complete **Arabic RTL workspace mirroring** across ribbons, dialogs, sidebars, rulers, and text flow.
 - Export **Opt-In Vector Text & Clickable Links PDFs** with selectable/searchable text, live clickable hyperlinks, Variable Fonts, and CJK/RTL/Thai shaping alongside **Email-Friendly (150 DPI)** or **Print Quality (384 DPI)** graphics.
 - Keep **Standard Print PDF (384 DPI Flattened)**, Booklet imposition, and Multi-Up business card/label sheet printing available whenever pixel-locked physical print output is required. See [Export & Localization Guides](https://kb.openpublisher.app).
 
@@ -299,7 +299,7 @@ Looking for version-by-version changelogs and release binaries? **[View All GitH
 | Group or ungroup selected elements | `Ctrl+Shift+G` |
 | Temporarily bypass grid snapping | Hold `Ctrl` while dragging |
 | Toggle between current zoom and 100% | `F9` |
-| Switch UI display language (13 languages) | **View** or **File -> Options -> Language** |
+| Switch UI display language (19 languages) | **View** or **File -> Options -> Language** |
 | Step-by-step guides & shortcuts | [Knowledge Base (kb.openpublisher.app)](https://kb.openpublisher.app) · [All Shortcuts](#keyboard-shortcuts-reference) |
 
 ---
@@ -323,7 +323,7 @@ Expand any section below for the full specification tables, platform packages, f
 | **Physical Units & DPI** | App-wide Centimeters (`cm`), Millimeters (`mm`), Inches (`in`), Points (`pt`), and Pixels (`px`); 72/96/140/150/300 DPI or custom; synchronized rulers, Size & Position dialog, Dimensions sidebar, and print engine |
 | **Vector PDF & 384 DPI Print** | Opt-In **Vector Text & Clickable Links PDF** (150 DPI email-friendly or 384 DPI print-quality graphics), 384 DPI flattened print PDF, zero-spillage single-sheet printing, Booklet imposition, and Business Card / Label multi-up sheet printing with crop marks |
 | **Wrap Text & Multi-Column** | Microsoft Publisher-style Wrap Text (None, Square, Tight, Through, Top & Bottom, Both Sides, Edit Wrap Points) + Multi-Column Text Boxes (1-12 columns with full-height dividers) and cross-page linked text chains |
-| **13 Languages & RTL** | English, Arabic (full RTL workspace mirroring), Filipino, German, Japanese, Spanish, Thai, Portuguese, Italian, French, Ukrainian, Dutch, Indonesian |
+| **19 Languages & RTL** | English, Arabic (full RTL workspace mirroring), Filipino, German, Japanese, Spanish, Thai, Portuguese, Italian, French, Ukrainian, Dutch, Indonesian, Polish, Hindi, Simplified Chinese, Romanian, Turkish, Danish |
 | **Data Protection** | 4-step atomic save, 15-minute shadow snapshots (50 per document), external file watcher, Backup Manager, Previous Versions, Chromium idle auto-save |
 | **Page Formats & Templates** | A3, A4, A5, Letter, Legal, Tabloid, Business Card, Square, Custom Size - plus 280+ editable multi-layer templates across 15 categories |
 | **Typography & Variable Fonts** | 129 bundled Variable Fonts with continuous OpenType axis sliders, 2D Matrix Explorer, and custom `.ttf`/`.otf`/`.woff2` upload; 100 Styled Text Boxes, 40 Clipart Border Art frames, LTR/RTL text direction, Windows font discovery, offline Hunspell US/GB spellcheck & grammar |
@@ -382,7 +382,7 @@ Expand any section below for the full specification tables, platform packages, f
 
 ### What Happened to the Experimental Gecko Windows Build?
 
-OpenPublisher previously tested an experimental Mozilla Gecko-based Windows shell. Because OpenPublisher is a 100% free, self-funded GNU GPL v2 project without commercial EV code-signing certificates, the unsigned 48 KB C# launcher triggered a transient cloud heuristic false positive (later cleared by Microsoft and Malwarebytes) that automated third-party scanners mirrored across VirusTotal. To keep binary reputation permanently clean, the experimental Gecko packages were retired, the proven NW.js Windows Installer and Portable builds (`5.1.4`) were restored and frozen, and desktop fixes (including the `v5.23.1` cold-start `.opub` fix and all subsequent updates through `v5.31.12+`) are delivered automatically through the web app while preserving the wrapper's 4-step atomic save system untouched.
+OpenPublisher previously tested an experimental Mozilla Gecko-based Windows shell. Because OpenPublisher is a 100% free, self-funded GNU GPL v2 project without commercial EV code-signing certificates, the unsigned 48 KB C# launcher triggered a transient cloud heuristic false positive (later cleared by Microsoft and Malwarebytes) that automated third-party scanners mirrored across VirusTotal. To keep binary reputation permanently clean, the experimental Gecko packages were retired, the proven NW.js Windows Installer and Portable builds (`5.1.4`) were restored and frozen, and desktop fixes (including the `v5.23.1` cold-start `.opub` fix and all subsequent updates through `v5.32.0+`) are delivered automatically through the web app while preserving the wrapper's 4-step atomic save system untouched.
 
 ### macOS
 

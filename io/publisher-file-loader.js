@@ -6,6 +6,25 @@
 (function() {
     let _activeLoadSeq = 0;
 
+    function tr(str) {
+        return (window.OPI18n && typeof window.OPI18n.t === 'function') ? window.OPI18n.t(str) : str;
+    }
+
+    function getLocalizedUntitledTitle() {
+        return (window.OPI18n && typeof window.OPI18n.getDefaultDocumentTitle === 'function')
+            ? window.OPI18n.getDefaultDocumentTitle(1)
+            : 'Publication1';
+    }
+
+    function escapeHtml(str) {
+        return String(str == null ? '' : str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
     window.clearWrapperPourArtifacts = function(paperEl) {
         if (!paperEl) {
             return { removedPourClass: false, removedCurtain: false, healedChildren: 0 };
@@ -269,7 +288,7 @@
     function applyDocumentToState(data, loadSeq) {
         if (data.isTemplate) {
             const titleEl = document.getElementById('doc-title');
-            if (titleEl) titleEl.innerText = "Untitled Publication";
+            if (titleEl) titleEl.innerText = getLocalizedUntitledTitle();
             if (typeof window.notifyDesktopNewDocument === 'function') {
                 window.notifyDesktopNewDocument(true);
             } else {
@@ -282,7 +301,7 @@
             }
         } else {
             const titleEl = document.getElementById('doc-title');
-            const docTitle = (data.title || "Untitled Publication").replace(/ \*$/, '').trim();
+            const docTitle = (data.title || getLocalizedUntitledTitle()).replace(/ \*$/, '').trim();
             if (titleEl) titleEl.innerText = docTitle;
             window._wrapperBoundTitle = docTitle;
             window._wrapperHasSavedOnDisk = true;
@@ -531,7 +550,7 @@
         const splash = document.getElementById('splash-screen');
         if (splash) splash.remove();
 
-        const docTitle = data.isTemplate ? "Untitled Publication" : (data.title || "Untitled Publication");
+        const docTitle = data.isTemplate ? getLocalizedUntitledTitle() : (data.title || getLocalizedUntitledTitle());
         const titleEl = document.getElementById('doc-title');
         if (titleEl) titleEl.innerText = docTitle;
 
@@ -549,12 +568,12 @@
                 <div class="op-pub-loading-icon-badge">
                     <i class="fas fa-book-open"></i>
                 </div>
-                <div class="op-pub-loading-title" id="op-loading-heading">Reading Document...</div>
-                <div class="op-pub-loading-subtitle" id="op-loading-docname">${docTitle}</div>
+                <div class="op-pub-loading-title" id="op-loading-heading">${escapeHtml(tr('Reading Document...'))}</div>
+                <div class="op-pub-loading-subtitle" id="op-loading-docname" data-no-i18n="true">${escapeHtml(docTitle)}</div>
                 
                 <div class="op-pub-loading-status">
                     <i class="fas fa-circle-notch fa-spin"></i>
-                    <span id="op-loading-status-text">Reading publication..</span>
+                    <span id="op-loading-status-text">${escapeHtml(tr('Reading publication..'))}</span>
                 </div>
                 
                 <div class="op-pub-loading-progress-track">
@@ -562,7 +581,7 @@
                 </div>
                 
                 <div class="op-pub-loading-footer">
-                    <span id="op-loading-step-label">Analyzing publication structure</span>
+                    <span id="op-loading-step-label">${escapeHtml(tr('Analyzing publication structure'))}</span>
                     <span id="op-loading-pct">20%</span>
                 </div>
             </div>
@@ -589,14 +608,14 @@
             const progressEl = document.getElementById('op-loading-progress-bar');
             const stepLabelEl = document.getElementById('op-loading-step-label');
             const pctEl = document.getElementById('op-loading-pct');
-            if (statusText) statusText.textContent = text;
+            if (statusText) statusText.textContent = tr(text);
             if (progressEl) progressEl.style.width = pct + '%';
-            if (stepLabelEl) stepLabelEl.textContent = stepLabel;
+            if (stepLabelEl) stepLabelEl.textContent = tr(stepLabel);
             if (pctEl) pctEl.textContent = pct + '%';
         };
 
         // Stage 1 (0ms - Immediate): Reading publication..
-        updateStage('Reading publication..', 'Analyzing publication structure', 20);
+        updateStage(tr('Reading publication..'), tr('Analyzing publication structure'), 20);
         if (window.VariableFontsEngine && typeof window.VariableFontsEngine.restoreFromOpub === 'function') {
             Promise.resolve(window.VariableFontsEngine.restoreFromOpub(data.variableFonts || null, data)).catch(() => false);
         }
@@ -604,35 +623,35 @@
         // Stage 2 (180ms): Extracting images..
         setTimeout(() => {
             if (loadSeq !== _activeLoadSeq) return;
-            const imgMsg = imgCount > 0 ? `Resolving ${imgCount} image assets` : 'Scanning image buffers';
-            updateStage('Extracting images..', imgMsg, 40);
+            const imgMsg = imgCount > 0 ? tr(`Resolving ${imgCount} image assets`) : tr('Scanning image buffers');
+            updateStage(tr('Extracting images..'), imgMsg, 40);
         }, 180);
 
         // Stage 3 (360ms): Decoding wordart..
         setTimeout(() => {
             if (loadSeq !== _activeLoadSeq) return;
-            const waMsg = waCount > 0 ? `Decoding ${waCount} WordArt objects` : 'Initializing typography & vector curves';
-            updateStage('Decoding wordart..', waMsg, 60);
+            const waMsg = waCount > 0 ? tr(`Decoding ${waCount} WordArt objects`) : tr('Initializing typography & vector curves');
+            updateStage(tr('Decoding wordart..'), waMsg, 60);
         }, 360);
 
         // Stage 4 (540ms): Importing assets..
         setTimeout(() => {
             if (loadSeq !== _activeLoadSeq) return;
-            const assetMsg = totalElements > 0 ? `Importing ${totalElements} layout elements` : 'Synchronizing layout & margins';
-            updateStage('Importing assets..', assetMsg, 80);
+            const assetMsg = totalElements > 0 ? tr(`Importing ${totalElements} layout elements`) : tr('Synchronizing layout & margins');
+            updateStage(tr('Importing assets..'), assetMsg, 80);
         }, 540);
 
         // Stage 5 (720ms): Crafting the page..
         setTimeout(() => {
             if (loadSeq !== _activeLoadSeq) return;
-            updateStage('Crafting the page..', 'Constructing canvas elements', 95);
+            updateStage(tr('Crafting the page..'), tr('Constructing canvas elements'), 95);
             applyDocumentToState(data, loadSeq);
         }, 720);
 
         // Stage 6 (920ms): Ready!
         setTimeout(() => {
             if (loadSeq !== _activeLoadSeq) return;
-            updateStage('Ready!', 'Publication loaded', 100);
+            updateStage(tr('Ready!'), tr('Publication loaded'), 100);
             if (typeof generateAllThumbnails === 'function') generateAllThumbnails();
             if (typeof window.flushHistory === 'function') {
                 window.flushHistory();
@@ -679,7 +698,7 @@
             
             // Legacy support for older array-based saves
             if (Array.isArray(rawData)) {
-                rawData = { title: "Untitled Publication", pages: rawData };
+                rawData = { title: getLocalizedUntitledTitle(), pages: rawData };
             }
 
             // Automatically sanitize legacy broken .pub imports & cloned shadow layers
@@ -711,7 +730,8 @@
             if (!resolvedDiskName && !suppressRecent && !window._hasLoadedInitialDocument) {
                 const earlyTitleEl = document.getElementById('doc-title');
                 const earlyDomTitle = earlyTitleEl ? (earlyTitleEl.innerText || '').replace(/ \*$/, '').trim() : '';
-                if (earlyDomTitle && !defaultDocTitleRe.test(earlyDomTitle)) {
+                const isEarlyDefault = defaultDocTitleRe.test(earlyDomTitle) || Boolean(window.OPI18n && typeof window.OPI18n.isDefaultDocumentTitle === 'function' && window.OPI18n.isDefaultDocumentTitle(earlyDomTitle));
+                if (earlyDomTitle && !isEarlyDefault) {
                     resolvedDiskName = earlyDomTitle;
                 }
             }
@@ -776,7 +796,7 @@
                         DialogSystem.show('Protected Document', html, async () => {
                             const pw = document.getElementById('doc-decrypt-input').value;
                             try {
-                                DialogSystem.alert('Decrypting...', 'Decrypting document with AES-GCM...');
+                                DialogSystem.alert(tr('Decrypting...'), tr('Decrypting document with AES-GCM...'));
                                 const decryptedData = await window.decryptDocumentData(rawData, pw);
                                 DialogSystem.close();
                                 if (decryptedData && typeof decryptedData === 'object' && !decryptedData.isTemplate && diskTitleForDecrypted) {
@@ -800,7 +820,7 @@
                                     setTimeout(promptForPassword, 10);
                                 });
                                 const confirmBtn = document.getElementById('custom-dialog-confirm');
-                                if (confirmBtn) confirmBtn.innerText = 'Retry';
+                                if (confirmBtn) confirmBtn.innerText = tr('Retry');
                             }
                         });
                     }
@@ -815,7 +835,7 @@
             }
 
         } catch(err) { 
-            if (typeof DialogSystem !== 'undefined') DialogSystem.alert('Error', "Error opening file: " + err); 
+            if (typeof DialogSystem !== 'undefined') DialogSystem.alert(tr('Error'), tr('Error opening file: ' + err)); 
         }
     };
 

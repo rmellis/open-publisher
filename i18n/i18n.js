@@ -124,6 +124,54 @@
                 dir: 'ltr',
                 status: 'community',
                 contributors: ['OpenPublisher Community']
+            },
+            {
+                code: 'pl',
+                nativeName: 'Polski',
+                englishName: 'Polish',
+                dir: 'ltr',
+                status: 'community',
+                contributors: ['OpenPublisher Community']
+            },
+            {
+                code: 'hi',
+                nativeName: 'हिन्दी',
+                englishName: 'Hindi',
+                dir: 'ltr',
+                status: 'community',
+                contributors: ['OpenPublisher Community']
+            },
+            {
+                code: 'zh-cn',
+                nativeName: '简体中文',
+                englishName: 'Simplified Chinese',
+                dir: 'ltr',
+                status: 'community',
+                contributors: ['OpenPublisher Community']
+            },
+            {
+                code: 'ro',
+                nativeName: 'Română',
+                englishName: 'Romanian',
+                dir: 'ltr',
+                status: 'community',
+                contributors: ['OpenPublisher Community']
+            },
+            {
+                code: 'tr',
+                nativeName: 'Türkçe',
+                englishName: 'Turkish',
+                dir: 'ltr',
+                status: 'community',
+                contributors: ['OpenPublisher Community']
+            },
+            {
+                code: 'da',
+                nativeName: 'Dansk',
+                englishName: 'Danish',
+                dir: 'ltr',
+                status: 'community',
+                contributors: ['OpenPublisher Community']
             }
         ]
     };
@@ -763,7 +811,13 @@
 
     const LOCALE_ALIASES = {
         tl: 'fil',
-        in: 'id'
+        in: 'id',
+        zh: 'zh-cn',
+        'zh-cn': 'zh-cn',
+        'zh-sg': 'zh-cn',
+        'zh-hans': 'zh-cn',
+        'zh-hans-cn': 'zh-cn',
+        'zh-hans-sg': 'zh-cn'
     };
 
     function getLocaleInfo(code) {
@@ -772,11 +826,14 @@
     }
 
     function resolveLocaleCodeAlias(code) {
-        const clean = String(code || '').trim().toLowerCase();
+        const clean = String(code || '').trim().toLowerCase().replace(/_/g, '-');
         if (!clean) return null;
+        if (clean === 'zh-tw' || clean === 'zh-hk' || clean === 'zh-mo' || clean.startsWith('zh-hant')) {
+            return null;
+        }
         if (getLocaleInfo(clean)) return clean;
         if (LOCALE_ALIASES[clean] && getLocaleInfo(LOCALE_ALIASES[clean])) return LOCALE_ALIASES[clean];
-        const primary = clean.split(/[-_]/)[0];
+        const primary = clean.split('-')[0];
         if (primary) {
             if (getLocaleInfo(primary)) return primary;
             if (LOCALE_ALIASES[primary] && getLocaleInfo(LOCALE_ALIASES[primary])) return LOCALE_ALIASES[primary];
@@ -1139,9 +1196,8 @@
         try {
             const val = localStorage.getItem(STORAGE_KEY);
             if (!val || val === 'auto') return 'auto';
-            const clean = val.trim().toLowerCase();
-            if (getLocaleInfo(clean)) return clean;
-            if (LOCALE_ALIASES[clean] && getLocaleInfo(LOCALE_ALIASES[clean])) return LOCALE_ALIASES[clean];
+            const resolved = resolveLocaleCodeAlias(val);
+            if (resolved && getLocaleInfo(resolved)) return resolved;
         } catch (_) {}
         return 'auto';
     }
@@ -1890,7 +1946,12 @@
         'Composition{0}',
         'Публікація{0}',
         'Publicatie{0}',
-        'Publikasi{0}'
+        'Publikasi{0}',
+        'Publikacja{0}',
+        'प्रकाशन{0}',
+        '出版物{0}',
+        'Publicație{0}',
+        'Yayın{0}'
     ];
 
     function escapeRegexLiteral(str) {
@@ -1968,13 +2029,14 @@
     }
 
     function syncLanguageTriggerBadges() {
+        const badge = String(activeLocaleCode || DEFAULT_LOCALE).split('-')[0].toUpperCase();
         const codeBadge = document.getElementById('status-lang-code');
         if (codeBadge) {
-            codeBadge.textContent = String(activeLocaleCode || DEFAULT_LOCALE).toUpperCase();
+            codeBadge.textContent = badge;
         }
         const dashBadge = document.getElementById('dashboard-lang-code');
         if (dashBadge) {
-            dashBadge.textContent = String(activeLocaleCode || DEFAULT_LOCALE).toUpperCase();
+            dashBadge.textContent = badge;
         }
     }
 
@@ -2041,6 +2103,224 @@
             .replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;')
             .replace(/'/g, '&#39;');
+    }
+
+    function buildFlagStar(cx, cy, outerR, innerR, rotDeg, fill) {
+        const pts = [];
+        const startRad = ((rotDeg - 90) * Math.PI) / 180;
+        for (let i = 0; i < 10; i++) {
+            const r = (i % 2 === 0) ? outerR : innerR;
+            const a = startRad + (i * Math.PI) / 5;
+            pts.push(`${(cx + r * Math.cos(a)).toFixed(2)},${(cy + r * Math.sin(a)).toFixed(2)}`);
+        }
+        return `<polygon points="${pts.join(' ')}" fill="${fill}"/>`;
+    }
+
+    function buildRadialLines(cx, cy, r1, r2, count, stroke, strokeWidth, linecap) {
+        const lines = [];
+        for (let i = 0; i < count; i++) {
+            const a = (i * 2 * Math.PI) / count;
+            const x1 = (cx + r1 * Math.cos(a)).toFixed(2);
+            const y1 = (cy + r1 * Math.sin(a)).toFixed(2);
+            const x2 = (cx + r2 * Math.cos(a)).toFixed(2);
+            const y2 = (cy + r2 * Math.sin(a)).toFixed(2);
+            lines.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${stroke}" stroke-width="${strokeWidth}"${linecap ? ` stroke-linecap="${linecap}"` : ''}/>`);
+        }
+        return lines.join('');
+    }
+
+    const LOCALE_FLAG_ARTWORK = {
+        en: () => [
+            '<defs>',
+            '<clipPath id="op-flag-en-us"><polygon points="0,0 36,0 0,36"/></clipPath>',
+            '<clipPath id="op-flag-en-gb"><polygon points="36,36 36,0 0,36"/></clipPath>',
+            '</defs>',
+            '<g clip-path="url(#op-flag-en-us)">',
+            '<rect width="36" height="36" fill="#FFFFFF"/>',
+            '<rect x="0" y="0" width="36" height="2.77" fill="#B22234"/>',
+            '<rect x="0" y="5.54" width="36" height="2.77" fill="#B22234"/>',
+            '<rect x="0" y="11.08" width="36" height="2.77" fill="#B22234"/>',
+            '<rect x="0" y="16.62" width="36" height="2.77" fill="#B22234"/>',
+            '<rect x="0" y="22.15" width="36" height="2.77" fill="#B22234"/>',
+            '<rect x="0" y="27.69" width="36" height="2.77" fill="#B22234"/>',
+            '<rect x="0" y="33.23" width="36" height="2.77" fill="#B22234"/>',
+            '<rect x="0" y="0" width="19.2" height="19.38" fill="#3C3B6E"/>',
+            buildFlagStar(10.5, 5.6, 1.05, 0.44, 0, '#FFFFFF'),
+            buildFlagStar(14.3, 5.6, 1.05, 0.44, 0, '#FFFFFF'),
+            buildFlagStar(7.0, 8.6, 1.05, 0.44, 0, '#FFFFFF'),
+            buildFlagStar(10.8, 8.6, 1.05, 0.44, 0, '#FFFFFF'),
+            buildFlagStar(14.6, 8.6, 1.05, 0.44, 0, '#FFFFFF'),
+            buildFlagStar(5.2, 11.6, 1.05, 0.44, 0, '#FFFFFF'),
+            buildFlagStar(9.0, 11.6, 1.05, 0.44, 0, '#FFFFFF'),
+            buildFlagStar(12.8, 11.6, 1.05, 0.44, 0, '#FFFFFF'),
+            buildFlagStar(16.5, 11.6, 1.05, 0.44, 0, '#FFFFFF'),
+            buildFlagStar(7.0, 14.7, 1.05, 0.44, 0, '#FFFFFF'),
+            buildFlagStar(10.8, 14.7, 1.05, 0.44, 0, '#FFFFFF'),
+            buildFlagStar(14.6, 14.7, 1.05, 0.44, 0, '#FFFFFF'),
+            buildFlagStar(5.2, 17.6, 1.05, 0.44, 0, '#FFFFFF'),
+            buildFlagStar(9.0, 17.6, 1.05, 0.44, 0, '#FFFFFF'),
+            '</g>',
+            '<g clip-path="url(#op-flag-en-gb)">',
+            '<rect width="36" height="36" fill="#012169"/>',
+            '<path d="M0,0 L36,36 M36,0 L0,36" stroke="#FFFFFF" stroke-width="6.5"/>',
+            '<path d="M0,0 L36,36 M36,0 L0,36" stroke="#C8102E" stroke-width="2.6"/>',
+            '<path d="M18,0 V36 M0,18 H36" stroke="#FFFFFF" stroke-width="10"/>',
+            '<path d="M18,0 V36 M0,18 H36" stroke="#C8102E" stroke-width="6"/>',
+            '</g>',
+            '<line x1="0" y1="36" x2="36" y2="0" stroke="#FFFFFF" stroke-width="1.15"/>'
+        ].join(''),
+        ar: () => [
+            '<rect width="36" height="36" fill="#006C35"/>',
+            '<g fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round">',
+            '<path d="M8.5,16.8 H27.5" stroke-width="1.35"/>',
+            '<path d="M9.8,16.6 V12.4 M12.2,16.6 V13.6 M14.8,16.6 V12.1 M17.5,16.6 V13.2 M20.2,16.6 V12.0 M22.8,16.6 V13.4 M25.4,16.6 V12.3 M27.2,16.6 V13.8" stroke-width="1.15"/>',
+            '<path d="M11.0,14.5 C12.0,13.6 13.4,13.6 14.2,14.6 M16.1,14.4 C17.1,13.5 18.6,13.5 19.4,14.5 M21.4,14.4 C22.5,13.5 24.0,13.5 24.8,14.5" stroke-width="1.05"/>',
+            '</g>',
+            '<circle cx="11.2" cy="11.6" r="0.65" fill="#FFFFFF"/>',
+            '<circle cx="16.2" cy="11.5" r="0.65" fill="#FFFFFF"/>',
+            '<circle cx="21.5" cy="11.4" r="0.65" fill="#FFFFFF"/>',
+            '<circle cx="24.2" cy="11.7" r="0.65" fill="#FFFFFF"/>',
+            '<path d="M26.2,22.9 C20.8,23.5 14.0,23.3 8.0,22.2 C13.8,22.0 20.8,22.0 26.2,21.7 Z" fill="#FFFFFF"/>',
+            '<rect x="25.2" y="20.6" width="1.2" height="3.6" rx="0.4" fill="#FFFFFF"/>',
+            '<rect x="26.1" y="21.7" width="2.8" height="1.4" rx="0.5" fill="#FFFFFF"/>'
+        ].join(''),
+        fil: () => [
+            '<rect x="0" y="0" width="36" height="18" fill="#0038A8"/>',
+            '<rect x="0" y="18" width="36" height="18" fill="#CE1126"/>',
+            '<polygon points="0,1 19.5,18 0,35" fill="#FFFFFF"/>',
+            buildRadialLines(7.3, 18, 2.3, 4.5, 8, '#FCD116', '1.15', 'round'),
+            '<circle cx="7.3" cy="18" r="2.55" fill="#FCD116"/>',
+            buildFlagStar(4.3, 9.0, 1.45, 0.6, 0, '#FCD116'),
+            buildFlagStar(4.3, 27.0, 1.45, 0.6, 0, '#FCD116'),
+            buildFlagStar(15.2, 18.0, 1.45, 0.6, 0, '#FCD116')
+        ].join(''),
+        de: () => [
+            '<rect x="0" y="0" width="36" height="12" fill="#111111"/>',
+            '<rect x="0" y="12" width="36" height="12" fill="#DD0000"/>',
+            '<rect x="0" y="24" width="36" height="12" fill="#FFCE00"/>'
+        ].join(''),
+        ja: () => [
+            '<rect width="36" height="36" fill="#FFFFFF"/>',
+            '<circle cx="18" cy="18" r="8.2" fill="#BC002D"/>'
+        ].join(''),
+        es: () => [
+            '<rect x="0" y="0" width="36" height="9.5" fill="#AA151B"/>',
+            '<rect x="0" y="9.5" width="36" height="17" fill="#F1BF00"/>',
+            '<rect x="0" y="26.5" width="36" height="9.5" fill="#AA151B"/>',
+            '<rect x="9.1" y="14.5" width="1.15" height="6.8" rx="0.3" fill="#C60B1E"/>',
+            '<rect x="14.75" y="14.5" width="1.15" height="6.8" rx="0.3" fill="#C60B1E"/>',
+            '<path d="M10.6,14.6 H14.4 V18.8 C14.4,20.3 13.5,21.2 12.5,21.5 C11.5,21.2 10.6,20.3 10.6,18.8 Z" fill="#AA151B" stroke="#7A0F14" stroke-width="0.45"/>',
+            '<rect x="12.5" y="14.9" width="1.65" height="2.7" fill="#F1BF00"/>',
+            '<rect x="10.85" y="17.8" width="1.65" height="2.6" fill="#F1BF00"/>',
+            '<circle cx="12.5" cy="17.8" r="0.85" fill="#0039F0"/>',
+            '<path d="M10.7,14.1 L11.4,12.5 L12.5,13.4 L13.6,12.5 L14.3,14.1 Z" fill="#AA151B"/>'
+        ].join(''),
+        th: () => [
+            '<rect x="0" y="0" width="36" height="6" fill="#A51931"/>',
+            '<rect x="0" y="6" width="36" height="6" fill="#F4F5F8"/>',
+            '<rect x="0" y="12" width="36" height="12" fill="#2D2A4A"/>',
+            '<rect x="0" y="24" width="36" height="6" fill="#F4F5F8"/>',
+            '<rect x="0" y="30" width="36" height="6" fill="#A51931"/>'
+        ].join(''),
+        pt: () => [
+            '<rect x="0" y="0" width="14.5" height="36" fill="#006600"/>',
+            '<rect x="14.5" y="0" width="21.5" height="36" fill="#FF0000"/>',
+            '<circle cx="14.5" cy="18" r="5.6" fill="#FFCC00"/>',
+            '<circle cx="14.5" cy="18" r="4.6" fill="none" stroke="#B8860B" stroke-width="0.6"/>',
+            '<path d="M12.0,14.8 H17.0 V18.9 C17.0,20.4 15.9,21.5 14.5,21.9 C13.1,21.5 12.0,20.4 12.0,18.9 Z" fill="#D52B1E"/>',
+            '<path d="M12.9,15.7 H16.1 V18.6 C16.1,19.6 15.4,20.4 14.5,20.7 C13.6,20.4 12.9,19.6 12.9,18.6 Z" fill="#FFFFFF"/>',
+            '<circle cx="14.5" cy="18.1" r="0.55" fill="#0038A8"/>',
+            '<circle cx="14.5" cy="16.7" r="0.45" fill="#0038A8"/>',
+            '<circle cx="14.5" cy="19.5" r="0.45" fill="#0038A8"/>',
+            '<circle cx="13.5" cy="18.1" r="0.45" fill="#0038A8"/>',
+            '<circle cx="15.5" cy="18.1" r="0.45" fill="#0038A8"/>'
+        ].join(''),
+        it: () => [
+            '<rect x="0" y="0" width="12" height="36" fill="#009246"/>',
+            '<rect x="12" y="0" width="12" height="36" fill="#FFFFFF"/>',
+            '<rect x="24" y="0" width="12" height="36" fill="#CE2B37"/>'
+        ].join(''),
+        fr: () => [
+            '<rect x="0" y="0" width="12" height="36" fill="#002395"/>',
+            '<rect x="12" y="0" width="12" height="36" fill="#FFFFFF"/>',
+            '<rect x="24" y="0" width="12" height="36" fill="#ED2939"/>'
+        ].join(''),
+        uk: () => [
+            '<rect x="0" y="0" width="36" height="18" fill="#0057B7"/>',
+            '<rect x="0" y="18" width="36" height="18" fill="#FFD700"/>'
+        ].join(''),
+        nl: () => [
+            '<rect x="0" y="0" width="36" height="12" fill="#AE1C28"/>',
+            '<rect x="0" y="12" width="36" height="12" fill="#FFFFFF"/>',
+            '<rect x="0" y="24" width="36" height="12" fill="#21468B"/>'
+        ].join(''),
+        id: () => [
+            '<rect x="0" y="0" width="36" height="18" fill="#CE1126"/>',
+            '<rect x="0" y="18" width="36" height="18" fill="#FFFFFF"/>'
+        ].join(''),
+        pl: () => [
+            '<rect x="0" y="0" width="36" height="18" fill="#FFFFFF"/>',
+            '<rect x="0" y="18" width="36" height="18" fill="#DC143C"/>'
+        ].join(''),
+        hi: () => [
+            '<rect x="0" y="0" width="36" height="12" fill="#FF9933"/>',
+            '<rect x="0" y="12" width="36" height="12" fill="#FFFFFF"/>',
+            '<rect x="0" y="24" width="36" height="12" fill="#138808"/>',
+            '<circle cx="18" cy="18" r="4.3" fill="none" stroke="#000080" stroke-width="0.9"/>',
+            buildRadialLines(18, 18, 0.7, 4.1, 12, '#000080', '0.55'),
+            '<circle cx="18" cy="18" r="0.85" fill="#000080"/>'
+        ].join(''),
+        'zh-cn': () => [
+            '<rect width="36" height="36" fill="#EE1C25"/>',
+            buildFlagStar(11.0, 13.5, 4.2, 1.65, 0, '#FFFF00'),
+            buildFlagStar(18.5, 8.5, 1.45, 0.58, 24, '#FFFF00'),
+            buildFlagStar(21.2, 11.8, 1.45, 0.58, 45, '#FFFF00'),
+            buildFlagStar(21.2, 16.0, 1.45, 0.58, 0, '#FFFF00'),
+            buildFlagStar(18.5, 19.2, 1.45, 0.58, 20, '#FFFF00')
+        ].join(''),
+        ro: () => [
+            '<rect x="0" y="0" width="12" height="36" fill="#002B7F"/>',
+            '<rect x="12" y="0" width="12" height="36" fill="#FCD116"/>',
+            '<rect x="24" y="0" width="12" height="36" fill="#CE1126"/>'
+        ].join(''),
+        tr: () => [
+            '<rect width="36" height="36" fill="#E30A17"/>',
+            '<circle cx="15.4" cy="18" r="7.2" fill="#FFFFFF"/>',
+            '<circle cx="17.4" cy="18" r="5.7" fill="#E30A17"/>',
+            buildFlagStar(23.6, 18.0, 3.1, 1.22, -18, '#FFFFFF')
+        ].join(''),
+        da: () => [
+            '<rect width="36" height="36" fill="#C8102E"/>',
+            '<rect x="11.5" y="0" width="4" height="36" fill="#FFFFFF"/>',
+            '<rect x="0" y="16" width="36" height="4" fill="#FFFFFF"/>'
+        ].join('')
+    };
+
+    function getLocaleFlagBallHtml(code) {
+        const normalized = String(code || '').trim().toLowerCase();
+        const renderFlag = LOCALE_FLAG_ARTWORK[normalized];
+        if (!renderFlag) {
+            return `<span class="op-lang-code-fallback">${escapeHtml(String(code || '').split('-')[0].toUpperCase())}</span>`;
+        }
+        const safeCode = normalized.replace(/[^a-z0-9_-]/g, '');
+        return [
+            `<svg class="op-lang-flag-svg" viewBox="0 0 36 36" width="34" height="34" aria-hidden="true" focusable="false">`,
+            `<defs>`,
+            `<clipPath id="op-flag-clip-${safeCode}"><circle cx="18" cy="18" r="17"/></clipPath>`,
+            `<radialGradient id="op-flag-gloss-${safeCode}" cx="32%" cy="25%" r="72%">`,
+            `<stop offset="0%" stop-color="#ffffff" stop-opacity="0.34"/>`,
+            `<stop offset="42%" stop-color="#ffffff" stop-opacity="0.07"/>`,
+            `<stop offset="72%" stop-color="#000000" stop-opacity="0"/>`,
+            `<stop offset="100%" stop-color="#000000" stop-opacity="0.20"/>`,
+            `</radialGradient>`,
+            `</defs>`,
+            `<g clip-path="url(#op-flag-clip-${safeCode})">`,
+            renderFlag(),
+            `<rect x="0" y="0" width="36" height="36" fill="url(#op-flag-gloss-${safeCode})"/>`,
+            `</g>`,
+            `<circle cx="18" cy="18" r="17" class="op-lang-flag-rim" fill="none" stroke-width="1"/>`,
+            `</svg>`
+        ].join('');
     }
 
     let modalSearchQuery = '';
@@ -2113,7 +2393,7 @@
                     data-lang-choice="${escapeHtml(loc.code)}"
                     ${fullContribTooltip ? `title="${escapeHtml(fullContribTooltip)}"` : ''}
                     aria-pressed="${isSelected ? 'true' : 'false'}">
-                    <div class="op-lang-option-icon" data-no-i18n="true">${escapeHtml(loc.code.toUpperCase())}</div>
+                    <div class="op-lang-option-icon op-lang-flag-ball" data-no-i18n="true">${getLocaleFlagBallHtml(loc.code)}</div>
                     <div class="op-lang-option-body">
                         <div class="op-lang-option-title-row">
                             <span class="op-lang-option-name" data-no-i18n="true">${escapeHtml(loc.nativeName)}</span>
@@ -2609,6 +2889,7 @@
         t: translateKeyOrPhrase,
         openModal: showLanguageModal,
         closeModal: closeLanguageModal,
+        getLocaleFlagBallHtml,
         syncRtlLayout: syncRtlCoordDisplayPosition,
         getDefaultDocumentTitle,
         isDefaultDocumentTitle,

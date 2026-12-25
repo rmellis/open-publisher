@@ -151,7 +151,11 @@ const BASE_PATTERNS = {
     'Sheet {0} - Back': 'Sheet {0} - Back',
     'Auto-detected: {0}': 'Auto-detected: {0}',
     'Pad to {0} Pages (+{1})': 'Pad to {0} Pages (+{1})',
-    'Auto (Region Default - {0})': 'Auto (Region Default - {0})'
+    'Auto (Region Default - {0})': 'Auto (Region Default - {0})',
+    'Resolving {0} image assets': 'Resolving {0} image assets',
+    'Decoding {0} WordArt objects': 'Decoding {0} WordArt objects',
+    'Importing {0} layout elements': 'Importing {0} layout elements',
+    'Error opening file: {0}': 'Error opening file: {0}'
 };
 
 const HTML_ENTITIES = {

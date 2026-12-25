@@ -3659,7 +3659,9 @@ window.decryptDocumentData = async function(encryptedObj, password) {
     };
 
     function isDefaultUntitledDocName(name) {
-        return /^(Untitled(\s+Publication)?|Publication\s*\d*)$/i.test(String(name || '').trim());
+        const clean = String(name || '').trim();
+        return /^(Untitled(\s+Publication)?|Publication\s*\d*)$/i.test(clean) ||
+            Boolean(window.OPI18n && typeof window.OPI18n.isDefaultDocumentTitle === 'function' && window.OPI18n.isDefaultDocumentTitle(clean));
     }
 
     function commitPendingDesktopRecentSave() {

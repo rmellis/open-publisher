@@ -136,6 +136,66 @@
       "contributors": [
         "OpenPublisher Community"
       ]
+    },
+    {
+      "code": "pl",
+      "nativeName": "Polski",
+      "englishName": "Polish",
+      "dir": "ltr",
+      "status": "community",
+      "contributors": [
+        "OpenPublisher Community"
+      ]
+    },
+    {
+      "code": "hi",
+      "nativeName": "हिन्दी",
+      "englishName": "Hindi",
+      "dir": "ltr",
+      "status": "community",
+      "contributors": [
+        "OpenPublisher Community"
+      ]
+    },
+    {
+      "code": "zh-cn",
+      "nativeName": "简体中文",
+      "englishName": "Simplified Chinese",
+      "dir": "ltr",
+      "status": "community",
+      "contributors": [
+        "OpenPublisher Community"
+      ]
+    },
+    {
+      "code": "ro",
+      "nativeName": "Română",
+      "englishName": "Romanian",
+      "dir": "ltr",
+      "status": "community",
+      "contributors": [
+        "OpenPublisher Community"
+      ]
+    },
+    {
+      "code": "tr",
+      "nativeName": "Türkçe",
+      "englishName": "Turkish",
+      "dir": "ltr",
+      "status": "community",
+      "contributors": [
+        "OpenPublisher Community"
+      ]
+    },
+    {
+      "code": "da",
+      "nativeName": "Dansk",
+      "englishName": "Danish",
+      "dir": "ltr",
+      "status": "community",
+      "contributors": [
+        "OpenPublisher Community"
+      ]
     }
   ]
 }

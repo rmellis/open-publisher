@@ -842,7 +842,7 @@ window.exportNativePDF = function() {
                     <input type="radio" name="op-pdf-mode" value="vector" ${isVector ? 'checked' : ''}>
                     <div>
                         <span class="op-pdf-opt-title">Vector Text &amp; Links PDF (Beta)</span>
-                        <span class="op-pdf-opt-desc">Selectable, searchable text and clickable hyperlinks with crisp vector typography across all 13 languages.</span>
+                        <span class="op-pdf-opt-desc">Selectable, searchable text and clickable hyperlinks with crisp vector typography across all 19 languages.</span>
                     </div>
                 </label>
 

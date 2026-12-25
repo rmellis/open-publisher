@@ -247,7 +247,11 @@
 
         if (opubData.isTemplate) {
             const titleEl = document.getElementById('doc-title');
-            if (titleEl) titleEl.innerText = 'Untitled Publication';
+            if (titleEl) {
+                titleEl.innerText = (window.OPI18n && typeof window.OPI18n.getDefaultDocumentTitle === 'function')
+                    ? window.OPI18n.getDefaultDocumentTitle(1)
+                    : 'Publication1';
+            }
             if (typeof window.notifyDesktopNewDocument === 'function') {
                 window.notifyDesktopNewDocument(true);
             }
