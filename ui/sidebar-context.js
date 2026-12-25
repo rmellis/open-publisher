@@ -1228,7 +1228,7 @@ function initBasicBorders() {
             top: ${inset}px;
             width: ${vW}px;
             height: ${vH}px;
-            z-index: ${layerAbove ? 2500 : 0};
+            z-index: ${layerAbove ? 2500 : 2};
             pointer-events: none !important;
         `;
         wrapper.innerHTML = `
@@ -1295,7 +1295,7 @@ function initBasicBorders() {
             const b = document.getElementById('native-blueprint-border');
             if (b) {
                 const layerAbove = !!aboveInput.checked;
-                b.style.zIndex = layerAbove ? '2500' : '0';
+                b.style.zIndex = layerAbove ? '2500' : '2';
                 if (layerAbove) {
                     b.setAttribute('data-border-above', 'true');
                     if (b.parentNode) b.parentNode.appendChild(b);

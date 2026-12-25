@@ -7429,8 +7429,11 @@
             window.restoreThemeFromSave();
         }
         const border = document.getElementById('native-blueprint-border');
-        if (border && border.style.zIndex !== '2') {
-            border.style.zIndex = '2';
+        if (border) {
+            const targetZ = border.getAttribute('data-border-above') === 'true' ? '2500' : '2';
+            if (border.style.zIndex !== targetZ) {
+                border.style.zIndex = targetZ;
+            }
         }
     }, 500);
 

@@ -165,7 +165,7 @@ Open Publisher is a free, open-source (GNU GPL v2) WYSIWYG desktop publishing ap
 <a id="why-openpublisher"></a>
 ## Why OpenPublisher?
 
-| Pillar | What You Get Today (v5.31.10+) |
+| Pillar | What You Get Today (v5.31.11+) |
 |---|---|
 | **Microsoft Publisher, PDF & Word Import** | Open and edit classic and modern **Microsoft Publisher (`.pub` / `.pubx`, 1995-2021)**, **PDF** (100% locally in your browser), and **Word (`.doc` / `.docx`)** files in Editable or Flattened mode with zero watermarks or trials. |
 | **Vector Text PDF & 384 DPI Print** | Choose **Opt-In Vector Text & Clickable Links PDF Export** (selectable/searchable text, live `<a href>` hyperlinks, Variable Fonts, CJK/RTL/Thai shaping, 150 DPI email-friendly or 384 DPI print-quality graphics) alongside 384 DPI print, Booklet imposition, and multi-up card/label sheets with crop marks. |
@@ -382,7 +382,7 @@ Expand any section below for the full specification tables, platform packages, f
 
 ### What Happened to the Experimental Gecko Windows Build?
 
-OpenPublisher previously tested an experimental Mozilla Gecko-based Windows shell. Because OpenPublisher is a 100% free, self-funded GNU GPL v2 project without commercial EV code-signing certificates, the unsigned 48 KB C# launcher triggered a transient cloud heuristic false positive (later cleared by Microsoft and Malwarebytes) that automated third-party scanners mirrored across VirusTotal. To keep binary reputation permanently clean, the experimental Gecko packages were retired, the proven NW.js Windows Installer and Portable builds (`5.1.4`) were restored and frozen, and desktop fixes (including the `v5.23.1` cold-start `.opub` fix and all subsequent updates through `v5.31.10+`) are delivered automatically through the web app while preserving the wrapper's 4-step atomic save system untouched.
+OpenPublisher previously tested an experimental Mozilla Gecko-based Windows shell. Because OpenPublisher is a 100% free, self-funded GNU GPL v2 project without commercial EV code-signing certificates, the unsigned 48 KB C# launcher triggered a transient cloud heuristic false positive (later cleared by Microsoft and Malwarebytes) that automated third-party scanners mirrored across VirusTotal. To keep binary reputation permanently clean, the experimental Gecko packages were retired, the proven NW.js Windows Installer and Portable builds (`5.1.4`) were restored and frozen, and desktop fixes (including the `v5.23.1` cold-start `.opub` fix and all subsequent updates through `v5.31.11+`) are delivered automatically through the web app while preserving the wrapper's 4-step atomic save system untouched.
 
 ### macOS
 

@@ -3838,7 +3838,8 @@ if (!window._sliderFillListenerInstalled) {
             const content = wrapper.querySelector('.element-content');
             if (content) content.style.setProperty('pointer-events', 'none', 'important');
 
-            if (wrapper.style.zIndex !== '2') wrapper.style.zIndex = '2';
+            const targetZ = wrapper.getAttribute('data-border-above') === 'true' ? '2500' : '2';
+            if (wrapper.style.zIndex !== targetZ) wrapper.style.zIndex = targetZ;
 
             // Recursively lock children
             Array.from(wrapper.querySelectorAll('*')).forEach(child => {
