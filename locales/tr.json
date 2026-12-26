@@ -29,7 +29,18 @@
     "lang.close": "Bitti",
     "help.nav_forward": "İleri",
     "ribbon.picture_placeholder": "Yer Tutucu",
-    "doc.default_title": "Yayın{0}"
+    "doc.default_title": "Yayın{0}",
+    "lang.request_card_title": "Dil İste",
+    "lang.request_card_subtitle": "Dilinizi göremiyor musunuz? Bize bildirin",
+    "lang.request_modal_title": "Yeni Bir Dil İste",
+    "lang.request_modal_subtitle": "OpenPublisher içinde görmek istediğiniz dili seçin veya yazın. GitHub hesabı gerekmez.",
+    "lang.request_input_label": "Dil",
+    "lang.request_input_placeholder": "Bir dil yazın veya seçin (örn. Yunanca, Malayca, Çekçe)...",
+    "lang.request_notes_label": "İsteğe Bağlı Notlar",
+    "lang.request_notes_placeholder": "Alfabe/bölge tercihi veya incelemeye yardımcı olmak isterseniz bize bildirin...",
+    "lang.request_submit_github": "GitHub üzerinden iste",
+    "lang.request_submit_email": "GitHub yok mu? info@openpublisher.app adresine e-posta gönderin",
+    "lang.request_validation": "Lütfen önce bir dil adı girin veya seçin."
   },
   "patterns": {
     "Page {0} of {1}": "Sayfa {0} / {1}",
@@ -4826,7 +4837,7 @@
       "Select text or a text box and click": "Metni veya bir metin kutusunu seçin ve tıklayın:",
       "Select the TOC box and use": "İçindekiler kutusunu seçin ve kullanın:",
       "Select Top Border": "Üst Kenarlığı Seç",
-      "Selectable, searchable text and clickable hyperlinks with crisp vector typography across all 19 languages.": "19 dilin tamamında keskin vektör tipografiyle seçilebilir, aranabilir metin ve tıklanabilir köprüler.",
+      "Selectable, searchable text and clickable hyperlinks with crisp vector typography across all 20 languages.": "20 dilin tamamında keskin vektör tipografiyle seçilebilir, aranabilir metin ve tıklanabilir köprüler.",
       "Selected Box": "Seçili Kutu",
       "Selected Element Colors & Gradients": "Seçili Öğe Renkleri ve Gradyanları",
       "Selected Objects (Auto Margin for 1)": "Seçili Nesneler (1 için Otomatik Kenar Boşluğu)",

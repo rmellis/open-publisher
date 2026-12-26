@@ -29,7 +29,18 @@
     "lang.close": "Udført",
     "help.nav_forward": "Frem",
     "ribbon.picture_placeholder": "Pladsholder",
-    "doc.default_title": "Publikation{0}"
+    "doc.default_title": "Publikation{0}",
+    "lang.request_card_title": "Anmod om et sprog",
+    "lang.request_card_subtitle": "Mangler dit sprog? Giv os besked",
+    "lang.request_modal_title": "Anmod om et nyt sprog",
+    "lang.request_modal_subtitle": "Vælg eller skriv det sprog, du gerne vil se i OpenPublisher. Ingen GitHub-konto påkrævet.",
+    "lang.request_input_label": "Sprog",
+    "lang.request_input_placeholder": "Skriv eller vælg et sprog (f.eks. græsk, malajisk, tjekkisk)...",
+    "lang.request_notes_label": "Valgfrie noter",
+    "lang.request_notes_placeholder": "Skrift-/regionspræference, eller fortæl os, hvis du vil hjælpe med gennemgang...",
+    "lang.request_submit_github": "Anmod på GitHub",
+    "lang.request_submit_email": "Ingen GitHub? Send e-mail til info@openpublisher.app",
+    "lang.request_validation": "Indtast eller vælg et sprognavn først."
   },
   "patterns": {
     "Page {0} of {1}": "Side {0} af {1}",
@@ -4826,7 +4837,7 @@
       "Select text or a text box and click": "Marker tekst eller et tekstfelt, og klik på",
       "Select the TOC box and use": "Marker indholdsfortegnelsesfeltet, og brug",
       "Select Top Border": "Vælg øverste kant",
-      "Selectable, searchable text and clickable hyperlinks with crisp vector typography across all 19 languages.": "Markerbar, søgbar tekst og klikbare hyperlinks med skarp vektortypografi på alle 19 sprog.",
+      "Selectable, searchable text and clickable hyperlinks with crisp vector typography across all 20 languages.": "Markerbar, søgbar tekst og klikbare hyperlinks med skarp vektortypografi på alle 20 sprog.",
       "Selected Box": "Markeret felt",
       "Selected Element Colors & Gradients": "Farver og farveforløb for markeret element",
       "Selected Objects (Auto Margin for 1)": "Markerede objekter (auto-margen for 1)",

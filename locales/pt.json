@@ -25,7 +25,18 @@
     "lang.close": "Concluído",
     "help.nav_forward": "Avançar",
     "ribbon.picture_placeholder": "Espaço reservado",
-    "doc.default_title": "Publicação{0}"
+    "doc.default_title": "Publicação{0}",
+    "lang.request_card_title": "Solicitar um idioma",
+    "lang.request_card_subtitle": "Não encontrou o seu? Avise-nos",
+    "lang.request_modal_title": "Solicitar um novo idioma",
+    "lang.request_modal_subtitle": "Escolha ou digite o idioma que gostaria de ver no OpenPublisher. Não é necessária conta no GitHub.",
+    "lang.request_input_label": "Idioma",
+    "lang.request_input_placeholder": "Digite ou escolha um idioma (ex.: grego, malaio, tcheco)...",
+    "lang.request_notes_label": "Observações opcionais",
+    "lang.request_notes_placeholder": "Preferência de escrita ou região, ou informe se gostaria de ajudar na revisão...",
+    "lang.request_submit_github": "Solicitar no GitHub",
+    "lang.request_submit_email": "Sem GitHub? Envie e-mail para info@openpublisher.app",
+    "lang.request_validation": "Digite ou selecione primeiro o nome de um idioma."
   },
   "patterns": {
     "Page {0} of {1}": "Página {0} de {1}",
@@ -4822,7 +4833,7 @@
       "Select text or a text box and click": "Selecione um texto ou uma caixa de texto e clique em",
       "Select the TOC box and use": "Selecione a caixa do sumário e use",
       "Select Top Border": "Selecionar borda superior",
-      "Selectable, searchable text and clickable hyperlinks with crisp vector typography across all 19 languages.": "Texto selecionável e pesquisável e hiperlinks clicáveis com tipografia vetorial nítida em todos os 19 idiomas.",
+      "Selectable, searchable text and clickable hyperlinks with crisp vector typography across all 20 languages.": "Texto selecionável e pesquisável e hiperlinks clicáveis com tipografia vetorial nítida em todos os 20 idiomas.",
       "Selected Box": "Caixa selecionada",
       "Selected Element Colors & Gradients": "Cores e gradientes do elemento selecionado",
       "Selected Objects (Auto Margin for 1)": "Objetos selecionados (margem automática para 1)",

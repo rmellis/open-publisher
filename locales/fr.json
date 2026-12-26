@@ -25,7 +25,18 @@
     "lang.close": "Terminé",
     "help.nav_forward": "Suivant",
     "ribbon.picture_placeholder": "Espace réservé",
-    "doc.default_title": "Composition{0}"
+    "doc.default_title": "Composition{0}",
+    "lang.request_card_title": "Demander une langue",
+    "lang.request_card_subtitle": "La vôtre manque ? Dites-le-nous",
+    "lang.request_modal_title": "Demander une nouvelle langue",
+    "lang.request_modal_subtitle": "Choisissez ou saisissez la langue que vous souhaitez voir dans OpenPublisher. Aucun compte GitHub requis.",
+    "lang.request_input_label": "Langue",
+    "lang.request_input_placeholder": "Saisissez ou choisissez une langue (ex. grec, malais, tchèque)...",
+    "lang.request_notes_label": "Notes facultatives",
+    "lang.request_notes_placeholder": "Préférence d'écriture ou de région, ou indiquez si vous souhaitez aider à relire...",
+    "lang.request_submit_github": "Demander sur GitHub",
+    "lang.request_submit_email": "Pas de GitHub ? Écrivez à info@openpublisher.app",
+    "lang.request_validation": "Veuillez d'abord saisir ou sélectionner une langue."
   },
   "patterns": {
     "Page {0} of {1}": "Page {0} sur {1}",
@@ -4822,7 +4833,7 @@
       "Select text or a text box and click": "Sélectionnez du texte ou une zone de texte et cliquez sur",
       "Select the TOC box and use": "Sélectionnez la zone de sommaire et utilisez",
       "Select Top Border": "Sélectionner la bordure supérieure",
-      "Selectable, searchable text and clickable hyperlinks with crisp vector typography across all 19 languages.": "Texte sélectionnable et consultable par recherche, liens hypertextes cliquables et typographie vectorielle nette dans les 19 langues.",
+      "Selectable, searchable text and clickable hyperlinks with crisp vector typography across all 20 languages.": "Texte sélectionnable et consultable par recherche, liens hypertextes cliquables et typographie vectorielle nette dans les 20 langues.",
       "Selected Box": "Zone sélectionnée",
       "Selected Element Colors & Gradients": "Couleurs et dégradés de l'élément sélectionné",
       "Selected Objects (Auto Margin for 1)": "Objets sélectionnés (marge auto pour 1)",

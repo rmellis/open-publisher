@@ -25,7 +25,18 @@
     "lang.close": "Fertig",
     "help.nav_forward": "Vorwärts",
     "ribbon.picture_placeholder": "Platzhalter",
-    "doc.default_title": "Publikation{0}"
+    "doc.default_title": "Publikation{0}",
+    "lang.request_card_title": "Sprache anfragen",
+    "lang.request_card_subtitle": "Ihre Sprache fehlt? Geben Sie uns Bescheid",
+    "lang.request_modal_title": "Neue Sprache anfragen",
+    "lang.request_modal_subtitle": "Wählen oder tippen Sie die Sprache, die Sie sich in OpenPublisher wünschen. Kein GitHub-Konto erforderlich.",
+    "lang.request_input_label": "Sprache",
+    "lang.request_input_placeholder": "Sprache eingeben oder wählen (z. B. Griechisch, Malaiisch, Tschechisch)...",
+    "lang.request_notes_label": "Optionale Hinweise",
+    "lang.request_notes_placeholder": "Bevorzugte Schrift/Region, oder sagen Sie uns, ob Sie beim Korrekturlesen helfen möchten...",
+    "lang.request_submit_github": "Auf GitHub anfragen",
+    "lang.request_submit_email": "Kein GitHub? E-Mail an info@openpublisher.app",
+    "lang.request_validation": "Bitte geben Sie zuerst eine Sprache ein oder wählen Sie eine aus."
   },
   "patterns": {
     "Page {0} of {1}": "Seite {0} von {1}",
@@ -4822,7 +4833,7 @@
       "Select text or a text box and click": "Markieren Sie Text oder ein Textfeld und klicken Sie auf",
       "Select the TOC box and use": "Wählen Sie das Inhaltsverzeichnis aus und verwenden Sie",
       "Select Top Border": "Oberen Rahmen auswählen",
-      "Selectable, searchable text and clickable hyperlinks with crisp vector typography across all 19 languages.": "Markierbarer, durchsuchbarer Text und anklickbare Hyperlinks mit gestochen scharfer Vektortypografie in allen 19 Sprachen.",
+      "Selectable, searchable text and clickable hyperlinks with crisp vector typography across all 20 languages.": "Markierbarer, durchsuchbarer Text und anklickbare Hyperlinks mit gestochen scharfer Vektortypografie in allen 20 Sprachen.",
       "Selected Box": "Ausgewähltes Feld",
       "Selected Element Colors & Gradients": "Farben & Verläufe des ausgewählten Elements",
       "Selected Objects (Auto Margin for 1)": "Ausgewählte Objekte (Auto-Rand bei 1)",

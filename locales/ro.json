@@ -29,7 +29,18 @@
     "lang.close": "Gata",
     "help.nav_forward": "Înainte",
     "ribbon.picture_placeholder": "Substituent",
-    "doc.default_title": "Publicație{0}"
+    "doc.default_title": "Publicație{0}",
+    "lang.request_card_title": "Solicită o limbă",
+    "lang.request_card_subtitle": "Nu o găsești pe a ta? Spune-ne",
+    "lang.request_modal_title": "Solicită o limbă nouă",
+    "lang.request_modal_subtitle": "Alege sau tastează limba pe care dorești să o vezi în OpenPublisher. Nu este necesar un cont GitHub.",
+    "lang.request_input_label": "Limbă",
+    "lang.request_input_placeholder": "Tastează sau alege o limbă (de ex. greacă, malaeză, cehă)...",
+    "lang.request_notes_label": "Note opționale",
+    "lang.request_notes_placeholder": "Preferință de scriere/regiune sau spune-ne dacă dorești să ajuți la revizuire...",
+    "lang.request_submit_github": "Solicită pe GitHub",
+    "lang.request_submit_email": "Fără GitHub? Trimite e-mail la info@openpublisher.app",
+    "lang.request_validation": "Te rugăm să introduci sau să selectezi mai întâi numele unei limbi."
   },
   "patterns": {
     "Page {0} of {1}": "Pagina {0} din {1}",
@@ -4826,7 +4837,7 @@
       "Select text or a text box and click": "Selectați textul și apăsați",
       "Select the TOC box and use": "Selectați caseta cuprinsului și folosiți",
       "Select Top Border": "Selectează bordura de sus",
-      "Selectable, searchable text and clickable hyperlinks with crisp vector typography across all 19 languages.": "Text selectabil, de căutat și linkuri active cu tipografie vectorială clară în toate cele 19 limbi.",
+      "Selectable, searchable text and clickable hyperlinks with crisp vector typography across all 20 languages.": "Text selectabil, de căutat și linkuri active cu tipografie vectorială clară în toate cele 20 limbi.",
       "Selected Box": "Caseta selectată",
       "Selected Element Colors & Gradients": "Culori și gradienți element selectat",
       "Selected Objects (Auto Margin for 1)": "Obiecte selectate (margini automate pt. 1)",

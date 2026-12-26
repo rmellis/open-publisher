@@ -25,7 +25,18 @@
     "lang.close": "Gotowe",
     "help.nav_forward": "Dalej",
     "ribbon.picture_placeholder": "Miejsce na obraz",
-    "doc.default_title": "Publikacja{0}"
+    "doc.default_title": "Publikacja{0}",
+    "lang.request_card_title": "Zaproponuj język",
+    "lang.request_card_subtitle": "Nie widzisz swojego? Daj nam znać",
+    "lang.request_modal_title": "Zaproponuj nowy język",
+    "lang.request_modal_subtitle": "Wybierz lub wpisz język, który chcesz zobaczyć w OpenPublisher. Konto GitHub nie jest wymagane.",
+    "lang.request_input_label": "Język",
+    "lang.request_input_placeholder": "Wpisz lub wybierz język (np. grecki, malajski, czeski)...",
+    "lang.request_notes_label": "Opcjonalne uwagi",
+    "lang.request_notes_placeholder": "Preferowany zapis/region lub daj znać, jeśli chcesz pomóc w weryfikacji...",
+    "lang.request_submit_github": "Zgłoś na GitHubie",
+    "lang.request_submit_email": "Brak konta GitHub? Napisz na info@openpublisher.app",
+    "lang.request_validation": "Najpierw wpisz lub wybierz nazwę języka."
   },
   "patterns": {
     "Page {0} of {1}": "Strona {0} z {1}",
@@ -4822,7 +4833,7 @@
       "Select text or a text box and click": "Zaznacz tekst lub pole tekstowe i kliknij",
       "Select the TOC box and use": "Zaznacz pole spisu treści i użyj",
       "Select Top Border": "Zaznacz górne obramowanie",
-      "Selectable, searchable text and clickable hyperlinks with crisp vector typography across all 19 languages.": "Zaznaczalny, przeszukiwalny tekst i klikalne hiperłącza z ostrą wektorową typografią we wszystkich 19 językach.",
+      "Selectable, searchable text and clickable hyperlinks with crisp vector typography across all 20 languages.": "Zaznaczalny, przeszukiwalny tekst i klikalne hiperłącza z ostrą wektorową typografią we wszystkich 20 językach.",
       "Selected Box": "Zaznaczone pole",
       "Selected Element Colors & Gradients": "Kolory i gradienty zaznaczonego elementu",
       "Selected Objects (Auto Margin for 1)": "Zaznaczone obiekty (margines dla 1)",

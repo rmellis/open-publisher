@@ -25,7 +25,18 @@
     "lang.close": "تم",
     "help.nav_forward": "التالي",
     "ribbon.picture_placeholder": "عنصر نائب للصورة",
-    "doc.default_title": "المنشور {0}"
+    "doc.default_title": "المنشور {0}",
+    "lang.request_card_title": "طلب لغة جديدة",
+    "lang.request_card_subtitle": "لم تجد لغتك؟ أخبرنا بذلك",
+    "lang.request_modal_title": "طلب لغة جديدة",
+    "lang.request_modal_subtitle": "اختر أو اكتب اللغة التي تود رؤيتها في OpenPublisher. لا يلزم وجود حساب GitHub.",
+    "lang.request_input_label": "اللغة",
+    "lang.request_input_placeholder": "اكتب أو اختر لغة (مثل اليونانية، الملايوية، التشيكية)...",
+    "lang.request_notes_label": "ملاحظات اختيارية",
+    "lang.request_notes_placeholder": "تفضيل الخط أو المنطقة، أو أخبرنا إذا كنت ترغب في المساعدة بالمراجعة...",
+    "lang.request_submit_github": "الطلب عبر GitHub",
+    "lang.request_submit_email": "لا تملك GitHub؟ راسل info@openpublisher.app",
+    "lang.request_validation": "يرجى إدخال اسم اللغة أو اختياره أولاً."
   },
   "patterns": {
     "Page {0} of {1}": "صفحة {0} من {1}",
@@ -4822,7 +4833,7 @@
       "Select text or a text box and click": "حدد نصاً أو مربع نص وانقر على",
       "Select the TOC box and use": "حدد مربع TOC واستخدم",
       "Select Top Border": "تحديد الحد العلوي",
-      "Selectable, searchable text and clickable hyperlinks with crisp vector typography across all 19 languages.": "نص قابل للتحديد والبحث وروابط تشعبية قابلة للنقر مع خطوط متجهية حادة بجميع اللغات الـ 19.",
+      "Selectable, searchable text and clickable hyperlinks with crisp vector typography across all 20 languages.": "نص قابل للتحديد والبحث وروابط تشعبية قابلة للنقر مع خطوط متجهية حادة بجميع اللغات الـ 20.",
       "Selected Box": "المربع المحدد",
       "Selected Element Colors & Gradients": "ألوان وتدرجات العنصر المحدد",
       "Selected Objects (Auto Margin for 1)": "الكائنات المحددة (هامش تلقائي لكائن واحد)",

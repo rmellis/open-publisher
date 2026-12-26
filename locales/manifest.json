@@ -196,6 +196,16 @@
       "contributors": [
         "OpenPublisher Community"
       ]
+    },
+    {
+      "code": "el",
+      "nativeName": "Ελληνικά",
+      "englishName": "Greek",
+      "dir": "ltr",
+      "status": "community",
+      "contributors": [
+        "OpenPublisher Community"
+      ]
     }
   ]
 }

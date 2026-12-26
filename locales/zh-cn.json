@@ -29,7 +29,18 @@
     "lang.close": "完成",
     "help.nav_forward": "前进",
     "ribbon.picture_placeholder": "占位符",
-    "doc.default_title": "出版物{0}"
+    "doc.default_title": "出版物{0}",
+    "lang.request_card_title": "请求添加语言",
+    "lang.request_card_subtitle": "没有看到您的语言？告诉我们",
+    "lang.request_modal_title": "请求添加新语言",
+    "lang.request_modal_subtitle": "选择或输入您希望在 OpenPublisher 中看到的语言。无需 GitHub 账号。",
+    "lang.request_input_label": "语言",
+    "lang.request_input_placeholder": "输入或选择语言（例如 希腊语、马来语、捷克语）...",
+    "lang.request_notes_label": "可选说明",
+    "lang.request_notes_placeholder": "文字或地区偏好，或告诉我们您是否愿意协助校对...",
+    "lang.request_submit_github": "在 GitHub 上请求",
+    "lang.request_submit_email": "没有 GitHub？发邮件至 info@openpublisher.app",
+    "lang.request_validation": "请先输入或选择语言名称。"
   },
   "patterns": {
     "Page {0} of {1}": "第 {0} 页，共 {1} 页",
@@ -4826,7 +4837,7 @@
       "Select text or a text box and click": "选中文字或文本框并点击",
       "Select the TOC box and use": "选中目录框并使用",
       "Select Top Border": "选择上框线",
-      "Selectable, searchable text and clickable hyperlinks with crisp vector typography across all 19 languages.": "提供可选中、可搜索的文字与可点击超链接，在所有 19 种语言中呈现锐利矢量排版。",
+      "Selectable, searchable text and clickable hyperlinks with crisp vector typography across all 20 languages.": "提供可选中、可搜索的文字与可点击超链接，在所有 20 种语言中呈现锐利矢量排版。",
       "Selected Box": "已选文本框",
       "Selected Element Colors & Gradients": "所选元素的颜色与渐变",
       "Selected Objects (Auto Margin for 1)": "所选对象（单选时相对页边距）",

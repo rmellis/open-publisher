@@ -172,6 +172,14 @@
                 dir: 'ltr',
                 status: 'community',
                 contributors: ['OpenPublisher Community']
+            },
+            {
+                code: 'el',
+                nativeName: 'Ελληνικά',
+                englishName: 'Greek',
+                dir: 'ltr',
+                status: 'community',
+                contributors: ['OpenPublisher Community']
             }
         ]
     };
@@ -195,7 +203,18 @@
         'lang.close': 'Done',
         'help.nav_forward': 'Forward',
         'ribbon.picture_placeholder': 'Placeholder',
-        'doc.default_title': 'Publication{0}'
+        'doc.default_title': 'Publication{0}',
+        'lang.request_card_title': 'Request a Language',
+        'lang.request_card_subtitle': "Don't see yours? Let us know",
+        'lang.request_modal_title': 'Request a New Language',
+        'lang.request_modal_subtitle': 'Pick or type the language you would like to see in OpenPublisher. No GitHub account required.',
+        'lang.request_input_label': 'Language',
+        'lang.request_input_placeholder': 'Type or choose a language (e.g. Greek, Malay, Czech)...',
+        'lang.request_notes_label': 'Optional Notes',
+        'lang.request_notes_placeholder': 'Script/region preference, or let us know if you would like to help review...',
+        'lang.request_submit_github': 'Request on GitHub',
+        'lang.request_submit_email': 'No GitHub? Email info@openpublisher.app',
+        'lang.request_validation': 'Please enter or select a language name first.'
     };
 
     // Strict Safe-Zone Exclusions: NEVER translate or observe text inside user canvas, font lists, or editable content
@@ -812,6 +831,7 @@
     const LOCALE_ALIASES = {
         tl: 'fil',
         in: 'id',
+        gr: 'el',
         zh: 'zh-cn',
         'zh-cn': 'zh-cn',
         'zh-sg': 'zh-cn',
@@ -1951,7 +1971,8 @@
         'प्रकाशन{0}',
         '出版物{0}',
         'Publicație{0}',
-        'Yayın{0}'
+        'Yayın{0}',
+        'Δημοσίευση{0}'
     ];
 
     function escapeRegexLiteral(str) {
@@ -2293,6 +2314,16 @@
             '<rect width="36" height="36" fill="#C8102E"/>',
             '<rect x="11.5" y="0" width="4" height="36" fill="#FFFFFF"/>',
             '<rect x="0" y="16" width="36" height="4" fill="#FFFFFF"/>'
+        ].join(''),
+        el: () => [
+            '<rect width="36" height="36" fill="#0D5EAF"/>',
+            '<rect x="0" y="4" width="36" height="4" fill="#FFFFFF"/>',
+            '<rect x="0" y="12" width="36" height="4" fill="#FFFFFF"/>',
+            '<rect x="0" y="20" width="36" height="4" fill="#FFFFFF"/>',
+            '<rect x="0" y="28" width="36" height="4" fill="#FFFFFF"/>',
+            '<rect x="0" y="0" width="20" height="20" fill="#0D5EAF"/>',
+            '<rect x="8" y="0" width="4" height="20" fill="#FFFFFF"/>',
+            '<rect x="0" y="8" width="20" height="4" fill="#FFFFFF"/>'
         ].join('')
     };
 
@@ -2364,8 +2395,309 @@
         return { filteredLocales, showAuto };
     }
 
+    const REQUESTABLE_WORLD_LANGUAGES = [
+        'Greek (Ελληνικά)',
+        'Malay (Bahasa Melayu)',
+        'Czech (Čeština)',
+        'Hungarian (Magyar)',
+        'Swedish (Svenska)',
+        'Serbian (Srpski)',
+        'Korean (한국어)',
+        'Vietnamese (Tiếng Việt)',
+        'Traditional Chinese (繁體中文)',
+        'Norwegian (Norsk)',
+        'Finnish (Suomi)',
+        'Bulgarian (Български)',
+        'Croatian (Hrvatski)',
+        'Slovak (Slovenčina)',
+        'Slovenian (Slovenščina)',
+        'Lithuanian (Lietuvių)',
+        'Latvian (Latviešu)',
+        'Estonian (Eesti)',
+        'Catalan (Català)',
+        'Hebrew (עברית)',
+        'Persian (فارسی)',
+        'Urdu (اردو)',
+        'Bengali (বাংলা)',
+        'Tamil (தமிழ்)',
+        'Telugu (తెలుగు)',
+        'Marathi (मराठी)',
+        'Gujarati (ગુજરાતી)',
+        'Punjabi (ਪੰਜਾਬੀ)',
+        'Kannada (ಕನ್ನಡ)',
+        'Malayalam (മലയാളം)',
+        'Swahili (Kiswahili)',
+        'Afrikaans',
+        'Amharic (አማርኛ)',
+        'Khmer (ខ្មែរ)',
+        'Lao (ລາວ)',
+        'Burmese (မြန်မာ)',
+        'Mongolian (Монгол)',
+        'Nepali (नेपाली)',
+        'Sinhala (සිංහල)',
+        'Georgian (ქართული)',
+        'Armenian (Հայերեն)',
+        'Azerbaijani (Azərbaycan)',
+        'Kazakh (Қазақша)',
+        'Uzbek (O\'zbek)',
+        'Albanian (Shqip)',
+        'Bosnian (Bosanski)',
+        'Macedonian (Македонски)',
+        'Icelandic (Íslenska)',
+        'Irish (Gaeilge)',
+        'Welsh (Cymraeg)',
+        'Scottish Gaelic (Gàidhlig)',
+        'Basque (Euskara)',
+        'Galician (Galego)',
+        'Maltese (Malti)',
+        'Luxembourgish (Lëtzebuergesch)',
+        'Esperanto',
+        'Cantonese (粵語)',
+        'Cebuano',
+        'Javanese (Basa Jawa)',
+        'Hausa',
+        'Yoruba',
+        'Zulu (isiZulu)',
+        'Somali (Soomaali)',
+        'Pashto (پښتو)',
+        'Kurdish (Kurdî)'
+    ];
+
+    function getRequestableLanguageSuggestions() {
+        const locales = (manifestData && Array.isArray(manifestData.locales))
+            ? manifestData.locales
+            : FALLBACK_MANIFEST.locales;
+        const existingEnglish = new Set(
+            locales
+                .map((loc) => String((loc && loc.englishName) || '').trim().toLowerCase())
+                .filter(Boolean)
+        );
+        return REQUESTABLE_WORLD_LANGUAGES.filter((entry) => {
+            const eng = String(entry).split('(')[0].trim().toLowerCase();
+            if (!eng || existingEnglish.has(eng)) return false;
+            if (eng === 'russian') return false;
+            return true;
+        });
+    }
+
+    function buildLanguageRequestUrls(lang, notes) {
+        const cleanLang = String(lang || '').trim();
+        const cleanNotes = String(notes || '').trim();
+        const browserLocale = (typeof navigator !== 'undefined' && navigator.language)
+            ? navigator.language
+            : 'unknown';
+        const isDesktop = !!(
+            window.OP_Desktop_API ||
+            window.nw ||
+            (typeof navigator !== 'undefined' && navigator.userAgent && /nwjs|electron/i.test(navigator.userAgent))
+        );
+        const platform = isDesktop ? 'Desktop App' : 'Web Browser';
+        const bodyLines = [
+            `Requested Language: ${cleanLang}`
+        ];
+        if (cleanNotes) {
+            bodyLines.push(`Notes: ${cleanNotes}`);
+        }
+        bodyLines.push(`Detected Browser Locale: ${browserLocale}`);
+        bodyLines.push(`Platform: ${platform}`);
+        const body = bodyLines.join('\n');
+
+        const githubUrl = `https://github.com/rmellis/open-publisher/issues/new?labels=enhancement&title=${encodeURIComponent('[Language Request] ' + cleanLang)}&body=${encodeURIComponent(body)}`;
+        const emailUrl = `mailto:info@openpublisher.app?subject=${encodeURIComponent('OpenPublisher Language Request: ' + cleanLang)}&body=${encodeURIComponent(body)}`;
+        return { githubUrl, emailUrl, body };
+    }
+
+    function buildLanguageRequestCardHtml(opts) {
+        const isEmptyState = !!(opts && opts.isEmptyState);
+        const prefill = (opts && opts.prefill) ? String(opts.prefill).trim() : '';
+        const titleTxt = translateKeyOrPhrase('lang.request_card_title');
+        const subtitleTxt = translateKeyOrPhrase('lang.request_card_subtitle');
+        return `
+            <button type="button"
+                class="op-lang-option-card op-lang-request-card${isEmptyState ? ' op-lang-request-card-empty' : ''}"
+                data-lang-request="true"
+                data-lang-prefill="${escapeHtml(prefill)}">
+                <div class="op-lang-option-icon op-lang-request-icon" aria-hidden="true"><i class="fas fa-plus"></i></div>
+                <div class="op-lang-option-body">
+                    <div class="op-lang-option-title-row">
+                        <span class="op-lang-option-name">${escapeHtml(titleTxt)}</span>
+                    </div>
+                    <div class="op-lang-option-en">${escapeHtml(subtitleTxt)}</div>
+                </div>
+            </button>
+        `;
+    }
+
+    function closeLanguageRequestDialog() {
+        const reqOverlay = document.getElementById('op-lang-request-overlay');
+        if (reqOverlay) {
+            reqOverlay.style.display = 'none';
+            reqOverlay.innerHTML = '';
+        }
+    }
+
+    function openLanguageRequestDialog(prefillQuery) {
+        const prefill = String(prefillQuery || '').trim();
+        let reqOverlay = document.getElementById('op-lang-request-overlay');
+        if (!reqOverlay) {
+            reqOverlay = document.createElement('div');
+            reqOverlay.id = 'op-lang-request-overlay';
+            reqOverlay.className = 'op-lang-request-overlay';
+            reqOverlay.setAttribute('data-html2canvas-ignore', 'true');
+            reqOverlay.setAttribute('data-no-i18n', 'true');
+            reqOverlay.addEventListener('mousedown', (e) => {
+                if (e.target === reqOverlay) closeLanguageRequestDialog();
+            });
+            document.body.appendChild(reqOverlay);
+        }
+
+        const titleTxt = translateKeyOrPhrase('lang.request_modal_title');
+        const subtitleTxt = translateKeyOrPhrase('lang.request_modal_subtitle');
+        const inputLabel = translateKeyOrPhrase('lang.request_input_label');
+        const inputPlaceholder = translateKeyOrPhrase('lang.request_input_placeholder');
+        const notesLabel = translateKeyOrPhrase('lang.request_notes_label');
+        const notesPlaceholder = translateKeyOrPhrase('lang.request_notes_placeholder');
+        const githubBtnTxt = translateKeyOrPhrase('lang.request_submit_github');
+        const emailBtnTxt = translateKeyOrPhrase('lang.request_submit_email');
+        const validationTxt = translateKeyOrPhrase('lang.request_validation');
+        const closeTxt = translateKeyOrPhrase('Close');
+
+        const suggestionsHtml = getRequestableLanguageSuggestions()
+            .map((lang) => `<option value="${escapeHtml(lang)}"></option>`)
+            .join('');
+
+        reqOverlay.innerHTML = `
+            <div class="op-lang-modal-card op-lang-request-dialog" role="dialog" aria-modal="true" aria-labelledby="op-lang-request-heading" data-no-i18n="true">
+                <div class="op-lang-modal-header op-lang-request-header">
+                    <div class="op-lang-modal-title-wrap">
+                        <span class="op-lang-modal-globe"><i class="fas fa-language"></i></span>
+                        <h3 id="op-lang-request-heading" class="op-lang-modal-title">${escapeHtml(titleTxt)}</h3>
+                    </div>
+                    <div class="op-dialog-header-actions">
+                        <button type="button" class="custom-dialog-close op-lang-request-close-x" title="${escapeHtml(closeTxt)}" aria-label="${escapeHtml(closeTxt)}">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="op-lang-request-body">
+                    <p class="op-lang-modal-subtitle">${escapeHtml(subtitleTxt)}</p>
+                    <div class="op-lang-request-field">
+                        <label class="op-lang-request-label" for="op-lang-request-input">${escapeHtml(inputLabel)}</label>
+                        <input type="text"
+                            id="op-lang-request-input"
+                            class="op-lang-request-input"
+                            list="op-lang-request-datalist"
+                            value="${escapeHtml(prefill)}"
+                            placeholder="${escapeHtml(inputPlaceholder)}"
+                            autocomplete="off" />
+                        <datalist id="op-lang-request-datalist">${suggestionsHtml}</datalist>
+                    </div>
+                    <div class="op-lang-request-field">
+                        <label class="op-lang-request-label" for="op-lang-request-notes">${escapeHtml(notesLabel)}</label>
+                        <textarea id="op-lang-request-notes"
+                            class="op-lang-request-textarea"
+                            rows="3"
+                            placeholder="${escapeHtml(notesPlaceholder)}"></textarea>
+                    </div>
+                    <div id="op-lang-request-error" class="op-lang-request-error" role="alert" style="display: none;"></div>
+                </div>
+                <div class="op-lang-modal-footer op-lang-request-footer">
+                    <button type="button" id="op-lang-request-github-btn" class="btn-primary op-lang-request-github-btn">
+                        <i class="fab fa-github" aria-hidden="true"></i>
+                        <span>${escapeHtml(githubBtnTxt)}</span>
+                    </button>
+                    <button type="button" id="op-lang-request-email-btn" class="op-lang-request-email-btn">
+                        <i class="fas fa-envelope" aria-hidden="true"></i>
+                        <span>${escapeHtml(emailBtnTxt)}</span>
+                    </button>
+                </div>
+            </div>
+        `;
+
+        reqOverlay.style.display = 'flex';
+
+        const closeX = reqOverlay.querySelector('.op-lang-request-close-x');
+        const langInput = reqOverlay.querySelector('#op-lang-request-input');
+        const notesInput = reqOverlay.querySelector('#op-lang-request-notes');
+        const errorEl = reqOverlay.querySelector('#op-lang-request-error');
+        const githubBtn = reqOverlay.querySelector('#op-lang-request-github-btn');
+        const emailBtn = reqOverlay.querySelector('#op-lang-request-email-btn');
+
+        if (closeX) {
+            closeX.addEventListener('click', closeLanguageRequestDialog);
+        }
+
+        const clearError = () => {
+            if (errorEl) {
+                errorEl.style.display = 'none';
+                errorEl.textContent = '';
+            }
+        };
+
+        const readValidatedInput = () => {
+            const langVal = langInput ? String(langInput.value || '').trim() : '';
+            const notesVal = notesInput ? String(notesInput.value || '').trim() : '';
+            if (!langVal) {
+                if (errorEl) {
+                    errorEl.textContent = validationTxt;
+                    errorEl.style.display = 'block';
+                }
+                if (langInput && typeof langInput.focus === 'function') langInput.focus();
+                return null;
+            }
+            clearError();
+            return { langVal, notesVal };
+        };
+
+        if (langInput) {
+            langInput.addEventListener('input', clearError);
+            langInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && githubBtn) {
+                    e.preventDefault();
+                    githubBtn.click();
+                }
+            });
+            if (typeof langInput.focus === 'function') {
+                setTimeout(() => {
+                    try { langInput.focus(); } catch (_) {}
+                }, 0);
+            }
+        }
+
+        if (githubBtn) {
+            githubBtn.addEventListener('click', () => {
+                const vals = readValidatedInput();
+                if (!vals) return;
+                const { githubUrl } = buildLanguageRequestUrls(vals.langVal, vals.notesVal);
+                try {
+                    window.open(githubUrl, '_blank', 'noopener,noreferrer');
+                } catch (_) {}
+                closeLanguageRequestDialog();
+            });
+        }
+
+        if (emailBtn) {
+            emailBtn.addEventListener('click', () => {
+                const vals = readValidatedInput();
+                if (!vals) return;
+                const { emailUrl } = buildLanguageRequestUrls(vals.langVal, vals.notesVal);
+                try {
+                    const a = document.createElement('a');
+                    a.href = emailUrl;
+                    a.style.display = 'none';
+                    document.body.appendChild(a);
+                    a.click();
+                    if (typeof a.remove === 'function') a.remove();
+                    else if (a.parentNode) a.parentNode.removeChild(a);
+                } catch (_) {}
+                closeLanguageRequestDialog();
+            });
+        }
+    }
+
     function buildLanguageModalCardsHtml(filteredLocales, opts) {
         const { isAutoSelected, activeBadgeTxt, rtlTxt, noMatchesTxt, showAuto } = opts;
+        const trimmedSearch = String(modalSearchQuery || '').trim();
         if (!filteredLocales.length) {
             if (showAuto) return '';
             return `
@@ -2373,10 +2705,11 @@
                     <i class="fas fa-search" aria-hidden="true"></i>
                     <span>${escapeHtml(noMatchesTxt)}</span>
                 </div>
+                ${buildLanguageRequestCardHtml({ isEmptyState: true, prefill: trimmedSearch })}
             `;
         }
 
-        return filteredLocales.map((loc) => {
+        const cardsHtml = filteredLocales.map((loc) => {
             const isSelected = (savedPreference === loc.code);
             const isEffective = (!isSelected && isAutoSelected && activeLocaleCode === loc.code);
             const hasDistinctEnglish = loc.englishName && loc.nativeName !== loc.englishName;
@@ -2407,6 +2740,10 @@
                 </button>
             `;
         }).join('');
+
+        return trimmedSearch
+            ? cardsHtml
+            : cardsHtml + buildLanguageRequestCardHtml({ isEmptyState: false, prefill: '' });
     }
 
     function getLanguageModalContext() {
@@ -2537,6 +2874,12 @@
             btn.addEventListener('click', () => {
                 const choice = btn.getAttribute('data-lang-choice') || 'auto';
                 applyLanguageChoice(choice, { persist: true });
+            });
+        });
+        root.querySelectorAll('[data-lang-request="true"]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const prefill = btn.getAttribute('data-lang-prefill') || '';
+                openLanguageRequestDialog(prefill);
             });
         });
     }
@@ -2767,6 +3110,7 @@
     }
 
     function closeLanguageModal() {
+        closeLanguageRequestDialog();
         if (activeModalDragCleanup) {
             activeModalDragCleanup();
             activeModalDragCleanup = null;
@@ -2783,6 +3127,13 @@
                 e.preventDefault();
                 e.stopPropagation();
                 closeDesktopCloseModal('cancel');
+                return;
+            }
+            const reqOverlay = document.getElementById('op-lang-request-overlay');
+            if (reqOverlay && reqOverlay.style.display !== 'none') {
+                e.preventDefault();
+                e.stopPropagation();
+                closeLanguageRequestDialog();
                 return;
             }
             if (document.getElementById('op-universal-help-overlay') || document.getElementById('sp-help-overlay')) return;
@@ -2889,6 +3240,8 @@
         t: translateKeyOrPhrase,
         openModal: showLanguageModal,
         closeModal: closeLanguageModal,
+        openLanguageRequestDialog,
+        buildLanguageRequestUrls,
         getLocaleFlagBallHtml,
         syncRtlLayout: syncRtlCoordDisplayPosition,
         getDefaultDocumentTitle,

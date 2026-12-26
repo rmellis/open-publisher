@@ -25,7 +25,18 @@
     "lang.close": "Gereed",
     "help.nav_forward": "Vooruit",
     "ribbon.picture_placeholder": "Tijdelijke aanduiding",
-    "doc.default_title": "Publicatie{0}"
+    "doc.default_title": "Publicatie{0}",
+    "lang.request_card_title": "Taal aanvragen",
+    "lang.request_card_subtitle": "Staat die van jou er niet bij? Laat het ons weten",
+    "lang.request_modal_title": "Nieuwe taal aanvragen",
+    "lang.request_modal_subtitle": "Kies of typ de taal die je graag in OpenPublisher wilt zien. Geen GitHub-account vereist.",
+    "lang.request_input_label": "Taal",
+    "lang.request_input_placeholder": "Typ of kies een taal (bijv. Grieks, Maleis, Tsjechisch)...",
+    "lang.request_notes_label": "Optionele opmerkingen",
+    "lang.request_notes_placeholder": "Voorkeur voor schrift of regio, of laat weten of je wilt helpen nalezen...",
+    "lang.request_submit_github": "Aanvragen op GitHub",
+    "lang.request_submit_email": "Geen GitHub? Mail naar info@openpublisher.app",
+    "lang.request_validation": "Voer eerst een taalnaam in of selecteer er een."
   },
   "patterns": {
     "Page {0} of {1}": "Pagina {0} van {1}",
@@ -4822,7 +4833,7 @@
       "Select text or a text box and click": "Selecteer tekst of een tekstvak en klik op",
       "Select the TOC box and use": "Selecteer het inhoudsopgavevak en gebruik",
       "Select Top Border": "Bovenrand selecteren",
-      "Selectable, searchable text and clickable hyperlinks with crisp vector typography across all 19 languages.": "Selecteerbare, doorzoekbare tekst en klikbare hyperlinks met haarscherpe vectortypografie in alle 19 talen.",
+      "Selectable, searchable text and clickable hyperlinks with crisp vector typography across all 20 languages.": "Selecteerbare, doorzoekbare tekst en klikbare hyperlinks met haarscherpe vectortypografie in alle 20 talen.",
       "Selected Box": "Geselecteerd vak",
       "Selected Element Colors & Gradients": "Kleuren en verlopen geselecteerd element",
       "Selected Objects (Auto Margin for 1)": "Geselecteerde objecten (autom. marge voor 1)",

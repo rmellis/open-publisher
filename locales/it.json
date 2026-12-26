@@ -25,7 +25,18 @@
     "lang.close": "Fine",
     "help.nav_forward": "Avanti",
     "ribbon.picture_placeholder": "Segnaposto",
-    "doc.default_title": "Pubblicazione{0}"
+    "doc.default_title": "Pubblicazione{0}",
+    "lang.request_card_title": "Richiedi una lingua",
+    "lang.request_card_subtitle": "Non trovi la tua? Faccelo sapere",
+    "lang.request_modal_title": "Richiedi una nuova lingua",
+    "lang.request_modal_subtitle": "Scegli o digita la lingua che vorresti vedere in OpenPublisher. Nessun account GitHub richiesto.",
+    "lang.request_input_label": "Lingua",
+    "lang.request_input_placeholder": "Digita o scegli una lingua (es. greco, malese, ceco)...",
+    "lang.request_notes_label": "Note facoltative",
+    "lang.request_notes_placeholder": "Preferenza di scrittura o regione, oppure facci sapere se vuoi aiutare nella revisione...",
+    "lang.request_submit_github": "Richiedi su GitHub",
+    "lang.request_submit_email": "Niente GitHub? Scrivi a info@openpublisher.app",
+    "lang.request_validation": "Inserisci o seleziona prima il nome di una lingua."
   },
   "patterns": {
     "Page {0} of {1}": "Pagina {0} di {1}",
@@ -4822,7 +4833,7 @@
       "Select text or a text box and click": "Seleziona del testo o una casella di testo e fai clic su",
       "Select the TOC box and use": "Seleziona il riquadro del sommario e usa",
       "Select Top Border": "Seleziona bordo superiore",
-      "Selectable, searchable text and clickable hyperlinks with crisp vector typography across all 19 languages.": "Testo selezionabile e ricercabile e collegamenti ipertestuali cliccabili con tipografia vettoriale nitida in tutte le 19 lingue.",
+      "Selectable, searchable text and clickable hyperlinks with crisp vector typography across all 20 languages.": "Testo selezionabile e ricercabile e collegamenti ipertestuali cliccabili con tipografia vettoriale nitida in tutte le 20 lingue.",
       "Selected Box": "Casella selezionata",
       "Selected Element Colors & Gradients": "Colori e sfumature dell'elemento selezionato",
       "Selected Objects (Auto Margin for 1)": "Oggetti selezionati (margine automatico per 1)",

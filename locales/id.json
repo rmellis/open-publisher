@@ -25,7 +25,18 @@
     "lang.close": "Selesai",
     "help.nav_forward": "Maju",
     "ribbon.picture_placeholder": "Penampung",
-    "doc.default_title": "Publikasi{0}"
+    "doc.default_title": "Publikasi{0}",
+    "lang.request_card_title": "Minta Bahasa",
+    "lang.request_card_subtitle": "Bahasa Anda belum ada? Beri tahu kami",
+    "lang.request_modal_title": "Minta Bahasa Baru",
+    "lang.request_modal_subtitle": "Pilih atau ketik bahasa yang ingin Anda lihat di OpenPublisher. Tidak perlu akun GitHub.",
+    "lang.request_input_label": "Bahasa",
+    "lang.request_input_placeholder": "Ketik atau pilih bahasa (mis. Yunani, Melayu, Ceko)...",
+    "lang.request_notes_label": "Catatan Opsional",
+    "lang.request_notes_placeholder": "Preferensi aksara/wilayah, atau beri tahu kami jika Anda ingin membantu meninjau...",
+    "lang.request_submit_github": "Ajukan di GitHub",
+    "lang.request_submit_email": "Tidak punya GitHub? Email info@openpublisher.app",
+    "lang.request_validation": "Silakan masukkan atau pilih nama bahasa terlebih dahulu."
   },
   "patterns": {
     "Page {0} of {1}": "Halaman {0} dari {1}",
@@ -4822,7 +4833,7 @@
       "Select text or a text box and click": "Pilih teks atau kotak teks lalu klik",
       "Select the TOC box and use": "Pilih kotak Daftar Isi lalu gunakan",
       "Select Top Border": "Pilih Batas Atas",
-      "Selectable, searchable text and clickable hyperlinks with crisp vector typography across all 19 languages.": "Teks yang dapat dipilih dan dicari serta tautan yang dapat diklik dengan tipografi vektor tajam di seluruh 19 bahasa.",
+      "Selectable, searchable text and clickable hyperlinks with crisp vector typography across all 20 languages.": "Teks yang dapat dipilih dan dicari serta tautan yang dapat diklik dengan tipografi vektor tajam di seluruh 20 bahasa.",
       "Selected Box": "Kotak Terpilih",
       "Selected Element Colors & Gradients": "Warna & Gradien Elemen Terpilih",
       "Selected Objects (Auto Margin for 1)": "Objek Terpilih (Margin Otomatis untuk 1)",

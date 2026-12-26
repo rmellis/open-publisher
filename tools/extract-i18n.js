@@ -57,7 +57,18 @@ const BASE_UI_KEYS = {
     'lang.close': 'Done',
     'help.nav_forward': 'Forward',
     'ribbon.picture_placeholder': 'Placeholder',
-    'doc.default_title': 'Publication{0}'
+    'doc.default_title': 'Publication{0}',
+    'lang.request_card_title': 'Request a Language',
+    'lang.request_card_subtitle': "Don't see yours? Let us know",
+    'lang.request_modal_title': 'Request a New Language',
+    'lang.request_modal_subtitle': 'Pick or type the language you would like to see in OpenPublisher. No GitHub account required.',
+    'lang.request_input_label': 'Language',
+    'lang.request_input_placeholder': 'Type or choose a language (e.g. Greek, Malay, Czech)...',
+    'lang.request_notes_label': 'Optional Notes',
+    'lang.request_notes_placeholder': 'Script/region preference, or let us know if you would like to help review...',
+    'lang.request_submit_github': 'Request on GitHub',
+    'lang.request_submit_email': 'No GitHub? Email info@openpublisher.app',
+    'lang.request_validation': 'Please enter or select a language name first.'
 };
 
 const BASE_PATTERNS = {

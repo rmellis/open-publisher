@@ -25,7 +25,18 @@
     "lang.close": "เสร็จสิ้น",
     "help.nav_forward": "ไปข้างหน้า",
     "ribbon.picture_placeholder": "ตัวยึดตำแหน่ง",
-    "doc.default_title": "สิ่งพิมพ์{0}"
+    "doc.default_title": "สิ่งพิมพ์{0}",
+    "lang.request_card_title": "ขอเพิ่มภาษา",
+    "lang.request_card_subtitle": "ไม่พบภาษาของคุณใช่ไหม แจ้งให้เราทราบ",
+    "lang.request_modal_title": "ขอเพิ่มภาษาใหม่",
+    "lang.request_modal_subtitle": "เลือกหรือพิมพ์ภาษาที่คุณต้องการให้มีใน OpenPublisher ไม่จำเป็นต้องมีบัญชี GitHub",
+    "lang.request_input_label": "ภาษา",
+    "lang.request_input_placeholder": "พิมพ์หรือเลือกภาษา (เช่น กรีก, มาเลย์, เช็ก)...",
+    "lang.request_notes_label": "หมายเหตุเพิ่มเติม",
+    "lang.request_notes_placeholder": "ระบุอักษรหรือภูมิภาคที่ต้องการ หรือแจ้งเราหากต้องการช่วยตรวจทาน...",
+    "lang.request_submit_github": "ส่งคำขอบน GitHub",
+    "lang.request_submit_email": "ไม่มี GitHub? ส่งอีเมลไปที่ info@openpublisher.app",
+    "lang.request_validation": "กรุณาพิมพ์หรือเลือกชื่อภาษาก่อน"
   },
   "patterns": {
     "Page {0} of {1}": "หน้า {0} จาก {1}",
@@ -4822,7 +4833,7 @@
       "Select text or a text box and click": "เลือกข้อความหรือกล่องข้อความแล้วคลิก",
       "Select the TOC box and use": "เลือกกล่องสารบัญแล้วใช้",
       "Select Top Border": "เลือกเส้นขอบบน",
-      "Selectable, searchable text and clickable hyperlinks with crisp vector typography across all 19 languages.": "ข้อความที่เลือกและค้นหาได้ พร้อมไฮเปอร์ลิงก์ที่คลิกได้และตัวอักษรเวกเตอร์คมชัดครบทั้ง 19 ภาษา",
+      "Selectable, searchable text and clickable hyperlinks with crisp vector typography across all 20 languages.": "ข้อความที่เลือกและค้นหาได้ พร้อมไฮเปอร์ลิงก์ที่คลิกได้และตัวอักษรเวกเตอร์คมชัดครบทั้ง 20 ภาษา",
       "Selected Box": "กล่องที่เลือก",
       "Selected Element Colors & Gradients": "สีและการไล่ระดับสีขององค์ประกอบที่เลือก",
       "Selected Objects (Auto Margin for 1)": "วัตถุที่เลือก (ระยะขอบอัตโนมัติสำหรับ 1 ชิ้น)",

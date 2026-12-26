@@ -25,7 +25,18 @@
     "lang.close": "完了",
     "help.nav_forward": "進む",
     "ribbon.picture_placeholder": "プレースホルダー",
-    "doc.default_title": "文書{0}"
+    "doc.default_title": "文書{0}",
+    "lang.request_card_title": "言語をリクエスト",
+    "lang.request_card_subtitle": "ご希望の言語がありませんか？お知らせください",
+    "lang.request_modal_title": "新しい言語をリクエスト",
+    "lang.request_modal_subtitle": "OpenPublisherに追加してほしい言語を選択または入力してください。GitHubアカウントは不要です。",
+    "lang.request_input_label": "言語",
+    "lang.request_input_placeholder": "言語を入力または選択（例：ギリシャ語、マレー語、チェコ語）...",
+    "lang.request_notes_label": "任意のメモ",
+    "lang.request_notes_placeholder": "文字体系や地域の希望、翻訳レビューへの協力希望などがあればご記入ください...",
+    "lang.request_submit_github": "GitHubでリクエスト",
+    "lang.request_submit_email": "GitHubがない場合は info@openpublisher.app へメール",
+    "lang.request_validation": "先に言語名を入力または選択してください。"
   },
   "patterns": {
     "Page {0} of {1}": "{0} / {1} ページ",
@@ -4822,7 +4833,7 @@
       "Select text or a text box and click": "テキストまたはテキスト ボックスを選択して、次をクリックしてください:",
       "Select the TOC box and use": "目次ボックスを選択して、次を使用してください:",
       "Select Top Border": "上枠線を選択",
-      "Selectable, searchable text and clickable hyperlinks with crisp vector typography across all 19 languages.": "全 19 言語に対応した鮮明なベクター書体で、テキストの選択・検索やクリック可能なハイパーリンクを保持します。",
+      "Selectable, searchable text and clickable hyperlinks with crisp vector typography across all 20 languages.": "全 20 言語に対応した鮮明なベクター書体で、テキストの選択・検索やクリック可能なハイパーリンクを保持します。",
       "Selected Box": "選択したボックス",
       "Selected Element Colors & Gradients": "選択した要素の色とグラデーション",
       "Selected Objects (Auto Margin for 1)": "選択したオブジェクト (1 つの場合は自動余白)",

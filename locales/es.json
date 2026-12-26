@@ -25,7 +25,18 @@
     "lang.close": "Listo",
     "help.nav_forward": "Adelante",
     "ribbon.picture_placeholder": "Marcador",
-    "doc.default_title": "Publicación{0}"
+    "doc.default_title": "Publicación{0}",
+    "lang.request_card_title": "Solicitar un idioma",
+    "lang.request_card_subtitle": "¿No ves el tuyo? Avísanos",
+    "lang.request_modal_title": "Solicitar un nuevo idioma",
+    "lang.request_modal_subtitle": "Elige o escribe el idioma que te gustaría ver en OpenPublisher. No necesitas cuenta de GitHub.",
+    "lang.request_input_label": "Idioma",
+    "lang.request_input_placeholder": "Escribe o elige un idioma (p. ej., griego, malayo, checo)...",
+    "lang.request_notes_label": "Notas opcionales",
+    "lang.request_notes_placeholder": "Preferencia de escritura o región, o indícanos si te gustaría ayudar a revisar...",
+    "lang.request_submit_github": "Solicitar en GitHub",
+    "lang.request_submit_email": "¿Sin GitHub? Escribe a info@openpublisher.app",
+    "lang.request_validation": "Por favor, escribe o selecciona primero un idioma."
   },
   "patterns": {
     "Page {0} of {1}": "Página {0} de {1}",
@@ -4822,7 +4833,7 @@
       "Select text or a text box and click": "Seleccione texto o un cuadro de texto y haga clic en",
       "Select the TOC box and use": "Seleccione el cuadro de índice y use",
       "Select Top Border": "Seleccionar borde superior",
-      "Selectable, searchable text and clickable hyperlinks with crisp vector typography across all 19 languages.": "Texto seleccionable y buscable e hipervínculos interactivos con tipografía vectorial nítida en los 19 idiomas.",
+      "Selectable, searchable text and clickable hyperlinks with crisp vector typography across all 20 languages.": "Texto seleccionable y buscable e hipervínculos interactivos con tipografía vectorial nítida en los 20 idiomas.",
       "Selected Box": "Cuadro seleccionado",
       "Selected Element Colors & Gradients": "Colores y degradados del elemento seleccionado",
       "Selected Objects (Auto Margin for 1)": "Objetos seleccionados (margen automático para 1)",

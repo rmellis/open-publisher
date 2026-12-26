@@ -29,7 +29,18 @@
     "lang.close": "पूर्ण",
     "help.nav_forward": "आगे",
     "ribbon.picture_placeholder": "प्लेसहोल्डर",
-    "doc.default_title": "प्रकाशन{0}"
+    "doc.default_title": "प्रकाशन{0}",
+    "lang.request_card_title": "भाषा का अनुरोध करें",
+    "lang.request_card_subtitle": "आपकी भाषा नहीं दिख रही? हमें बताएं",
+    "lang.request_modal_title": "नई भाषा का अनुरोध करें",
+    "lang.request_modal_subtitle": "वह भाषा चुनें या लिखें जिसे आप OpenPublisher में देखना चाहते हैं। GitHub खाते की आवश्यकता नहीं है।",
+    "lang.request_input_label": "भाषा",
+    "lang.request_input_placeholder": "भाषा लिखें या चुनें (जैसे ग्रीक, मलय, चेक)...",
+    "lang.request_notes_label": "वैकल्पिक टिप्पणियां",
+    "lang.request_notes_placeholder": "लिपि/क्षेत्र की प्राथमिकता, या बताएं कि क्या आप समीक्षा में मदद करना चाहेंगे...",
+    "lang.request_submit_github": "GitHub पर अनुरोध करें",
+    "lang.request_submit_email": "GitHub नहीं है? info@openpublisher.app पर ईमेल करें",
+    "lang.request_validation": "कृपया पहले किसी भाषा का नाम दर्ज करें या चुनें।"
   },
   "patterns": {
     "Page {0} of {1}": "पृष्ठ {0} / {1}",
@@ -4826,7 +4837,7 @@
       "Select text or a text box and click": "टेक्स्ट या टेक्स्ट बॉक्स चुनें और क्लिक करें",
       "Select the TOC box and use": "TOC बॉक्स चुनें और उपयोग करें",
       "Select Top Border": "ऊपरी बॉर्डर चुनें",
-      "Selectable, searchable text and clickable hyperlinks with crisp vector typography across all 19 languages.": "सभी 19 भाषाओं में स्पष्ट वेक्टर टाइपोग्राफी के साथ चयन योग्य, खोज योग्य टेक्स्ट और क्लिक करने योग्य हाइपरलिंक।",
+      "Selectable, searchable text and clickable hyperlinks with crisp vector typography across all 20 languages.": "सभी 20 भाषाओं में स्पष्ट वेक्टर टाइपोग्राफी के साथ चयन योग्य, खोज योग्य टेक्स्ट और क्लिक करने योग्य हाइपरलिंक।",
       "Selected Box": "चयनित बॉक्स",
       "Selected Element Colors & Gradients": "चयनित तत्व रंग और ग्रेडिएंट",
       "Selected Objects (Auto Margin for 1)": "चयनित ऑब्जेक्ट (1 हेतु स्वतः मार्जिन)",

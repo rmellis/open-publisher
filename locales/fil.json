@@ -25,7 +25,18 @@
     "lang.close": "Tapos",
     "help.nav_forward": "Pasulong",
     "ribbon.picture_placeholder": "Placeholder",
-    "doc.default_title": "Publikasyon{0}"
+    "doc.default_title": "Publikasyon{0}",
+    "lang.request_card_title": "Humiling ng Wika",
+    "lang.request_card_subtitle": "Hindi mo makita ang wika mo? Sabihin sa amin",
+    "lang.request_modal_title": "Humiling ng Bagong Wika",
+    "lang.request_modal_subtitle": "Pumili o mag-type ng wikang gusto mong makita sa OpenPublisher. Hindi kailangan ng GitHub account.",
+    "lang.request_input_label": "Wika",
+    "lang.request_input_placeholder": "Mag-type o pumili ng wika (hal. Greek, Malay, Czech)...",
+    "lang.request_notes_label": "Opsyonal na Tala",
+    "lang.request_notes_placeholder": "Kagustuhan sa sulat o rehiyon, o sabihin sa amin kung gusto mong tumulong sa pagsusuri...",
+    "lang.request_submit_github": "Humiling sa GitHub",
+    "lang.request_submit_email": "Walang GitHub? Mag-email sa info@openpublisher.app",
+    "lang.request_validation": "Mangyaring maglagay o pumili muna ng pangalan ng wika."
   },
   "patterns": {
     "Page {0} of {1}": "Pahina {0} ng {1}",
@@ -4822,7 +4833,7 @@
       "Select text or a text box and click": "Pumili ng teksto o kahon ng teksto at i-click ang",
       "Select the TOC box and use": "Piliin ang kahon ng TOC at gamitin ang",
       "Select Top Border": "Piliin ang Itaas na Border",
-      "Selectable, searchable text and clickable hyperlinks with crisp vector typography across all 19 languages.": "Napipili at nahahanap na teksto at mga naki-click na hyperlink na may malinaw na vector typography sa lahat ng 19 wika.",
+      "Selectable, searchable text and clickable hyperlinks with crisp vector typography across all 20 languages.": "Napipili at nahahanap na teksto at mga naki-click na hyperlink na may malinaw na vector typography sa lahat ng 20 wika.",
       "Selected Box": "Napiling Kahon",
       "Selected Element Colors & Gradients": "Mga Kulay at Gradient ng Napiling Elemento",
       "Selected Objects (Auto Margin for 1)": "Mga Napiling Bagay (Auto Margin para sa 1)",

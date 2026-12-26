@@ -25,7 +25,18 @@
     "lang.close": "Готово",
     "help.nav_forward": "Далі",
     "ribbon.picture_placeholder": "Заповнювач",
-    "doc.default_title": "Публікація{0}"
+    "doc.default_title": "Публікація{0}",
+    "lang.request_card_title": "Запросити мову",
+    "lang.request_card_subtitle": "Немає вашої мови? Повідомте нам",
+    "lang.request_modal_title": "Запросити нову мову",
+    "lang.request_modal_subtitle": "Виберіть або введіть мову, яку ви хотіли б бачити в OpenPublisher. Обліковий запис GitHub не потрібен.",
+    "lang.request_input_label": "Мова",
+    "lang.request_input_placeholder": "Введіть або виберіть мову (напр., грецька, малайська, чеська)...",
+    "lang.request_notes_label": "Додаткові примітки",
+    "lang.request_notes_placeholder": "Побажання щодо письма чи регіону або повідомте, чи готові допомогти з перевіркою...",
+    "lang.request_submit_github": "Надіслати запит на GitHub",
+    "lang.request_submit_email": "Немає GitHub? Напишіть на info@openpublisher.app",
+    "lang.request_validation": "Спочатку введіть або виберіть назву мови."
   },
   "patterns": {
     "Page {0} of {1}": "Сторінка {0} із {1}",
@@ -4822,7 +4833,7 @@
       "Select text or a text box and click": "Виділіть текст або рамку й натисніть",
       "Select the TOC box and use": "Виділіть блок змісту та відкрийте",
       "Select Top Border": "Вибрати верхню межу",
-      "Selectable, searchable text and clickable hyperlinks with crisp vector typography across all 19 languages.": "Текст із можливістю виділення й пошуку та клікабельні гіперпосилання з чіткою векторною типографікою всіма 19 мовами.",
+      "Selectable, searchable text and clickable hyperlinks with crisp vector typography across all 20 languages.": "Текст із можливістю виділення й пошуку та клікабельні гіперпосилання з чіткою векторною типографікою всіма 20 мовами.",
       "Selected Box": "Виділене поле",
       "Selected Element Colors & Gradients": "Кольори та градієнти виділеного елемента",
       "Selected Objects (Auto Margin for 1)": "Виділені об'єкти (автополя для 1)",
