@@ -449,6 +449,14 @@
         }
     }
 
+    function tr(str) {
+        if (window.OPI18n) {
+            if (typeof window.OPI18n.translatePhrase === 'function') return window.OPI18n.translatePhrase(str);
+            if (typeof window.OPI18n.t === 'function') return window.OPI18n.t(str);
+        }
+        return str;
+    }
+
     function countStoryUnitsInRoot(root, stopContainer, stopOffset) {
         let units = 0;
         let stopped = false;
@@ -456,12 +464,28 @@
         function walk(node, isTopBoxContent) {
             if (stopped) return;
 
-            if (node === stopContainer) {
-                if (node.nodeType === Node.TEXT_NODE) {
+            if (node.nodeType === Node.TEXT_NODE) {
+                if (node === stopContainer) {
                     units += Math.min(stopOffset || 0, node.nodeValue.length);
                     stopped = true;
                     return;
                 }
+                units += node.nodeValue.length;
+                return;
+            }
+
+            if (node.nodeType !== Node.ELEMENT_NODE) return;
+            if (node.hasAttribute(FLOW_SENTINEL_ATTR) || isWrapSpacerNode(node)) return;
+
+            // Count non-continuation block element transitions BEFORE checking node === stopContainer
+            // so a caret sitting at (newBlock, 0) (e.g. Chromium's <div><br></div> on Enter) counts the +1 transition.
+            if (!isTopBoxContent && isBlockTag(node) && node.getAttribute(FLOW_CONT_ATTR) !== 'true') {
+                if (previousContentSibling(node) !== null) {
+                    units += 1;
+                }
+            }
+
+            if (node === stopContainer) {
                 const children = node.childNodes;
                 const limit = Math.min(stopOffset || 0, children.length);
                 for (let i = 0; i < limit; i++) {
@@ -472,24 +496,9 @@
                 return;
             }
 
-            if (node.nodeType === Node.TEXT_NODE) {
-                units += node.nodeValue.length;
-                return;
-            }
-
-            if (node.nodeType !== Node.ELEMENT_NODE) return;
-            if (node.hasAttribute(FLOW_SENTINEL_ATTR) || isWrapSpacerNode(node)) return;
-
             if (node.tagName === 'BR') {
                 units += 1;
                 return;
-            }
-
-            // Count non-continuation block element transitions (other than the first sibling when box is flat)
-            if (!isTopBoxContent && isBlockTag(node) && node.getAttribute(FLOW_CONT_ATTR) !== 'true') {
-                if (previousContentSibling(node) !== null) {
-                    units += 1;
-                }
             }
 
             const children = node.childNodes;
@@ -501,6 +510,33 @@
 
         walk(root, true);
         return units;
+    }
+
+    function firstNonSpacerChild(root) {
+        if (!root || !root.childNodes) return null;
+        for (let i = 0; i < root.childNodes.length; i++) {
+            const ch = root.childNodes[i];
+            if (ch.nodeType === Node.ELEMENT_NODE && (ch.hasAttribute(FLOW_SENTINEL_ATTR) || isWrapSpacerNode(ch))) {
+                continue;
+            }
+            if (ch.nodeType === Node.TEXT_NODE && ch.nodeValue === '') continue;
+            return ch;
+        }
+        return null;
+    }
+
+    function hasNonSpacerContent(root) {
+        return firstNonSpacerChild(root) !== null;
+    }
+
+    function startsWithNewBlockBoundary(prevContent, nextContent) {
+        if (!hasNonSpacerContent(prevContent)) return false;
+        const first = firstNonSpacerChild(nextContent);
+        return Boolean(
+            first &&
+            isBlockTag(first) &&
+            first.getAttribute(FLOW_CONT_ATTR) !== 'true'
+        );
     }
 
     function resolveStoryUnitInRoot(root, targetUnits, preferRight) {
@@ -526,14 +562,15 @@
             if (node.hasAttribute(FLOW_SENTINEL_ATTR) || isWrapSpacerNode(node)) return null;
 
             if (node.tagName === 'BR') {
+                const parent = node.parentNode;
+                const idx = Array.prototype.indexOf.call(parent.childNodes, node);
+                if (targetUnits <= units) {
+                    return { node: parent, offset: idx };
+                }
                 if (units + 1 >= targetUnits) {
-                    const parent = node.parentNode;
-                    const idx = Array.prototype.indexOf.call(parent.childNodes, node);
                     return { node: parent, offset: idx + 1 };
                 }
                 units += 1;
-                const parent = node.parentNode;
-                const idx = Array.prototype.indexOf.call(parent.childNodes, node);
                 recordPos(parent, idx + 1);
                 return null;
             }
@@ -566,6 +603,12 @@
         if (res) return { found: true, pos: res, consumed: units };
         return { found: false, pos: lastValidPos || { node: root, offset: root.childNodes.length }, consumed: units };
     }
+
+    window._textFlowInternals = {
+        countStoryUnitsInRoot: countStoryUnitsInRoot,
+        resolveStoryUnitInRoot: resolveStoryUnitInRoot,
+        startsWithNewBlockBoundary: startsWithNewBlockBoundary
+    };
 
     // --- Story Gathering & Continuation Merging ---
     function removeFlowArtifacts(node) {
@@ -1160,6 +1203,9 @@
                 let accStart = 0;
                 for (let i = 0; i < chain.length; i++) {
                     const contentEl = chain[i].content;
+                    if (i > 0 && startsWithNewBlockBoundary(chain[i - 1].content, contentEl)) {
+                        accStart += 1;
+                    }
                     if (!chain[i].isHydrated && contentEl.contains(range.startContainer)) {
                         sUnits = accStart + countStoryUnitsInRoot(contentEl, range.startContainer, range.startOffset);
                         break;
@@ -1174,6 +1220,9 @@
                     let accEnd = 0;
                     for (let i = 0; i < chain.length; i++) {
                         const contentEl = chain[i].content;
+                        if (i > 0 && startsWithNewBlockBoundary(chain[i - 1].content, contentEl)) {
+                            accEnd += 1;
+                        }
                         if (!chain[i].isHydrated && contentEl.contains(range.endContainer)) {
                             eUnits = accEnd + countStoryUnitsInRoot(contentEl, range.endContainer, range.endOffset);
                             break;
@@ -1290,6 +1339,22 @@
                 let resIsHydrated = false;
                 for (let i = 0; i < chain.length; i++) {
                     const c = chain[i].content;
+                    if (i > 0 && startsWithNewBlockBoundary(chain[i - 1].content, c)) {
+                        if (rem <= 1) {
+                            const firstBlock = firstNonSpacerChild(c);
+                            resContent = c;
+                            resIsHydrated = !!chain[i].isHydrated;
+                            if (firstBlock && firstBlock.firstChild && firstBlock.firstChild.nodeType === Node.TEXT_NODE) {
+                                resPos = { node: firstBlock.firstChild, offset: 0 };
+                            } else if (firstBlock) {
+                                resPos = { node: firstBlock, offset: 0 };
+                            } else {
+                                resPos = { node: c, offset: 0 };
+                            }
+                            break;
+                        }
+                        rem -= 1;
+                    }
                     const resolved = resolveStoryUnitInRoot(c, rem, preferRight);
                     resContent = c;
                     resPos = resolved.pos;
@@ -1450,7 +1515,8 @@
             return;
         }
         const downstreamContent = getEditableTextContent(downstreamBox);
-        if (!downstreamContent || !isEditableEmptyOrPlaceholder(downstreamContent)) {
+        if (!downstreamContent || !isEditableEmptyOrPlaceholder(downstreamContent) ||
+            (downstreamContent.querySelector && downstreamContent.querySelector('br'))) {
             return;
         }
 
@@ -1890,6 +1956,135 @@
         return true;
     };
 
+    function focusBoxForTyping(domBox) {
+        if (!domBox || !document.contains(domBox)) return;
+        if (typeof window.selectElement === 'function') {
+            window.selectElement(domBox);
+        }
+        const editable = getEditableTextContent(domBox);
+        if (!editable) return;
+        try {
+            editable.focus({ preventScroll: false });
+        } catch (e) {
+            try { editable.focus(); } catch (_) {}
+        }
+        try {
+            const range = document.createRange();
+            range.selectNodeContents(editable);
+            range.collapse(false);
+            const sel = window.getSelection ? window.getSelection() : null;
+            if (sel) {
+                sel.removeAllRanges();
+                sel.addRange(range);
+            }
+            if (typeof state !== 'undefined') {
+                state.lastRange = range.cloneRange();
+            }
+        } catch (err) {}
+    }
+
+    window.unlinkPreviousTextBox = function(box) {
+        const boxRef = locateFlowBox(box);
+        if (!boxRef) return false;
+        const prevId = getFlowAttr(boxRef, 'data-prev-box');
+        if (!prevId) return false;
+
+        let touchedOffPage = (boxRef.kind === 'data');
+        const prevRef = locateFlowBox(prevId);
+        let upstreamHeadRef = null;
+
+        removeFlowAttr(boxRef, 'data-prev-box');
+        cleanLeadingContinuationMarkerOnRef(boxRef);
+
+        if (prevRef) {
+            if (prevRef.kind === 'data') touchedOffPage = true;
+            removeFlowAttr(prevRef, 'data-next-box');
+            upstreamHeadRef = getTextFlowHeadRef(prevRef);
+        }
+
+        if (upstreamHeadRef) window.flowTextBoxes(upstreamHeadRef);
+        window.flowTextBoxes(boxRef);
+
+        [boxRef, prevRef, upstreamHeadRef].forEach(r => {
+            if (!r) return;
+            if (!getFlowAttr(r, 'data-next-box') && !getFlowAttr(r, 'data-prev-box')) {
+                removeFlowAttr(r, 'data-text-overflow');
+            }
+        });
+
+        if (touchedOffPage && typeof window.updateSidebar === 'function') window.updateSidebar();
+        if (typeof window.renderSelectionOverlays === 'function') window.renderSelectionOverlays();
+        if (typeof window.updateTextFlowRibbonUI === 'function' && boxRef.kind === 'dom') {
+            window.updateTextFlowRibbonUI(boxRef.box);
+        }
+        if (typeof window.pushHistory === 'function') window.pushHistory();
+
+        if (boxRef.kind === 'dom' && document.contains(boxRef.box)) {
+            focusBoxForTyping(boxRef.box);
+        }
+        return true;
+    };
+
+    function isEmptyDownstreamLinkedBox(box) {
+        if (!box || !box.getAttribute) return false;
+        if (!box.getAttribute('data-prev-box')) return false;
+        const content = getEditableTextContent(box);
+        if (!content) return false;
+        if (content.querySelector && content.querySelector('br, img, svg, table, canvas')) {
+            return false;
+        }
+        return isEditableEmptyOrPlaceholder(content);
+    }
+    window.isEmptyDownstreamLinkedBox = isEmptyDownstreamLinkedBox;
+
+    function isCustomDialogOpen() {
+        const overlay = document.getElementById('custom-dialog-overlay');
+        return !!(overlay && overlay.style.display && overlay.style.display !== 'none');
+    }
+
+    function findEmptyDownstreamBoxFromTarget(target) {
+        if (!target) return null;
+        const el = (target.nodeType === 1) ? target : target.parentElement;
+        if (!el || !el.closest) return null;
+        const editable = el.closest('[contenteditable="true"], .text-content');
+        if (!editable) return null;
+        const isEditable = Boolean(editable.isContentEditable || (editable.getAttribute && editable.getAttribute('contenteditable') === 'true'));
+        if (!isEditable) return null;
+        const box = editable.closest('.pub-element');
+        if (!box || !isLivePaperFlowEl(box)) return null;
+        if (!isEmptyDownstreamLinkedBox(box)) return null;
+        return box;
+    }
+
+    function promptBreakEmptyDownstreamLink(box) {
+        if (!box || !isEmptyDownstreamLinkedBox(box)) return false;
+        if (isCustomDialogOpen()) return true;
+        if (typeof DialogSystem === 'undefined' || typeof DialogSystem.show !== 'function') return false;
+
+        const title = tr('Linked Text Box');
+        const lead = tr('This text box is part of a linked chain.');
+        const bodyText = tr('This text box is connected to a previous box. To disconnect it from the previous box and start a new story here, click Break Link. To keep it in the current chain, click Cancel.');
+        const confirmLabel = tr('Break Link');
+
+        const contentHtml = `
+            <div style="max-width:420px; line-height:1.5; font-size:13.5px;">
+                <p style="margin:0 0 10px 0; font-weight:600;">${lead}</p>
+                <p style="margin:0; opacity:0.9;">${bodyText}</p>
+            </div>
+        `;
+
+        DialogSystem.show(title, contentHtml, () => {
+            window.unlinkPreviousTextBox(box);
+            requestAnimationFrame(() => {
+                if (document.contains(box)) {
+                    focusBoxForTyping(box);
+                }
+            });
+        }, false, confirmLabel);
+        return true;
+    }
+    window.promptBreakEmptyDownstreamLink = promptBreakEmptyDownstreamLink;
+
     window.handleLinkedBoxesRemoved = function(removedEls) {
         if (!removedEls || removedEls.length === 0) return;
         const removedSet = new Set(removedEls);
@@ -2264,6 +2459,59 @@
     // --- Unified Event Listeners ---
     if (!window._textFlowListenersInstalled) {
         window._textFlowListenersInstalled = true;
+
+        const BLOCKED_EMPTY_DOWNSTREAM_INPUT_TYPES = new Set([
+            'insertText',
+            'insertParagraph',
+            'insertLineBreak',
+            'insertFromPaste',
+            'insertFromPasteAsQuotation',
+            'insertFromDrop',
+            'insertCompositionText',
+            'insertFromComposition',
+            'insertReplacementText'
+        ]);
+
+        window.addEventListener('beforeinput', function(e) {
+            if (window._isFlowingText) return;
+            if (!e.inputType || !BLOCKED_EMPTY_DOWNSTREAM_INPUT_TYPES.has(e.inputType)) return;
+            const box = findEmptyDownstreamBoxFromTarget(e.target);
+            if (!box) return;
+            e.preventDefault();
+            e.stopPropagation();
+            promptBreakEmptyDownstreamLink(box);
+        }, true);
+
+        window.addEventListener('keydown', function(e) {
+            if (window._isFlowingText) return;
+            if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+            const isPrintable = typeof e.key === 'string' && e.key.length === 1;
+            const isEnter = e.key === 'Enter';
+            if (!isPrintable && !isEnter) return;
+            const box = findEmptyDownstreamBoxFromTarget(e.target);
+            if (!box) return;
+            e.preventDefault();
+            e.stopPropagation();
+            promptBreakEmptyDownstreamLink(box);
+        }, true);
+
+        window.addEventListener('paste', function(e) {
+            if (window._isFlowingText) return;
+            const box = findEmptyDownstreamBoxFromTarget(e.target);
+            if (!box) return;
+            e.preventDefault();
+            e.stopPropagation();
+            promptBreakEmptyDownstreamLink(box);
+        }, true);
+
+        window.addEventListener('dblclick', function(e) {
+            if (window._isFlowingText) return;
+            const box = findEmptyDownstreamBoxFromTarget(e.target);
+            if (!box) return;
+            e.preventDefault();
+            e.stopPropagation();
+            promptBreakEmptyDownstreamLink(box);
+        }, true);
 
         window.addEventListener('input', function(e) {
             if (window._isFlowingText) return;

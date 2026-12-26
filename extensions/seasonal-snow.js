@@ -1,4 +1,4 @@
-/* OpenPublisher Seasonal Christmas Snow Accent (Dec 24-26)
+/* OpenPublisher Seasonal Christmas Snow Accent (Dec 12 - Jan 1)
  * Self-contained 3D layered snowdrifts, HiDPI offscreen snowflake sprite atlas,
  * and two-zone 60fps atmospheric snowfall with spotless page exclusion.
  */
@@ -92,8 +92,9 @@
     let globalListenersBound = false;
 
     function getMuteStorageKey(dateObj) {
-        const yr = (dateObj || new Date()).getFullYear();
-        return 'op_seasonal_snow_muted_' + yr;
+        const d = dateObj || new Date();
+        const seasonYear = (d.getMonth() === 0 && d.getDate() === 1) ? (d.getFullYear() - 1) : d.getFullYear();
+        return 'op_seasonal_snow_muted_' + seasonYear;
     }
 
     function readMutedPreference() {
@@ -119,7 +120,7 @@
         const now = dateObj || new Date();
         const month = now.getMonth();
         const day = now.getDate();
-        return month === 11 && day >= 24 && day <= 26;
+        return (month === 11 && day >= 12) || (month === 0 && day === 1);
     }
 
     function getQuerySnowOverride() {
@@ -733,11 +734,23 @@
     function syncTabsLedgePosition() {
         const tabsLedge = document.getElementById(TABS_LEDGE_ID);
         if (!tabsLedge) return;
+        const ribbon = document.querySelector('.ribbon-container');
         const ribbonTabs = document.querySelector('.ribbon-container .ribbon-tabs') || document.querySelector('.ribbon-tabs');
         if (!ribbonTabs) return;
-        const offTop = Number(ribbonTabs.offsetTop) || 0;
-        const offH = Number(ribbonTabs.offsetHeight) || 35;
-        tabsLedge.style.top = Math.max(0, Math.round(offTop + offH - 9)) + 'px';
+        let tabsBottom = 0;
+        if (ribbon && typeof ribbon.getBoundingClientRect === 'function' && typeof ribbonTabs.getBoundingClientRect === 'function') {
+            const ribbonRect = ribbon.getBoundingClientRect();
+            const tabsRect = ribbonTabs.getBoundingClientRect();
+            if (ribbonRect && tabsRect && ribbonRect.height > 0 && tabsRect.height > 0) {
+                tabsBottom = tabsRect.bottom - ribbonRect.top;
+            }
+        }
+        if (!(tabsBottom > 0)) {
+            const offTop = Number(ribbonTabs.offsetTop) || 0;
+            const offH = Number(ribbonTabs.offsetHeight) || 35;
+            tabsBottom = offTop + offH;
+        }
+        tabsLedge.style.top = Math.max(0, Math.round(tabsBottom - 9)) + 'px';
     }
 
     function mountSnowLedges() {
@@ -755,9 +768,14 @@
                 try {
                     ribbonResizeObserver = new ResizeObserver(function () {
                         syncTabsLedgePosition();
+                        syncFrostTextures(false);
                         scheduleBoundsSync();
                     });
                     ribbonResizeObserver.observe(ribbon);
+                    const ribbonTabs = document.querySelector('.ribbon-container .ribbon-tabs') || document.querySelector('.ribbon-tabs');
+                    if (ribbonTabs) ribbonResizeObserver.observe(ribbonTabs);
+                    const titleBar = document.querySelector('.title-bar');
+                    if (titleBar) ribbonResizeObserver.observe(titleBar);
                 } catch (_) {
                     ribbonResizeObserver = null;
                 }
@@ -1532,7 +1550,7 @@
             Math.abs(totalH - prevTotalH) > 2;
 
         if (!needsRebuild) {
-            if (titleH !== frostState.titleH) {
+            if (titleH !== frostState.titleH || tabsH !== frostState.tabsH) {
                 frostState.titleH = titleH;
                 frostState.tabsH = tabsH;
                 root.style.setProperty('--op-frost-hh', totalH + 'px');
