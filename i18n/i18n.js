@@ -209,7 +209,7 @@
         'lang.request_modal_title': 'Request a New Language',
         'lang.request_modal_subtitle': 'Pick or type the language you would like to see in OpenPublisher. No GitHub account required.',
         'lang.request_input_label': 'Language',
-        'lang.request_input_placeholder': 'Type or choose a language (e.g. Greek, Malay, Czech)...',
+        'lang.request_input_placeholder': 'Type or choose a language (e.g. Malay, Czech, Swedish)...',
         'lang.request_notes_label': 'Optional Notes',
         'lang.request_notes_placeholder': 'Script/region preference, or let us know if you would like to help review...',
         'lang.request_submit_github': 'Request on GitHub',
@@ -2244,17 +2244,36 @@
             '<rect x="0" y="30" width="36" height="6" fill="#A51931"/>'
         ].join(''),
         pt: () => [
-            '<rect x="0" y="0" width="14.5" height="36" fill="#006600"/>',
-            '<rect x="14.5" y="0" width="21.5" height="36" fill="#FF0000"/>',
-            '<circle cx="14.5" cy="18" r="5.6" fill="#FFCC00"/>',
-            '<circle cx="14.5" cy="18" r="4.6" fill="none" stroke="#B8860B" stroke-width="0.6"/>',
-            '<path d="M12.0,14.8 H17.0 V18.9 C17.0,20.4 15.9,21.5 14.5,21.9 C13.1,21.5 12.0,20.4 12.0,18.9 Z" fill="#D52B1E"/>',
-            '<path d="M12.9,15.7 H16.1 V18.6 C16.1,19.6 15.4,20.4 14.5,20.7 C13.6,20.4 12.9,19.6 12.9,18.6 Z" fill="#FFFFFF"/>',
-            '<circle cx="14.5" cy="18.1" r="0.55" fill="#0038A8"/>',
-            '<circle cx="14.5" cy="16.7" r="0.45" fill="#0038A8"/>',
-            '<circle cx="14.5" cy="19.5" r="0.45" fill="#0038A8"/>',
-            '<circle cx="13.5" cy="18.1" r="0.45" fill="#0038A8"/>',
-            '<circle cx="15.5" cy="18.1" r="0.45" fill="#0038A8"/>'
+            '<defs>',
+            '<clipPath id="op-flag-pt-br"><polygon points="0,0 36,0 0,36"/></clipPath>',
+            '<clipPath id="op-flag-pt-br-globe"><circle cx="12.2" cy="12.2" r="4.05"/></clipPath>',
+            '<clipPath id="op-flag-pt-pt"><polygon points="36,36 36,0 0,36"/></clipPath>',
+            '</defs>',
+            '<g clip-path="url(#op-flag-pt-br)">',
+            '<rect width="36" height="36" fill="#009C3B"/>',
+            '<polygon points="12.2,5.2 21.7,12.2 12.2,19.2 2.7,12.2" fill="#FFDF00"/>',
+            '<circle cx="12.2" cy="12.2" r="4.05" fill="#002776"/>',
+            '<g clip-path="url(#op-flag-pt-br-globe)">',
+            '<path d="M7.6,11.3 Q12.3,10.2 16.8,13.4" fill="none" stroke="#FFFFFF" stroke-width="1.25"/>',
+            '<circle cx="10.8" cy="13.5" r="0.38" fill="#FFFFFF"/>',
+            '<circle cx="12.4" cy="14.2" r="0.38" fill="#FFFFFF"/>',
+            '<circle cx="13.9" cy="13.6" r="0.38" fill="#FFFFFF"/>',
+            '</g>',
+            '</g>',
+            '<g clip-path="url(#op-flag-pt-pt)">',
+            '<rect x="0" y="0" width="23.0" height="36" fill="#006600"/>',
+            '<rect x="23.0" y="0" width="13.0" height="36" fill="#FF0000"/>',
+            '<circle cx="23.0" cy="23.2" r="4.5" fill="#FFCC00"/>',
+            '<circle cx="23.0" cy="23.2" r="3.65" fill="none" stroke="#B8860B" stroke-width="0.5"/>',
+            '<path d="M20.9,20.5 H25.1 V24.0 C25.1,25.2 24.2,26.1 23.0,26.5 C21.8,26.1 20.9,25.2 20.9,24.0 Z" fill="#D52B1E"/>',
+            '<path d="M21.7,21.3 H24.3 V23.7 C24.3,24.6 23.7,25.2 23.0,25.5 C22.3,25.2 21.7,24.6 21.7,23.7 Z" fill="#FFFFFF"/>',
+            '<circle cx="23.0" cy="23.3" r="0.42" fill="#0038A8"/>',
+            '<circle cx="23.0" cy="22.2" r="0.35" fill="#0038A8"/>',
+            '<circle cx="23.0" cy="24.4" r="0.35" fill="#0038A8"/>',
+            '<circle cx="22.2" cy="23.3" r="0.35" fill="#0038A8"/>',
+            '<circle cx="23.8" cy="23.3" r="0.35" fill="#0038A8"/>',
+            '</g>',
+            '<line x1="0" y1="36" x2="36" y2="0" stroke="#FFFFFF" stroke-width="1.15"/>'
         ].join(''),
         it: () => [
             '<rect x="0" y="0" width="12" height="36" fill="#009246"/>',
@@ -2567,7 +2586,7 @@
             .join('');
 
         reqOverlay.innerHTML = `
-            <div class="op-lang-modal-card op-lang-request-dialog" role="dialog" aria-modal="true" aria-labelledby="op-lang-request-heading" data-no-i18n="true">
+            <div class="op-lang-modal-card op-lang-request-dialog" role="dialog" aria-modal="true" aria-labelledby="op-lang-request-heading" data-no-i18n="true" style="transform: translate(0px, 0px);">
                 <div class="op-lang-modal-header op-lang-request-header">
                     <div class="op-lang-modal-title-wrap">
                         <span class="op-lang-modal-globe"><i class="fas fa-language"></i></span>
@@ -2615,6 +2634,12 @@
         `;
 
         reqOverlay.style.display = 'flex';
+
+        const dialogBox = reqOverlay.querySelector('.op-lang-request-dialog');
+        const headerEl = reqOverlay.querySelector('.op-lang-request-header');
+        if (dialogBox && headerEl && typeof DialogSystem !== 'undefined' && typeof DialogSystem.makeDraggable === 'function') {
+            DialogSystem.makeDraggable(dialogBox, headerEl);
+        }
 
         const closeX = reqOverlay.querySelector('.op-lang-request-close-x');
         const langInput = reqOverlay.querySelector('#op-lang-request-input');
@@ -2803,7 +2828,7 @@
         });
 
         return `
-            <div class="op-lang-modal-card" role="dialog" aria-modal="true" aria-labelledby="op-lang-modal-heading" data-no-i18n="true">
+            <div class="op-lang-modal-card" role="dialog" aria-modal="true" aria-labelledby="op-lang-modal-heading" data-no-i18n="true" style="transform: translate(${modalDragOffset.x}px, ${modalDragOffset.y}px);">
                 <div class="op-lang-modal-header">
                     <div class="op-lang-modal-title-wrap">
                         <span class="op-lang-modal-globe"><i class="fas fa-globe"></i></span>

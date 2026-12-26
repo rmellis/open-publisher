@@ -284,6 +284,92 @@
                 background: rgba(45, 212, 191, 0.15);
                 color: #5eead4;
             }
+            .op-uh-pane kbd {
+                display: inline-block;
+                padding: 1px 6px;
+                font-size: 11px;
+                font-weight: 600;
+                line-height: 1.35;
+                font-family: inherit;
+                border-radius: 4px;
+                background: var(--ui-surface-bg, #f1f5f9);
+                color: var(--ui-text, #1e293b);
+                border: 1px solid var(--ui-border, #cbd5e1);
+                box-shadow: 0 1px 0 rgba(0, 0, 0, 0.08);
+            }
+            body.dark-mode .op-uh-pane kbd {
+                background: #0f172a;
+                color: #e2e8f0;
+                border-color: #475569;
+            }
+            html[dir="rtl"] .op-uh-pane ul {
+                padding-left: 0;
+                padding-right: 18px;
+            }
+            .op-help-lang-chips {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 6px;
+                margin: 10px 0 12px;
+            }
+            .op-help-lang-chip {
+                display: inline-flex;
+                align-items: center;
+                padding: 3px 9px;
+                border-radius: 999px;
+                font-size: 11.5px;
+                font-weight: 600;
+                line-height: 1.35;
+                background: rgba(0, 118, 112, 0.10);
+                color: var(--ui-theme-dark, #004a46);
+                border: 1px solid rgba(0, 118, 112, 0.24);
+            }
+            body.dark-mode .op-help-lang-chip {
+                background: rgba(45, 212, 191, 0.14);
+                color: #99f6e4;
+                border-color: rgba(45, 212, 191, 0.30);
+            }
+            body.bright-theme:not(.dark-mode) .op-help-lang-chip {
+                background: rgba(0, 0, 0, 0.06);
+                color: #111111;
+                border-color: rgba(0, 0, 0, 0.18);
+            }
+            .op-help-callout {
+                display: flex;
+                align-items: flex-start;
+                gap: 9px;
+                padding: 9px 12px;
+                margin: 10px 0 4px;
+                border-radius: 6px;
+                background: rgba(0, 118, 112, 0.07);
+                border: 1px solid rgba(0, 118, 112, 0.18);
+                border-inline-start: 3px solid var(--ui-theme-color, #007670);
+                font-size: 12.5px;
+                line-height: 1.5;
+            }
+            .op-help-callout i {
+                color: var(--ui-theme-color, #007670);
+                margin-top: 2px;
+                flex-shrink: 0;
+            }
+            body.dark-mode .op-help-callout {
+                background: rgba(45, 212, 191, 0.10);
+                border-color: rgba(45, 212, 191, 0.22);
+                border-inline-start-color: #2dd4bf;
+                color: #e2e8f0;
+            }
+            body.dark-mode .op-help-callout i {
+                color: #5eead4;
+            }
+            body.bright-theme:not(.dark-mode) .op-help-callout {
+                background: rgba(0, 0, 0, 0.045);
+                border-color: rgba(0, 0, 0, 0.14);
+                border-inline-start-color: var(--ui-theme-dark, #334155);
+                color: #111111;
+            }
+            body.bright-theme:not(.dark-mode) .op-help-callout i {
+                color: #111111;
+            }
             .op-uh-footer {
                 padding: 9px 14px;
                 border-top: 1px solid var(--ui-border, #cbd5e1);
@@ -1241,28 +1327,28 @@
             topics: [
                 {
                     id: 'overview',
-                    title: 'Interface Localization & Canvas Protection',
-                    body: '<p>Open Publisher localizes the application interface while keeping your publication content strictly protected:</p><ul><li><strong>Translated UI Chrome:</strong> Switching languages updates ribbons, menus, the Start Dashboard, sidebars, dialogs, Help guides, UI theme color labels, and untouched blank document titles (such as <code>Publication1</code> to <code>Pubblicazione1</code> or <code>Publicación1</code>).</li><li><strong>Protected Document Canvas:</strong> Your document text boxes, chosen canvas fonts, page geometry, margins, and PDF or print output are never altered when changing the display language.</li><li><strong>Saved Preference:</strong> Your chosen language or Auto preference is saved locally in your browser or desktop app and restored automatically on next launch.</li></ul>'
+                    title: 'Your Interface, Your Way',
+                    body: '<p>Switching languages updates every menu, ribbon, sidebar, dialog, and Help guide on the spot while keeping your actual document canvas, fonts, margins, and print or PDF output 100% untouched.</p><div class="op-help-callout"><i class="fas fa-bookmark" aria-hidden="true"></i><div>Your language choice (or Auto mode) is remembered automatically the next time you open OpenPublisher.</div></div>'
                 },
                 {
                     id: 'auto-search',
-                    title: 'Auto-Detection, Search & Live Switching',
-                    body: '<p>Find and switch languages instantaneously without reloading your project:</p><ul><li><strong>Auto (Browser Default):</strong> Automatically detects regional browser locales (such as <code>es-MX</code>, <code>pt-BR</code>, <code>it-CH</code>, <code>de-AT</code>, <code>ar-*</code>, or <code>th-TH</code>) and maps them to the matching Open Publisher language.</li><li><strong>Live Switching:</strong> Clicking any language tile updates the entire interface immediately with zero page reload and zero risk of losing unsaved work.</li><li><strong>Quick Search Shortcuts:</strong> Filter by language name, code, or contributor in the search bar. Press <kbd>Enter</kbd> to select a single match, or press <kbd>Esc</kbd> to clear the search filter before closing.</li></ul>'
+                    title: 'Instant Switching & Smart Search',
+                    body: '<p>Jump between languages in a single click without reloading your page or risking unsaved work:</p><ul><li><strong>Auto (Browser Default):</strong> Automatically detects regional browser settings (such as <code>es-MX</code>, <code>pt-BR</code>, <code>de-AT</code>, <code>ar-*</code>, or <code>zh-SG</code>) and picks the closest built-in language.</li><li><strong>Instant Switching:</strong> Clicking any card updates the entire interface live with zero reload.</li><li><strong>Quick Search Tips:</strong> Type any language name, code, or contributor to filter the grid. Press <kbd>Enter</kbd> to pick a single match, or press <kbd>Esc</kbd> to clear your search.</li></ul>'
                 },
                 {
                     id: 'languages-scripts',
-                    title: 'Built-In Languages & Script Features',
-                    body: '<p>Open Publisher ships with built-in multi-language support and script-specific UI refinements:</p><ul><li><strong>English (en):</strong> Default interface baseline for all features and menus.</li><li><strong>Arabic (ar - RTL):</strong> Full Right-to-Left interface mirroring across ribbons, menus, sidebars, and dialogs while keeping canvas geometry, rulers, and keyboard shortcuts LTR.</li><li><strong>Japanese (ja) &amp; Thai (th):</strong> Dedicated native UI chrome font stacks and vertical tone-mark line-height spacing kept strictly isolated from document canvas fonts.</li><li><strong>Filipino (fil), German (de), Spanish (es), Portuguese (pt) &amp; Italian (it):</strong> Neutral regional terminology following Microsoft Publisher and Office conventions, with additional community languages rolling out regularly.</li></ul>'
+                    title: '20 Built-In Languages & Script Craft',
+                    body: '<p>OpenPublisher ships with 20 complete built-in languages tailored for natural desktop publishing:</p><div class="op-help-lang-chips" data-no-i18n="true"><span class="op-help-lang-chip">English</span><span class="op-help-lang-chip">العربية</span><span class="op-help-lang-chip">Filipino</span><span class="op-help-lang-chip">Deutsch</span><span class="op-help-lang-chip">日本語</span><span class="op-help-lang-chip">Español</span><span class="op-help-lang-chip">ภาษาไทย</span><span class="op-help-lang-chip">Português</span><span class="op-help-lang-chip">Italiano</span><span class="op-help-lang-chip">Français</span><span class="op-help-lang-chip">Українська</span><span class="op-help-lang-chip">Nederlands</span><span class="op-help-lang-chip">Bahasa Indonesia</span><span class="op-help-lang-chip">Polski</span><span class="op-help-lang-chip">हिन्दी</span><span class="op-help-lang-chip">简体中文</span><span class="op-help-lang-chip">Română</span><span class="op-help-lang-chip">Türkçe</span><span class="op-help-lang-chip">Dansk</span><span class="op-help-lang-chip">Ελληνικά</span></div><ul><li><strong>Full Arabic RTL Mirroring:</strong> Flips ribbons, menus, sidebars, and dialogs right-to-left while keeping canvas geometry, rulers, and keyboard shortcuts steady in LTR.</li><li><strong>Dedicated Non-Latin Script Care:</strong> Custom UI font stacks and vertical clearance for Japanese, Thai tone marks, Hindi (Devanagari) matras, Simplified Chinese (CJK), Greek, and Ukrainian Cyrillic, always isolated from your document canvas fonts.</li><li><strong>3D Country Flag Badges &amp; Familiar Terms:</strong> Crisp vector flag badges (including shared US/UK and Brazil/Portugal split flags) paired with natural desktop-publishing terminology.</li></ul>'
                 },
                 {
                     id: 'display-vs-proofing',
-                    title: 'Display Language vs. Proofing Language',
-                    body: '<p>Open Publisher separates interface language from document spellcheck settings:</p><ul><li><strong>Display Language:</strong> Controlled right here in <strong>Language &amp; Region</strong> (also accessible from the bottom status bar and <strong>File -> Options -> Language</strong>).</li><li><strong>Proofing Language:</strong> Spellcheck, grammar dictionaries, and default text direction for new text boxes are configured independently under <strong>File -> Options -> Language</strong> so you can write a publication in one language while viewing menus in another.</li></ul>'
+                    title: 'Display Language vs. Spellcheck Language',
+                    body: '<p>Your toolbar language and your document spellcheck language work independently, so you can mix and match freely:</p><ul><li><strong>Display Language:</strong> Controlled right here in <strong>Language &amp; Region</strong> (or from the bottom status bar).</li><li><strong>Spellcheck &amp; Proofing Language:</strong> Set independently under <strong>File -&gt; Options -&gt; Language</strong>, along with default text direction for new text boxes.</li></ul><div class="op-help-callout"><i class="fas fa-lightbulb" aria-hidden="true"></i><div>For example, you can design a brochure in French or Spanish with full spellcheck while keeping all toolbars in English, or vice versa.</div></div>'
                 },
                 {
                     id: 'contributing',
-                    title: 'Contributing Translations & Feedback',
-                    body: '<p>Community feedback helps keep every translation natural and accurate:</p><ul><li><strong>Report Improvements or Request Languages:</strong> Click <strong>Help translate on GitHub</strong> in the modal footer to open GitHub Issues, suggest wording refinements, or request a new language.</li><li><strong>Contributor Credit:</strong> Community reviewers and translators who submit improvements or pull requests are credited directly in the language selector and About dialog.</li></ul>'
+                    title: 'Missing Your Language? Request or Contribute!',
+                    body: '<p>OpenPublisher grows through community requests and translator feedback:</p><ul><li><strong>Request a New Language:</strong> Click the dashed <strong>+ Request a Language</strong> card at the end of the language grid (or whenever a search finds no match) to submit a request via GitHub or <code>info@openpublisher.app</code> with no GitHub account required.</li><li><strong>Community Translator Credit:</strong> Contributors who suggest wording improvements or help review translations are credited right on the language cards and in the About dialog.</li></ul>'
                 }
             ]
         }

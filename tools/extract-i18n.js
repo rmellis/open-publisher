@@ -63,7 +63,7 @@ const BASE_UI_KEYS = {
     'lang.request_modal_title': 'Request a New Language',
     'lang.request_modal_subtitle': 'Pick or type the language you would like to see in OpenPublisher. No GitHub account required.',
     'lang.request_input_label': 'Language',
-    'lang.request_input_placeholder': 'Type or choose a language (e.g. Greek, Malay, Czech)...',
+    'lang.request_input_placeholder': 'Type or choose a language (e.g. Malay, Czech, Swedish)...',
     'lang.request_notes_label': 'Optional Notes',
     'lang.request_notes_placeholder': 'Script/region preference, or let us know if you would like to help review...',
     'lang.request_submit_github': 'Request on GitHub',
@@ -418,7 +418,8 @@ function extractFromHtmlChunk(html, addCandidate) {
         .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
         .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
         .replace(/<svg\b[^>]*>[\s\S]*?<\/svg>/gi, ' ')
-        .replace(/<div[^>]*\bid=["'](?:doc-title|splash-console|font-preloader)["'][^>]*>[\s\S]*?<\/div>/gi, ' ');
+        .replace(/<div[^>]*\bid=["'](?:doc-title|splash-console|font-preloader)["'][^>]*>[\s\S]*?<\/div>/gi, ' ')
+        .replace(/<div\b[^>]*\bclass=["'][^"']*\bop-help-lang-chips\b[^"']*["'][^>]*>[\s\S]*?<\/div>/gi, ' ');
 
     // 1. Extract title, placeholder, aria-label attributes
     const attrRe = /\b(?:title|placeholder|aria-label)\s*=\s*(?:"([^"]+)"|'([^']+)')/gi;

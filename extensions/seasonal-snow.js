@@ -86,8 +86,10 @@
     };
 
     let resizeTimer = 0;
+    let localeFontSyncTimer = 0;
     let ribbonResizeObserver = null;
     let bodyClassObserver = null;
+    let rootAttrObserver = null;
     let reducedMotionMq = null;
     let globalListenersBound = false;
 
@@ -742,7 +744,15 @@
             const ribbonRect = ribbon.getBoundingClientRect();
             const tabsRect = ribbonTabs.getBoundingClientRect();
             if (ribbonRect && tabsRect && ribbonRect.height > 0 && tabsRect.height > 0) {
-                tabsBottom = tabsRect.bottom - ribbonRect.top;
+                let effectiveBottom = tabsRect.bottom;
+                const activeTab = ribbonTabs.querySelector('.tab.active');
+                if (activeTab && typeof activeTab.getBoundingClientRect === 'function') {
+                    const activeTabRect = activeTab.getBoundingClientRect();
+                    if (activeTabRect && activeTabRect.height > 0 && activeTabRect.bottom > effectiveBottom) {
+                        effectiveBottom = activeTabRect.bottom;
+                    }
+                }
+                tabsBottom = effectiveBottom - ribbonRect.top;
             }
         }
         if (!(tabsBottom > 0)) {
@@ -750,7 +760,7 @@
             const offH = Number(ribbonTabs.offsetHeight) || 35;
             tabsBottom = offTop + offH;
         }
-        tabsLedge.style.top = Math.max(0, Math.round(tabsBottom - 9)) + 'px';
+        tabsLedge.style.top = Math.max(0, Math.round(tabsBottom - 8)) + 'px';
     }
 
     function mountSnowLedges() {
@@ -1536,8 +1546,26 @@
         const vw = Math.max(360, Math.round(window.innerWidth || root.clientWidth || 1280));
         const titleBar = document.querySelector('.title-bar');
         const ribbonTabs = document.querySelector('.ribbon-container .ribbon-tabs') || document.querySelector('.ribbon-tabs');
-        const titleH = Math.max(20, Math.round((titleBar && Number(titleBar.offsetHeight)) || 35));
-        const tabsH = Math.max(20, Math.round((ribbonTabs && Number(ribbonTabs.offsetHeight)) || 35));
+        let rawTitleH = (titleBar && Number(titleBar.offsetHeight)) || 0;
+        if (titleBar && typeof titleBar.getBoundingClientRect === 'function') {
+            const tbRect = titleBar.getBoundingClientRect();
+            if (tbRect && tbRect.height > 0) rawTitleH = Math.max(rawTitleH, tbRect.height);
+        }
+        let rawTabsH = (ribbonTabs && Number(ribbonTabs.offsetHeight)) || 0;
+        if (ribbonTabs && typeof ribbonTabs.getBoundingClientRect === 'function') {
+            const rtRect = ribbonTabs.getBoundingClientRect();
+            if (rtRect && rtRect.height > 0) rawTabsH = Math.max(rawTabsH, rtRect.height);
+            const activeTab = ribbonTabs.querySelector('.tab.active');
+            if (activeTab && typeof activeTab.getBoundingClientRect === 'function') {
+                const atRect = activeTab.getBoundingClientRect();
+                if (atRect && atRect.height > 0) {
+                    const spannedH = (rtRect && rtRect.height > 0) ? (atRect.bottom - rtRect.top) : atRect.height;
+                    rawTabsH = Math.max(rawTabsH, atRect.height, spannedH);
+                }
+            }
+        }
+        const titleH = Math.max(20, Math.ceil(rawTitleH || 35));
+        const tabsH = Math.max(20, Math.ceil(rawTabsH || 35));
         const totalH = titleH + tabsH;
         const curThemeKey = spriteThemeKey || ((isDarkMode ? 'dark' : 'light') + ':' + (isBrightTheme ? 'bright' : 'std'));
 
@@ -2303,6 +2331,29 @@
         mainHeight = 0;
     }
 
+    function syncLayoutAfterLocaleOrFontChange() {
+        if (!active) return;
+        syncTabsLedgePosition();
+        syncFrostTextures(true);
+        scheduleBoundsSync();
+        if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(function () {
+                if (!active) return;
+                syncTabsLedgePosition();
+                syncFrostTextures(true);
+                scheduleBoundsSync();
+            });
+        }
+        if (localeFontSyncTimer) clearTimeout(localeFontSyncTimer);
+        localeFontSyncTimer = setTimeout(function () {
+            localeFontSyncTimer = 0;
+            if (!active) return;
+            syncTabsLedgePosition();
+            syncFrostTextures(true);
+            scheduleBoundsSync();
+        }, 180);
+    }
+
     function bindGlobalObserversOnce() {
         if (globalListenersBound) return;
         globalListenersBound = true;
@@ -2351,6 +2402,26 @@
                 syncThemeFlagsAndSprites();
             });
             bodyClassObserver.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+        }
+
+        if (document.documentElement && typeof MutationObserver === 'function') {
+            rootAttrObserver = new MutationObserver(function () {
+                syncLayoutAfterLocaleOrFontChange();
+            });
+            rootAttrObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['dir', 'lang', 'class'] });
+        }
+
+        if (document.fonts) {
+            if (document.fonts.ready && typeof document.fonts.ready.then === 'function') {
+                document.fonts.ready.then(function () {
+                    syncLayoutAfterLocaleOrFontChange();
+                }).catch(function () {});
+            }
+            if (typeof document.fonts.addEventListener === 'function') {
+                document.fonts.addEventListener('loadingdone', function () {
+                    syncLayoutAfterLocaleOrFontChange();
+                });
+            }
         }
 
         prefersReducedMotion();

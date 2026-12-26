@@ -114,6 +114,10 @@ body.bright-theme:not(.dark-mode) .op-lang-modal-header {
     color: #111111;
 }
 
+.op-lang-modal-header button,
+.op-lang-modal-header .custom-dialog-close {
+    cursor: pointer;
+}
 .op-lang-modal-header .custom-dialog-close {
     width: 32px;
     height: 32px;
@@ -609,6 +613,12 @@ body.dark-mode .op-lang-code-fallback {
     text-overflow: ellipsis;
     white-space: nowrap;
     margin-top: 1px;
+    direction: ltr;
+    unicode-bidi: isolate;
+}
+
+html[dir="rtl"] .op-lang-option-contrib {
+    text-align: right;
 }
 
 body.dark-mode .op-lang-option-contrib {
