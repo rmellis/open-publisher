@@ -135,13 +135,9 @@ document.addEventListener('keydown', (e) => {
         if ((e.ctrlKey || e.metaKey) && (e.key === 'x' || e.key === 'X')) {
             const sel = window.getSelection();
             const hasTextSel = sel && sel.rangeCount > 0 && !sel.isCollapsed;
-            if (isTextEditing() && hasTextSel) {
-                e.preventDefault();
-                if (typeof window.cutEl === 'function') window.cutEl();
-                else if (typeof cutEl === 'function') cutEl();
-                return;
-            }
-            if (state.selectedEl || (state.multiSelected && state.multiSelected.length > 0)) {
+            // Let the browser dispatch a native cut event (with live synchronous clipboardData)
+            // when the user is actively editing text with a non-collapsed text selection.
+            if ((state.selectedEl || (state.multiSelected && state.multiSelected.length > 0)) && !(isTextEditing() && hasTextSel)) {
                 e.preventDefault();
                 if (typeof window.cutEl === 'function') window.cutEl();
                 else if (typeof cutEl === 'function') cutEl();

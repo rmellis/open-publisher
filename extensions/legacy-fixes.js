@@ -1645,7 +1645,7 @@ if (!window._sliderFillListenerInstalled) {
         return null;
     }
 
-    window.copyEl = function(isCut = false) {
+    window.copyEl = function(isCut = false, clipboardData = null) {
         // Check up front whether the user has text highlighted inside a contenteditable.
         // We must do this BEFORE the recover-focus block below changes focus/selection.
         const savedCtxRange = window._contextTargetRange && !window._contextTargetRange.collapsed ? window._contextTargetRange : null;
@@ -1687,7 +1687,9 @@ if (!window._sliderFillListenerInstalled) {
             
             // If cutting or copying a word selection that captured trailing whitespace (e.g. from double-clicking),
             // exclude the trailing whitespace from the cut/copy range so the space after the word is preserved in the document.
-            if (isCut || /\s+$/.test(textToCopy)) {
+            // Only strip trailing whitespace when at least one non-whitespace character precedes it,
+            // so cutting or copying a standalone space character still copies " ".
+            if (/\S\s+$/.test(textToCopy)) {
                 const trailingMatch = textToCopy.match(/\s+$/);
                 if (trailingMatch) {
                     const count = trailingMatch[0].length;
@@ -1731,18 +1733,82 @@ if (!window._sliderFillListenerInstalled) {
             }
             
             state.copiedElements = [];
+            state.copiedEl = null;
             if (window._opDesktopImageClipboard) window._opDesktopImageClipboard.clear();
             
-            try {
-                if (navigator.clipboard && navigator.clipboard.writeText) {
-                    navigator.clipboard.writeText(textToCopy).catch(e => {
-                        document.execCommand('copy');
-                    });
-                } else {
-                    document.execCommand('copy');
+            // Write to the OS clipboard synchronously BEFORE deleting the range on cut.
+            let wroteSystemClipboard = false;
+            if (clipboardData && typeof clipboardData.setData === 'function') {
+                try {
+                    clipboardData.setData('text/plain', textToCopy);
+                    if (state.copiedHtml) {
+                        clipboardData.setData('text/html', state.copiedHtml);
+                    }
+                    wroteSystemClipboard = true;
+                } catch (e) {}
+            }
+
+            if (!wroteSystemClipboard) {
+                window._opSyncCopying = true;
+                try {
+                    if (typeof document.execCommand === 'function') {
+                        wroteSystemClipboard = !!document.execCommand('copy');
+                    }
+                } catch (e) {
+                    wroteSystemClipboard = false;
+                } finally {
+                    window._opSyncCopying = false;
                 }
-            } catch(e) {
-                try { document.execCommand('copy'); } catch(err) {}
+            }
+
+            if (!wroteSystemClipboard) {
+                let savedRange = null;
+                try { savedRange = range.cloneRange(); } catch (e) {}
+                const prevActive = document.activeElement;
+                let ta = null;
+                window._opSyncCopying = true;
+                try {
+                    ta = document.createElement('textarea');
+                    ta.value = textToCopy;
+                    ta.setAttribute('readonly', '');
+                    ta.style.cssText = 'position:fixed; left:-99999px; top:-99999px; opacity:0; pointer-events:none;';
+                    document.body.appendChild(ta);
+                    ta.focus();
+                    ta.select();
+                    if (typeof ta.setSelectionRange === 'function') {
+                        ta.setSelectionRange(0, textToCopy.length);
+                    }
+                    if (typeof document.execCommand === 'function') {
+                        wroteSystemClipboard = !!document.execCommand('copy');
+                    }
+                } catch (e) {
+                    wroteSystemClipboard = false;
+                } finally {
+                    if (ta && ta.parentNode) ta.parentNode.removeChild(ta);
+                    window._opSyncCopying = false;
+                    try {
+                        if (prevActive && typeof prevActive.focus === 'function') {
+                            prevActive.focus({ preventScroll: true });
+                        }
+                    } catch (e) {
+                        try { if (prevActive && prevActive.focus) prevActive.focus(); } catch (_) {}
+                    }
+                    if (savedRange) {
+                        try {
+                            sel.removeAllRanges();
+                            sel.addRange(savedRange);
+                            range = sel.rangeCount > 0 ? sel.getRangeAt(0) : savedRange;
+                        } catch (e) {}
+                    }
+                }
+            }
+
+            if (!wroteSystemClipboard && !isDesktopBridgeActive()) {
+                try {
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(textToCopy).catch(() => {});
+                    }
+                } catch (e) {}
             }
             
             if (isCut) {
@@ -1778,6 +1844,13 @@ if (!window._sliderFillListenerInstalled) {
                         const idx = startOffset - 1;
                         if (txt[idx] === ' ') {
                             startContainer.textContent = txt.substring(0, idx) + '\u00A0' + txt.substring(idx + 1);
+                            try {
+                                const safeOffset = Math.min(startOffset, startContainer.textContent.length);
+                                range.setStart(startContainer, safeOffset);
+                                range.collapse(true);
+                                sel.removeAllRanges();
+                                sel.addRange(range);
+                            } catch (e) {}
                         }
                     }
                 }
@@ -1892,8 +1965,8 @@ if (!window._sliderFillListenerInstalled) {
     // re-wrap window.copyEl and unconditionally emit OP_ELEMENT_COPIED after PNG copies.
     window.copyEl._opHooked = true;
 
-    window.cutEl = function() {
-        window.copyEl(true);
+    window.cutEl = function(clipboardData = null) {
+        window.copyEl(true, clipboardData);
     };
 
     // Global cut listener to cleanly intercept any native cut events in contenteditables
@@ -1906,7 +1979,7 @@ if (!window._sliderFillListenerInstalled) {
                     e.preventDefault();
                     window._handlingCut = true;
                     try {
-                        window.copyEl(true);
+                        window.copyEl(true, e.clipboardData || null);
                     } finally {
                         window._handlingCut = false;
                     }
@@ -2069,6 +2142,7 @@ if (!window._sliderFillListenerInstalled) {
 
     // --- 3. NATIVE COPY SYNC ---
     document.addEventListener('copy', function(e) {
+        if (window._opSyncCopying) return;
         const active = document.activeElement;
         if (active && active.dataset && active.dataset.opInternalMarker === '1') return;
         if (active && (active.isContentEditable || active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) {
@@ -2100,6 +2174,7 @@ if (!window._sliderFillListenerInstalled) {
                     }
                     
                     state.copiedElements = [];
+                    state.copiedEl = null;
                     if (window._opDesktopImageClipboard) window._opDesktopImageClipboard.clear();
                 }
             }
@@ -2132,7 +2207,7 @@ if (!window._sliderFillListenerInstalled) {
 (function initializeUniversalPaste() {
     setTimeout(() => {
         try {
-            const ribbonButtons = document.querySelectorAll('.paste-btn, .copy-btn, [title="Paste"], [title="Copy"], [id*="paste"], [id*="copy"]');
+            const ribbonButtons = document.querySelectorAll('.paste-btn, .copy-btn, .cut-btn, [title="Paste"], [title="Copy"], [title="Cut"], [id*="paste"], [id*="copy"], [id*="cut"], [onclick*="cutEl"], [onclick*="copyEl"]');
             ribbonButtons.forEach(button => {
                 button.addEventListener('mousedown', (e) => { e.preventDefault(); });
             });
