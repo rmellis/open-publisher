@@ -1,4 +1,4 @@
-// Open Publisher Bingo & Raffle Ticket Generator Studio (v5.32.5)
+// Open Publisher Bingo & Raffle Ticket Generator Studio (v5.32.6)
 // Generates randomized, non-identical Bingo cards (with optional Caller's Master Sheet)
 // and sequentially numbered Raffle tickets (with matching tear-off stubs) across multiple pages,
 // complete with custom styling presets, color palettes, cut guides, double-click re-editing,
@@ -1354,7 +1354,8 @@
 
     function makeModalDraggable(boxEl, handleEl) {
         if (!boxEl || !handleEl) return () => {};
-        handleEl.style.cursor = 'move';
+        handleEl.style.cursor = 'default';
+        handleEl.style.userSelect = 'none';
         let dragState = null;
 
         const onMouseDown = (e) => {

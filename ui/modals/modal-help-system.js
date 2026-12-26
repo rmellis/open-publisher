@@ -112,10 +112,10 @@
                 user-select: none;
                 font-weight: 700;
                 font-size: 14px;
-                cursor: grab;
+                cursor: default;
             }
             .op-uh-header:active {
-                cursor: grabbing;
+                cursor: default;
             }
             .op-uh-header .custom-dialog-close {
                 width: 32px;

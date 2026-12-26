@@ -704,7 +704,8 @@
 
     function makeModalDraggable(boxEl, handleEl) {
         if (!boxEl || !handleEl) return () => {};
-        handleEl.style.cursor = 'move';
+        handleEl.style.cursor = 'default';
+        handleEl.style.userSelect = 'none';
         let dragState = null;
 
         const onMouseDown = (e) => {

@@ -2326,7 +2326,7 @@ body.classic-cursors-enabled .force-move-cursor * {
     overflow: hidden !important; 
 }
 .pub-element.cropping .element-content img {
-    cursor: grab;
+    cursor: grab !important;
     opacity: 0.9;
     position: absolute !important;
     max-width: none !important;
@@ -2337,7 +2337,7 @@ body.classic-cursors-enabled .force-move-cursor * {
 .element-content { 
     width: 100%; height: 100%; overflow: visible; position: relative; 
     user-select: text; pointer-events: auto; outline: none;
-    cursor: text;
+    cursor: inherit;
 }
 [contenteditable="true"], [contenteditable="true"] * {
     user-select: text !important;
@@ -3096,14 +3096,14 @@ body.dark-mode .shape-search-input {
     display: flex; 
     justify-content: space-between; 
     align-items: center;
-    cursor: grab; /* Shows it's draggable */
+    cursor: default;
     user-select: none;
     border-top-left-radius: 11px;
     border-top-right-radius: 11px;
 }
 
 .custom-dialog-header:active {
-    cursor: grabbing;
+    cursor: default;
 }
 
 .custom-dialog-close {
@@ -7011,6 +7011,38 @@ body.dark-mode .wa-sidebar-input::-moz-range-thumb {
     cursor: move;
 }
 
+/* Non-text canvas objects default to move cursor (Move Truck when Classic Cursors enabled) */
+.pub-element[data-type="image"]:not(.cropping):not([data-locked="true"]),
+.pub-element[data-type="image"]:not(.cropping):not([data-locked="true"]) > .element-content,
+.pub-element[data-type="image"]:not(.cropping):not([data-locked="true"]) > .element-content > img,
+.pub-element[data-type="placeholder"]:not(.cropping):not([data-locked="true"]),
+.pub-element[data-type="placeholder"]:not(.cropping):not([data-locked="true"]) > .element-content,
+.pub-element[data-type="placeholder"]:not(.cropping):not([data-locked="true"]) > .element-content > img,
+.pub-element[data-type="shape"]:not(.cropping):not([data-locked="true"]),
+.pub-element[data-type="shape"]:not(.cropping):not([data-locked="true"]) > .element-content,
+.pub-element[data-type="chart"]:not(.cropping):not([data-locked="true"]),
+.pub-element[data-type="chart"]:not(.cropping):not([data-locked="true"]) > .element-content,
+.pub-element[data-type="advertisement"]:not(.cropping):not([data-locked="true"]),
+.pub-element[data-type="advertisement"]:not(.cropping):not([data-locked="true"]) > .element-content,
+.pub-element[data-type="progress-bar"]:not(.cropping):not([data-locked="true"]),
+.pub-element[data-type="progress-bar"]:not(.cropping):not([data-locked="true"]) > .element-content,
+.pub-element[data-type="wordart"]:not(.cropping):not([data-locked="true"]),
+.pub-element[data-type="wordart"]:not(.cropping):not([data-locked="true"]) > .element-content,
+.pub-element[data-type="emoji"]:not(.cropping):not([data-locked="true"]),
+.pub-element[data-type="emoji"]:not(.cropping):not([data-locked="true"]) > .element-content,
+.pub-element[data-type="qr"]:not(.cropping):not([data-locked="true"]),
+.pub-element[data-type="qr"]:not(.cropping):not([data-locked="true"]) > .element-content,
+.pub-element:has(> .element-content > img):not(:has([contenteditable="true"])):not(.cropping):not([data-locked="true"]),
+.pub-element:has(> .element-content > img):not(:has([contenteditable="true"])):not(.cropping):not([data-locked="true"]) > .element-content,
+.pub-element:has(> .element-content > img):not(:has([contenteditable="true"])):not(.cropping):not([data-locked="true"]) > .element-content > img {
+    cursor: move;
+}
+
+.pub-element[data-locked="true"],
+.pub-element[data-locked="true"] > .element-content {
+    cursor: default;
+}
+
 /* While actively dragging: standard move cursor */
 body.is-dragging-element,
 body.is-dragging-element * {
@@ -7020,7 +7052,29 @@ body.is-dragging-element * {
 /* Classic MS Publisher Cursors: ONLY when enabled via Ribbon toggle or Options */
 body.classic-cursors-enabled .selection-edge-drag,
 body.classic-cursors-enabled .openpublisher-movable,
+body.classic-cursors-enabled .pub-element[data-type="image"]:not(.cropping):not([data-locked="true"]),
+body.classic-cursors-enabled .pub-element[data-type="image"]:not(.cropping):not([data-locked="true"]) > .element-content,
+body.classic-cursors-enabled .pub-element[data-type="image"]:not(.cropping):not([data-locked="true"]) > .element-content > img,
+body.classic-cursors-enabled .pub-element[data-type="placeholder"]:not(.cropping):not([data-locked="true"]),
+body.classic-cursors-enabled .pub-element[data-type="placeholder"]:not(.cropping):not([data-locked="true"]) > .element-content,
+body.classic-cursors-enabled .pub-element[data-type="placeholder"]:not(.cropping):not([data-locked="true"]) > .element-content > img,
 body.classic-cursors-enabled .pub-element[data-type="shape"]:not(.cropping):not([data-locked="true"]),
+body.classic-cursors-enabled .pub-element[data-type="shape"]:not(.cropping):not([data-locked="true"]) > .element-content,
+body.classic-cursors-enabled .pub-element[data-type="chart"]:not(.cropping):not([data-locked="true"]),
+body.classic-cursors-enabled .pub-element[data-type="chart"]:not(.cropping):not([data-locked="true"]) > .element-content,
+body.classic-cursors-enabled .pub-element[data-type="advertisement"]:not(.cropping):not([data-locked="true"]),
+body.classic-cursors-enabled .pub-element[data-type="advertisement"]:not(.cropping):not([data-locked="true"]) > .element-content,
+body.classic-cursors-enabled .pub-element[data-type="progress-bar"]:not(.cropping):not([data-locked="true"]),
+body.classic-cursors-enabled .pub-element[data-type="progress-bar"]:not(.cropping):not([data-locked="true"]) > .element-content,
+body.classic-cursors-enabled .pub-element[data-type="wordart"]:not(.cropping):not([data-locked="true"]),
+body.classic-cursors-enabled .pub-element[data-type="wordart"]:not(.cropping):not([data-locked="true"]) > .element-content,
+body.classic-cursors-enabled .pub-element[data-type="emoji"]:not(.cropping):not([data-locked="true"]),
+body.classic-cursors-enabled .pub-element[data-type="emoji"]:not(.cropping):not([data-locked="true"]) > .element-content,
+body.classic-cursors-enabled .pub-element[data-type="qr"]:not(.cropping):not([data-locked="true"]),
+body.classic-cursors-enabled .pub-element[data-type="qr"]:not(.cropping):not([data-locked="true"]) > .element-content,
+body.classic-cursors-enabled .pub-element:has(> .element-content > img):not(:has([contenteditable="true"])):not(.cropping):not([data-locked="true"]),
+body.classic-cursors-enabled .pub-element:has(> .element-content > img):not(:has([contenteditable="true"])):not(.cropping):not([data-locked="true"]) > .element-content,
+body.classic-cursors-enabled .pub-element:has(> .element-content > img):not(:has([contenteditable="true"])):not(.cropping):not([data-locked="true"]) > .element-content > img,
 body.classic-cursors-enabled .pub-element[data-codebreaker]:not(.cropping):not([data-locked="true"]) {
     cursor: var(--cursor-move-truck);
 }
@@ -9493,11 +9547,11 @@ body.mac-theme #pwa-install-ribbon-btn {
     display: flex !important;
     justify-content: space-between !important;
     align-items: center !important;
-    cursor: grab !important;
+    cursor: default !important;
 }
 
 .custom-dialog.format-properties-modal .custom-dialog-header:active {
-    cursor: grabbing !important;
+    cursor: default !important;
 }
 
 .custom-dialog.format-properties-modal .custom-dialog-close {

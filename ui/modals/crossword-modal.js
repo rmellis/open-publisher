@@ -901,7 +901,8 @@
         let initialX = 0, initialY = 0;
         let active = false;
 
-        handleEl.style.cursor = 'grab';
+        handleEl.style.cursor = 'default';
+        handleEl.style.userSelect = 'none';
 
         const onMouseMove = (e) => {
             if (!active) return;
@@ -914,7 +915,7 @@
         const onMouseUp = () => {
             if (!active) return;
             active = false;
-            handleEl.style.cursor = 'grab';
+            handleEl.style.cursor = 'default';
             document.removeEventListener('mousemove', onMouseMove);
             document.removeEventListener('mouseup', onMouseUp);
         };
@@ -924,7 +925,7 @@
             if (e.target.closest('button, a, input, select, .cw-header-actions')) return;
             e.preventDefault();
             active = true;
-            handleEl.style.cursor = 'grabbing';
+            handleEl.style.cursor = 'default';
             initialX = e.clientX - xOffset;
             initialY = e.clientY - yOffset;
             document.addEventListener('mousemove', onMouseMove);

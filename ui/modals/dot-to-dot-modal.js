@@ -1,4 +1,4 @@
-// Open Publisher Connect-the-Dots (Dot-to-Dot) Path Tool (v5.32.5)
+// Open Publisher Connect-the-Dots (Dot-to-Dot) Path Tool (v5.32.6)
 // Converts any canvas vector path, shape outline, built-in silhouette, custom SVG path,
 // or click-plotted path into a numbered sequence of dot nodes with configurable intervals
 // (1s, 2s, 5s, 10s, A-Z, a-z), curved or straight guide hints, and automatic Page 2 Answer Keys.
@@ -1706,7 +1706,8 @@
 
     function makeModalDraggable(boxEl, handleEl) {
         if (!boxEl || !handleEl) return () => {};
-        handleEl.style.cursor = 'move';
+        handleEl.style.cursor = 'default';
+        handleEl.style.userSelect = 'none';
         let dragState = null;
 
         const onMouseDown = (e) => {

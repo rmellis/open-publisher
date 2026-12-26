@@ -1361,9 +1361,9 @@
                     padding: 6px 8px 6px 14px;
                     background: linear-gradient(135deg, var(--ui-theme-color, #007670), var(--ui-theme-dark, #004a46));
                     color: #ffffff; display: flex; align-items: center; justify-content: space-between;
-                    user-select: none; min-height: 44px; box-sizing: border-box; cursor: grab;
+                    user-select: none; min-height: 44px; box-sizing: border-box; cursor: default;
                 }
-                .sp-help-header:active { cursor: grabbing; }
+                .sp-help-header:active { cursor: default; }
                 .sp-help-header .custom-dialog-close {
                     width: 34px; height: 34px; font-size: 17px; border-radius: 8px; padding: 0;
                 }

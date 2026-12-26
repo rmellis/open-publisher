@@ -8124,34 +8124,41 @@ window.decryptDocumentData = async function(encryptedObj, password) {
         if(!state.dragMode && !state.cropMode) {
             const el = e.target.closest('.pub-element');
             if(el) {
+                const contentEl = el.querySelector('.element-content');
                 if (el.getAttribute('data-locked') === 'true') {
                     el.style.cursor = 'default';
+                    if (contentEl) contentEl.style.cursor = 'default';
                     const editable = el.querySelector('[contenteditable="true"]');
                     if (editable) editable.style.cursor = 'default';
                     return;
                 }
+                const elType = (el.getAttribute('data-type') || '').toLowerCase();
                 const contentImg = window.getElementContentImage ? window.getElementContentImage(el) : Array.from(el.querySelectorAll('img')).find(img => !img.closest('.element-border-art, .border-art-wrapper, #native-border-art-border'));
-                const isShapeEl = el.getAttribute('data-type') === 'shape';
-                const isShape = contentImg || el.querySelector('svg') || isShapeEl;
+                const isNonTextType = elType === 'image' || elType === 'placeholder' || elType === 'shape' || elType === 'chart' || elType === 'advertisement' || elType === 'progress-bar' || elType === 'wordart' || elType === 'emoji' || elType === 'qr';
+                const hasEditableInside = !!el.querySelector('[contenteditable="true"]');
+                const isNonTextEl = Boolean(contentImg || el.querySelector('svg') || isNonTextType || !hasEditableInside);
                 const rect = el.getBoundingClientRect();
                 const moveCursor = window.useClassicCursors ? 'var(--cursor-move-truck)' : 'move';
                 const hoverNode = e.target.nodeType === 3 ? e.target.parentNode : e.target;
                 const hoverEditable = hoverNode && hoverNode.closest ? hoverNode.closest('[contenteditable="true"]') : null;
-                if (isShape) {
+                if (isNonTextEl) {
                     if (hoverEditable && el.contains(hoverEditable)) {
                         const shapeEdge = Math.min(12, Math.max(6, Math.floor(Math.min(rect.width, rect.height) * 0.15)));
                         const isNearEdge = ((e.clientX < rect.left + shapeEdge) || (e.clientX > rect.right - shapeEdge) || (e.clientY < rect.top + shapeEdge) || (e.clientY > rect.bottom - shapeEdge));
                         const cursorVal = isNearEdge ? moveCursor : 'text';
                         el.style.cursor = cursorVal;
+                        if (contentEl) contentEl.style.cursor = cursorVal;
                         hoverEditable.style.cursor = cursorVal;
                     } else {
                         el.style.cursor = moveCursor;
+                        if (contentEl) contentEl.style.cursor = moveCursor;
                     }
                 } else { 
                     const edgeSize = 15; 
                     const isNearEdge = ((e.clientX < rect.left + edgeSize) || (e.clientX > rect.right - edgeSize) || (e.clientY < rect.top + edgeSize) || (e.clientY > rect.bottom - edgeSize));
                     const cursorVal = isNearEdge ? moveCursor : 'text';
                     el.style.cursor = cursorVal;
+                    if (contentEl) contentEl.style.cursor = cursorVal;
                     const editable = el.querySelector('[contenteditable="true"]');
                     if (editable) editable.style.cursor = cursorVal;
                 }

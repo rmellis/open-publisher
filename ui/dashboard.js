@@ -737,13 +737,14 @@ window.DashboardSystem = {
             let isDraggingDashboard = false;
             let dragStartX, dragStartY, initialLeft, initialTop;
             
-            dashboardHeader.style.cursor = 'grab';
+            dashboardHeader.style.cursor = 'default';
+            dashboardHeader.style.userSelect = 'none';
             
             dashboardHeader.addEventListener('mousedown', (e) => {
                 if (window.innerWidth <= 768) return;
                 if (e.target.closest('button, input, .dashboard-search, .custom-dialog-close, .dashboard-skip-btn')) return;
                 isDraggingDashboard = true;
-                dashboardHeader.style.cursor = 'grabbing';
+                dashboardHeader.style.cursor = 'default';
                 dragStartX = e.clientX;
                 dragStartY = e.clientY;
                 
@@ -767,7 +768,7 @@ window.DashboardSystem = {
             document.addEventListener('mouseup', () => {
                 if (isDraggingDashboard) {
                     isDraggingDashboard = false;
-                    dashboardHeader.style.cursor = 'grab';
+                    dashboardHeader.style.cursor = 'default';
                     dashboardOverlay.style.transition = 'opacity 0.3s ease';
                 }
             });
@@ -944,7 +945,7 @@ window.DashboardSystem = {
     loadTemplates: function() {
         const url = (typeof window.getTemplateAssetUrl === 'function')
             ? window.getTemplateAssetUrl('elements/templates/template-index.json')
-            : (window.location && window.location.protocol === 'file:' ? 'elements/templates/template-index.json' : 'elements/templates/template-index.json?v=5.32.5');
+            : (window.location && window.location.protocol === 'file:' ? 'elements/templates/template-index.json' : 'elements/templates/template-index.json?v=5.32.6');
         fetch(url)
             .then(res => res.json())
             .then(data => {
@@ -1041,7 +1042,7 @@ window.DashboardSystem = {
             ? window.getTemplateAssetUrl(`elements/templates/thumbnails/${thumbFile}`)
             : (window.location && window.location.protocol === 'file:' 
                 ? `elements/templates/thumbnails/${thumbFile}` 
-                : `elements/templates/thumbnails/${thumbFile}?v=5.32.5`);
+                : `elements/templates/thumbnails/${thumbFile}?v=5.32.6`);
 
         div.innerHTML = `
             <div class="dashboard-template-preview" style="height:${cardHeight}px; background:var(--ruler-bg, #f4f4f4); position:relative; overflow:hidden; display:flex; align-items:center; justify-content:center;">
@@ -1077,7 +1078,7 @@ window.DashboardSystem = {
         div.onclick = () => {
             const fileUrl = (typeof window.getTemplateAssetUrl === 'function')
                 ? window.getTemplateAssetUrl(`elements/templates/files/${t.file}`)
-                : (window.location && window.location.protocol === 'file:' ? `elements/templates/files/${t.file}` : `elements/templates/files/${t.file}?v=5.32.5`);
+                : (window.location && window.location.protocol === 'file:' ? `elements/templates/files/${t.file}` : `elements/templates/files/${t.file}?v=5.32.6`);
             
             const titleEl = div.querySelector('.dashboard-template-title');
             const origTitle = t.name;
@@ -1113,7 +1114,7 @@ window.DashboardSystem = {
         if (!previewContainer) return;
         const fileUrl = (typeof window.getTemplateAssetUrl === 'function')
             ? window.getTemplateAssetUrl(`elements/templates/files/${fileName}`)
-            : (window.location && window.location.protocol === 'file:' ? `elements/templates/files/${fileName}` : `elements/templates/files/${fileName}?v=5.32.5`);
+            : (window.location && window.location.protocol === 'file:' ? `elements/templates/files/${fileName}` : `elements/templates/files/${fileName}?v=5.32.6`);
 
         fetch(fileUrl)
             .then(res => res.json())

@@ -1755,7 +1755,8 @@
 
         _makeDraggable: function(boxEl, handleEl) {
             if (!boxEl || !handleEl) return;
-            handleEl.style.cursor = 'grab';
+            handleEl.style.cursor = 'default';
+            handleEl.style.userSelect = 'none';
             handleEl.addEventListener('mousedown', function(e) {
                 if (e.target.closest('button')) return;
                 const rect = boxEl.getBoundingClientRect();
@@ -1766,7 +1767,7 @@
                 const startY = e.clientY;
                 const origLeft = rect.left;
                 const origTop = rect.top;
-                handleEl.style.cursor = 'grabbing';
+                handleEl.style.cursor = 'default';
                 e.preventDefault();
 
                 function onMouseMove(ev) {
@@ -1781,7 +1782,7 @@
                 function onMouseUp() {
                     document.removeEventListener('mousemove', onMouseMove);
                     document.removeEventListener('mouseup', onMouseUp);
-                    handleEl.style.cursor = 'grab';
+                    handleEl.style.cursor = 'default';
                 }
 
                 document.addEventListener('mousemove', onMouseMove);
@@ -1860,7 +1861,7 @@
                         background: var(--ui-theme-color, #007670);
                         color: #ffffff; display: flex; align-items: center; justify-content: space-between;
                         user-select: none; font-weight: 700; font-size: 16px;
-                        border-top-left-radius: 7px; border-top-right-radius: 7px; cursor: grab;
+                        border-top-left-radius: 7px; border-top-right-radius: 7px; cursor: default;
                     }
                     .op-ref-help-header .custom-dialog-close { flex-shrink: 0; }
                     .op-ref-help-toolbar {
@@ -1994,7 +1995,7 @@
                         <span role="button" tabindex="0" class="custom-dialog-close" id="op-ref-notice-close-x" title="Close" aria-label="Close"><i class="fas fa-times"></i></span>
                     </div>
                     <div class="op-ref-modal-body" style="padding:18px 20px;font-size:13.5px;line-height:1.5;display:flex;align-items:center;gap:14px;">
-                        <img src="ui/icons/alert.png?v=5.32.5" alt="Warning" style="width:42px;height:42px;object-fit:contain;flex-shrink:0;">
+                        <img src="ui/icons/alert.png?v=5.32.6" alt="Warning" style="width:42px;height:42px;object-fit:contain;flex-shrink:0;">
                         <div style="flex:1;">${escapeHtml(message)}</div>
                     </div>
                     <div class="op-ref-modal-footer">

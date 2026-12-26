@@ -98,14 +98,14 @@ body.bright-theme:not(.dark-mode) .dashboard-lang-btn:hover {
     padding: 6px 6px 6px 18px;
     background: var(--ui-theme-color, #007670);
     color: #ffffff;
-    cursor: move;
+    cursor: default;
     user-select: none;
     flex-shrink: 0;
     border-top-left-radius: 11px;
     border-top-right-radius: 11px;
 }
 .op-lang-modal-header:active {
-    cursor: grabbing;
+    cursor: default;
 }
 html[dir="rtl"] .op-lang-modal-header {
     padding: 6px 18px 6px 6px;
@@ -1009,7 +1009,7 @@ body.dark-mode .op-desktop-close-card {
     padding: 6px 6px 6px 18px;
     background: var(--ui-theme-color, #007670);
     color: #ffffff;
-    cursor: move;
+    cursor: default;
     user-select: none;
     touch-action: none;
     flex-shrink: 0;
@@ -1018,7 +1018,7 @@ body.dark-mode .op-desktop-close-card {
 }
 
 .op-desktop-close-header:active {
-    cursor: grabbing;
+    cursor: default;
 }
 
 html[dir="rtl"] .op-desktop-close-header {

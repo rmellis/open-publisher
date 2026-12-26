@@ -501,7 +501,7 @@ window.compressSelectedPicture = function() {
             aInitL = r.left; aInitT = r.top;
             aDialog.style.position = 'absolute'; aDialog.style.margin = '0';
             aDialog.style.left = aInitL + 'px'; aDialog.style.top = aInitT + 'px';
-            aHeader.style.cursor = 'grabbing';
+            aHeader.style.cursor = 'default';
         });
         window.addEventListener('mousemove', function(e) {
             if(!aDragging) return;
@@ -509,7 +509,7 @@ window.compressSelectedPicture = function() {
             aDialog.style.top = (aInitT + (e.clientY - aStartY)) + 'px';
         });
         window.addEventListener('mouseup', function() {
-            if(aDragging) { aDragging = false; aHeader.style.cursor = 'grab'; }
+            if(aDragging) { aDragging = false; aHeader.style.cursor = 'default'; }
         });
         return;
     }
@@ -554,7 +554,7 @@ window.compressSelectedPicture = function() {
             aInitL = r.left; aInitT = r.top;
             aDialog.style.position = 'absolute'; aDialog.style.margin = '0';
             aDialog.style.left = aInitL + 'px'; aDialog.style.top = aInitT + 'px';
-            aHeader.style.cursor = 'grabbing';
+            aHeader.style.cursor = 'default';
         });
         window.addEventListener('mousemove', function(e) {
             if(!aDragging) return;
@@ -562,7 +562,7 @@ window.compressSelectedPicture = function() {
             aDialog.style.top = (aInitT + (e.clientY - aStartY)) + 'px';
         });
         window.addEventListener('mouseup', function() {
-            if(aDragging) { aDragging = false; aHeader.style.cursor = 'grab'; }
+            if(aDragging) { aDragging = false; aHeader.style.cursor = 'default'; }
         });
         return;
     }
@@ -617,7 +617,7 @@ window.compressSelectedPicture = function() {
         dialog.style.margin = '0';
         dialog.style.left = initialLeft + 'px';
         dialog.style.top = initialTop + 'px';
-        header.style.cursor = 'grabbing';
+        header.style.cursor = 'default';
     });
     
     window.addEventListener('mousemove', function(e) {
@@ -629,7 +629,7 @@ window.compressSelectedPicture = function() {
     window.addEventListener('mouseup', function() {
         if (isDragging) {
             isDragging = false;
-            header.style.cursor = 'grab';
+            header.style.cursor = 'default';
         }
     });
 

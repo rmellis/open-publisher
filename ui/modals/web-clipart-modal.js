@@ -17,10 +17,11 @@ window.showWebClipartModal = function() {
                 align-items: center;
                 border-top-left-radius: 8px;
                 border-top-right-radius: 8px;
-                cursor: grab;
+                cursor: default;
+                user-select: none;
                 position: relative;
             }
-            .wa-modal-header:active { cursor: grabbing; }
+            .wa-modal-header:active { cursor: default; }
             .wa-modal-title {
                 color: white;
                 font-family: 'Segoe UI', sans-serif;
