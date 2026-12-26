@@ -1,4 +1,4 @@
-﻿// OpenPublisher Desktop High-DPI / Compact-Screen Maximize Helper (v5.32.3)
+﻿// OpenPublisher Desktop High-DPI / Compact-Screen Maximize Helper (v5.32.4)
 (function() {
     'use strict';
 

@@ -9,6 +9,13 @@ window.exportAsHTML = async function(opts = {}) {
     state.pages[state.currentPageIndex] = serializeCurrentPage();
     
     const docTitle = document.getElementById('doc-title').innerText || 'Publication1';
+
+    const escapeHtmlAttr = (str) => String(str === undefined || str === null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
     
     // --- Progress Dialog ---
     const progressHtml = `
@@ -29,7 +36,7 @@ window.exportAsHTML = async function(opts = {}) {
     await new Promise(r => setTimeout(r, 100));
     
     try {
-        // --- 1. Scan for used fonts ---
+        // --- 1. Font Scanner Helpers & Index Google Fonts Map ---
         const setStatus = (msg, pct) => {
             const s = document.getElementById('html-export-status');
             const p = document.getElementById('html-export-progress');
@@ -40,37 +47,92 @@ window.exportAsHTML = async function(opts = {}) {
         
         setStatus('Scanning typography...', 15);
         await new Promise(r => setTimeout(r, 50));
-        
-        const usedFonts = new Set();
+
+        const GENERIC_FAMILIES = new Set([
+            'inherit', 'initial', 'unset', 'revert', 'sans-serif', 'serif', 'monospace',
+            'cursive', 'fantasy', 'system-ui', 'ui-sans-serif', 'ui-serif', 'ui-monospace',
+            'emoji', 'math', 'fangsong'
+        ]);
+        const SYSTEM_FONTS = new Set([
+            'arial', 'arial black', 'calibri', 'cambria', 'candara', 'century gothic',
+            'comic sans ms', 'consolas', 'constantia', 'corbel', 'courier', 'courier new',
+            'franklin gothic medium', 'garamond', 'geneva', 'georgia', 'helvetica', 'helvetica neue',
+            'impact', 'lucida console', 'lucida grande', 'lucida sans unicode', 'microsoft sans serif',
+            'palatino', 'palatino linotype', 'segoe print', 'segoe script', 'segoe ui', 'sylfaen',
+            'tahoma', 'times', 'times new roman', 'trebuchet ms', 'verdana',
+            'apple color emoji', 'segoe ui emoji', 'segoe ui symbol', 'noto color emoji',
+            '-apple-system', 'blinkmacsystemfont'
+        ]);
+        const FALLBACK_FONT_SPECS = {
+            'chalkboard': {
+                css: "@font-face { font-family: 'Chalkboard'; src: local('Chalkboard'), local('Chalkboard SE'), local('Schoolbell'); font-display: swap; }"
+            },
+            'op-gillsans-ultrabold-fallback': {
+                faces: [
+                    { family: 'OP-GillSans-UltraBold-Fallback', url: 'assets/fonts/fallbacks/PeaceSans.otf', weight: '100 900', style: 'normal', extra: 'size-adjust: 100%;' }
+                ]
+            },
+            'op-gillsans-fallback': {
+                faces: [
+                    { family: 'OP-GillSans-Fallback', url: 'assets/fonts/fallbacks/GilliusADFNo2-Regular.otf', weight: '100 500', style: 'normal' },
+                    { family: 'OP-GillSans-Fallback', url: 'assets/fonts/fallbacks/GilliusADFNo2-Italic.otf', weight: '100 500', style: 'italic' },
+                    { family: 'OP-GillSans-Fallback', url: 'assets/fonts/fallbacks/GilliusADFNo2-Bold.otf', weight: '600 900', style: 'normal' },
+                    { family: 'OP-GillSans-Fallback', url: 'assets/fonts/fallbacks/GilliusADFNo2-BoldItalic.otf', weight: '600 900', style: 'italic' }
+                ]
+            },
+            'op-gillsans-cond-fallback': {
+                faces: [
+                    { family: 'OP-GillSans-Cond-Fallback', url: 'assets/fonts/fallbacks/GilliusADFNo2-Cond.otf', weight: '100 500', style: 'normal' },
+                    { family: 'OP-GillSans-Cond-Fallback', url: 'assets/fonts/fallbacks/GilliusADFNo2-BoldCond.otf', weight: '600 900', style: 'normal' }
+                ]
+            }
+        };
+
+        const indexGoogleFontMap = new Map();
+        document.querySelectorAll('link[href*="fonts.googleapis.com/css2"]').forEach(linkEl => {
+            const href = linkEl.getAttribute('href') || '';
+            const qIdx = href.indexOf('?');
+            if (qIdx < 0) return;
+            const query = href.slice(qIdx + 1);
+            query.split('&').forEach(part => {
+                if (!part.startsWith('family=')) return;
+                const spec = part.slice(7);
+                const colonIdx = spec.indexOf(':');
+                const rawName = (colonIdx >= 0 ? spec.slice(0, colonIdx) : spec).replace(/\+/g, ' ');
+                let decodedName = rawName;
+                try { decodedName = decodeURIComponent(rawName); } catch (_) {}
+                const key = decodedName.trim().toLowerCase();
+                if (key) indexGoogleFontMap.set(key, 'family=' + spec);
+            });
+        });
+
+        const usedFonts = new Map(); // lowerCaseName -> originalName
+        const collectFontStack = (stackStr) => {
+            if (!stackStr || typeof stackStr !== 'string') return;
+            const cleaned = stackStr.replace(/\\"/g, '"').replace(/\\'/g, "'");
+            cleaned.split(',').forEach(token => {
+                const name = token.trim().replace(/^['"]+|['"]+$/g, '').trim();
+                if (!name) return;
+                const lower = name.toLowerCase();
+                if (GENERIC_FAMILIES.has(lower)) return;
+                if (!usedFonts.has(lower)) {
+                    usedFonts.set(lower, name);
+                }
+            });
+        };
+
         state.pages.forEach(page => {
             const pageStr = JSON.stringify(page);
-            const fontRegex = /font-family:\s*['"]?([^'";,}\\]+)/gi;
+            const fontRegex = /font-family\s*:\s*([^;}\\<]+)/gi;
             let m;
             while ((m = fontRegex.exec(pageStr)) !== null) {
-                let font = m[1].trim().replace(/['"]/g, '');
-                if (font && font !== 'inherit' && font !== 'sans-serif' && font !== 'serif' && font !== 'monospace') {
-                    usedFonts.add(font);
-                }
+                collectFontStack(m[1]);
+            }
+            const faceRegex = /\bface\s*=\s*\\?['"]([^'"\\]+)\\?['"]/gi;
+            while ((m = faceRegex.exec(pageStr)) !== null) {
+                collectFontStack(m[1]);
             }
         });
-        
-        // Build a Google Fonts link that only includes fonts actually used
-        let fontLink = '';
-        const googleFontFamilies = [];
-        usedFonts.forEach(f => {
-            // Skip system fonts and variable fonts handled separately with full axis ranges
-            const systemFonts = ['Arial', 'Segoe UI', 'Times New Roman', 'Courier New', 'Verdana', 'Georgia', 'Comic Sans MS', 'Impact', 'Trebuchet MS', 'Helvetica', 'sans-serif', 'serif'];
-            if (window.VariableFontsEngine && window.VariableFontsEngine.isVariableFont(f)) return;
-            if (!systemFonts.includes(f)) {
-                googleFontFamilies.push('family=' + f.replace(/\s+/g, '+') + ':wght@400;700');
-            }
-        });
-        if (opts.fonts !== false && googleFontFamilies.length > 0) {
-            fontLink = `<link href="https://fonts.googleapis.com/css2?${googleFontFamilies.join('&')}&display=swap" rel="stylesheet">`;
-        }
-        if (opts.fonts !== false && window.VariableFontsEngine && typeof window.VariableFontsEngine.buildExportFontHeadHTML === 'function') {
-            fontLink += window.VariableFontsEngine.buildExportFontHeadHTML(opts.base64 !== false);
-        }
         
         // --- 1.5 Setup Print Spooler for Computed Styles ---
         setStatus('Generating exact computed styles...', 30);
@@ -89,6 +151,10 @@ window.exportAsHTML = async function(opts = {}) {
         printSpooler.innerHTML = '';
         
         let pagesHTML = '';
+        const firstExportPage = (state.hasMasterPage && state.pages.length > 1) ? state.pages[1] : state.pages[0];
+        const basePageW = parseFloat(firstExportPage && firstExportPage.width) || 794;
+        const basePageH = parseFloat(firstExportPage && firstExportPage.height) || 1123;
+        const exportedPageCount = (state.hasMasterPage && state.pages.length > 1) ? (state.pages.length - 1) : state.pages.length;
         
         for (let i = 0; i < state.pages.length; i++) {
             if (state.hasMasterPage && state.pages.length > 1 && i === 0) continue;
@@ -104,12 +170,37 @@ window.exportAsHTML = async function(opts = {}) {
             pageWrapper.className = 'op-page';
             pageWrapper.style.position = 'relative';
             pageWrapper.style.width = pW + 'px';
-            pageWrapper.style.minHeight = pH + 'px';
+            pageWrapper.style.height = pH + 'px';
+            pageWrapper.style.setProperty('--op-page-h', pH + 'px');
             pageWrapper.style.background = page.background || '#ffffff';
             pageWrapper.style.margin = opts.seamless ? '0 auto' : '0 auto 30px auto';
             pageWrapper.style.overflow = 'hidden';
             pageWrapper.style.boxShadow = opts.seamless ? 'none' : '0 2px 15px rgba(0,0,0,0.12)';
             pageWrapper.style.boxSizing = 'border-box';
+
+            // Bake saved Page Theme Studio background (own or inherited from Master Page)
+            let effectiveThemeSettings = null;
+            if (page.themeSettings && page.themeSettings.saved) {
+                effectiveThemeSettings = page.themeSettings;
+            } else if (state.hasMasterPage && i > 0 && !page.ignoreMasterPage &&
+                       state.pages[0] && state.pages[0].themeSettings && state.pages[0].themeSettings.saved) {
+                effectiveThemeSettings = state.pages[0].themeSettings;
+            }
+            if (effectiveThemeSettings && typeof window.bakeThemeBackgroundForPrint === 'function') {
+                try {
+                    const bakedThemeUrl = await window.bakeThemeBackgroundForPrint(effectiveThemeSettings, pW, pH);
+                    if (bakedThemeUrl) {
+                        const themeBgImg = document.createElement('img');
+                        themeBgImg.className = 'op-export-theme-bg';
+                        themeBgImg.src = bakedThemeUrl;
+                        themeBgImg.alt = '';
+                        themeBgImg.style.cssText = 'position:absolute; inset:0; width:100%; height:100%; object-fit:fill; z-index:0; pointer-events:none;';
+                        pageWrapper.appendChild(themeBgImg);
+                    }
+                } catch (themeErr) {
+                    console.warn('Theme background bake failed during HTML export:', themeErr);
+                }
+            }
             
             let elementsToRender = page.elements || [];
             let renderHeader = page.header || '';
@@ -126,31 +217,87 @@ window.exportAsHTML = async function(opts = {}) {
             if (elementsToRender.length > 0) {
                 for (const data of elementsToRender) {
                     if (data.innerHTML && data.innerHTML.includes('spread-fold-line')) continue;
+                    if (data.type === 'box' && data.innerHTML && data.innerHTML.includes('op-theme-container')) continue;
                     
                     let elDiv = document.createElement('div');
+                    elDiv.className = 'pub-element';
+                    if (data.id) elDiv.id = data.id;
                     elDiv.style.position = 'absolute';
                     elDiv.style.left = data.left;
                     elDiv.style.top = data.top;
                     elDiv.style.width = data.width;
                     elDiv.style.height = data.height;
-                    elDiv.style.zIndex = data.zIndex || 10;
+                    elDiv.style.zIndex = (data.zIndex !== undefined && data.zIndex !== null && data.zIndex !== '') ? data.zIndex : 10;
                     if (data.transform && data.transform !== 'none') elDiv.style.transform = data.transform;
+                    if (data.overflow) elDiv.style.overflow = data.overflow;
+                    if (data.type) elDiv.setAttribute('data-type', data.type);
+                    if (data.textboxStyle) elDiv.setAttribute('data-textbox-style', data.textboxStyle);
+                    if (data.isBorder) elDiv.setAttribute('data-is-border', 'true');
                     if (data.filterAttributes) {
                         for (const [attrName, attrVal] of Object.entries(data.filterAttributes)) {
-                            if (attrName.startsWith('data-col-') || attrName === 'dir') {
+                            if (attrName && attrVal !== undefined && attrVal !== null) {
                                 elDiv.setAttribute(attrName, attrVal);
                             }
                         }
                     }
                     
                     let contentDiv = document.createElement('div');
+                    contentDiv.className = 'element-content';
                     contentDiv.style.width = '100%';
                     contentDiv.style.height = '100%';
-                    contentDiv.style.overflow = 'hidden';
+                    contentDiv.style.overflow = 'visible';
                     contentDiv.style.position = 'relative';
-                    contentDiv.style.cssText += (data.contentCssText || `transform: scale(${data.scaleX || 1}, ${data.scaleY || 1});`);
+                    if (data.rx3d) contentDiv.setAttribute('data-3d-rx', data.rx3d);
+                    if (data.ry3d) contentDiv.setAttribute('data-3d-ry', data.ry3d);
+                    if (data.rz3d) contentDiv.setAttribute('data-3d-rz', data.rz3d);
+                    if (data.p3d) contentDiv.setAttribute('data-3d-p', data.p3d);
+
+                    let finalFilter = '';
+                    let cssTextToApply = data.contentCssText || `transform: scale(${data.scaleX || 1}, ${data.scaleY || 1});`;
                     
                     if (data.imgSrc) {
+                        const s = data.imgStyle || {};
+                        finalFilter = (s.filter || data.filter || '').replace(/\bnone\b/g, '').trim();
+                        if (!finalFilter && data.contentCssText) {
+                            const fMatch = data.contentCssText.match(/filter:\s*([^;]+)/i);
+                            if (fMatch) finalFilter = fMatch[1].replace(/\bnone\b/g, '').trim();
+                        }
+                        if (!finalFilter && data.filterAttributes) {
+                            const fa = data.filterAttributes;
+                            const b = fa['data-filter-brightness'] || 100;
+                            const c = fa['data-filter-contrast'] || 100;
+                            const sat = fa['data-filter-saturate'] || 100;
+                            const h = fa['data-filter-hue-rotate'] || 0;
+                            const bl = fa['data-filter-blur'] || 0;
+                            const sep = fa['data-filter-sepia'] || 0;
+                            const g = fa['data-filter-grayscale'] || 0;
+                            const inv = fa['data-filter-invert'] || 0;
+                            if (b != 100 || c != 100 || sat != 100 || h != 0 || bl != 0 || sep != 0 || g != 0 || inv != 0) {
+                                finalFilter = `brightness(${b}%) contrast(${c}%) saturate(${sat}%) hue-rotate(${h}deg) blur(${bl}px) sepia(${sep}%) grayscale(${g}%) invert(${inv}%)`;
+                            }
+                        }
+                        if (!finalFilter) finalFilter = 'none';
+
+                        let imgFilter = finalFilter;
+                        if (imgFilter.includes('drop-shadow')) {
+                            elDiv.style.overflow = 'visible';
+                            imgFilter = imgFilter.replace(/drop-shadow\((?:[^)(]+|\([^)(]*\))*\)/g, '').trim();
+                            if (!imgFilter) imgFilter = 'none';
+                            if (!cssTextToApply.includes('drop-shadow')) {
+                                const dsMatches = finalFilter.match(/drop-shadow\((?:[^)(]+|\([^)(]*\))*\)/g);
+                                if (dsMatches) {
+                                    const dsStr = dsMatches.join(' ');
+                                    if (/filter\s*:/i.test(cssTextToApply)) {
+                                        cssTextToApply = cssTextToApply.replace(/filter\s*:\s*([^;]+)/i, `filter: $1 ${dsStr}`);
+                                    } else {
+                                        cssTextToApply += ` filter: ${dsStr};`;
+                                    }
+                                }
+                            }
+                        }
+
+                        contentDiv.style.cssText += cssTextToApply;
+
                         let img = document.createElement('img');
                         img.crossOrigin = 'anonymous';
                         img.setAttribute('crossorigin', 'anonymous');
@@ -170,16 +317,69 @@ window.exportAsHTML = async function(opts = {}) {
                         }
                         img.src = src;
                         img.alt = data.altText || '';
-                        Object.assign(img.style, data.imgStyle || { width:'100%', height:'100%' });
-                        const effectiveClip = (data.imgStyle && data.imgStyle.clipPath) || data.clipPath || '';
-                        const effectiveRadius = (data.imgStyle && data.imgStyle.borderRadius) || data.borderRadius || '';
+                        img.style.width = s.width || '100%';
+                        img.style.height = s.height || '100%';
+                        img.style.top = (s.top !== undefined && s.top !== '') ? s.top : '0';
+                        img.style.left = (s.left !== undefined && s.left !== '') ? s.left : '0';
+                        img.style.position = s.position || 'absolute';
+                        img.style.maxWidth = s.maxWidth || 'none';
+                        img.style.maxHeight = s.maxHeight || 'none';
+                        img.style.objectFit = s.objectFit || data.objectFit || 'fill';
+                        img.style.filter = imgFilter;
+
+                        if (s.opacity !== undefined && s.opacity !== '' && s.opacity !== null) {
+                            img.style.opacity = s.opacity;
+                        } else if (data.imgOpacity !== undefined && data.imgOpacity !== '' && data.imgOpacity !== null) {
+                            img.style.opacity = data.imgOpacity;
+                        } else if (data.filterAttributes && data.filterAttributes['data-filter-transparency']) {
+                            const tVal = parseFloat(data.filterAttributes['data-filter-transparency']) || 0;
+                            img.style.opacity = String(1 - (tVal / 100));
+                        }
+
+                        if (s.transform) img.style.transform = s.transform;
+                        if (s.border && s.border !== 'none') {
+                            img.style.border = s.border;
+                            img.style.boxSizing = s.boxSizing || 'border-box';
+                        } else if (s.boxSizing) {
+                            img.style.boxSizing = s.boxSizing;
+                        }
+                        if (s.boxShadow && s.boxShadow !== 'none') {
+                            img.style.boxShadow = s.boxShadow;
+                        }
+
+                        const effectiveClip = s.clipPath || data.clipPath || '';
+                        const effectiveRadius = s.borderRadius || data.borderRadius || (data.filterAttributes && data.filterAttributes['data-rounded-corners']) || '';
                         if (effectiveClip && effectiveClip !== 'none') {
                             img.style.clipPath = effectiveClip;
                             img.style.webkitClipPath = effectiveClip;
                         }
                         if (effectiveRadius && effectiveRadius !== 'none' && effectiveRadius !== '0px') {
                             img.style.borderRadius = effectiveRadius;
+                            elDiv.setAttribute('data-rounded-corners', effectiveRadius);
+                            elDiv.style.borderRadius = effectiveRadius;
+                            img.setAttribute('data-rounded-corners', effectiveRadius);
+                            contentDiv.style.borderRadius = effectiveRadius;
+                            contentDiv.style.clipPath = '';
+                            contentDiv.style.webkitClipPath = '';
+                            contentDiv.style.overflow = 'visible';
+                            elDiv.style.overflow = 'visible';
+                        } else if (effectiveClip && effectiveClip !== 'none') {
+                            const hasShadow = (cssTextToApply && cssTextToApply.includes('drop-shadow')) ||
+                                (finalFilter && finalFilter.includes('drop-shadow')) ||
+                                (data.filter && data.filter.includes('drop-shadow')) ||
+                                (s.filter && s.filter.includes('drop-shadow'));
+                            if (hasShadow) {
+                                contentDiv.style.clipPath = '';
+                                contentDiv.style.webkitClipPath = '';
+                                contentDiv.style.overflow = 'visible';
+                                elDiv.style.overflow = 'visible';
+                            } else {
+                                contentDiv.style.clipPath = effectiveClip;
+                                contentDiv.style.webkitClipPath = effectiveClip;
+                                contentDiv.style.overflow = 'hidden';
+                            }
                         }
+
                         contentDiv.appendChild(img);
 
                         const frameAttr = data.pictureFrame || (data.filterAttributes && data.filterAttributes['data-picture-frame']) || (data.innerHTML && data.innerHTML.includes('data-picture-frame') ? (data.innerHTML.match(/data-picture-frame="([^"]+)"/) || [])[1] : null);
@@ -208,15 +408,26 @@ window.exportAsHTML = async function(opts = {}) {
                             frameDiv.innerHTML = window.PictureFrameEngine.generateFrameSVG(fId, numW, numH, fWidth, mId, mWidth, fShadow);
                             contentDiv.appendChild(frameDiv);
                         }
-                    } else if (data.clipPath) {
+                    } else if (data.clipPath && !data.innerHTML) {
+                        contentDiv.style.cssText += cssTextToApply;
                         let bgDiv = document.createElement('div');
                         bgDiv.style.width = '100%';
                         bgDiv.style.height = '100%';
                         bgDiv.style.background = data.bg;
                         bgDiv.style.clipPath = data.clipPath;
+                        bgDiv.style.webkitClipPath = data.clipPath;
                         contentDiv.appendChild(bgDiv);
                     } else {
+                        contentDiv.style.cssText += cssTextToApply;
                         contentDiv.innerHTML = (data.innerHTML || '').replace(/contenteditable="true"/g, 'contenteditable="false"');
+                    }
+
+                    if ((cssTextToApply && cssTextToApply.includes('drop-shadow')) ||
+                        (finalFilter && finalFilter.includes('drop-shadow')) ||
+                        (data.filter && data.filter.includes('drop-shadow')) ||
+                        (data.imgStyle && data.imgStyle.filter && data.imgStyle.filter.includes('drop-shadow'))) {
+                        elDiv.style.overflow = 'visible';
+                        contentDiv.style.overflow = 'visible';
                     }
                     
                     elDiv.appendChild(contentDiv);
@@ -251,6 +462,14 @@ window.exportAsHTML = async function(opts = {}) {
 
             // Strip interactive editor badges/handles that should never appear in HTML or email exports
             pageWrapper.querySelectorAll('.op-toc-update-badge, .no-print, .pb-drag-handle, #pb-float-toolbar, .margin-guides, .resize-handle, .rotate-handle, .rotate-stick, .selection-box, .element-quick-actions, .emoji-skin-tone-actions, #selection-overlay-container, .selected-overlay, .op-hf-hover-pill, .op-master-edit-bar').forEach(el => el.remove());
+
+            // Collect computed font families from rendered spooler elements (captures class-based WordArt, headers/footers, etc.)
+            pageWrapper.querySelectorAll('.wa-text, .wa-wrapper, .text-content, .shape-text, [contenteditable], p, span, font, h1, h2, h3, h4, h5, h6, li, td, th, .page-header, .page-footer').forEach(el => {
+                try {
+                    const ff = window.getComputedStyle(el).fontFamily;
+                    if (ff) collectFontStack(ff);
+                } catch (_) {}
+            });
             
             // --- Inline Computed Styles ---
             // For Tables and WordArt, we extract the exact styles calculated by the browser
@@ -272,7 +491,7 @@ window.exportAsHTML = async function(opts = {}) {
                 });
                 
                 // Keep background-clip for WordArt gradients
-                if (el.className.includes('wa-style-') && comp.webkitBackgroundClip === 'text') {
+                if (el.className && typeof el.className === 'string' && el.className.includes('wa-style-') && comp.webkitBackgroundClip === 'text') {
                     inlineStr += `-webkit-background-clip: text; -webkit-text-fill-color: transparent; `;
                 }
                 
@@ -312,7 +531,7 @@ window.exportAsHTML = async function(opts = {}) {
                     await window.AdvertisementEngine.prepareForPrint(pageWrapper, 3.0);
                 }
                 const emailBg = (typeof window.sanitizeH2cBackgroundColor === 'function')
-                    ? window.sanitizeH2cBackgroundColor(page.background || '#ffffff', !!(page.themeSettings?.saved))
+                    ? window.sanitizeH2cBackgroundColor(page.background || '#ffffff', !!(effectiveThemeSettings && effectiveThemeSettings.saved))
                     : null;
                 if (typeof window.normalizeTextBackgroundsForPrint === 'function') {
                     window.normalizeTextBackgroundsForPrint(pageWrapper);
@@ -332,7 +551,7 @@ window.exportAsHTML = async function(opts = {}) {
                 const canvas = await html2canvas(pageWrapper, { scale: 2, useCORS: true, backgroundColor: emailBg });
                 const imgData = canvas.toDataURL('image/jpeg', 0.85);
                 const tbl = `
-<table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: ${opts.seamless ? '0 auto' : '0 auto 30px auto'};">
+<table class="op-email-page-table" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: ${opts.seamless ? '0 auto' : '0 auto 30px auto'};">
     <tr>
         <td align="center">
             <img src="${imgData}" width="${pW}" style="display:block; max-width:100%; height:auto; border:0;" />
@@ -347,17 +566,117 @@ window.exportAsHTML = async function(opts = {}) {
         }
         
         // Clean up spooler entirely
-        if(printSpooler) document.body.removeChild(printSpooler);
+        if (printSpooler && printSpooler.parentNode) document.body.removeChild(printSpooler);
+
+        // --- 2. Build Verified Google Fonts <link> & Fallback @font-face CSS ---
+        let fontLink = '';
+        let fallbackFontFaceCss = '';
+        if (opts.fonts !== false) {
+            const googleFontSpecs = [];
+            const seenGoogleSpecs = new Set();
+            const neededFallbacks = new Set();
+
+            usedFonts.forEach((origName, lowerName) => {
+                if (FALLBACK_FONT_SPECS[lowerName]) {
+                    neededFallbacks.add(lowerName);
+                    return;
+                }
+                if (SYSTEM_FONTS.has(lowerName) || GENERIC_FAMILIES.has(lowerName)) return;
+                if (window.VariableFontsEngine && typeof window.VariableFontsEngine.isVariableFont === 'function' && window.VariableFontsEngine.isVariableFont(origName)) {
+                    return;
+                }
+                let param = indexGoogleFontMap.get(lowerName);
+                if (!param) {
+                    param = 'family=' + encodeURIComponent(origName).replace(/%20/g, '+');
+                }
+                if (!seenGoogleSpecs.has(param)) {
+                    seenGoogleSpecs.add(param);
+                    googleFontSpecs.push(param);
+                }
+            });
+
+            if (googleFontSpecs.length > 0) {
+                fontLink = `<link href="https://fonts.googleapis.com/css2?${googleFontSpecs.join('&')}&display=swap" rel="stylesheet">`;
+            }
+            if (window.VariableFontsEngine && typeof window.VariableFontsEngine.buildExportFontHeadHTML === 'function') {
+                fontLink += window.VariableFontsEngine.buildExportFontHeadHTML(opts.base64 !== false);
+            }
+
+            const fallbackRules = [];
+            for (const fbKey of neededFallbacks) {
+                const spec = FALLBACK_FONT_SPECS[fbKey];
+                if (!spec) continue;
+                if (spec.css) {
+                    fallbackRules.push(spec.css);
+                } else if (Array.isArray(spec.faces)) {
+                    for (const face of spec.faces) {
+                        let fontSrcUrl = face.url;
+                        try {
+                            fontSrcUrl = new URL(face.url, window.location.href).href;
+                        } catch (_) {}
+                        if (opts.base64 !== false) {
+                            try {
+                                const resp = await fetch(fontSrcUrl, { credentials: 'omit' });
+                                if (resp.ok) {
+                                    const blob = await resp.blob();
+                                    const dataUrl = await new Promise((resolve) => {
+                                        const reader = new FileReader();
+                                        reader.onloadend = () => resolve(reader.result);
+                                        reader.readAsDataURL(blob);
+                                    });
+                                    if (dataUrl && typeof dataUrl === 'string') {
+                                        fontSrcUrl = dataUrl;
+                                    }
+                                }
+                            } catch (_) {}
+                        }
+                        fallbackRules.push(
+                            `@font-face { font-family: '${face.family}'; src: url('${fontSrcUrl}') format('opentype'); font-weight: ${face.weight}; font-style: ${face.style}; ${face.extra || ''} font-display: swap; }`
+                        );
+                    }
+                }
+            }
+            if (fallbackRules.length > 0) {
+                fallbackFontFaceCss = '\n        ' + fallbackRules.join('\n        ');
+            }
+        }
         
         // --- 3. Assemble final HTML ---
         setStatus('Assembling HTML file...', 85);
         await new Promise(r => setTimeout(r, 50));
+
+        // Carry over active :root theme/document CSS variables
+        const rootVarEntries = [];
+        const seenRootVars = new Set();
+        const rootComp = document.documentElement ? window.getComputedStyle(document.documentElement) : null;
+        ['--pub-color', '--pub-dark', '--ui-theme-color', '--ui-theme-dark'].forEach(vName => {
+            const vVal = rootComp ? rootComp.getPropertyValue(vName).trim() : '';
+            if (vVal) {
+                rootVarEntries.push(`${vName}: ${vVal};`);
+                seenRootVars.add(vName);
+            }
+        });
+        if (document.documentElement && document.documentElement.style) {
+            for (let idx = 0; idx < document.documentElement.style.length; idx++) {
+                const propName = document.documentElement.style[idx];
+                if (propName && !seenRootVars.has(propName) && (propName.startsWith('--theme-') || propName.startsWith('--scheme-'))) {
+                    const vVal = document.documentElement.style.getPropertyValue(propName).trim();
+                    if (vVal) {
+                        rootVarEntries.push(`${propName}: ${vVal};`);
+                        seenRootVars.add(propName);
+                    }
+                }
+            }
+        }
+        const rootVarsCss = rootVarEntries.length > 0
+            ? `\n        :root {\n            ${rootVarEntries.join('\n            ')}\n        }`
+            : '';
         
         let seoTags = '';
         if (opts.seo) {
             let fullText = '';
             state.pages.forEach(p => p.elements && p.elements.forEach(e => {
-                if(e.innerHTML && !e.innerHTML.includes('spread-fold-line')) {
+                if (e.innerHTML && !e.innerHTML.includes('spread-fold-line')) {
                     let temp = document.createElement('div');
                     temp.innerHTML = e.innerHTML.replace(/<[^>]+>/g, ' ');
                     fullText += temp.textContent + ' ';
@@ -371,31 +690,39 @@ window.exportAsHTML = async function(opts = {}) {
                 const keywords = Object.keys(frequency).sort((a, b) => frequency[b] - frequency[a]).slice(0, 5).join(', ');
                 const desc = fullText.substring(0, 150).replace(/\s+/g, ' ').trim() + '...';
                 seoTags = `
-    <meta name="description" content="${desc}">
-    <meta name="keywords" content="${keywords}">
-    <meta property="og:title" content="${docTitle}">
-    <meta property="og:description" content="${desc}">
+    <meta name="description" content="${escapeHtmlAttr(desc)}">
+    <meta name="keywords" content="${escapeHtmlAttr(keywords)}">
+    <meta property="og:title" content="${escapeHtmlAttr(docTitle)}">
+    <meta property="og:description" content="${escapeHtmlAttr(desc)}">
     <meta property="og:type" content="article">`;
             }
         }
+
+        const safeDocTitle = escapeHtmlAttr(docTitle);
+        const safeCommentTitle = String(docTitle).replace(/--/g, '- -');
+        const bodyBg = opts.seamless ? ((firstExportPage && firstExportPage.background) || '#ffffff') : '#f0f0f0';
 
         let finalHTML = `<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>${docTitle}</title>${seoTags}
+    <title>${safeDocTitle}</title>${seoTags}
     ${fontLink}
     <style>
-        /* Open Publisher HTML Export */
-        * { margin: 0; padding: 0; box-sizing: border-box; }
+        /* Open Publisher HTML Export */${fallbackFontFaceCss}${rootVarsCss}
+        html, body { margin: 0; padding: 0; }
+        *, *::before, *::after { box-sizing: border-box; }
         body {
-            background: ${opts.seamless ? (state.pages[0]?.background || '#ffffff') : '#f0f0f0'};
+            background: ${bodyBg};
             font-family: 'Segoe UI', Arial, sans-serif;
             padding: ${opts.seamless ? '0' : '20px 0'};
+            overflow-x: hidden;
             ${opts.selectable !== false && !opts.email ? '' : 'user-select: none; -webkit-user-select: none;'}
         }
         .op-page {
+            position: relative;
+            box-sizing: border-box;
             page-break-after: always;
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
@@ -404,28 +731,110 @@ window.exportAsHTML = async function(opts = {}) {
             page-break-after: auto;
             margin-bottom: 0 !important;
         }
+        .pub-element {
+            position: absolute;
+            z-index: 10;
+            box-sizing: border-box;
+        }
+        .element-content {
+            width: 100%;
+            height: 100%;
+            overflow: visible;
+            position: relative;
+            box-sizing: border-box;
+        }
+        .text-content {
+            width: 100%;
+            height: 100%;
+            box-sizing: border-box;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+        }
+        .shape-text {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            box-sizing: border-box;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+        }
+        .op-page table {
+            border-collapse: separate;
+            border-spacing: 0;
+            width: 100%;
+            height: 100%;
+            table-layout: fixed;
+        }
+        .op-page table[data-borderless-table="true"],
+        .op-page .pub-element[data-borderless-table="true"] table,
+        .op-page table[data-borderless-table="true"] td,
+        .op-page table[data-borderless-table="true"] th,
+        .op-page .pub-element[data-borderless-table="true"] td,
+        .op-page .pub-element[data-borderless-table="true"] th {
+            border: none !important;
+            border-width: 0 !important;
+            box-shadow: none !important;
+        }
+        .pub-element[data-col-count] > .element-content > .text-content,
+        .pub-element[data-col-count] > .element-content > [contenteditable] {
+            height: 100%;
+            box-sizing: border-box;
+        }
+        .pub-element[data-col-count="2"] > .element-content > .text-content,
+        .pub-element[data-col-count="2"] > .element-content > [contenteditable] { column-count: 2; }
+        .pub-element[data-col-count="3"] > .element-content > .text-content,
+        .pub-element[data-col-count="3"] > .element-content > [contenteditable] { column-count: 3; }
+        .pub-element[data-col-count="4"] > .element-content > .text-content,
+        .pub-element[data-col-count="4"] > .element-content > [contenteditable] { column-count: 4; }
+        .op-col-divider-layer {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+        }
         img { border: 0; display: block; }
         .op-wrap-spacer { display: block; pointer-events: none !important; user-select: none !important; background: transparent !important; border: 0 !important; margin: 0 !important; padding: 0 !important; box-sizing: border-box !important; }
         .op-wrap-spacer.op-wrap-mid-gap { display: inline-block; vertical-align: baseline; }
         .no-print, .op-toc-update-badge { display: none !important; }
         @media print {
-            body { background: white; padding: 0; }
-            .op-page { box-shadow: none !important; margin-bottom: 0 !important; }
+            body { background: white; padding: 0; overflow-x: visible; }
+            .op-page { box-shadow: none !important; margin: 0 auto !important; transform: none !important; }
         }
         ${opts.autoscale !== false ? `
-        @media (max-width: ${state.pages[0]?.width || 794}px) {
-            .op-page, table {
-                transform-origin: top center;
-                transform: scale(calc(100vw / ${state.pages[0]?.width || 794}));
-                margin-bottom: calc(-100vw * (1 - (100vw / ${state.pages[0]?.width || 794}))) !important;
+        @media (max-width: ${basePageW}px) {
+            body { padding: 0; }
+            .op-page {
+                transform-origin: top left;
+                transform: scale(calc(100vw / ${basePageW}px));
+                margin-left: 0 !important;
+                margin-right: 0 !important;
+                margin-bottom: calc(var(--op-page-h, ${basePageH}px) * ((100vw / ${basePageW}px) - 1) + ${opts.seamless ? '0px' : '16px'}) !important;
+            }
+            .op-page:last-child {
+                margin-bottom: calc(var(--op-page-h, ${basePageH}px) * ((100vw / ${basePageW}px) - 1)) !important;
+            }
+            .op-email-page-table {
+                width: 100% !important;
+                margin-left: 0 !important;
+                margin-right: 0 !important;
+                margin-bottom: ${opts.seamless ? '0' : '16px'} !important;
+            }
+            .op-email-page-table:last-child {
+                margin-bottom: 0 !important;
             }
         }
         ` : `
         @media (max-width: 850px) {
             .op-page {
-                transform-origin: top center;
+                transform-origin: top left;
                 transform: scale(0.5);
-                margin-bottom: -40% !important;
+                margin-left: 0 !important;
+                margin-right: 0 !important;
+                margin-bottom: calc(var(--op-page-h, ${basePageH}px) * -0.5 + ${opts.seamless ? '0px' : '16px'}) !important;
+            }
+            .op-page:last-child {
+                margin-bottom: calc(var(--op-page-h, ${basePageH}px) * -0.5) !important;
             }
         }`}
     </style>
@@ -433,8 +842,8 @@ window.exportAsHTML = async function(opts = {}) {
 <body>
     <!--
         Generated by Open Publisher (https://openpublisher.app)
-        Document: ${docTitle}
-        Pages: ${state.pages.length}
+        Document: ${safeCommentTitle}
+        Pages: ${exportedPageCount}
         Date: ${new Date().toISOString().split('T')[0]}
     -->
 ${pagesHTML}
@@ -450,10 +859,13 @@ ${pagesHTML}
         await new Promise(r => setTimeout(r, 100));
         
         const blob = new Blob([finalHTML], { type: 'text/html;charset=utf-8' });
+        const blobUrl = URL.createObjectURL(blob);
         const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = docTitle.replace(/\s+/g, '_') + '.html';
+        a.href = blobUrl;
+        const safeFileName = (docTitle.replace(/[<>:"/\\|?*]+/g, '').trim() || 'Publication').replace(/\s+/g, '_');
+        a.download = safeFileName + '.html';
         a.click();
+        setTimeout(() => { try { URL.revokeObjectURL(blobUrl); } catch (_) {} }, 5000);
         
         window.emitIPCExportEvent('OP_EXPORT_COMPLETE');
         setTimeout(() => { if (typeof DialogSystem !== 'undefined') DialogSystem.close(); }, 1200);
