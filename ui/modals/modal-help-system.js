@@ -1351,6 +1351,33 @@
                     body: '<p>OpenPublisher grows through community requests and translator feedback:</p><ul><li><strong>Request a New Language:</strong> Click the dashed <strong>+ Request a Language</strong> card at the end of the language grid (or whenever a search finds no match) to submit a request via GitHub or <code>info@openpublisher.app</code> with no GitHub account required.</li><li><strong>Community Translator Credit:</strong> Contributors who suggest wording improvements or help review translations are credited right on the language cards and in the About dialog.</li></ul>'
                 }
             ]
+        },
+
+        'perspective-warp': {
+            title: '3D Perspective & Warp Help',
+            buttonTitle: '3D Perspective & Warp Help',
+            topics: [
+                {
+                    id: 'presets',
+                    title: 'Quick 3D Presets',
+                    body: '<p>Transform any flat picture into an angled product showcase, floating card, or tabletop mockup in one click:</p><ul><li><strong>Showcase Left &amp; Showcase Right:</strong> Clean hero banner angles with subtle rounded corners and soft studio shadow.</li><li><strong>Tabletop, Standing Card &amp; Dramatic 3D:</strong> Bold angled perspectives with optional extruded 3D card thickness.</li><li><strong>Flat:</strong> Resets all tilt angles, corners, and finishing effects cleanly.</li></ul>'
+                },
+                {
+                    id: 'modes',
+                    title: '3D Tilt vs. 4-Corner Pin Mode',
+                    body: '<p>Switch freely between two intuitive editing workflows:</p><ul><li><strong>3D Tilt Mode:</strong> Drag directly inside the live preview (or adjust <strong>Tilt Left / Right</strong>, <strong>Tilt Up / Down</strong>, <strong>Roll</strong>, and <strong>Perspective Depth</strong>) for true 3D camera projection. Double-click any slider to reset that axis.</li><li><strong>4-Corner Pin Mode:</strong> Drag the four corner pins (<code>TL</code>, <code>TR</code>, <code>BR</code>, <code>BL</code>) to fit a photo onto a screen, frame, or custom perspective. Enable <strong>Mirror Perspective</strong> to move paired edges symmetrically, and toggle <strong>Show Grid</strong> to check 3x3 converging perspective lines.</li></ul>'
+                },
+                {
+                    id: 'polish',
+                    title: 'Finishing Polish',
+                    body: '<p>Add clean presentation depth right inside the warp pass:</p><ul><li><strong>Rounded Corners:</strong> Curves corners in source space so they follow the 3D angle smoothly.</li><li><strong>3D Card Edge:</strong> Adds a subtle beveled edge behind tilted cards for physical depth.</li><li><strong>Soft Drop Shadow:</strong> Adds a natural floating-card shadow with generous anti-clipped padding.</li></ul>'
+                },
+                {
+                    id: 'non-destructive',
+                    title: 'Non-Destructive Re-Editing, Print & Wrap Text',
+                    body: '<p>Re-opening <strong>3D Perspective &amp; Warp</strong> on a warped picture during the same session restores the original unwarped source image and your saved angles so you can refine the perspective or click <strong>Reset to Original</strong> with zero quality loss.</p><div class="op-help-callout"><i class="fas fa-print" aria-hidden="true"></i><div>Warped pictures are baked into crisp high-resolution transparent PNGs, so Tight/Through text wrapping hugs the new tilted silhouette automatically and Standard Print and Vector PDF match your screen 1:1.</div></div>'
+                }
+            ]
         }
     };
 
@@ -1377,6 +1404,7 @@
         'edit ad text': 'advertisements',
         'insert coupon / tear-off': 'coupons',
         'generate qr code': 'qr-code',
+        '3d perspective & warp': 'perspective-warp',
         'insert custom table': 'tables',
         'styled tables': 'tables',
         'table borders': 'tables',

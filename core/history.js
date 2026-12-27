@@ -566,6 +566,7 @@ function serializeElementNode(el, offsetX = 0) {
         if (attr.name.startsWith('data-filter-') ||
             attr.name.startsWith('data-ad-') ||
             attr.name.startsWith('data-qr-') ||
+            attr.name.startsWith('data-warp-') ||
             attr.name === 'data-locked' ||
             attr.name === 'data-lock-aspect' ||
             attr.name.startsWith('data-waf-') ||
