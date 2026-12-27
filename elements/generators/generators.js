@@ -458,38 +458,62 @@ function insertCoupon(type) {
     }
 }
 
-function showQRCodeModal() {
+function showQRCodeModal(editEl = null) {
+    const isEdit = !!(editEl && editEl.nodeType === 1);
+    const normalizeHexColor = (val, fallback) => {
+        const trimmed = String(val || '').trim();
+        if (/^#[0-9a-fA-F]{6}$/.test(trimmed)) return trimmed.toLowerCase();
+        if (/^[0-9a-fA-F]{6}$/.test(trimmed)) return '#' + trimmed.toLowerCase();
+        if (/^#[0-9a-fA-F]{3}$/.test(trimmed)) {
+            return ('#' + trimmed[1] + trimmed[1] + trimmed[2] + trimmed[2] + trimmed[3] + trimmed[3]).toLowerCase();
+        }
+        return fallback;
+    };
+    const escapeAttr = (val) => String(val == null ? '' : val)
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+
+    const initData = (isEdit && editEl.getAttribute('data-qr-data')) || 'https://example.com';
+    const initColor = normalizeHexColor(isEdit ? editEl.getAttribute('data-qr-color') : '', '#000000');
+    const initBgColor = normalizeHexColor(isEdit ? editEl.getAttribute('data-qr-bgcolor') : '', '#ffffff');
+    const rawInitStyle = (isEdit && editEl.getAttribute('data-qr-style')) || 'square';
+    const initStyle = (rawInitStyle === 'rounded' || rawInitStyle === 'circle') ? rawInitStyle : 'square';
+
     const html = `
         <div class="input-group">
             <label>URL or Text to encode:</label>
-            <input type="text" id="qr-code-data" placeholder="https://example.com" value="https://example.com" style="width:100%; padding:8px; margin-top:5px; box-sizing:border-box;">
+            <input type="text" id="qr-code-data" placeholder="https://example.com" value="${escapeAttr(initData)}" style="width:100%; padding:8px; margin-top:5px; box-sizing:border-box;">
         </div>
         <div style="display:flex; gap:10px; margin-top:10px;">
             <div class="input-group" style="flex:1;">
                 <label>QR Color:</label>
-                <input type="hidden" id="qr-color" value="#000000">
-                <div style="background-color:#000000; width:100%; height:24px; border:1px solid #ccc; border-radius:4px; cursor:pointer;" onclick="CustomColorPicker.open(this, document.getElementById('qr-color').value, (c) => { document.getElementById('qr-color').value = c; this.style.backgroundColor = c; })"></div>
+                <input type="hidden" id="qr-color" value="${escapeAttr(initColor)}">
+                <div style="background-color:${escapeAttr(initColor)}; width:100%; height:24px; border:1px solid #ccc; border-radius:4px; cursor:pointer;" onclick="CustomColorPicker.open(this, document.getElementById('qr-color').value, (c) => { document.getElementById('qr-color').value = c; this.style.backgroundColor = c; })"></div>
             </div>
             <div class="input-group" style="flex:1;">
                 <label>Background:</label>
-                <input type="hidden" id="qr-bgcolor" value="#ffffff">
-                <div style="background-color:#ffffff; width:100%; height:24px; border:1px solid #ccc; border-radius:4px; cursor:pointer;" onclick="CustomColorPicker.open(this, document.getElementById('qr-bgcolor').value, (c) => { document.getElementById('qr-bgcolor').value = c; this.style.backgroundColor = c; })"></div>
+                <input type="hidden" id="qr-bgcolor" value="${escapeAttr(initBgColor)}">
+                <div style="background-color:${escapeAttr(initBgColor)}; width:100%; height:24px; border:1px solid #ccc; border-radius:4px; cursor:pointer;" onclick="CustomColorPicker.open(this, document.getElementById('qr-bgcolor').value, (c) => { document.getElementById('qr-bgcolor').value = c; this.style.backgroundColor = c; })"></div>
             </div>
         </div>
         <div class="input-group" style="margin-top:10px;">
             <label>Shape Style:</label>
             <select id="qr-style" style="width:100%; padding:8px; margin-top:5px; box-sizing:border-box;">
-                <option value="square">Standard Square</option>
-                <option value="rounded">Rounded Corners</option>
-                <option value="circle">Circular Badge</option>
+                <option value="square"${initStyle === 'square' ? ' selected' : ''}>Standard Square</option>
+                <option value="rounded"${initStyle === 'rounded' ? ' selected' : ''}>Rounded Corners</option>
+                <option value="circle"${initStyle === 'circle' ? ' selected' : ''}>Circular Badge</option>
             </select>
         </div>
     `;
     DialogSystem.show('Generate QR Code', html, () => {
-        const data = document.getElementById('qr-code-data').value || 'https://example.com';
-        const color = document.getElementById('qr-color').value.substring(1);
-        const bgcolor = document.getElementById('qr-bgcolor').value.substring(1);
-        const style = document.getElementById('qr-style').value;
+        const data = (document.getElementById('qr-code-data').value || '').trim() || 'https://example.com';
+        const rawColor = normalizeHexColor(document.getElementById('qr-color').value, '#000000');
+        const rawBgColor = normalizeHexColor(document.getElementById('qr-bgcolor').value, '#ffffff');
+        const color = rawColor.substring(1);
+        const bgcolor = rawBgColor.substring(1);
+        const style = document.getElementById('qr-style').value || 'square';
         
         const margin = (style === 'circle') ? 20 : (style === 'rounded' ? 10 : 0);
         const url = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(data)}&color=${color}&bgcolor=${bgcolor}&margin=${margin}`;
@@ -526,16 +550,46 @@ function showQRCodeModal() {
             }
             
             const finalDataUrl = canvas.toDataURL("image/png");
+
+            const stampQrAttributes = (target) => {
+                if (!target) return;
+                target.setAttribute('data-type', 'qr');
+                target.setAttribute('data-qr-data', data);
+                target.setAttribute('data-qr-color', rawColor);
+                target.setAttribute('data-qr-bgcolor', rawBgColor);
+                target.setAttribute('data-qr-style', style);
+            };
+
+            if (isEdit) {
+                stampQrAttributes(editEl);
+                const existingImg = editEl.querySelector('.element-content img') || editEl.querySelector('img');
+                if (existingImg) {
+                    existingImg.src = finalDataUrl;
+                    existingImg.style.objectFit = 'contain';
+                } else {
+                    const contentEl = editEl.querySelector('.element-content');
+                    if (contentEl) {
+                        contentEl.innerHTML = `<img src="${finalDataUrl}" style="width:100%; height:100%; object-fit:contain; pointer-events:none;" crossorigin="anonymous">`;
+                    }
+                }
+                if (typeof updateThumbnails === 'function') updateThumbnails();
+                if (typeof pushHistory === 'function') pushHistory();
+                return;
+            }
             
             const imgHtml = `
             <div style="width:100%; height:100%; pointer-events:none;">
                 <img src="${finalDataUrl}" style="width:100%; height:100%; object-fit:contain; pointer-events:none;" crossorigin="anonymous">
             </div>`;
             
-            createWrapper(imgHtml);
-            if (state.selectedEl) {
-                state.selectedEl.style.width = '150px';
-                state.selectedEl.style.height = '150px';
+            const createdEl = createWrapper(imgHtml);
+            const targetEl = createdEl || (typeof state !== 'undefined' ? state.selectedEl : null);
+            if (targetEl) {
+                stampQrAttributes(targetEl);
+                targetEl.style.width = '150px';
+                targetEl.style.height = '150px';
+                if (typeof updateThumbnails === 'function') updateThumbnails();
+                if (typeof pushHistory === 'function') pushHistory();
             }
         };
         img.onerror = () => {
@@ -543,6 +597,25 @@ function showQRCodeModal() {
         };
         img.src = url;
     });
+}
+
+if (typeof window !== 'undefined' && typeof document !== 'undefined' && !window.__opQrDblClickInstalled) {
+    window.__opQrDblClickInstalled = true;
+    document.addEventListener('dblclick', function(e) {
+        const target = e.target;
+        if (!target || typeof target.closest !== 'function') return;
+        const qrEl = target.closest('#paper .pub-element[data-type="qr"]');
+        if (!qrEl) return;
+        if (qrEl.getAttribute('data-locked') === 'true' ||
+            qrEl.classList.contains('is-locked') ||
+            qrEl.classList.contains('master-page-element')) {
+            return;
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        if (typeof selectElement === 'function') selectElement(qrEl);
+        showQRCodeModal(qrEl);
+    }, true);
 }
 
 

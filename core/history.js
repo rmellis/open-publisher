@@ -565,6 +565,7 @@ function serializeElementNode(el, offsetX = 0) {
         const attr = el.attributes[aIdx];
         if (attr.name.startsWith('data-filter-') ||
             attr.name.startsWith('data-ad-') ||
+            attr.name.startsWith('data-qr-') ||
             attr.name === 'data-locked' ||
             attr.name === 'data-lock-aspect' ||
             attr.name.startsWith('data-waf-') ||
@@ -639,7 +640,7 @@ function serializeElementNode(el, offsetX = 0) {
     const svg = content ? content.querySelector('svg') : null;
     const shapeDiv = content ? content.querySelector('div') : null;
     const isBetaWordArt = img && (img.classList.contains('beta-wa-img') || img.hasAttribute('data-beta-wa-text') || data.type === 'beta-wordart');
-    const isTrueImage = !isBetaWordArt && (img || (svg && data.type === 'emoji')) && (data.type === 'image' || data.type === 'emoji' || el.hasAttribute('data-picture-frame') || (content && ((content.children.length === 1 && content.children[0].tagName === 'IMG') || (content.querySelector('img') && content.querySelector('.element-picture-frame')))));
+    const isTrueImage = !isBetaWordArt && (img || (svg && data.type === 'emoji')) && (data.type === 'image' || data.type === 'emoji' || data.type === 'qr' || el.hasAttribute('data-picture-frame') || (content && ((content.children.length === 1 && content.children[0].tagName === 'IMG') || (content.querySelector('img') && content.querySelector('.element-picture-frame')))));
 
     if (isBetaWordArt) {
         data.type = 'beta-wordart';
@@ -734,7 +735,7 @@ function serializeElementNode(el, offsetX = 0) {
             data.imgStyle.objectFit = imgObjectFit;
             data.objectFit = imgObjectFit;
         }
-        if (data.type !== 'emoji') {
+        if (data.type !== 'emoji' && data.type !== 'qr') {
             data.type = 'image';
         }
         data.isImage = true;

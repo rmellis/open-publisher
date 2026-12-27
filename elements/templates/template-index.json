@@ -1729,6 +1729,20 @@
     ],
     "Posters": [
         {
+            "name": "New Year's Eve 2027 Gala (A4 / UK)",
+            "file": "posters_nye_2027_gala_uk.opub",
+            "width": 794,
+            "height": 1123,
+            "format": "A4"
+        },
+        {
+            "name": "New Year's Eve 2027 Countdown (Letter / US)",
+            "file": "posters_nye_2027_countdown_us.opub",
+            "width": 816,
+            "height": 1056,
+            "format": "Letter"
+        },
+        {
             "name": "Back To School",
             "file": "posters_back_to_school.opub",
             "width": 794,

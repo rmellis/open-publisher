@@ -236,20 +236,29 @@
 
         let baseFontSize = 28;
         const longestLine = lines.reduce((max, l) => l.length > max ? l.length : max, 0);
-        if (longestLine > 14) baseFontSize = 15;
-        else if (longestLine > 10) baseFontSize = 18;
-        else if (longestLine > 7) baseFontSize = 22;
-        else if (longestLine > 5) baseFontSize = 25;
-        else if (longestLine > 3) baseFontSize = 28;
-        else baseFontSize = 32;
+        if (lines.length === 1 && longestLine <= 4) {
+            if (longestLine <= 3) {
+                baseFontSize = hasSub ? 34 : 38;
+            } else {
+                baseFontSize = hasSub ? 30 : 34;
+            }
+        } else {
+            if (longestLine > 14) baseFontSize = 15;
+            else if (longestLine > 10) baseFontSize = 18;
+            else if (longestLine > 7) baseFontSize = 22;
+            else if (longestLine > 5) baseFontSize = 25;
+            else if (longestLine > 3) baseFontSize = 28;
+            else baseFontSize = 32;
 
-        if (lines.length > 2) baseFontSize = Math.min(baseFontSize, 16);
-        if (hasSub) baseFontSize = Math.min(baseFontSize, 24);
+            if (lines.length > 2) baseFontSize = Math.min(baseFontSize, 16);
+            if (hasSub) baseFontSize = Math.min(baseFontSize, 24);
+        }
 
+        const isLargeSingleWithSub = (lines.length === 1 && hasSub && baseFontSize >= 30);
         const lineSpacingAdj = lines.length > 1 ? (offGap * 0.35) : 0;
         const lineHeight = Math.max(12, (baseFontSize * 1.15) + lineSpacingAdj);
         const totalHeight = lines.length * lineHeight;
-        const textStartY = (cy + offY) - (totalHeight / 2) + (lineHeight / 2) - (hasSub ? 7 : 0);
+        const textStartY = (cy + offY) - (totalHeight / 2) + (lineHeight / 2) - (hasSub ? (isLargeSingleWithSub ? 9 : 7) : 0);
         const textCenterX = cx + offX;
 
         let out = '';
@@ -259,11 +268,22 @@
         });
 
         if (hasSub) {
-            const subY = textStartY + totalHeight + 3 + offGap;
-            const subFont = Math.max(9, Math.min(12, Math.round(baseFontSize * 0.44)));
+            const subY = isLargeSingleWithSub
+                ? (textStartY + (totalHeight * 0.56) + 6 + offGap)
+                : (textStartY + totalHeight + 3 + offGap);
+            const trimmedSubLen = subtext.trim().length;
+            let subFont = Math.max(9, Math.min(11, Math.round(baseFontSize * 0.42)));
+            let subLetterSpacing = '1.4';
+            if (trimmedSubLen >= 16) {
+                subFont = Math.min(subFont, 8.8);
+                subLetterSpacing = '0.5';
+            } else if (trimmedSubLen >= 12) {
+                subFont = Math.min(subFont, 10);
+                subLetterSpacing = '0.8';
+            }
             // Subtext is always rendered with clean, high-legibility geometric sans-serif
             const subFontFamily = isHeavyDisplay ? "'Montserrat', 'Segoe UI', system-ui, sans-serif" : `${font}, 'Segoe UI', system-ui, sans-serif`;
-            out += `<text x="${textCenterX.toFixed(1)}" y="${subY.toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-family="${subFontFamily}" font-weight="600" font-size="${subFont}px" fill="${subColor}" letter-spacing="1.5" opacity="0.95">${escapeXml(subtext)}</text>`;
+            out += `<text x="${textCenterX.toFixed(1)}" y="${subY.toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-family="${subFontFamily}" font-weight="600" font-size="${subFont}px" fill="${subColor}" letter-spacing="${subLetterSpacing}" opacity="0.95">${escapeXml(subtext)}</text>`;
         }
 
         let transformAttr = '';
