@@ -1813,6 +1813,76 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
         });
     };
 
+    function ensureSvgExplicitDimensions(dataUri, targetW, targetH) {
+        if (typeof dataUri !== 'string' || !/^data:image\/svg\+xml/i.test(dataUri)) return dataUri;
+        try {
+            const commaIdx = dataUri.indexOf(',');
+            if (commaIdx < 0) return dataUri;
+            const header = dataUri.slice(0, commaIdx);
+            const payload = dataUri.slice(commaIdx + 1);
+            const isBase64 = /;base64/i.test(header);
+            let svgText = '';
+            if (isBase64) {
+                const binStr = atob(payload.replace(/\s+/g, ''));
+                if (typeof TextDecoder === 'function') {
+                    const bytes = new Uint8Array(binStr.length);
+                    for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+                    svgText = new TextDecoder('utf-8').decode(bytes);
+                } else {
+                    svgText = binStr;
+                }
+            } else {
+                try {
+                    svgText = decodeURIComponent(payload);
+                } catch (_) {
+                    svgText = payload;
+                }
+            }
+
+            const svgTagMatch = svgText.match(/<svg\b[^>]*>/i);
+            if (!svgTagMatch) return dataUri;
+            const openTag = svgTagMatch[0];
+            const hasWidth = /\swidth\s*=\s*["'][^"']+["']/i.test(openTag);
+            const hasHeight = /\sheight\s*=\s*["'][^"']+["']/i.test(openTag);
+            if (hasWidth && hasHeight) return dataUri;
+
+            const vbMatch = openTag.match(/\bviewBox\s*=\s*["']([^"']+)["']/i);
+            if (!vbMatch) return dataUri;
+            const vbParts = vbMatch[1].trim().split(/[\s,]+/).map(Number);
+            if (vbParts.length < 4 || !(vbParts[2] > 0) || !(vbParts[3] > 0)) return dataUri;
+
+            const vbW = vbParts[2];
+            const vbH = vbParts[3];
+            const refTarget = Math.max(Number(targetW) || 0, Number(targetH) || 0, 512);
+            const maxVb = Math.max(vbW, vbH);
+            const mult = maxVb > 0 ? Math.max(1, refTarget / maxVb) : 1;
+            const outW = Math.max(1, Math.round(vbW * mult));
+            const outH = Math.max(1, Math.round(vbH * mult));
+
+            let injectAttrs = '';
+            if (!hasWidth) injectAttrs += ` width="${outW}"`;
+            if (!hasHeight) injectAttrs += ` height="${outH}"`;
+            const patchedOpenTag = openTag.replace(/^<svg\b/i, (m) => m + injectAttrs);
+            const patchedSvg = svgText.slice(0, svgTagMatch.index) + patchedOpenTag + svgText.slice(svgTagMatch.index + openTag.length);
+
+            if (isBase64) {
+                let b64;
+                if (typeof TextEncoder === 'function') {
+                    const bytes = new TextEncoder().encode(patchedSvg);
+                    let bin = '';
+                    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+                    b64 = btoa(bin);
+                } else {
+                    b64 = btoa(patchedSvg);
+                }
+                return `${header},${b64}`;
+            }
+            return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(patchedSvg)}`;
+        } catch (_) {
+            return dataUri;
+        }
+    }
+
     window.bakeImageForPrint = (src, displayW, displayH, { filter = '', opacity = '1', clipPath = '', imgStyle = {}, targetScale = 2 } = {}) => new Promise((resolve, reject) => {
         let isSettled = false;
         const safetyTimer = setTimeout(() => {
@@ -1840,7 +1910,8 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
 
         const attemptLoad = (useCORS) => {
             const tempImg = new Image();
-            let loadSrc = src;
+            const bakeScaleHint = Math.max(1.5, targetScale || 2);
+            let loadSrc = ensureSvgExplicitDimensions(src, (displayW || 300) * bakeScaleHint, (displayH || 300) * bakeScaleHint);
             if (useCORS && typeof shouldApplyCors === 'function' && shouldApplyCors(loadSrc)) {
                 tempImg.crossOrigin = 'anonymous';
             }
@@ -4434,6 +4505,43 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
             `;
             document.body.appendChild(printIframe);
 
+            const escapePrintTitleHtml = (str) => String(str == null ? '' : str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+
+            const resolveCleanPrintDocumentTitle = () => {
+                const titleEl = document.getElementById('doc-title');
+                const inputEl = document.getElementById('doc-title-input');
+                let raw = (titleEl && (titleEl.textContent || titleEl.innerText)) || '';
+                if (!String(raw).trim() && inputEl && typeof inputEl.value === 'string') {
+                    raw = inputEl.value;
+                }
+                const getDefaultTitle = () => {
+                    try {
+                        if (window.OPI18n && typeof window.OPI18n.getDefaultDocumentTitle === 'function') {
+                            const locDef = window.OPI18n.getDefaultDocumentTitle(1);
+                            if (locDef && String(locDef).trim()) return String(locDef).trim();
+                        }
+                    } catch (_) {}
+                    return 'Publication1';
+                };
+                if (!String(raw).trim()) raw = getDefaultTitle();
+                let cleaned = String(raw)
+                    .replace(/[\x00-\x1F\x7F]+/g, ' ')
+                    .replace(/[\r\n\t]+/g, ' ')
+                    .replace(/\s+/g, ' ')
+                    .trim();
+                cleaned = cleaned.replace(/(?:\s*\(unsaved\)|\s*\*+)+$/i, '').trim();
+                cleaned = cleaned.replace(/\.(?:opub|json)$/i, '').trim();
+                cleaned = cleaned.replace(/(?:\s*\(unsaved\)|\s*\*+)+$/i, '').trim();
+                cleaned = cleaned.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').replace(/[. ]+$/, '').trim();
+                return cleaned || getDefaultTitle();
+            };
+
+            const printJobTitle = resolveCleanPrintDocumentTitle();
             const spreadNamedRules = Object.values(namedPageCss).join('\n                        ');
             window._spreadNamedPageCss = null;
             const hasMixedOrSpreadSheets = Object.keys(namedPageCss).length > 0;
@@ -4443,7 +4551,7 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
                 <!DOCTYPE html>
                 <html>
                 <head>
-                    <title>Print Document</title>
+                    <title>${escapePrintTitleHtml(printJobTitle)}</title>
                     <style>
                         /* THE UNIFIED MASTER LAYOUT */
                         @page { 
@@ -4498,10 +4606,29 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
                     }));
                 }
 
+                const prevParentTitle = document.title;
+                let titleRestored = false;
+                const restoreParentTitle = () => {
+                    if (titleRestored) return;
+                    titleRestored = true;
+                    try {
+                        if (document.title === printJobTitle) {
+                            document.title = prevParentTitle;
+                        }
+                    } catch (_) {}
+                };
+
                 let cleanedUp = false;
                 const cleanupPrintFrame = () => {
                     if (cleanedUp) return;
                     cleanedUp = true;
+                    restoreParentTitle();
+                    try {
+                        if (printIframe.contentWindow) {
+                            printIframe.contentWindow.removeEventListener('afterprint', cleanupPrintFrame);
+                        }
+                        window.removeEventListener('afterprint', cleanupPrintFrame);
+                    } catch (_) {}
                     try { printIframe.remove(); } catch (_) {}
                     revokeActivePrintBlobUrls();
                 };
@@ -4509,6 +4636,12 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
                     if (printIframe.contentWindow) {
                         printIframe.contentWindow.addEventListener('afterprint', cleanupPrintFrame, { once: true });
                     }
+                    window.addEventListener('afterprint', cleanupPrintFrame, { once: true });
+                } catch (_) {}
+
+                try {
+                    iframeDoc.title = printJobTitle;
+                    document.title = printJobTitle;
                 } catch (_) {}
                 
                 try {
@@ -4518,6 +4651,9 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
                         printIframe.contentWindow.focus();
                         printIframe.contentWindow.print();
                     }
+                } catch (printErr) {
+                    restoreParentTitle();
+                    console.error("[Print Engine] Print Invocation Failed:", printErr);
                 } finally {
                     window._isPrintJobRunning = false;
                 }

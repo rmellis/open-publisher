@@ -768,7 +768,7 @@
                         const isCropped = !isDefaultFillLayout(savedImgStyle);
                         const hasFilter = !!(currentFilter && currentFilter !== 'none');
                         const hasObjectFit = !!(savedImgStyle.objectFit && savedImgStyle.objectFit !== 'fill');
-                        const needsBake = !!(isCropped || shapeClipPath || hasFilter || hasOpacityChange || hasObjectFit);
+                        const needsBake = !!(isCropped || shapeClipPath || hasFilter || hasOpacityChange || (hasObjectFit && !isSvgImage));
 
                         const cropDiv = document.createElement('div');
                         cropDiv.style.width = '100%';
@@ -872,6 +872,17 @@
                             img.style.width = savedImgStyle.width || '100%';
                             img.style.height = savedImgStyle.height || '100%';
                             img.style.objectFit = savedImgStyle.objectFit || 'fill';
+                            img.style.objectPosition = savedImgStyle.objectPosition || '50% 50%';
+                            if (savedImgStyle.border && savedImgStyle.border !== 'none') {
+                                img.style.border = savedImgStyle.border;
+                                img.style.boxSizing = savedImgStyle.boxSizing || 'border-box';
+                            } else if (savedImgStyle.boxSizing) {
+                                img.style.boxSizing = savedImgStyle.boxSizing;
+                            }
+                            const directBorderRadius = savedImgStyle.borderRadius || el.borderRadius || (el.filterAttributes && el.filterAttributes['data-rounded-corners']) || '';
+                            if (directBorderRadius && directBorderRadius !== 'none' && directBorderRadius !== '0px') {
+                                img.style.borderRadius = directBorderRadius;
+                            }
                             img.style.opacity = '1';
                             cropDiv.style.overflow = 'visible';
                         }
@@ -1119,8 +1130,36 @@
             `;
             document.body.appendChild(printIframe);
 
-            const docTitle = (document.getElementById('doc-title-input') && document.getElementById('doc-title-input').value) ||
-                document.title || 'OpenPublisher Document';
+            const resolveCleanPrintDocumentTitle = () => {
+                const titleEl = document.getElementById('doc-title');
+                const inputEl = document.getElementById('doc-title-input');
+                let raw = (titleEl && (titleEl.textContent || titleEl.innerText)) || '';
+                if (!String(raw).trim() && inputEl && typeof inputEl.value === 'string') {
+                    raw = inputEl.value;
+                }
+                const getDefaultTitle = () => {
+                    try {
+                        if (window.OPI18n && typeof window.OPI18n.getDefaultDocumentTitle === 'function') {
+                            const locDef = window.OPI18n.getDefaultDocumentTitle(1);
+                            if (locDef && String(locDef).trim()) return String(locDef).trim();
+                        }
+                    } catch (_) {}
+                    return 'Publication1';
+                };
+                if (!String(raw).trim()) raw = getDefaultTitle();
+                let cleaned = String(raw)
+                    .replace(/[\x00-\x1F\x7F]+/g, ' ')
+                    .replace(/[\r\n\t]+/g, ' ')
+                    .replace(/\s+/g, ' ')
+                    .trim();
+                cleaned = cleaned.replace(/(?:\s*\(unsaved\)|\s*\*+)+$/i, '').trim();
+                cleaned = cleaned.replace(/\.(?:opub|json)$/i, '').trim();
+                cleaned = cleaned.replace(/(?:\s*\(unsaved\)|\s*\*+)+$/i, '').trim();
+                cleaned = cleaned.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').replace(/[. ]+$/, '').trim();
+                return cleaned || getDefaultTitle();
+            };
+
+            const docTitle = resolveCleanPrintDocumentTitle();
             const rootVarsCss = buildRootCssVariablesBlock();
             const hydratedHeadStyles = buildHydratedStylesHeadHtml();
 
@@ -1246,10 +1285,29 @@
 
             if (typeof DialogSystem !== 'undefined') DialogSystem.close();
 
+            const prevParentTitle = document.title;
+            let titleRestored = false;
+            const restoreParentTitle = () => {
+                if (titleRestored) return;
+                titleRestored = true;
+                try {
+                    if (document.title === docTitle) {
+                        document.title = prevParentTitle;
+                    }
+                } catch (_) {}
+            };
+
             let cleanedUp = false;
             const cleanup = () => {
                 if (cleanedUp) return;
                 cleanedUp = true;
+                restoreParentTitle();
+                try {
+                    if (printIframe.contentWindow) {
+                        printIframe.contentWindow.removeEventListener('afterprint', cleanup);
+                    }
+                    window.removeEventListener('afterprint', cleanup);
+                } catch (_) {}
                 try { printIframe.remove(); } catch (_) {}
                 revokeBlobUrls();
             };
@@ -1258,6 +1316,12 @@
                 if (printIframe.contentWindow) {
                     printIframe.contentWindow.addEventListener('afterprint', cleanup, { once: true });
                 }
+                window.addEventListener('afterprint', cleanup, { once: true });
+            } catch (_) {}
+
+            try {
+                iframeDoc.title = docTitle;
+                document.title = docTitle;
             } catch (_) {}
 
             // Always invoke iframe.contentWindow.print() directly so our isolated vector iframe prints
@@ -1267,6 +1331,7 @@
                 printIframe.contentWindow.focus();
                 printIframe.contentWindow.print();
             } catch (printErr) {
+                restoreParentTitle();
                 console.warn('[Vector PDF] Iframe print failed:', printErr);
             }
 
