@@ -2550,6 +2550,11 @@
     function closeLanguageRequestDialog() {
         const reqOverlay = document.getElementById('op-lang-request-overlay');
         if (reqOverlay) {
+            if (typeof reqOverlay._cleanupCombobox === 'function') {
+                try { reqOverlay._cleanupCombobox(); } catch (_) {}
+                reqOverlay._cleanupCombobox = null;
+            }
+            reqOverlay._closeComboboxPopup = null;
             reqOverlay.style.display = 'none';
             reqOverlay.innerHTML = '';
         }
@@ -2581,9 +2586,12 @@
         const validationTxt = translateKeyOrPhrase('lang.request_validation');
         const closeTxt = translateKeyOrPhrase('Close');
 
-        const suggestionsHtml = getRequestableLanguageSuggestions()
-            .map((lang) => `<option value="${escapeHtml(lang)}"></option>`)
-            .join('');
+        if (typeof reqOverlay._cleanupCombobox === 'function') {
+            try { reqOverlay._cleanupCombobox(); } catch (_) {}
+            reqOverlay._cleanupCombobox = null;
+        }
+
+        const allSuggestions = getRequestableLanguageSuggestions();
 
         reqOverlay.innerHTML = `
             <div class="op-lang-modal-card op-lang-request-dialog" role="dialog" aria-modal="true" aria-labelledby="op-lang-request-heading" data-no-i18n="true" style="transform: translate(0px, 0px);">
@@ -2602,14 +2610,28 @@
                     <p class="op-lang-modal-subtitle">${escapeHtml(subtitleTxt)}</p>
                     <div class="op-lang-request-field">
                         <label class="op-lang-request-label" for="op-lang-request-input">${escapeHtml(inputLabel)}</label>
-                        <input type="text"
-                            id="op-lang-request-input"
-                            class="op-lang-request-input"
-                            list="op-lang-request-datalist"
-                            value="${escapeHtml(prefill)}"
-                            placeholder="${escapeHtml(inputPlaceholder)}"
-                            autocomplete="off" />
-                        <datalist id="op-lang-request-datalist">${suggestionsHtml}</datalist>
+                        <div class="op-lang-request-combobox" id="op-lang-request-combobox">
+                            <div class="op-lang-request-select-box" id="op-lang-request-select-box">
+                                <input type="text"
+                                    id="op-lang-request-input"
+                                    class="op-lang-request-input"
+                                    role="combobox"
+                                    aria-autocomplete="list"
+                                    aria-expanded="false"
+                                    aria-controls="op-lang-request-listbox"
+                                    value="${escapeHtml(prefill)}"
+                                    placeholder="${escapeHtml(inputPlaceholder)}"
+                                    autocomplete="off" />
+                                <button type="button"
+                                    id="op-lang-request-toggle"
+                                    class="arrow-box op-lang-request-arrow-box"
+                                    tabindex="-1"
+                                    aria-label="${escapeHtml(inputLabel)}">
+                                    <i class="fas fa-chevron-down" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                            <div id="op-lang-request-listbox" class="op-lang-request-listbox" role="listbox" style="display: none;"></div>
+                        </div>
                     </div>
                     <div class="op-lang-request-field">
                         <label class="op-lang-request-label" for="op-lang-request-notes">${escapeHtml(notesLabel)}</label>
@@ -2642,7 +2664,10 @@
         }
 
         const closeX = reqOverlay.querySelector('.op-lang-request-close-x');
+        const comboboxEl = reqOverlay.querySelector('#op-lang-request-combobox');
         const langInput = reqOverlay.querySelector('#op-lang-request-input');
+        const toggleBtn = reqOverlay.querySelector('#op-lang-request-toggle');
+        const listboxEl = reqOverlay.querySelector('#op-lang-request-listbox');
         const notesInput = reqOverlay.querySelector('#op-lang-request-notes');
         const errorEl = reqOverlay.querySelector('#op-lang-request-error');
         const githubBtn = reqOverlay.querySelector('#op-lang-request-github-btn');
@@ -2659,6 +2684,126 @@
             }
         };
 
+        let activeIndex = -1;
+        let currentVisibleItems = [];
+        let suppressNextFocusOpen = false;
+
+        const isPopupOpen = () => Boolean(listboxEl && listboxEl.style.display !== 'none');
+
+        const closePopup = () => {
+            if (listboxEl) listboxEl.style.display = 'none';
+            if (comboboxEl) comboboxEl.classList.remove('is-open');
+            if (langInput) langInput.setAttribute('aria-expanded', 'false');
+            activeIndex = -1;
+        };
+
+        reqOverlay._closeComboboxPopup = closePopup;
+
+        const updateActiveOptionHighlight = () => {
+            if (!listboxEl) return;
+            const opts = listboxEl.querySelectorAll('.op-lang-request-option');
+            opts.forEach((optEl, idx) => {
+                const isAct = (idx === activeIndex);
+                const isSel = optEl.classList.contains('is-selected');
+                optEl.classList.toggle('is-active', isAct);
+                optEl.setAttribute('aria-selected', (isAct || isSel) ? 'true' : 'false');
+                if (isAct && typeof optEl.scrollIntoView === 'function') {
+                    optEl.scrollIntoView({ block: 'nearest' });
+                }
+            });
+        };
+
+        const renderListboxOptions = (items) => {
+            if (!listboxEl) return;
+            currentVisibleItems = items;
+            activeIndex = -1;
+            const currentValLower = langInput ? String(langInput.value || '').trim().toLowerCase() : '';
+            listboxEl.innerHTML = items.map((item) => {
+                const isSelected = (currentValLower !== '' && item.toLowerCase() === currentValLower);
+                const match = item.match(/^(.+?)\s*\((.+)\)$/);
+                const mainHtml = match
+                    ? `<span class="op-lang-req-opt-main">${escapeHtml(match[1].trim())}</span> <span class="op-lang-req-opt-native">(${escapeHtml(match[2].trim())})</span>`
+                    : `<span class="op-lang-req-opt-main">${escapeHtml(item)}</span>`;
+                return `<div class="op-lang-request-option${isSelected ? ' is-selected' : ''}" role="option" aria-selected="${isSelected ? 'true' : 'false'}" data-value="${escapeHtml(item)}"><span class="op-lang-req-opt-text">${mainHtml}</span><i class="fas fa-check op-lang-req-opt-check" aria-hidden="true"></i></div>`;
+            }).join('');
+        };
+
+        const openPopup = (forceFullIfExactOrEmpty) => {
+            if (!listboxEl) return;
+            const query = langInput ? String(langInput.value || '').trim().toLowerCase() : '';
+            const matchesExact = query !== '' && allSuggestions.some((s) => s.toLowerCase() === query);
+            const items = (!query || (forceFullIfExactOrEmpty && matchesExact))
+                ? allSuggestions
+                : allSuggestions.filter((s) => s.toLowerCase().includes(query));
+
+            if (!items.length) {
+                closePopup();
+                return;
+            }
+            renderListboxOptions(items);
+            listboxEl.style.display = 'block';
+            if (comboboxEl) comboboxEl.classList.add('is-open');
+            if (langInput) langInput.setAttribute('aria-expanded', 'true');
+            const selectedEl = listboxEl.querySelector('.op-lang-request-option.is-selected');
+            if (selectedEl && typeof selectedEl.scrollIntoView === 'function') {
+                selectedEl.scrollIntoView({ block: 'nearest' });
+            }
+        };
+
+        const selectOptionValue = (val) => {
+            if (langInput) langInput.value = val;
+            clearError();
+            closePopup();
+            if (langInput && typeof langInput.focus === 'function') {
+                suppressNextFocusOpen = true;
+                try { langInput.focus(); } catch (_) {}
+                suppressNextFocusOpen = false;
+            }
+        };
+
+        if (listboxEl) {
+            listboxEl.addEventListener('mousedown', (e) => {
+                const optEl = e.target && e.target.closest ? e.target.closest('.op-lang-request-option') : null;
+                if (optEl) {
+                    e.preventDefault();
+                }
+            });
+            listboxEl.addEventListener('click', (e) => {
+                const optEl = e.target && e.target.closest ? e.target.closest('.op-lang-request-option') : null;
+                if (!optEl) return;
+                const val = optEl.getAttribute('data-value') || '';
+                if (val) selectOptionValue(val);
+            });
+        }
+
+        if (toggleBtn) {
+            toggleBtn.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+            });
+            toggleBtn.addEventListener('click', () => {
+                if (isPopupOpen()) {
+                    closePopup();
+                } else {
+                    openPopup(true);
+                }
+                if (langInput && typeof langInput.focus === 'function') {
+                    suppressNextFocusOpen = true;
+                    try { langInput.focus(); } catch (_) {}
+                    suppressNextFocusOpen = false;
+                }
+            });
+        }
+
+        const onOutsideMouseDown = (e) => {
+            if (!isPopupOpen()) return;
+            if (comboboxEl && comboboxEl.contains(e.target)) return;
+            closePopup();
+        };
+        document.addEventListener('mousedown', onOutsideMouseDown);
+        reqOverlay._cleanupCombobox = () => {
+            document.removeEventListener('mousedown', onOutsideMouseDown);
+        };
+
         const readValidatedInput = () => {
             const langVal = langInput ? String(langInput.value || '').trim() : '';
             const notesVal = notesInput ? String(notesInput.value || '').trim() : '';
@@ -2667,7 +2812,11 @@
                     errorEl.textContent = validationTxt;
                     errorEl.style.display = 'block';
                 }
-                if (langInput && typeof langInput.focus === 'function') langInput.focus();
+                if (langInput && typeof langInput.focus === 'function') {
+                    suppressNextFocusOpen = true;
+                    try { langInput.focus(); } catch (_) {}
+                    suppressNextFocusOpen = false;
+                }
                 return null;
             }
             clearError();
@@ -2675,16 +2824,65 @@
         };
 
         if (langInput) {
-            langInput.addEventListener('input', clearError);
+            langInput.addEventListener('input', () => {
+                clearError();
+                openPopup(false);
+            });
+            langInput.addEventListener('focus', () => {
+                if (suppressNextFocusOpen) return;
+                openPopup(true);
+            });
+            langInput.addEventListener('click', () => {
+                if (!isPopupOpen()) openPopup(true);
+            });
             langInput.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter' && githubBtn) {
+                if (e.key === 'ArrowDown') {
                     e.preventDefault();
-                    githubBtn.click();
+                    if (!isPopupOpen()) {
+                        openPopup(true);
+                    }
+                    if (currentVisibleItems.length > 0) {
+                        activeIndex = (activeIndex + 1) % currentVisibleItems.length;
+                        updateActiveOptionHighlight();
+                    }
+                    return;
+                }
+                if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    if (!isPopupOpen()) {
+                        openPopup(true);
+                    }
+                    if (currentVisibleItems.length > 0) {
+                        activeIndex = (activeIndex <= 0) ? (currentVisibleItems.length - 1) : (activeIndex - 1);
+                        updateActiveOptionHighlight();
+                    }
+                    return;
+                }
+                if (e.key === 'Escape') {
+                    if (isPopupOpen()) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        closePopup();
+                    }
+                    return;
+                }
+                if (e.key === 'Enter') {
+                    if (isPopupOpen() && activeIndex >= 0 && activeIndex < currentVisibleItems.length) {
+                        e.preventDefault();
+                        selectOptionValue(currentVisibleItems[activeIndex]);
+                        return;
+                    }
+                    if (githubBtn) {
+                        e.preventDefault();
+                        githubBtn.click();
+                    }
                 }
             });
             if (typeof langInput.focus === 'function') {
                 setTimeout(() => {
+                    suppressNextFocusOpen = true;
                     try { langInput.focus(); } catch (_) {}
+                    suppressNextFocusOpen = false;
                 }, 0);
             }
         }
@@ -3156,6 +3354,21 @@
             }
             const reqOverlay = document.getElementById('op-lang-request-overlay');
             if (reqOverlay && reqOverlay.style.display !== 'none') {
+                const reqListbox = reqOverlay.querySelector('#op-lang-request-listbox');
+                if (reqListbox && reqListbox.style.display !== 'none') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (typeof reqOverlay._closeComboboxPopup === 'function') {
+                        reqOverlay._closeComboboxPopup();
+                    } else {
+                        reqListbox.style.display = 'none';
+                        const cb = reqOverlay.querySelector('#op-lang-request-combobox');
+                        if (cb) cb.classList.remove('is-open');
+                        const inp = reqOverlay.querySelector('#op-lang-request-input');
+                        if (inp) inp.setAttribute('aria-expanded', 'false');
+                    }
+                    return;
+                }
                 e.preventDefault();
                 e.stopPropagation();
                 closeLanguageRequestDialog();

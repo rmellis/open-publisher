@@ -1269,17 +1269,17 @@ window.zoomStepIn = function() {
 (function initMarginGuideOverlay() {
     const ov = document.createElement('div');
     ov.id = 'margin-guide-overlay';
-    ov.style.cssText = 'position:fixed; pointer-events:none; z-index:1001; box-sizing:border-box; display:none;';
+    ov.style.cssText = 'position:fixed; left:0; top:0; will-change:transform; pointer-events:none; z-index:1001; box-sizing:border-box; display:none;';
     document.body.appendChild(ov);
 
     const ovRight = document.createElement('div');
     ovRight.id = 'margin-guide-overlay-right';
-    ovRight.style.cssText = 'position:fixed; pointer-events:none; z-index:1001; box-sizing:border-box; display:none;';
+    ovRight.style.cssText = 'position:fixed; left:0; top:0; will-change:transform; pointer-events:none; z-index:1001; box-sizing:border-box; display:none;';
     document.body.appendChild(ovRight);
 
     const gridOv = document.createElement('div');
     gridOv.id = 'grid-guide-overlay';
-    gridOv.style.cssText = 'position:fixed; pointer-events:none; z-index:999; box-sizing:border-box; display:none;';
+    gridOv.style.cssText = 'position:fixed; left:0; top:0; will-change:transform; pointer-events:none; z-index:999; box-sizing:border-box; display:none;';
     document.body.appendChild(gridOv);
 })();
 
@@ -1302,7 +1302,7 @@ window.syncMarginGuideOverlay = function() {
     const ovRight = document.getElementById('margin-guide-overlay-right');
     if (!ov || !paper || !guide) return;
 
-    if (window._multiPageActive || (typeof state !== 'undefined' && state.viewMode === 'multipage') || paper.style.display === 'none') {
+    if ((document.body && document.body.classList.contains('dashboard-open')) || window._multiPageActive || (typeof state !== 'undefined' && state.viewMode === 'multipage') || paper.style.display === 'none') {
         ov.style.display = 'none';
         if (ovRight) ovRight.style.display = 'none';
         return;
@@ -1333,9 +1333,10 @@ window.syncMarginGuideOverlay = function() {
         const totalUnscaledW = parseFloat(paper.style.width) || (pr.width / (z || 1));
         const splitX = parseFloat(paper.dataset.spreadSplitX) || (totalUnscaledW / 2);
         const rightHalfW = Math.max(0, totalUnscaledW - splitX);
+        const leftX = pr.left + m.left * z;
+        const topY = pr.top + m.top * z;
 
-        ov.style.left   = (pr.left + m.left * z) + 'px';
-        ov.style.top    = (pr.top + m.top * z) + 'px';
+        ov.style.transform = `translate3d(${leftX}px, ${topY}px, 0)`;
         ov.style.width  = Math.max(0, (splitX - (m.left + m.right)) * z) + 'px';
         ov.style.height = Math.max(0, pr.height - (m.top + m.bottom) * z) + 'px';
         ov.style.border = '1px dotted ' + themeColor;
@@ -1343,8 +1344,8 @@ window.syncMarginGuideOverlay = function() {
         window._clipGuideOverlayToViewport(ov);
 
         if (ovRight && rightHalfW > 0) {
-            ovRight.style.left   = (pr.left + (splitX + m.left) * z) + 'px';
-            ovRight.style.top    = (pr.top + m.top * z) + 'px';
+            const rightX = pr.left + (splitX + m.left) * z;
+            ovRight.style.transform = `translate3d(${rightX}px, ${topY}px, 0)`;
             ovRight.style.width  = Math.max(0, (rightHalfW - (m.left + m.right)) * z) + 'px';
             ovRight.style.height = Math.max(0, pr.height - (m.top + m.bottom) * z) + 'px';
             ovRight.style.border = '1px dotted ' + themeColor;
@@ -1357,8 +1358,9 @@ window.syncMarginGuideOverlay = function() {
     }
 
     if (ovRight) ovRight.style.display = 'none';
-    ov.style.left   = (pr.left   + m.left   * z) + 'px';
-    ov.style.top    = (pr.top    + m.top    * z) + 'px';
+    const x = pr.left + m.left * z;
+    const y = pr.top + m.top * z;
+    ov.style.transform = `translate3d(${x}px, ${y}px, 0)`;
     ov.style.width  = (pr.width  - (m.left + m.right)  * z) + 'px';
     ov.style.height = (pr.height - (m.top  + m.bottom) * z) + 'px';
     ov.style.border = '1px dotted ' + themeColor;
@@ -1372,7 +1374,8 @@ window.syncGridGuideOverlay = function() {
     const ov = document.getElementById('grid-guide-overlay');
     if (!ov || !paper) return;
 
-    if (window._multiPageActive
+    if ((document.body && document.body.classList.contains('dashboard-open'))
+        || window._multiPageActive
         || (typeof state !== 'undefined' && state.viewMode === 'multipage')
         || paper.style.display === 'none'
         || !paper.classList.contains('theme-grid')) {
@@ -1410,8 +1413,7 @@ window.syncGridGuideOverlay = function() {
         return;
     }
 
-    ov.style.left = pr.left + 'px';
-    ov.style.top = pr.top + 'px';
+    ov.style.transform = `translate3d(${pr.left}px, ${pr.top}px, 0)`;
     ov.style.width = pr.width + 'px';
     ov.style.height = pr.height + 'px';
     ov.style.opacity = '0.8';

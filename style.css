@@ -1847,6 +1847,7 @@ body.dark-mode .op-add-page-menu-divider {
     background: white;
     box-shadow: 4px 4px 20px rgba(0,0,0,0.2);
     position: relative;
+    transform: scale(0.6);
     transform-origin: top center; 
     margin-bottom: 50px;
     flex-shrink: 0; 
@@ -1856,6 +1857,12 @@ body.dark-mode .op-add-page-menu-divider {
 #paper:focus,
 #paper:focus-visible {
     outline: none !important;
+}
+
+body.dashboard-open #margin-guide-overlay,
+body.dashboard-open #margin-guide-overlay-right,
+body.dashboard-open #grid-guide-overlay {
+    display: none !important;
 }
 
 /* Floating Return to Page Button (v5.7.9) */
