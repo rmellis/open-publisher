@@ -124,7 +124,7 @@ function initFontDropdownKeyNav() {
     fontKeyNavInitialized = true;
 }
 
-// --- UNIFIED PRESERVED PARTIAL-TEXT SELECTION & GHOST HIGHLIGHT (v5.32.13) ---
+// --- UNIFIED PRESERVED PARTIAL-TEXT SELECTION & GHOST HIGHLIGHT (v5.32.14) ---
 (function installTextSelectionKeeper() {
     if (typeof window === 'undefined' || window.TextSelectionKeeper) return;
 

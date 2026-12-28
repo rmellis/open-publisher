@@ -4398,6 +4398,7 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
                 }
 
                 const pageIgnoreFn = (el) => {
+                    if (el && (el.id === 'op-paper-stock-overlay' || el.id === 'op-paper-stock-panel' || el.id === 'op-paper-stock-pill' || el.id === 'op-paper-stock-svg-defs' || (typeof el.getAttribute === 'function' && el.getAttribute('data-html2canvas-ignore') === 'true'))) return true;
                     if (el === document.head || (document.head && document.head.contains(el)) || el.tagName === 'STYLE' || el.tagName === 'LINK') return false;
                     if (el === pageWrapper || pageWrapper.contains(el)) return false;
                     if (el === document.body || el === document.documentElement || el.contains(pageWrapper)) return false;
@@ -4442,6 +4443,16 @@ function ensurePrintImageContentBox(el, elDiv, img, opts) {
 
                 if (!canvas) {
                     throw new Error(`Failed to generate raster canvas for page ${i + 1}`);
+                }
+
+                if (window.PaperStockProofing && typeof window.PaperStockProofing.isPrintAssistActive === 'function' && window.PaperStockProofing.isPrintAssistActive()) {
+                    if (statusEl) {
+                        const assistLabel = (window.OPI18n && typeof window.OPI18n.t === 'function')
+                            ? window.OPI18n.t('Applying colored paper print assist on page {0}...').replace('{0}', String(i + 1))
+                            : `Applying colored paper print assist on page ${i + 1}...`;
+                        statusEl.innerText = assistLabel;
+                    }
+                    window.PaperStockProofing.applyPrintAssistToCanvas(canvas);
                 }
 
                 const encodedPage = await encodeCanvasForPrintSrc(canvas, i + 1);

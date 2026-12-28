@@ -1072,6 +1072,30 @@ window.exportNativePDF = function() {
         const isVector = (savedMode === 'vector');
         const isEmail = (savedQuality === 'email');
 
+        const paperAssistActive = !!(window.PaperStockProofing && typeof window.PaperStockProofing.isPrintAssistActive === 'function' && window.PaperStockProofing.isPrintAssistActive());
+        let paperAssistHtml = '';
+        if (paperAssistActive) {
+            const stockInfo = window.PaperStockProofing.getActivePresetInfo();
+            const modeLabel = window.PaperStockProofing.getAssistModeLabel();
+            const tr = (s) => (window.OPI18n && typeof window.OPI18n.t === 'function') ? window.OPI18n.t(s) : s;
+            const summaryLine = tr('Colored Paper Print Assist is active ({0} - {1}).')
+                .replace('{0}', stockInfo.label)
+                .replace('{1}', modeLabel);
+            paperAssistHtml = `
+                <div class="op-pdf-tip" style="margin-top:8px; border-left:3px solid var(--ui-theme-color, #007670);">
+                    <i class="fas fa-swatchbook op-pdf-tip-icon"></i>
+                    <div>
+                        <div style="font-weight:700; margin-bottom:4px;">${summaryLine}</div>
+                        <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-size:12px;">
+                            <input type="checkbox" id="op-pdf-keep-paper-assist" checked style="accent-color:var(--ui-theme-color, #007670); margin:0;">
+                            <span>${tr('Keep Colored Paper Print Assist active for this export')}</span>
+                        </label>
+                        <div style="font-size:11.5px; opacity:0.85; margin-top:3px;">${tr('Pixel-level Print Assist applies in Standard Print PDF mode.')}</div>
+                    </div>
+                </div>
+            `;
+        }
+
         const msg = `
             <style>
                 .op-pdf-modal-wrap {
@@ -1279,6 +1303,7 @@ window.exportNativePDF = function() {
                 </div>
 
                 ${tipHtml}
+                ${paperAssistHtml}
 
                 <div class="op-pdf-footer">
                     <button id="btn-cancel-pdf" class="op-pdf-btn-cancel" type="button">Cancel</button>
@@ -1320,12 +1345,25 @@ window.exportNativePDF = function() {
                         localStorage.setItem('op_pdf_export_quality', selectedQuality);
                     } catch (_) {}
 
+                    const keepAssistCb = document.getElementById('op-pdf-keep-paper-assist');
+                    const skipAssistForRun = !!(keepAssistCb && !keepAssistCb.checked);
+                    if (skipAssistForRun && window.PaperStockProofing && typeof window.PaperStockProofing.setTemporaryExportOverride === 'function') {
+                        window.PaperStockProofing.setTemporaryExportOverride(true);
+                    }
+
                     DialogSystem.close();
                     setTimeout(() => {
+                        const clearAssistOverride = () => {
+                            if (skipAssistForRun && window.PaperStockProofing && typeof window.PaperStockProofing.setTemporaryExportOverride === 'function') {
+                                window.PaperStockProofing.setTemporaryExportOverride(false);
+                            }
+                        };
                         if (selectedMode === 'vector' && typeof window.exportVectorPDF === 'function') {
-                            window.exportVectorPDF({ quality: selectedQuality });
+                            Promise.resolve(window.exportVectorPDF({ quality: selectedQuality })).finally(clearAssistOverride);
                         } else if (typeof printFullDocument === 'function') {
-                            printFullDocument();
+                            Promise.resolve(printFullDocument()).finally(clearAssistOverride);
+                        } else {
+                            clearAssistOverride();
                         }
                     }, 300);
                 };

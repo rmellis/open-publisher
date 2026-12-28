@@ -102,6 +102,8 @@ const BASE_PATTERNS = {
     'Rendering Page {0} of {1}...': 'Rendering Page {0} of {1}...',
     'Exporting page {0} of {1}...': 'Exporting page {0} of {1}...',
     'Preparing Vector PDF Page {0} of {1}...': 'Preparing Vector PDF Page {0} of {1}...',
+    'Applying colored paper print assist on page {0}...': 'Applying colored paper print assist on page {0}...',
+    'Colored Paper Print Assist is active ({0} - {1}).': 'Colored Paper Print Assist is active ({0} - {1}).',
     'Multi-Page TIFF ({0} pages)': 'Multi-Page TIFF ({0} pages)',
     'Add all {0} pages after current page': 'Add all {0} pages after current page',
     'Add all {0} pages to publication': 'Add all {0} pages to publication',

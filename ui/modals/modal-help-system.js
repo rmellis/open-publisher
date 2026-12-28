@@ -1400,6 +1400,28 @@
                     body: '<ul><li><kbd>Ctrl+F</kbd> / <kbd>Cmd+F</kbd>: Open Find (pre-filled with your selected canvas text if any).</li><li><kbd>Ctrl+H</kbd> / <kbd>Cmd+H</kbd>: Open Find &amp; Replace directly on the Replace tab.</li><li><kbd>Enter</kbd> / <kbd>Shift+Enter</kbd>: Jump to the next or previous match.</li><li><kbd>Esc</kbd>: Close Find &amp; Replace and clear all highlights.</li></ul>'
                 }
             ]
+        },
+
+        'paper-stock-proofing': {
+            title: 'Paper Stock Proofing Help',
+            buttonTitle: 'Paper Stock Proofing Help',
+            topics: [
+                {
+                    id: 'why-colored-stock',
+                    title: 'Why Colored Paper Looks Different When Printed',
+                    body: '<p>Standard home and office inkjet and laser printers use translucent CMYK inks and <strong>do not print white ink</strong>. Whenever you print on brown kraft paper, warm cream card, or pastel stock, the paper color shows directly through every ink layer and white areas remain bare paper.</p><div class="op-help-callout"><i class="fas fa-info-circle" aria-hidden="true"></i><div><strong>Paper Stock Proofing</strong> applies a non-destructive multiply simulation on screen so you can check readability and contrast before wasting card stock. Your saved <code>.opub</code> file colors remain 100% untouched.</div></div>'
+                },
+                {
+                    id: 'assist-modes',
+                    title: 'Choosing a Print Assist Mode',
+                    body: '<p>Optionally enable print-time ink compensation (applied automatically in Standard Print and Standard Print PDF while leaving bare white paper un-inked):</p><ul><li><strong>Proof Only (Normal Print):</strong> Simulates colored paper on screen without modifying printed inks.</li><li><strong>Pastel Counter-Balance:</strong> Best for Warm Cream, Pastel Yellow, Pastel Blue, Pastel Pink, and Sage stock. Pre-balances RGB channels to counter warm or cool paper casts.</li><li><strong>Kraft High-Contrast Boost:</strong> Best for Brown Kraft and Dark Recycled Kraft. Deepens pale midtones, boosts saturation, and sharpens dark text so graphics do not turn muddy.</li><li><strong>Rich Black Ink Only:</strong> Converts inked areas into crisp high-contrast charcoal/black ink for classic rustic flyers on kraft or brightly tinted stock.</li></ul>'
+                },
+                {
+                    id: 'practical-tips',
+                    title: 'Practical Tips for Kraft & Colored Card',
+                    body: '<ul><li><strong>Use bold, dark typography:</strong> Black, deep navy, forest green, and burgundy stay sharp on brown kraft paper, while light yellow, baby blue, and pale pink disappear into brown fibers.</li><li><strong>Hold to Compare (Raw Ink):</strong> Press and hold the compare button to toggle between unassisted ink and live Print Assist right on your canvas.</li><li><strong>Pure White Safety:</strong> Print Assist never prints a colored wash over white page backgrounds - white always stays bare paper so you never waste ink.</li></ul>'
+                }
+            ]
         }
     };
 
@@ -1428,6 +1450,7 @@
         'generate qr code': 'qr-code',
         '3d perspective & warp': 'perspective-warp',
         'find & replace': 'find-replace',
+        'paper stock proofing': 'paper-stock-proofing',
         'insert custom table': 'tables',
         'styled tables': 'tables',
         'table borders': 'tables',
