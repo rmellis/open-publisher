@@ -1,7 +1,7 @@
 /**
- * OpenPublisher - Non-Blocking Find & Replace Studio (v5.32.11)
+ * OpenPublisher - Non-Blocking Find & Replace Studio (v5.32.12)
  * Zero-dependency floating Find & Replace dialog with multi-page TreeWalker search,
- * non-destructive fixed viewport highlight overlay (zero DOM mutation), Unicode-aware
+ * non-destructive local paper highlight overlay (zero DOM mutation), Unicode-aware
  * Whole Word matching, formatting-preserving Replace / Replace All, linked text box
  * reflow, single-step Undo/Redo safety, and Light / Dark / Bright / RTL support.
  */
@@ -27,11 +27,14 @@
     let _activeIndex = -1;
     let _lastStatus = '';
     let _syncRafId = 0;
+    let _refreshTimer = 0;
+    let _pendingElementDrag = false;
     let _globalKeyListener = null;
-    let _viewportScrollListener = null;
-    let _windowResizeListener = null;
     let _langChangeListener = null;
-    let _lastViewportScrollEl = null;
+    let _paperInputListener = null;
+    let _lastPaperInputEl = null;
+    let _windowMouseDownListener = null;
+    let _windowMouseUpListener = null;
 
     function tr(text) {
         if (window.OPI18n && typeof window.OPI18n.t === 'function') {
@@ -486,30 +489,46 @@
     }
 
     // =========================================================================
-    // NON-DESTRUCTIVE FIXED HIGHLIGHT OVERLAY (ZERO <mark> POLLUTION)
+    // NON-DESTRUCTIVE LOCAL PAPER HIGHLIGHT OVERLAY (ZERO <mark> POLLUTION)
     // =========================================================================
 
-    function ensureHighlightLayer() {
+    function ensureHighlightLayer(paperEl) {
+        const paper = paperEl || document.getElementById('paper');
+        if (!paper) return null;
         let layer = document.getElementById(HIGHLIGHT_LAYER_ID);
         if (!layer) {
             layer = document.createElement('div');
             layer.id = HIGHLIGHT_LAYER_ID;
-            layer.setAttribute('data-html2canvas-ignore', 'true');
-            layer.setAttribute('data-no-i18n', 'true');
-            layer.style.cssText = 'position:fixed; inset:0; pointer-events:none; z-index:1005; overflow:hidden;';
-            document.body.appendChild(layer);
+        }
+        layer.className = 'ignore-selection';
+        layer.setAttribute('data-html2canvas-ignore', 'true');
+        layer.setAttribute('data-no-i18n', 'true');
+        layer.setAttribute('data-is-guide', 'true');
+        layer.setAttribute('aria-hidden', 'true');
+        layer.style.cssText = 'position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:9500; overflow:visible;';
+        if (layer.parentNode !== paper) {
+            paper.appendChild(layer);
         }
         return layer;
     }
 
     function destroyHighlightLayer() {
-        const layer = document.getElementById(HIGHLIGHT_LAYER_ID);
-        if (layer) layer.remove();
+        const layers = document.querySelectorAll('#' + HIGHLIGHT_LAYER_ID);
+        for (let i = 0; i < layers.length; i++) {
+            layers[i].remove();
+        }
     }
 
     function renderHighlights() {
         const panel = document.getElementById(PANEL_ID);
-        if (!panel || isDashboardVisible() || window.is3DViewActive || (typeof state !== 'undefined' && state.viewMode === 'multipage')) {
+        const paper = document.getElementById('paper');
+        if (!panel
+            || isDashboardVisible()
+            || window.is3DViewActive
+            || window._multiPageActive
+            || (typeof state !== 'undefined' && state.viewMode === 'multipage')
+            || !paper
+            || paper.style.display === 'none') {
             destroyHighlightLayer();
             return;
         }
@@ -519,18 +538,15 @@
             return;
         }
 
-        const vp = document.getElementById('viewport');
-        const layer = ensureHighlightLayer();
-        if (vp) {
-            const vr = vp.getBoundingClientRect();
-            const top = Math.max(0, vr.top);
-            const right = Math.max(0, window.innerWidth - vr.right);
-            const bottom = Math.max(0, window.innerHeight - vr.bottom);
-            const left = Math.max(0, vr.left);
-            layer.style.clipPath = `inset(${top}px ${right}px ${bottom}px ${left}px)`;
-        } else {
-            layer.style.clipPath = 'none';
-        }
+        const layer = ensureHighlightLayer(paper);
+        if (!layer) return;
+
+        const pr = paper.getBoundingClientRect();
+        const paperW = parseFloat(paper.style.width) || paper.offsetWidth || 794;
+        const paperH = parseFloat(paper.style.height) || paper.offsetHeight || 1123;
+        const scaleX = pr.width > 0 ? (pr.width / paperW) : ((typeof state !== 'undefined' && state.zoom) || 1);
+        const scaleY = pr.height > 0 ? (pr.height / paperH) : scaleX;
+        const activeOutlinePx = Math.max(1, 2 / (scaleX || 1)).toFixed(2);
 
         const frag = document.createDocumentFragment();
         for (let i = 0; i < _matches.length; i++) {
@@ -543,13 +559,18 @@
             for (let j = 0; j < rects.length; j++) {
                 const r = rects[j];
                 if (r.width <= 0 || r.height <= 0) continue;
+                const localLeft = (r.left - pr.left) / scaleX;
+                const localTop = (r.top - pr.top) / scaleY;
+                const localW = r.width / scaleX;
+                const localH = r.height / scaleY;
                 const box = document.createElement('div');
                 box.className = isActive ? 'op-fr-hl-rect op-fr-hl-active' : 'op-fr-hl-rect';
                 box.style.cssText =
-                    `position:fixed; left:${r.left}px; top:${r.top}px; width:${r.width}px; height:${r.height}px; ` +
+                    `position:absolute; left:${localLeft.toFixed(2)}px; top:${localTop.toFixed(2)}px; ` +
+                    `width:${localW.toFixed(2)}px; height:${localH.toFixed(2)}px; ` +
                     `pointer-events:none; border-radius:2px; box-sizing:border-box; ` +
                     (isActive
-                        ? 'background:rgba(249, 115, 22, 0.48); outline:2px solid #ea580c; z-index:2;'
+                        ? `background:rgba(249, 115, 22, 0.48); outline:${activeOutlinePx}px solid #ea580c; z-index:2;`
                         : 'background:rgba(250, 204, 21, 0.42); z-index:1;');
                 frag.appendChild(box);
             }
@@ -564,6 +585,20 @@
             _syncRafId = 0;
             renderHighlights();
         });
+    }
+
+    function scheduleCanvasRefresh() {
+        if (_refreshTimer) clearTimeout(_refreshTimer);
+        _refreshTimer = setTimeout(() => {
+            _refreshTimer = 0;
+            if (!document.getElementById(PANEL_ID)) return;
+            const opts = getUiOptions();
+            if (opts.query) {
+                runLiveSearch(true);
+            } else {
+                renderHighlights();
+            }
+        }, 120);
     }
 
     function selectMatchElementPreservingFocus(el) {
@@ -1349,6 +1384,12 @@
                 background: rgba(0, 0, 0, 0.14) !important;
                 color: #000000 !important;
             }
+            @media print {
+                #${HIGHLIGHT_LAYER_ID},
+                #${PANEL_ID} {
+                    display: none !important;
+                }
+            }
         `;
         document.head.appendChild(style);
     }
@@ -1417,15 +1458,31 @@
     function bindRuntimeListeners() {
         unbindRuntimeListeners();
 
-        const vp = document.getElementById('viewport');
-        _viewportScrollListener = () => scheduleHighlightSync();
-        if (vp) {
-            vp.addEventListener('scroll', _viewportScrollListener, { passive: true });
-            _lastViewportScrollEl = vp;
+        const paper = document.getElementById('paper');
+        _paperInputListener = () => scheduleCanvasRefresh();
+        if (paper) {
+            paper.addEventListener('input', _paperInputListener, true);
+            _lastPaperInputEl = paper;
         }
 
-        _windowResizeListener = () => scheduleHighlightSync();
-        window.addEventListener('resize', _windowResizeListener, { passive: true });
+        _windowMouseDownListener = (e) => {
+            const p = document.getElementById('paper');
+            const tgt = e && e.target;
+            if (p && tgt && tgt.closest && p.contains(tgt) && tgt.closest('.pub-element, .resize-handle, .rotate-handle')) {
+                _pendingElementDrag = true;
+            } else {
+                _pendingElementDrag = false;
+            }
+        };
+        window.addEventListener('mousedown', _windowMouseDownListener, true);
+
+        _windowMouseUpListener = () => {
+            if (_pendingElementDrag) {
+                _pendingElementDrag = false;
+                scheduleCanvasRefresh();
+            }
+        };
+        window.addEventListener('mouseup', _windowMouseUpListener, true);
 
         _langChangeListener = () => {
             const panel = document.getElementById(PANEL_ID);
@@ -1452,15 +1509,25 @@
             cancelAnimationFrame(_syncRafId);
             _syncRafId = 0;
         }
-        if (_lastViewportScrollEl && _viewportScrollListener) {
-            _lastViewportScrollEl.removeEventListener('scroll', _viewportScrollListener);
+        if (_refreshTimer) {
+            clearTimeout(_refreshTimer);
+            _refreshTimer = 0;
         }
-        _lastViewportScrollEl = null;
-        _viewportScrollListener = null;
+        _pendingElementDrag = false;
 
-        if (_windowResizeListener) {
-            window.removeEventListener('resize', _windowResizeListener);
-            _windowResizeListener = null;
+        if (_lastPaperInputEl && _paperInputListener) {
+            _lastPaperInputEl.removeEventListener('input', _paperInputListener, true);
+        }
+        _lastPaperInputEl = null;
+        _paperInputListener = null;
+
+        if (_windowMouseDownListener) {
+            window.removeEventListener('mousedown', _windowMouseDownListener, true);
+            _windowMouseDownListener = null;
+        }
+        if (_windowMouseUpListener) {
+            window.removeEventListener('mouseup', _windowMouseUpListener, true);
+            _windowMouseUpListener = null;
         }
         if (_langChangeListener) {
             window.removeEventListener('op-language-changed', _langChangeListener);

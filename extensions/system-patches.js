@@ -3745,6 +3745,111 @@ window.decryptDocumentData = async function(encryptedObj, password) {
         document.addEventListener('change', onDocTitleMutationEvent, true);
     }
 
+    function getDocTitleTarget(target) {
+        if (!target) return null;
+        if (target.id === 'doc-title') return target;
+        if (target.closest) return target.closest('#doc-title');
+        return null;
+    }
+
+    function getFallbackDocTitleText() {
+        if (window.OPI18n && typeof window.OPI18n.getDefaultDocumentTitle === 'function') {
+            try {
+                const defTitle = window.OPI18n.getDefaultDocumentTitle(1);
+                if (defTitle) return defTitle;
+            } catch (_) {}
+        }
+        return 'Publication1';
+    }
+
+    function normalizeDocTitleSingleLine(titleEl, applyFallback) {
+        if (!titleEl) return;
+        const raw = (titleEl.textContent || '').replace(/[\r\n]+/g, ' ');
+        const trimmed = raw.trim();
+        const finalText = (applyFallback && !trimmed) ? getFallbackDocTitleText() : trimmed;
+        const hasElementChildren = titleEl.children && titleEl.children.length > 0;
+        if (hasElementChildren || titleEl.textContent !== finalText) {
+            titleEl.textContent = finalText;
+        }
+    }
+
+    if (!window._opDocTitleSingleLineGuardAttached) {
+        window._opDocTitleSingleLineGuardAttached = true;
+
+        document.addEventListener('keydown', (e) => {
+            if (!e || e.key !== 'Enter') return;
+            const titleEl = getDocTitleTarget(e.target);
+            if (!titleEl) return;
+            e.preventDefault();
+            e.stopPropagation();
+            normalizeDocTitleSingleLine(titleEl, true);
+            try {
+                const sel = window.getSelection();
+                if (sel) sel.removeAllRanges();
+            } catch (_) {}
+            titleEl.blur();
+            if (titleEl._opCommitFlashTimer) {
+                clearTimeout(titleEl._opCommitFlashTimer);
+                titleEl._opCommitFlashTimer = null;
+            }
+            titleEl.classList.remove('op-title-committed');
+            void titleEl.offsetWidth;
+            titleEl.classList.add('op-title-committed');
+            titleEl._opCommitFlashTimer = setTimeout(() => {
+                titleEl.classList.remove('op-title-committed');
+                titleEl._opCommitFlashTimer = null;
+            }, 720);
+        }, true);
+
+        document.addEventListener('paste', (e) => {
+            const titleEl = getDocTitleTarget(e.target);
+            if (!titleEl) return;
+            e.preventDefault();
+            e.stopPropagation();
+            let rawText = '';
+            try {
+                const cd = e.clipboardData || window.clipboardData;
+                if (cd) {
+                    rawText = cd.getData('text/plain') || cd.getData('Text') || '';
+                }
+            } catch (_) {}
+            const clean = String(rawText).replace(/[\r\n]+/g, ' ');
+            let inserted = false;
+            try {
+                if (typeof document.execCommand === 'function') {
+                    inserted = document.execCommand('insertText', false, clean);
+                }
+            } catch (_) {
+                inserted = false;
+            }
+            if (!inserted) {
+                try {
+                    const sel = window.getSelection();
+                    if (sel && sel.rangeCount > 0 && titleEl.contains(sel.anchorNode)) {
+                        const range = sel.getRangeAt(0);
+                        range.deleteContents();
+                        const textNode = document.createTextNode(clean);
+                        range.insertNode(textNode);
+                        range.setStartAfter(textNode);
+                        range.collapse(true);
+                        sel.removeAllRanges();
+                        sel.addRange(range);
+                    } else {
+                        titleEl.textContent = ((titleEl.textContent || '') + clean).replace(/[\r\n]+/g, ' ');
+                    }
+                } catch (_) {
+                    titleEl.textContent = ((titleEl.textContent || '') + clean).replace(/[\r\n]+/g, ' ');
+                }
+            }
+        }, true);
+
+        document.addEventListener('blur', (e) => {
+            const titleEl = getDocTitleTarget(e.target);
+            if (!titleEl) return;
+            normalizeDocTitleSingleLine(titleEl, true);
+        }, true);
+    }
+
     // --- NON-BLOCKING DESKTOP SAVING PILL & PROGRESS BAR PAINT HELPERS ---
     function isLargeSavePayload(payload) {
         if (!payload || typeof payload !== 'object') return false;
