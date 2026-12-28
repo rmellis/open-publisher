@@ -175,6 +175,9 @@
             return false;
         }
 
+        if (opubData && opubData.assets && window.OPImagePool && typeof window.OPImagePool.unpackOpubAssets === 'function') {
+            opubData = window.OPImagePool.unpackOpubAssets(opubData);
+        }
         state.pages = [];
         if (typeof window.resetDocumentWatermark === 'function') {
             window.resetDocumentWatermark();

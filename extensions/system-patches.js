@@ -3315,11 +3315,15 @@ window.decryptDocumentData = async function(encryptedObj, password) {
             if (vfExport) docData.variableFonts = vfExport;
         }
 
-        let savePayload = docData;
+        const packedDocData = (window.OPImagePool && typeof window.OPImagePool.packOpubAssets === 'function')
+            ? window.OPImagePool.packOpubAssets(docData)
+            : docData;
+
+        let savePayload = packedDocData;
         if (state.documentPassword) {
             try {
                 if (typeof DialogSystem !== 'undefined') DialogSystem.alert('Encrypting...', 'Encrypting document with AES-GCM 256...');
-                savePayload = await window.encryptDocumentData(docData, state.documentPassword);
+                savePayload = await window.encryptDocumentData(packedDocData, state.documentPassword);
                 if (typeof DialogSystem !== 'undefined') DialogSystem.close();
             } catch (err) {
                 if (typeof DialogSystem !== 'undefined') DialogSystem.alert('Encryption Error', 'Failed to encrypt document: ' + err.message);
@@ -3441,7 +3445,7 @@ window.decryptDocumentData = async function(encryptedObj, password) {
                         const recentName = /\.opub$/i.test(fileHandle.name) ? fileHandle.name : (newName + '.opub');
                         const recentPayload = state.documentPassword
                             ? savePayload
-                            : Object.assign({}, docData, { title: newName });
+                            : Object.assign({}, packedDocData, { title: newName });
                         window.DashboardSystem.addToRecent(recentName, recentPayload, '', detectedFormat);
                     } catch (e) {}
                 }

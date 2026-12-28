@@ -271,7 +271,7 @@ function initAds() {
 
 window.getTemplateAssetUrl = function(path) {
     if (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:') return path;
-    return `${path}?v=5.32.12`;
+    return `${path}?v=5.32.13`;
 };
 
 function initTemplates() {
@@ -457,6 +457,9 @@ function initTemplates() {
 
 // --- MULTI-PAGE TEMPLATE INSERTION & LOAD ENGINE (v5.17.1) ---
 function loadTemplate(opubData) {
+    if (opubData && opubData.assets && window.OPImagePool && typeof window.OPImagePool.unpackOpubAssets === 'function') {
+        opubData = window.OPImagePool.unpackOpubAssets(opubData);
+    }
     const doWipeAndLoad = () => {
         if (window.OpenPublisherMultiPageTemplates && typeof window.OpenPublisherMultiPageTemplates.applyMultiPageTemplateToState === 'function') {
             window.OpenPublisherMultiPageTemplates.applyMultiPageTemplateToState(opubData);

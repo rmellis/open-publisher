@@ -533,6 +533,9 @@
      * and provides engaging visual feedback.
      */
     window.loadPublicationWithProgress = function(data, onComplete) {
+        if (data && data.assets && window.OPImagePool && typeof window.OPImagePool.unpackOpubAssets === 'function') {
+            data = window.OPImagePool.unpackOpubAssets(data);
+        }
         if (!data || !data.pages) return;
         const loadSeq = ++_activeLoadSeq;
         ensureLoadingModalStyles();
@@ -701,6 +704,11 @@
                 rawData = { title: getLocalizedUntitledTitle(), pages: rawData };
             }
 
+            // Unpack deduplicated in-file .opub image assets before legacy sanitization and rendering
+            if (rawData && rawData.assets && !rawData.encrypted && window.OPImagePool && typeof window.OPImagePool.unpackOpubAssets === 'function') {
+                rawData = window.OPImagePool.unpackOpubAssets(rawData);
+            }
+
             // Automatically sanitize legacy broken .pub imports & cloned shadow layers
             if (window.OpenPubImporter && typeof window.OpenPubImporter.sanitizeLegacyOpubData === 'function') {
                 rawData = window.OpenPubImporter.sanitizeLegacyOpubData(rawData);
@@ -797,8 +805,11 @@
                             const pw = document.getElementById('doc-decrypt-input').value;
                             try {
                                 DialogSystem.alert(tr('Decrypting...'), tr('Decrypting document with AES-GCM...'));
-                                const decryptedData = await window.decryptDocumentData(rawData, pw);
+                                let decryptedData = await window.decryptDocumentData(rawData, pw);
                                 DialogSystem.close();
+                                if (decryptedData && decryptedData.assets && window.OPImagePool && typeof window.OPImagePool.unpackOpubAssets === 'function') {
+                                    decryptedData = window.OPImagePool.unpackOpubAssets(decryptedData);
+                                }
                                 if (decryptedData && typeof decryptedData === 'object' && !decryptedData.isTemplate && diskTitleForDecrypted) {
                                     decryptedData.title = diskTitleForDecrypted;
                                 }

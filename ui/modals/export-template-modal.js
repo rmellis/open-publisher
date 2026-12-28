@@ -1192,6 +1192,10 @@
                         embeddedFonts: isEmbedFonts ? extractDocumentFonts() : undefined
                     };
 
+                    const packedTemplateDocData = (window.OPImagePool && typeof window.OPImagePool.packOpubAssets === 'function')
+                        ? window.OPImagePool.packOpubAssets(templateDocData)
+                        : templateDocData;
+
                     const cleanFileName = templateTitle.replace(/[/\\?%*:|"<>]/g, '_').trim() || 'Template';
 
                     // 4. Save as ZIP package or direct .opub
@@ -1199,7 +1203,7 @@
                         const zip = new JSZip();
                         
                         // Add main .opub file
-                        zip.file(`${cleanFileName}.opub`, JSON.stringify(templateDocData, null, 2));
+                        zip.file(`${cleanFileName}.opub`, JSON.stringify(packedTemplateDocData, null, 2));
 
                         // Add thumbnail
                         if (highDpiThumbDataUrl && highDpiThumbDataUrl.includes(',')) {
@@ -1228,7 +1232,7 @@
 
                     } else {
                         // Standard .opub template save
-                        const opubBlob = new Blob([JSON.stringify(templateDocData, null, 2)], { type: 'application/json' });
+                        const opubBlob = new Blob([JSON.stringify(packedTemplateDocData, null, 2)], { type: 'application/json' });
 
                         if (window.showSaveFilePicker) {
                             try {

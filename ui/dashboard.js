@@ -87,7 +87,13 @@ const RecentFilesStore = (function() {
 
         const pages = Array.isArray(opubData.pages) ? opubData.pages : [];
         const hasMasterPage = Boolean(opubData.hasMasterPage && pages.length > 1);
-        const rawPreviewPage = hasMasterPage ? pages[1] : (pages[0] || null);
+        const assetsMap = (opubData.assets && typeof opubData.assets === 'object') ? opubData.assets : null;
+        const hydrateSinglePage = (p) => (
+            (p && assetsMap && window.OPImagePool && typeof window.OPImagePool.unpackPageWithAssets === 'function')
+                ? window.OPImagePool.unpackPageWithAssets(p, assetsMap)
+                : p
+        );
+        const rawPreviewPage = hydrateSinglePage(hasMasterPage ? pages[1] : (pages[0] || null));
         if (!rawPreviewPage || typeof rawPreviewPage !== 'object') return result;
 
         result.hasMasterPage = hasMasterPage;
@@ -167,7 +173,10 @@ const RecentFilesStore = (function() {
         result.previewPage = lightPage;
 
         if (hasMasterPage && !rawPreviewPage.ignoreMasterPage && pages[0] && Array.isArray(pages[0].elements) && pages[0].elements.length > 0) {
-            result.masterElements = pages[0].elements.map(cloneLightElement);
+            const hydratedMaster = hydrateSinglePage(pages[0]);
+            result.masterElements = Array.isArray(hydratedMaster && hydratedMaster.elements)
+                ? hydratedMaster.elements.map(cloneLightElement)
+                : [];
         }
 
         return result;
@@ -947,7 +956,7 @@ window.DashboardSystem = {
     loadTemplates: function() {
         const url = (typeof window.getTemplateAssetUrl === 'function')
             ? window.getTemplateAssetUrl('elements/templates/template-index.json')
-            : (window.location && window.location.protocol === 'file:' ? 'elements/templates/template-index.json' : 'elements/templates/template-index.json?v=5.32.12');
+            : (window.location && window.location.protocol === 'file:' ? 'elements/templates/template-index.json' : 'elements/templates/template-index.json?v=5.32.13');
         fetch(url)
             .then(res => res.json())
             .then(data => {
@@ -1044,7 +1053,7 @@ window.DashboardSystem = {
             ? window.getTemplateAssetUrl(`elements/templates/thumbnails/${thumbFile}`)
             : (window.location && window.location.protocol === 'file:' 
                 ? `elements/templates/thumbnails/${thumbFile}` 
-                : `elements/templates/thumbnails/${thumbFile}?v=5.32.12`);
+                : `elements/templates/thumbnails/${thumbFile}?v=5.32.13`);
 
         div.innerHTML = `
             <div class="dashboard-template-preview" style="height:${cardHeight}px; background:var(--ruler-bg, #f4f4f4); position:relative; overflow:hidden; display:flex; align-items:center; justify-content:center;">
@@ -1080,7 +1089,7 @@ window.DashboardSystem = {
         div.onclick = () => {
             const fileUrl = (typeof window.getTemplateAssetUrl === 'function')
                 ? window.getTemplateAssetUrl(`elements/templates/files/${t.file}`)
-                : (window.location && window.location.protocol === 'file:' ? `elements/templates/files/${t.file}` : `elements/templates/files/${t.file}?v=5.32.12`);
+                : (window.location && window.location.protocol === 'file:' ? `elements/templates/files/${t.file}` : `elements/templates/files/${t.file}?v=5.32.13`);
             
             const titleEl = div.querySelector('.dashboard-template-title');
             const origTitle = t.name;
@@ -1116,14 +1125,17 @@ window.DashboardSystem = {
         if (!previewContainer) return;
         const fileUrl = (typeof window.getTemplateAssetUrl === 'function')
             ? window.getTemplateAssetUrl(`elements/templates/files/${fileName}`)
-            : (window.location && window.location.protocol === 'file:' ? `elements/templates/files/${fileName}` : `elements/templates/files/${fileName}?v=5.32.12`);
+            : (window.location && window.location.protocol === 'file:' ? `elements/templates/files/${fileName}` : `elements/templates/files/${fileName}?v=5.32.13`);
 
         fetch(fileUrl)
             .then(res => res.json())
             .then(opubData => {
-                const page = (window.OpenPublisherMultiPageTemplates && typeof window.OpenPublisherMultiPageTemplates.getPreviewPage === 'function')
+                let page = (window.OpenPublisherMultiPageTemplates && typeof window.OpenPublisherMultiPageTemplates.getPreviewPage === 'function')
                     ? window.OpenPublisherMultiPageTemplates.getPreviewPage(opubData)
                     : ((opubData.hasMasterPage && Array.isArray(opubData.pages) && opubData.pages.length > 1) ? opubData.pages[1] : opubData.pages[0]);
+                if (page && opubData && opubData.assets && window.OPImagePool && typeof window.OPImagePool.unpackPageWithAssets === 'function') {
+                    page = window.OPImagePool.unpackPageWithAssets(page, opubData.assets);
+                }
                 const docPageCount = (window.OpenPublisherMultiPageTemplates && typeof window.OpenPublisherMultiPageTemplates.getDocumentPageCount === 'function')
                     ? window.OpenPublisherMultiPageTemplates.getDocumentPageCount(opubData)
                     : (Array.isArray(opubData.pages) ? Math.max(1, opubData.pages.length - (opubData.hasMasterPage ? 1 : 0)) : 1);
@@ -1601,6 +1613,9 @@ window.DashboardSystem = {
                             elements: ownMasterEls.concat(previewPage.elements || [])
                         });
                     }
+                    if (file && file.data && file.data.assets && window.OPImagePool && typeof window.OPImagePool.unpackPageWithAssets === 'function') {
+                        previewPageForThumb = window.OPImagePool.unpackPageWithAssets(previewPageForThumb, file.data.assets);
+                    }
 
                     // Pass pageIndex = null so renderThumbnailHTML never reads the currently open document's Master Page or headers/footers
                     const thumbEl = window.renderThumbnailHTML(previewPageForThumb, null, stageW);
@@ -1685,7 +1700,10 @@ window.DashboardSystem = {
                     state.history = [];
                     state.historyIndex = -1;
                     
-                    const fileData = docData || {};
+                    let fileData = docData || {};
+                    if (fileData && fileData.assets && window.OPImagePool && typeof window.OPImagePool.unpackOpubAssets === 'function') {
+                        fileData = window.OPImagePool.unpackOpubAssets(fileData);
+                    }
                     state.dpi = fileData.dpi || (fileData.pages && fileData.pages[0] && fileData.pages[0].dpi) || 96;
                     const savedGlobalUnit = (window.UnitConversionService && typeof window.UnitConversionService.getSavedUnit === 'function')
                         ? window.UnitConversionService.getSavedUnit()

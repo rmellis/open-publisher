@@ -7,6 +7,12 @@ const OPImagePool = (function createOPImagePool() {
     const EMBEDDED_DATA_URI_RE = /data:image\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]{8000,}/g;
     const EMBEDDED_TOKEN_RE = /__op_asset__:[a-zA-Z0-9_-]+/g;
 
+    // Distinct persistent .opub file asset deduplication tokens (never collides with __op_asset__:)
+    const OPUB_ASSET_PREFIX = 'opub-asset://';
+    const OPUB_MIN_DEDUP_LEN = 4096;
+    const OPUB_DATA_URI_RE = /data:image\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]{4000,}/g;
+    const OPUB_ASSET_TOKEN_RE = /opub-asset:\/\/([a-zA-Z0-9_-]+)/g;
+
     const idToData = new Map();
     const sigToId = new Map();
     const idToSig = new Map();
@@ -272,14 +278,222 @@ const OPImagePool = (function createOPImagePool() {
         return '';
     }
 
+    function resolveOpubValue(val, assetsMap) {
+        if (val === null || val === undefined) return val;
+        const t = typeof val;
+        if (t === 'string') {
+            if (val.indexOf(OPUB_ASSET_PREFIX) === -1) return val;
+            if (val.startsWith(OPUB_ASSET_PREFIX) && val.indexOf(' ') === -1) {
+                const id = val.slice(OPUB_ASSET_PREFIX.length);
+                if (Object.prototype.hasOwnProperty.call(assetsMap, id)) {
+                    return assetsMap[id];
+                }
+            }
+            return val.replace(OPUB_ASSET_TOKEN_RE, (m, id) => (
+                Object.prototype.hasOwnProperty.call(assetsMap, id) ? assetsMap[id] : m
+            ));
+        }
+        if (t !== 'object') return val;
+        if (Array.isArray(val)) {
+            const outArr = new Array(val.length);
+            for (let i = 0; i < val.length; i++) {
+                outArr[i] = resolveOpubValue(val[i], assetsMap);
+            }
+            return outArr;
+        }
+        const outObj = {};
+        const keys = Object.keys(val);
+        for (let i = 0; i < keys.length; i++) {
+            const k = keys[i];
+            outObj[k] = resolveOpubValue(val[k], assetsMap);
+        }
+        return outObj;
+    }
+
+    function unpackOpubAssets(docData) {
+        if (!docData || typeof docData !== 'object' || Array.isArray(docData)) {
+            return docData;
+        }
+        if (!docData.assets || typeof docData.assets !== 'object' || Array.isArray(docData.assets)) {
+            return docData;
+        }
+        const assetsMap = docData.assets;
+        const out = {};
+        const keys = Object.keys(docData);
+        for (let i = 0; i < keys.length; i++) {
+            const k = keys[i];
+            if (k === 'assets' || k === 'opubAssetVersion') continue;
+            out[k] = resolveOpubValue(docData[k], assetsMap);
+        }
+        return out;
+    }
+
+    function unpackPageWithAssets(pageData, assetsMap) {
+        if (!pageData || typeof pageData !== 'object') return pageData;
+        if (!assetsMap || typeof assetsMap !== 'object' || Array.isArray(assetsMap)) return pageData;
+        return resolveOpubValue(pageData, assetsMap);
+    }
+
+    function packOpubAssets(docData) {
+        if (!docData || typeof docData !== 'object' || Array.isArray(docData)) {
+            return docData;
+        }
+
+        // Step A: Unpack any existing persistent assets and rehydrate any stray in-memory __op_asset__: tokens
+        const baseDoc = (docData.assets && typeof docData.assets === 'object')
+            ? unpackOpubAssets(docData)
+            : docData;
+        const cleanDoc = rehydrateValue(baseDoc);
+
+        // Step B: Collision-safe count pass over all data:image/... URIs >= OPUB_MIN_DEDUP_LEN
+        const sigToEntry = new Map();
+        const recordUri = (uri) => {
+            if (typeof uri !== 'string' || uri.length < OPUB_MIN_DEDUP_LEN) return;
+            const baseSig = computeFastSignature(uri);
+            let probeSig = baseSig;
+            let salt = 0;
+            while (sigToEntry.has(probeSig)) {
+                const entry = sigToEntry.get(probeSig);
+                if (entry.uri === uri) {
+                    entry.count++;
+                    return;
+                }
+                salt++;
+                probeSig = baseSig + '#' + salt;
+            }
+            sigToEntry.set(probeSig, { uri, count: 1, id: null });
+        };
+
+        const countWalk = (val, isRoot) => {
+            if (val === null || val === undefined) return;
+            const t = typeof val;
+            if (t === 'string') {
+                if (val.length < OPUB_MIN_DEDUP_LEN) return;
+                if (val.startsWith('data:image/')) {
+                    recordUri(val);
+                } else if (val.indexOf('data:image/') !== -1) {
+                    OPUB_DATA_URI_RE.lastIndex = 0;
+                    let m;
+                    while ((m = OPUB_DATA_URI_RE.exec(val)) !== null) {
+                        if (m[0].length >= OPUB_MIN_DEDUP_LEN) {
+                            recordUri(m[0]);
+                        }
+                    }
+                }
+                return;
+            }
+            if (t !== 'object') return;
+            if (Array.isArray(val)) {
+                for (let i = 0; i < val.length; i++) {
+                    countWalk(val[i], false);
+                }
+                return;
+            }
+            const keys = Object.keys(val);
+            for (let i = 0; i < keys.length; i++) {
+                const k = keys[i];
+                if (k === '_thumbCache') continue;
+                if (isRoot && (k === 'assets' || k === 'opubAssetVersion')) continue;
+                countWalk(val[k], false);
+            }
+        };
+
+        countWalk(cleanDoc, true);
+
+        // Step C: Repeat-only dedup pass (assign IDs ONLY to URIs occurring >= 2 times)
+        const assets = {};
+        let assetSeq = 0;
+        sigToEntry.forEach((entry) => {
+            if (entry.count >= 2) {
+                const id = 'img_' + (++assetSeq);
+                entry.id = id;
+                assets[id] = entry.uri;
+            }
+        });
+
+        if (assetSeq === 0) {
+            // Strip any stray _thumbCache / assets / opubAssetVersion without adding new keys
+            const classicOut = {};
+            const keys = Object.keys(cleanDoc);
+            for (let i = 0; i < keys.length; i++) {
+                const k = keys[i];
+                if (k === '_thumbCache' || k === 'assets' || k === 'opubAssetVersion') continue;
+                classicOut[k] = cleanDoc[k];
+            }
+            return classicOut;
+        }
+
+        const lookupAssetId = (uri) => {
+            if (typeof uri !== 'string' || uri.length < OPUB_MIN_DEDUP_LEN) return null;
+            const baseSig = computeFastSignature(uri);
+            let probeSig = baseSig;
+            let salt = 0;
+            while (sigToEntry.has(probeSig)) {
+                const entry = sigToEntry.get(probeSig);
+                if (entry.uri === uri) {
+                    return entry.id;
+                }
+                salt++;
+                probeSig = baseSig + '#' + salt;
+            }
+            return null;
+        };
+
+        const replaceWalk = (val, isRoot) => {
+            if (val === null || val === undefined) return val;
+            const t = typeof val;
+            if (t === 'string') {
+                if (val.length < OPUB_MIN_DEDUP_LEN) return val;
+                if (val.startsWith('data:image/')) {
+                    const id = lookupAssetId(val);
+                    return id ? (OPUB_ASSET_PREFIX + id) : val;
+                }
+                if (val.indexOf('data:image/') !== -1) {
+                    return val.replace(OPUB_DATA_URI_RE, (m) => {
+                        if (m.length < OPUB_MIN_DEDUP_LEN) return m;
+                        const id = lookupAssetId(m);
+                        return id ? (OPUB_ASSET_PREFIX + id) : m;
+                    });
+                }
+                return val;
+            }
+            if (t !== 'object') return val;
+            if (Array.isArray(val)) {
+                const outArr = new Array(val.length);
+                for (let i = 0; i < val.length; i++) {
+                    outArr[i] = replaceWalk(val[i], false);
+                }
+                return outArr;
+            }
+            const outObj = {};
+            const keys = Object.keys(val);
+            for (let i = 0; i < keys.length; i++) {
+                const k = keys[i];
+                if (k === '_thumbCache') continue;
+                if (isRoot && (k === 'assets' || k === 'opubAssetVersion')) continue;
+                outObj[k] = replaceWalk(val[k], false);
+            }
+            return outObj;
+        };
+
+        const packed = replaceWalk(cleanDoc, true);
+        packed.opubAssetVersion = 1;
+        packed.assets = assets;
+        return packed;
+    }
+
     return {
         ASSET_PREFIX,
+        OPUB_ASSET_PREFIX,
         intern,
         resolve,
         dehydrateSnapshot: dehydrateValue,
         rehydrateSnapshot: rehydrateValue,
         dehydrateValue,
         rehydrateValue,
+        packOpubAssets,
+        unpackOpubAssets,
+        unpackPageWithAssets,
         pruneUnreferenced,
         getThumbnailSrc,
         getStats: () => ({ pooledAssets: idToData.size, cachedThumbs: idToThumb.size })
