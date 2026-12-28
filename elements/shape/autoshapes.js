@@ -3962,6 +3962,18 @@
         };
     }
 
+    function clearChildStrokeOverrides(group, clearDash) {
+        if (!group || !group.querySelectorAll) return;
+        group.querySelectorAll('g, path, rect, circle, ellipse, polygon, polyline, line').forEach(child => {
+            if (child.getAttribute('data-shape-overlay') === 'shade') return;
+            const cStroke = (child.getAttribute('stroke') || '').trim().toLowerCase();
+            if (cStroke === 'none') return;
+            if (child.hasAttribute('stroke-width')) child.removeAttribute('stroke-width');
+            if (clearDash && child.hasAttribute('stroke-dasharray')) child.removeAttribute('stroke-dasharray');
+            if (child.tagName.toLowerCase() === 'g' && cStroke) child.removeAttribute('stroke');
+        });
+    }
+
     function setShapeFill(el, colorOrNone) {
         const targets = getShapeSvgTargets(el);
         if (!targets || targets.isOpenLine) return false;
@@ -3978,11 +3990,31 @@
 
         if (targets.group) {
             targets.group.setAttribute('fill', nextFill);
-            // Preserve shade overlays and explicit fill="none" inner detail strokes; clear legacy explicit fills on primary body if any
-            targets.group.querySelectorAll('path, rect, circle, ellipse, polygon').forEach(child => {
-                if (child.getAttribute('data-shape-overlay') === 'shade') return;
-                const cf = (child.getAttribute('fill') || '').trim();
-                if (cf === 'none') return;
+            // Strip stale fill="transparent" / fill="none" from legacy nested wrapper <g> nodes (e.g. old makeHollow saves)
+            targets.group.querySelectorAll('g').forEach(subG => {
+                if (subG.getAttribute('data-shape-overlay') === 'shade') return;
+                const gf = (subG.getAttribute('fill') || '').trim().toLowerCase();
+                if (gf === 'transparent' || gf === 'none' || gf) {
+                    subG.removeAttribute('fill');
+                }
+            });
+            const bodyPrims = Array.from(targets.group.querySelectorAll('path, rect, circle, ellipse, polygon')).filter(child => {
+                return child.getAttribute('data-shape-overlay') !== 'shade';
+            });
+            const hasFilledSibling = bodyPrims.some(child => {
+                const cf = (child.getAttribute('fill') || '').trim().toLowerCase();
+                return cf !== 'none';
+            });
+            // Preserve shade overlays and multi-path inner detail strokes (fill="none" when sibling filled bodies exist);
+            // repair single-path legacy shapes (e.g. saved wireframe Cube) that had fill="none" on their sole body path
+            bodyPrims.forEach(child => {
+                const cf = (child.getAttribute('fill') || '').trim().toLowerCase();
+                if (cf === 'none') {
+                    if (!hasFilledSibling && bodyPrims.length === 1) {
+                        child.removeAttribute('fill');
+                    }
+                    return;
+                }
                 if (cf) child.removeAttribute('fill');
             });
         } else {
@@ -4015,6 +4047,7 @@
             if (targets.group) {
                 targets.group.setAttribute('stroke', 'none');
                 targets.group.setAttribute('stroke-width', '0');
+                clearChildStrokeOverrides(targets.group, false);
             } else {
                 targets.primitives.forEach(p => {
                     p.setAttribute('stroke', 'none');
@@ -4039,6 +4072,7 @@
             if (curState.dashMode !== 'solid') {
                 targets.group.setAttribute('stroke-dasharray', computeDashArray(curState.dashMode, nextWidth));
             }
+            clearChildStrokeOverrides(targets.group, false);
         } else {
             targets.primitives.forEach(p => {
                 p.setAttribute('stroke', nextStroke);
@@ -4068,6 +4102,7 @@
             if (targets.group) {
                 targets.group.setAttribute('stroke-width', '0');
                 targets.group.setAttribute('stroke', 'none');
+                clearChildStrokeOverrides(targets.group, true);
             } else {
                 targets.primitives.forEach(p => {
                     p.setAttribute('stroke-width', '0');
@@ -4091,6 +4126,7 @@
             targets.group.setAttribute('stroke-width', String(nextW));
             if (dashStr) targets.group.setAttribute('stroke-dasharray', dashStr);
             else targets.group.removeAttribute('stroke-dasharray');
+            clearChildStrokeOverrides(targets.group, true);
         } else {
             targets.primitives.forEach(p => {
                 p.setAttribute('stroke', strokeColor);
@@ -4125,6 +4161,7 @@
             } else {
                 targets.group.removeAttribute('stroke-dasharray');
             }
+            clearChildStrokeOverrides(targets.group, true);
         } else {
             targets.primitives.forEach(p => {
                 if (dashStr) {
@@ -5140,19 +5177,28 @@
         const styleBefore = getShapeStyleState(el);
         const content = el.querySelector('.element-content') || el;
         let svg = content.querySelector('svg');
-        const fill = styleBefore.fillIsNone ? (el.dataset.prevShapeFill || resolveSchemeColor(3, '#3498DB')) : styleBefore.fill;
-        const stroke = styleBefore.strokeIsNone ? 'none' : styleBefore.stroke;
-        const sw = styleBefore.strokeIsNone ? 0 : (styleBefore.strokeWidth || 2);
+        const fill = legacyShape.initialFill !== undefined
+            ? legacyShape.initialFill
+            : (styleBefore.fillIsNone ? (el.dataset.prevShapeFill || resolveSchemeColor(3, '#3498DB')) : styleBefore.fill);
+        const stroke = styleBefore.strokeIsNone ? (legacyShape.initialStrokeWidth ? resolveSchemeColor(0, '#2C3E50') : 'none') : styleBefore.stroke;
+        const sw = stroke === 'none' ? 0 : (legacyShape.initialStrokeWidth !== undefined ? legacyShape.initialStrokeWidth : (styleBefore.strokeWidth || 2));
         const dashStr = computeDashArray(styleBefore.dashMode, Math.max(1, sw));
 
         el.removeAttribute('data-shape-id');
         el.removeAttribute('data-shape-adjusts');
         el.removeAttribute('data-shape-msospt');
+        if (legacyShape.name) el.setAttribute('data-shape-name', String(legacyShape.name));
+        else el.removeAttribute('data-shape-name');
+        if (legacyShape.category) el.setAttribute('data-shape-category', String(legacyShape.category));
+        else el.removeAttribute('data-shape-category');
+        if (fill === 'none' || fill === 'transparent') {
+            el.removeAttribute('data-scheme-fill');
+        }
         el._activeShapeAdjustSpecIdx = 0;
 
         if (!svg) {
             content.querySelectorAll('div[style*="clip-path"]').forEach(d => d.remove());
-            const svgString = `<svg preserveAspectRatio="none" viewBox="0 0 100 100" style="width:100%; height:100%; overflow:visible; position:absolute; top:0; left:0;"><g class="shape-path" vector-effect="non-scaling-stroke" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"${dashStr ? ` stroke-dasharray="${dashStr}"` : ''}>${legacyShape.markup}</g></svg>`;
+            const svgString = `<svg preserveAspectRatio="none" viewBox="0 0 100 100" style="width:100%; height:100%; overflow:visible; position:absolute; top:0; left:0;"><g class="shape-path" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round" stroke-miterlimit="4"${dashStr ? ` stroke-dasharray="${dashStr}"` : ''}>${legacyShape.markup}</g></svg>`;
             content.insertAdjacentHTML('afterbegin', svgString);
         } else {
             svg.setAttribute('preserveAspectRatio', 'none');
@@ -5161,13 +5207,15 @@
             if (!shapeGroup) {
                 const defs = svg.querySelector('defs');
                 const defsHtml = defs ? defs.outerHTML : '';
-                svg.innerHTML = `${defsHtml}<g class="shape-path" vector-effect="non-scaling-stroke" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"${dashStr ? ` stroke-dasharray="${dashStr}"` : ''}>${legacyShape.markup}</g>`;
+                svg.innerHTML = `${defsHtml}<g class="shape-path" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round" stroke-miterlimit="4"${dashStr ? ` stroke-dasharray="${dashStr}"` : ''}>${legacyShape.markup}</g>`;
             } else {
                 shapeGroup.classList.add('shape-path');
-                shapeGroup.setAttribute('vector-effect', 'non-scaling-stroke');
+                shapeGroup.removeAttribute('vector-effect');
                 shapeGroup.setAttribute('fill', fill);
                 shapeGroup.setAttribute('stroke', stroke);
                 shapeGroup.setAttribute('stroke-width', String(sw));
+                shapeGroup.setAttribute('stroke-linejoin', 'round');
+                shapeGroup.setAttribute('stroke-miterlimit', '4');
                 if (dashStr) shapeGroup.setAttribute('stroke-dasharray', dashStr);
                 else shapeGroup.removeAttribute('stroke-dasharray');
                 shapeGroup.innerHTML = legacyShape.markup;

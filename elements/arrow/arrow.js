@@ -1383,31 +1383,49 @@
     };
 
     /**
+     * Returns default { w, h } dimensions for a Smart Arrow style.
+     */
+    function getSmartArrowDefaultSize(styleId) {
+        const sid = styleId || 'block-right';
+        const isVertical = (sid.includes('up') || sid.includes('down')) && !sid.includes('left') && !sid.includes('right');
+        const isQuad = sid === 'quad-arrow';
+        if (sid.includes('up-down') || isVertical) return { w: 55, h: 220 };
+        if (isQuad) return { w: 160, h: 160 };
+        if (sid.includes('curved-') || sid.includes('u-turn-') || sid.includes('diagonal-')) return { w: 160, h: 160 };
+        if (sid.includes('forked-') || sid.includes('merged-') || sid.includes('corner-')) return { w: 220, h: 90 };
+        return { w: 220, h: 55 };
+    }
+
+    /**
+     * Builds a crisp live drag-to-draw preview SVG for a Smart Arrow style at the dragged dimensions.
+     */
+    function buildSmartArrowPreviewSvg(styleId, width, height) {
+        const sid = styleId || 'block-right';
+        const w = Math.max(16, Math.round(parseFloat(width) || 220));
+        const h = Math.max(16, Math.round(parseFloat(height) || 55));
+        const pathData = buildArrowPath(sid, w, h, null);
+        const isHollow = pathData.isStrokeOnly || sid.startsWith('hollow-');
+        const isOpenBarb = pathData.isStrokeOnly || sid.startsWith('open-barb-') || sid === 'dimension-arrow' || sid === 'dimension-dual-right' || sid === 'hairline-arrow';
+        const fill = isHollow ? 'none' : 'rgba(0, 118, 112, 0.16)';
+        const strokeWidth = (isOpenBarb || isHollow) ? 2.5 : 1.5;
+        return `<svg viewBox="0 0 ${w} ${h}" style="width:100%; height:100%; overflow:visible;" preserveAspectRatio="none"><path d="${pathData.d}" fill="${fill}" stroke="#007670" stroke-width="${strokeWidth}" stroke-linejoin="round" stroke-linecap="round" /></svg>`;
+    }
+
+    /**
      * Inserts a Smart Arrow element into the active canvas.
      */
-    function insertSmartArrow(styleId) {
+    function insertSmartArrow(styleId, opts) {
         if (!styleId) styleId = 'block-right';
 
         const isVertical = (styleId.includes('up') || styleId.includes('down')) && !styleId.includes('left') && !styleId.includes('right');
-        const isQuad = styleId === 'quad-arrow';
-
-        let initW = 220;
-        let initH = 55;
-
-        // Specialized aspect ratios for vertical, quad, diagonal, or branched arrows
-        if (styleId.includes('up-down') || isVertical) {
-            initW = 55;
-            initH = 220;
-        } else if (isQuad) {
-            initW = 160;
-            initH = 160;
-        } else if (styleId.includes('curved-') || styleId.includes('u-turn-') || styleId.includes('diagonal-')) {
-            initW = 160;
-            initH = 160;
-        } else if (styleId.includes('forked-') || styleId.includes('merged-') || styleId.includes('corner-')) {
-            initW = 220;
-            initH = 90;
-        }
+        const defSize = getSmartArrowDefaultSize(styleId);
+        const hasOpts = opts && typeof opts === 'object';
+        const initW = (hasOpts && typeof opts.width === 'number' && !isNaN(opts.width))
+            ? Math.max(16, Math.round(opts.width))
+            : defSize.w;
+        const initH = (hasOpts && typeof opts.height === 'number' && !isNaN(opts.height))
+            ? Math.max(16, Math.round(opts.height))
+            : defSize.h;
 
         // Palette-responsive initial styling
         const insFill = (window.colorSchemes && window.state && window.colorSchemes[window.state.currentScheme])
@@ -1468,11 +1486,27 @@
         el.style.height = initH + 'px';
 
         const paper = document.getElementById('paper');
-        if (paper) {
+        if (hasOpts && typeof opts.left === 'number' && !isNaN(opts.left)) {
+            el.style.left = Math.round(opts.left) + 'px';
+        } else if (paper) {
             const pw = parseFloat(paper.style.width) || 794;
-            const ph = parseFloat(paper.style.height) || 1123;
             el.style.left = Math.max(20, Math.round((pw - initW) / 2)) + 'px';
+        }
+        if (hasOpts && typeof opts.top === 'number' && !isNaN(opts.top)) {
+            el.style.top = Math.round(opts.top) + 'px';
+        } else if (paper) {
+            const ph = parseFloat(paper.style.height) || 1123;
             el.style.top = Math.max(20, Math.round((ph - initH) / 3)) + 'px';
+        }
+        if (hasOpts && (opts.scaleX === -1 || opts.scaleY === -1)) {
+            const sx = opts.scaleX === -1 ? -1 : 1;
+            const sy = opts.scaleY === -1 ? -1 : 1;
+            el.setAttribute('data-scaleX', String(sx));
+            el.setAttribute('data-scaleY', String(sy));
+            const content = el.querySelector('.element-content');
+            if (content) {
+                content.style.transform = `scale(${sx}, ${sy})`;
+            }
         }
 
         if (typeof window.applySingleElementScheme === 'function' && window.state && window.state.currentScheme) {
@@ -1646,6 +1680,37 @@
             handles = [
                 { x: w - headLength, y: Math.round(h / 2), dir: 'right', cursor: 'ew-resize' }
             ];
+        }
+
+        const isFlipX = el.getAttribute('data-scaleX') === '-1' ||
+            !!(el.style && el.style.transform && (el.style.transform.includes('scaleX(-1)') || el.style.transform.includes('scale(-1')));
+        const isFlipY = el.getAttribute('data-scaleY') === '-1' ||
+            !!(el.style && el.style.transform && (el.style.transform.includes('scaleY(-1)') || el.style.transform.includes(', -1)')));
+
+        if (isFlipX) {
+            subBoxes.forEach(sb => {
+                sb.left = Math.max(0, w - (sb.left + sb.width));
+            });
+            handles.forEach(hObj => {
+                hObj.x = Math.max(0, Math.min(w, w - hObj.x));
+                if (hObj.dir === 'right') hObj.dir = 'left';
+                else if (hObj.dir === 'left') hObj.dir = 'right';
+                else if (hObj.dir === 'double-h-right') hObj.dir = 'double-h-left';
+                else if (hObj.dir === 'double-h-left') hObj.dir = 'double-h-right';
+            });
+        }
+
+        if (isFlipY) {
+            subBoxes.forEach(sb => {
+                sb.top = Math.max(0, h - (sb.top + sb.height));
+            });
+            handles.forEach(hObj => {
+                hObj.y = Math.max(0, Math.min(h, h - hObj.y));
+                if (hObj.dir === 'up') hObj.dir = 'down';
+                else if (hObj.dir === 'down') hObj.dir = 'up';
+                else if (hObj.dir === 'double-v-top') hObj.dir = 'double-v-bottom';
+                else if (hObj.dir === 'double-v-bottom') hObj.dir = 'double-v-top';
+            });
         }
 
         return {
@@ -2052,8 +2117,17 @@
 
                 item.onclick = (e) => {
                     e.stopPropagation();
-                    insertSmartArrow(arrow.id);
                     dropdown.style.display = 'none';
+                    if (window.ShapeDrawMode && typeof window.ShapeDrawMode.start === 'function') {
+                        window.ShapeDrawMode.start({
+                            kind: 'smart-arrow',
+                            styleId: arrow.id,
+                            name: arrow.name,
+                            defaultSize: getSmartArrowDefaultSize(arrow.id)
+                        });
+                    } else {
+                        insertSmartArrow(arrow.id);
+                    }
                 };
 
                 grid.appendChild(item);
@@ -2125,6 +2199,8 @@
     // Attach to global window
     window.initArrows = initArrows;
     window.insertSmartArrow = insertSmartArrow;
+    window.getSmartArrowDefaultSize = getSmartArrowDefaultSize;
+    window.buildSmartArrowPreviewSvg = buildSmartArrowPreviewSvg;
     window.toggleArrowMenu = toggleArrowMenu;
     window.getArrowTipInfo = getArrowTipInfo;
     window.refreshSmartArrow = refreshSmartArrow;

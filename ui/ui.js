@@ -67,7 +67,7 @@ const DialogSystem = {
         // Setup the OK button
         const confirmBtn = document.getElementById('custom-dialog-confirm');
         confirmBtn.onclick = () => {
-            if (onConfirm) onConfirm();
+            if (onConfirm && onConfirm() === false) return;
             this.close();
         };
         
@@ -862,84 +862,645 @@ window.ContextMenuActions = {
 
     // -- Page Features --
     formatBackground: function() {
+        const tr = (s) => (window.OPI18n && typeof window.OPI18n.t === 'function' ? window.OPI18n.t(s) : s);
+        const paper = document.getElementById('paper');
+
+        const normalizeColorToHex = (raw, fallback) => {
+            const fb = fallback || '#ffffff';
+            if (!raw) return fb;
+            const s = String(raw).trim();
+            if (/^#[0-9a-f]{6}$/i.test(s)) return s.toLowerCase();
+            if (/^#[0-9a-f]{3}$/i.test(s)) {
+                return ('#' + s[1] + s[1] + s[2] + s[2] + s[3] + s[3]).toLowerCase();
+            }
+            const rgb = s.match(/rgba?\s*\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+            if (rgb) {
+                const hex = (v) => Math.max(0, Math.min(255, parseInt(v, 10) || 0)).toString(16).padStart(2, '0');
+                return '#' + hex(rgb[1]) + hex(rgb[2]) + hex(rgb[3]);
+            }
+            return fb;
+        };
+
+        const formatBytesLabel = (dataUri) => {
+            if (!dataUri) return '';
+            const commaIdx = dataUri.indexOf(',');
+            const b64Len = commaIdx >= 0 ? (dataUri.length - commaIdx - 1) : dataUri.length;
+            const kb = Math.max(1, Math.round((b64Len * 3) / 4 / 1024));
+            return `${kb} KB`;
+        };
+
+        // Detect existing page background to pre-populate controls
+        const rawBg = (paper && paper.style && paper.style.background)
+            || (typeof state !== 'undefined' && state.pages && state.pages[state.currentPageIndex] && state.pages[state.currentPageIndex].background)
+            || (paper && paper.style && paper.style.backgroundImage)
+            || (paper && paper.style && paper.style.backgroundColor)
+            || '#ffffff';
+        const rawBgStr = String(rawBg || '').trim();
+
+        let initType = 'solid';
+        let initSolid = '#ffffff';
+        let initGrad1 = '#f0f0f0';
+        let initGrad2 = '#d4d4d4';
+        let initGradDir = 'to bottom';
+        let initImageDataUri = '';
+        let initImageFit = 'cover';
+        let initImageName = '';
+
+        const urlMatch = rawBgStr.match(/url\(\s*["']?(data:image\/[^"')]+)["']?\s*\)/i);
+        if (urlMatch && urlMatch[1]) {
+            initType = 'image';
+            initImageDataUri = urlMatch[1];
+            initImageName = tr('Current Page Image');
+            if (/100%\s+100%/i.test(rawBgStr)) initImageFit = 'stretch';
+            else if (/\bcontain\b/i.test(rawBgStr)) initImageFit = 'contain';
+            else if (/\brepeat\b/i.test(rawBgStr) && !/\bno-repeat\b/i.test(rawBgStr)) initImageFit = 'tile';
+            else initImageFit = 'cover';
+        } else if (/radial-gradient\s*\(/i.test(rawBgStr) || /linear-gradient\s*\(/i.test(rawBgStr)) {
+            initType = 'gradient';
+            if (/radial-gradient\s*\(/i.test(rawBgStr)) {
+                initGradDir = 'radial';
+            } else if (/to\s+right/i.test(rawBgStr)) {
+                initGradDir = 'to right';
+            } else if (/135deg/i.test(rawBgStr)) {
+                initGradDir = '135deg';
+            } else {
+                initGradDir = 'to bottom';
+            }
+            const colorTokens = rawBgStr.match(/(#[0-9a-f]{3,6}|rgba?\s*\([^)]+\))/gi) || [];
+            if (colorTokens[0]) initGrad1 = normalizeColorToHex(colorTokens[0], '#f0f0f0');
+            if (colorTokens[1]) initGrad2 = normalizeColorToHex(colorTokens[1], '#d4d4d4');
+        } else if (rawBgStr) {
+            initType = 'solid';
+            initSolid = normalizeColorToHex(rawBgStr, '#ffffff');
+        }
+
+        const buildBackgroundCss = (dataUri, fitMode) => {
+            const safeUri = String(dataUri || '').replace(/"/g, '%22');
+            if (fitMode === 'contain') return `url("${safeUri}") center center / contain no-repeat #ffffff`;
+            if (fitMode === 'stretch') return `url("${safeUri}") center center / 100% 100% no-repeat`;
+            if (fitMode === 'tile') return `url("${safeUri}") top left repeat`;
+            return `url("${safeUri}") center center / cover no-repeat`;
+        };
+
         const form = `
             <style>
-                #custom-dialog-header { background-color: var(--ui-theme-dark) !important; color: white !important; font-size: 18px !important; font-family: 'Comfortaa', 'Afacad Flux', sans-serif !important; border-bottom: none !important; }
-                #custom-dialog-close { color: white !important; opacity: 0.8; }
-                .ctx-bg-label { display:flex; align-items:center; cursor:pointer; font-weight:bold; color: var(--ui-theme-dark); font-size: 15px; }
-                .ctx-bg-input-container { margin-top:10px; margin-left: 24px; margin-bottom: 15px; padding-left: 12px; border-left: 2px solid color-mix(in srgb, var(--ui-theme-dark) 20%, transparent); }
-                .ctx-bg-input-group { display: flex; align-items: center; margin-bottom: 10px; }
-                .ctx-bg-input-group label { width: 75px; color: #444; font-size: 13px; font-weight: 600; }
-                .ctx-bg-input-group input[type="color"] { width: 50px; height: 30px; border: 1px solid #ccc; border-radius: 4px; padding: 0; cursor: pointer; }
-                .ctx-bg-input-group select { flex: 1; padding: 6px 8px; border: 1px solid #ccc; border-radius: 4px; font-size: 13px; outline: none; }
-                .ctx-bg-input-group select:focus { border-color: var(--ui-theme-dark); }
-                .ctx-bg-info { background: color-mix(in srgb, var(--ui-theme-dark) 4%, transparent); border: 1px solid color-mix(in srgb, var(--ui-theme-dark) 15%, transparent); border-radius: 8px; padding: 12px; margin-top: 20px; font-size: 12px; color: var(--ui-theme-dark); text-align: center; line-height: 1.4; }
+                #custom-dialog-box.op-format-bg-dialog {
+                    width: 440px;
+                    max-width: calc(100vw - 24px);
+                    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+                }
+                #custom-dialog-box.op-format-bg-dialog #custom-dialog-header {
+                    background: linear-gradient(135deg, var(--ui-theme-color, #007670), var(--ui-theme-dark, #005a55)) !important;
+                    color: #ffffff !important;
+                    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+                    font-size: 15px !important;
+                    font-weight: 700 !important;
+                    border-bottom: none !important;
+                }
+                body.bright-theme #custom-dialog-box.op-format-bg-dialog #custom-dialog-header {
+                    color: #111111 !important;
+                }
+                .ctx-bg-wrap {
+                    padding: 4px 2px;
+                    display: flex;
+                    flex-direction: column;
+                    gap: 12px;
+                    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+                }
+                .ctx-bg-section {
+                    border: 1px solid #e2e8f0;
+                    border-radius: 10px;
+                    padding: 10px 12px;
+                    background: #ffffff;
+                    transition: border-color 0.15s ease, background 0.15s ease;
+                }
+                .ctx-bg-section.is-selected {
+                    border-color: var(--ui-theme-color, #007670);
+                    background: color-mix(in srgb, var(--ui-theme-color, #007670) 4%, #ffffff);
+                }
+                .ctx-bg-label {
+                    display: flex;
+                    align-items: center;
+                    gap: 8px;
+                    cursor: pointer;
+                    font-weight: 700;
+                    color: #0f172a;
+                    font-size: 13.5px;
+                    margin: 0;
+                }
+                .ctx-bg-label input[type="radio"] {
+                    margin: 0;
+                    accent-color: var(--ui-theme-color, #007670);
+                    cursor: pointer;
+                }
+                .ctx-bg-input-container {
+                    margin-top: 9px;
+                    margin-inline-start: 20px;
+                    padding-inline-start: 12px;
+                    border-inline-start: 2px solid color-mix(in srgb, var(--ui-theme-color, #007670) 24%, transparent);
+                    display: flex;
+                    flex-direction: column;
+                    gap: 8px;
+                }
+                .ctx-bg-input-group {
+                    display: flex;
+                    align-items: center;
+                    gap: 10px;
+                }
+                .ctx-bg-input-group label {
+                    min-width: 72px;
+                    color: #334155;
+                    font-size: 12.5px;
+                    font-weight: 600;
+                }
+                .ctx-bg-swatch {
+                    width: 44px;
+                    height: 26px;
+                    border: 1.5px solid #cbd5e1;
+                    border-radius: 6px;
+                    cursor: pointer;
+                    flex-shrink: 0;
+                    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+                }
+                .ctx-bg-swatch-hex {
+                    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+                    font-size: 12px;
+                    color: #64748b;
+                }
+                .ctx-bg-input-group select {
+                    flex: 1;
+                    padding: 6px 8px;
+                    border: 1px solid #cbd5e1;
+                    border-radius: 6px;
+                    font-size: 12.5px;
+                    background: #ffffff;
+                    color: #0f172a;
+                    outline: none;
+                }
+                .ctx-bg-img-actions {
+                    display: flex;
+                    align-items: center;
+                    gap: 8px;
+                    flex-wrap: wrap;
+                }
+                .ctx-bg-btn {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 6px;
+                    padding: 6px 11px;
+                    border-radius: 6px;
+                    border: 1px solid var(--ui-theme-color, #007670);
+                    background: var(--ui-theme-color, #007670);
+                    color: #ffffff;
+                    font-size: 12px;
+                    font-weight: 600;
+                    cursor: pointer;
+                    font-family: inherit;
+                }
+                .ctx-bg-btn:hover {
+                    filter: brightness(1.06);
+                }
+                .ctx-bg-btn-ghost {
+                    background: #ffffff !important;
+                    color: #475569 !important;
+                    border: 1px solid #cbd5e1 !important;
+                    border-radius: 6px !important;
+                    padding: 6px 11px !important;
+                }
+                .ctx-bg-btn-ghost:hover {
+                    background: #f1f5f9 !important;
+                    color: #0f172a !important;
+                    filter: none;
+                }
+                .ctx-bg-preview-row {
+                    display: flex;
+                    align-items: center;
+                    gap: 10px;
+                }
+                .ctx-bg-preview-box {
+                    width: 84px;
+                    height: 60px;
+                    border-radius: 6px;
+                    border: 1px solid #cbd5e1;
+                    flex-shrink: 0;
+                    position: relative;
+                    overflow: hidden;
+                    background-image:
+                        linear-gradient(45deg, #e2e8f0 25%, transparent 25%),
+                        linear-gradient(-45deg, #e2e8f0 25%, transparent 25%),
+                        linear-gradient(45deg, transparent 75%, #e2e8f0 75%),
+                        linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
+                    background-size: 12px 12px;
+                    background-position: 0 0, 0 6px, 6px -6px, -6px 0;
+                    background-color: #f8fafc;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    color: #94a3b8;
+                    font-size: 11px;
+                }
+                .ctx-bg-preview-layer {
+                    position: absolute;
+                    inset: 0;
+                    display: none;
+                }
+                .ctx-bg-preview-meta {
+                    display: flex;
+                    flex-direction: column;
+                    gap: 3px;
+                    min-width: 0;
+                    flex: 1;
+                }
+                .ctx-bg-file-name {
+                    font-size: 12px;
+                    font-weight: 600;
+                    color: #1e293b;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
+                }
+                .ctx-bg-file-size {
+                    font-size: 11px;
+                    color: #64748b;
+                }
+                .ctx-bg-validation {
+                    display: none;
+                    font-size: 12px;
+                    font-weight: 600;
+                    color: #b91c1c;
+                    background: #fef2f2;
+                    border: 1px solid #fecaca;
+                    border-radius: 6px;
+                    padding: 6px 9px;
+                }
+                .ctx-bg-info {
+                    background: #f8fafc;
+                    border: 1px solid #e2e8f0;
+                    border-radius: 8px;
+                    padding: 10px 12px;
+                    font-size: 12px;
+                    color: #334155;
+                    text-align: center;
+                    line-height: 1.45;
+                }
+                body.dark-mode #custom-dialog-box.op-format-bg-dialog {
+                    background: #1e222a;
+                    color: #f1f5f9;
+                }
+                body.dark-mode .ctx-bg-section {
+                    background: #252a34;
+                    border-color: #374151;
+                }
+                body.dark-mode .ctx-bg-section.is-selected {
+                    border-color: var(--ui-theme-color, #14b8a6);
+                    background: color-mix(in srgb, var(--ui-theme-color, #007670) 14%, #252a34);
+                }
+                body.dark-mode .ctx-bg-label {
+                    color: #f1f5f9;
+                }
+                body.dark-mode .ctx-bg-input-group label {
+                    color: #cbd5e1;
+                }
+                body.dark-mode .ctx-bg-swatch {
+                    border-color: #4b5563;
+                }
+                body.dark-mode .ctx-bg-swatch-hex,
+                body.dark-mode .ctx-bg-file-size {
+                    color: #94a3b8;
+                }
+                body.dark-mode .ctx-bg-file-name {
+                    color: #e2e8f0;
+                }
+                body.dark-mode .ctx-bg-input-group select,
+                body.dark-mode #custom-dialog-box.op-format-bg-dialog .custom-dom-select {
+                    background: #1b1f27 !important;
+                    color: #f1f5f9 !important;
+                    border-color: #4b5563 !important;
+                }
+                body.dark-mode .ctx-bg-btn-ghost {
+                    background: transparent !important;
+                    color: #cbd5e1 !important;
+                    border-color: #4b5563 !important;
+                }
+                body.dark-mode .ctx-bg-btn-ghost:hover {
+                    background: #334155 !important;
+                    color: #ffffff !important;
+                }
+                body.dark-mode .ctx-bg-preview-box {
+                    border-color: #4b5563;
+                    background-color: #1b1f27;
+                    background-image:
+                        linear-gradient(45deg, #2d3442 25%, transparent 25%),
+                        linear-gradient(-45deg, #2d3442 25%, transparent 25%),
+                        linear-gradient(45deg, transparent 75%, #2d3442 75%),
+                        linear-gradient(-45deg, transparent 75%, #2d3442 75%);
+                }
+                body.dark-mode .ctx-bg-validation {
+                    background: rgba(185, 28, 28, 0.2);
+                    border-color: rgba(248, 113, 113, 0.45);
+                    color: #fca5a5;
+                }
+                body.dark-mode .ctx-bg-info {
+                    background: #252a34;
+                    border-color: #374151;
+                    color: #cbd5e1;
+                }
             </style>
-            <div style="padding: 5px;">
-                <div style="margin-bottom: 15px;">
+            <div class="ctx-bg-wrap">
+                <div class="ctx-bg-section${initType === 'solid' ? ' is-selected' : ''}" data-bg-section="solid">
                     <label class="ctx-bg-label">
-                        <input type="radio" name="bg-type" value="solid" checked style="margin-right:8px; accent-color: var(--ui-theme-dark);"> Solid Color
+                        <input type="radio" name="bg-type" value="solid"${initType === 'solid' ? ' checked' : ''}> ${tr('Solid Color')}
                     </label>
                     <div class="ctx-bg-input-container">
-                        <div class="ctx-bg-input-group" style="margin-bottom: 0;">
-                            <label>Color:</label>
-                            <input type="hidden" id="ctx-bg-color" value="#ffffff">
-                            <div style="background-color:#ffffff; width:40px; height:24px; border:1px solid #ccc; border-radius:4px; cursor:pointer; margin-left:10px;" onclick="CustomColorPicker.open(this, document.getElementById('ctx-bg-color').value, (c) => { document.getElementById('ctx-bg-color').value = c; this.style.backgroundColor = c; })"></div>
+                        <div class="ctx-bg-input-group">
+                            <label>${tr('Color:')}</label>
+                            <input type="hidden" id="ctx-bg-color" value="${initSolid}">
+                            <div id="ctx-bg-color-swatch" class="ctx-bg-swatch" style="background-color:${initSolid};"></div>
+                            <span id="ctx-bg-color-hex" class="ctx-bg-swatch-hex">${initSolid.toUpperCase()}</span>
                         </div>
                     </div>
                 </div>
-                
-                <div style="margin-bottom: 5px;">
+
+                <div class="ctx-bg-section${initType === 'gradient' ? ' is-selected' : ''}" data-bg-section="gradient">
                     <label class="ctx-bg-label">
-                        <input type="radio" name="bg-type" value="gradient" style="margin-right:8px; accent-color: var(--ui-theme-dark);"> Gradient
+                        <input type="radio" name="bg-type" value="gradient"${initType === 'gradient' ? ' checked' : ''}> ${tr('Gradient')}
                     </label>
                     <div class="ctx-bg-input-container">
                         <div class="ctx-bg-input-group">
-                            <label>Color 1:</label>
-                            <input type="hidden" id="ctx-bg-grad-1" value="#f0f0f0">
-                            <div style="background-color:#f0f0f0; width:40px; height:24px; border:1px solid #ccc; border-radius:4px; cursor:pointer; margin-left:10px;" onclick="CustomColorPicker.open(this, document.getElementById('ctx-bg-grad-1').value, (c) => { document.getElementById('ctx-bg-grad-1').value = c; this.style.backgroundColor = c; })"></div>
+                            <label>${tr('Color 1:')}</label>
+                            <input type="hidden" id="ctx-bg-grad-1" value="${initGrad1}">
+                            <div id="ctx-bg-grad-1-swatch" class="ctx-bg-swatch" style="background-color:${initGrad1};"></div>
+                            <span id="ctx-bg-grad-1-hex" class="ctx-bg-swatch-hex">${initGrad1.toUpperCase()}</span>
                         </div>
                         <div class="ctx-bg-input-group">
-                            <label>Color 2:</label>
-                            <input type="hidden" id="ctx-bg-grad-2" value="#d4d4d4">
-                            <div style="background-color:#d4d4d4; width:40px; height:24px; border:1px solid #ccc; border-radius:4px; cursor:pointer; margin-left:10px;" onclick="CustomColorPicker.open(this, document.getElementById('ctx-bg-grad-2').value, (c) => { document.getElementById('ctx-bg-grad-2').value = c; this.style.backgroundColor = c; })"></div>
+                            <label>${tr('Color 2:')}</label>
+                            <input type="hidden" id="ctx-bg-grad-2" value="${initGrad2}">
+                            <div id="ctx-bg-grad-2-swatch" class="ctx-bg-swatch" style="background-color:${initGrad2};"></div>
+                            <span id="ctx-bg-grad-2-hex" class="ctx-bg-swatch-hex">${initGrad2.toUpperCase()}</span>
                         </div>
-                        <div class="ctx-bg-input-group" style="margin-bottom: 0;">
-                            <label>Direction:</label>
+                        <div class="ctx-bg-input-group">
+                            <label>${tr('Direction:')}</label>
                             <select id="ctx-bg-grad-dir">
-                                <option value="to bottom">Top to Bottom</option>
-                                <option value="to right">Left to Right</option>
-                                <option value="135deg">Diagonal</option>
-                                <option value="radial">Radial</option>
+                                <option value="to bottom"${initGradDir === 'to bottom' ? ' selected' : ''}>${tr('Top to Bottom')}</option>
+                                <option value="to right"${initGradDir === 'to right' ? ' selected' : ''}>${tr('Left to Right')}</option>
+                                <option value="135deg"${initGradDir === '135deg' ? ' selected' : ''}>${tr('Diagonal')}</option>
+                                <option value="radial"${initGradDir === 'radial' ? ' selected' : ''}>${tr('Radial')}</option>
                             </select>
                         </div>
                     </div>
                 </div>
 
+                <div class="ctx-bg-section${initType === 'image' ? ' is-selected' : ''}" data-bg-section="image">
+                    <label class="ctx-bg-label">
+                        <input type="radio" name="bg-type" value="image"${initType === 'image' ? ' checked' : ''}> ${tr('Image (Base64)')}
+                    </label>
+                    <div class="ctx-bg-input-container">
+                        <input type="file" id="ctx-bg-image-file" accept="image/*,.tif,.tiff,image/tiff" style="display:none;">
+                        <input type="hidden" id="ctx-bg-image-data" value="">
+                        <div class="ctx-bg-img-actions">
+                            <button type="button" id="ctx-bg-choose-image-btn" class="ctx-bg-btn">
+                                <i class="fas fa-image"></i> ${tr('Choose Image...')}
+                            </button>
+                            <button type="button" id="ctx-bg-clear-image-btn" class="ctx-bg-btn ctx-bg-btn-ghost" style="${initImageDataUri ? '' : 'display:none;'}">
+                                ${tr('Clear Image')}
+                            </button>
+                        </div>
+                        <div class="ctx-bg-preview-row">
+                            <div class="ctx-bg-preview-box" id="ctx-bg-image-preview-box">
+                                <span id="ctx-bg-image-preview-empty">${tr('No image')}</span>
+                                <div class="ctx-bg-preview-layer" id="ctx-bg-image-preview-layer"></div>
+                            </div>
+                            <div class="ctx-bg-preview-meta">
+                                <div class="ctx-bg-file-name" id="ctx-bg-image-filename">${initImageDataUri ? initImageName : tr('Embedded directly in .opub')}</div>
+                                <div class="ctx-bg-file-size" id="ctx-bg-image-size">${initImageDataUri ? formatBytesLabel(initImageDataUri) : tr('PNG, JPG, WebP, SVG, or TIFF')}</div>
+                            </div>
+                        </div>
+                        <div class="ctx-bg-input-group">
+                            <label>${tr('Fit Mode:')}</label>
+                            <select id="ctx-bg-image-fit">
+                                <option value="cover"${initImageFit === 'cover' ? ' selected' : ''}>${tr('Cover (Fill Page)')}</option>
+                                <option value="contain"${initImageFit === 'contain' ? ' selected' : ''}>${tr('Contain (Fit Inside)')}</option>
+                                <option value="stretch"${initImageFit === 'stretch' ? ' selected' : ''}>${tr('Stretch to Page')}</option>
+                                <option value="tile"${initImageFit === 'tile' ? ' selected' : ''}>${tr('Tile (Repeat)')}</option>
+                            </select>
+                        </div>
+                        <div id="ctx-bg-image-error" class="ctx-bg-validation"></div>
+                    </div>
+                </div>
+
                 <div class="ctx-bg-info">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: text-bottom; margin-right: 4px;"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg>
-                    <strong>Looking for more?</strong><br>
-                    You can find more detailed themes and textures in <strong>Page Design &gt; Theme Studio</strong>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: text-bottom; margin-inline-end: 4px;"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg>
+                    <strong>${tr('Looking for more?')}</strong><br>
+                    ${tr('You can find more detailed themes and textures in')} <strong>${tr('Page Design > Theme Studio')}</strong>
                 </div>
             </div>
         `;
-        DialogSystem.show('Format Background', form, () => {
-            const paper = document.getElementById('paper');
-            const isSolid = document.querySelector('input[name="bg-type"]:checked').value === 'solid';
-            if (isSolid) {
-                paper.style.background = document.getElementById('ctx-bg-color').value;
-            } else {
-                const c1 = document.getElementById('ctx-bg-grad-1').value;
-                const c2 = document.getElementById('ctx-bg-grad-2').value;
-                const dir = document.getElementById('ctx-bg-grad-dir').value;
-                if (dir === 'radial') {
-                    paper.style.background = `radial-gradient(circle, ${c1}, ${c2})`;
-                } else {
-                    paper.style.background = `linear-gradient(${dir}, ${c1}, ${c2})`;
-                }
+
+        let selectedImageDataUri = initImageDataUri;
+        let selectedImageName = initImageName;
+
+        const clearThemeStudioOverlay = (targetPaper) => {
+            if (!targetPaper) return;
+            targetPaper.querySelectorAll('[data-is-theme="true"], .op-theme-container').forEach(node => {
+                const wrapper = node.closest('.pub-element');
+                if (wrapper && wrapper.parentNode === targetPaper) wrapper.remove();
+                else node.remove();
+            });
+            targetPaper.removeAttribute('data-theme-saved');
+            ['id', 'name', 'type', 'c1', 'c2', 'url', 'sat', 'bri', 'con', 'hue', 'tex', 'size'].forEach(attr => {
+                targetPaper.removeAttribute(`data-theme-${attr}`);
+            });
+            if (typeof state !== 'undefined' && state.pages && state.pages[state.currentPageIndex]) {
+                delete state.pages[state.currentPageIndex].themeSettings;
             }
-            pushHistory();
+        };
+
+        DialogSystem.show(tr('Format Background'), form, () => {
+            const targetPaper = document.getElementById('paper');
+            if (!targetPaper) return true;
+            const checkedRadio = document.querySelector('input[name="bg-type"]:checked');
+            const bgType = checkedRadio ? checkedRadio.value : 'solid';
+            const errBox = document.getElementById('ctx-bg-image-error');
+            if (errBox) {
+                errBox.style.display = 'none';
+                errBox.textContent = '';
+            }
+
+            let nextBg = '#ffffff';
+            if (bgType === 'solid') {
+                nextBg = document.getElementById('ctx-bg-color').value || '#ffffff';
+            } else if (bgType === 'gradient') {
+                const c1 = document.getElementById('ctx-bg-grad-1').value || '#f0f0f0';
+                const c2 = document.getElementById('ctx-bg-grad-2').value || '#d4d4d4';
+                const dir = document.getElementById('ctx-bg-grad-dir').value || 'to bottom';
+                nextBg = (dir === 'radial')
+                    ? `radial-gradient(circle, ${c1}, ${c2})`
+                    : `linear-gradient(${dir}, ${c1}, ${c2})`;
+            } else if (bgType === 'image') {
+                const dataInput = document.getElementById('ctx-bg-image-data');
+                const uri = selectedImageDataUri || (dataInput ? dataInput.value : '');
+                if (!uri) {
+                    if (errBox) {
+                        errBox.textContent = tr('Please choose an image before applying an Image (Base64) background.');
+                        errBox.style.display = 'block';
+                    }
+                    return false;
+                }
+                const fitSel = document.getElementById('ctx-bg-image-fit');
+                const fitMode = fitSel ? fitSel.value : 'cover';
+                nextBg = buildBackgroundCss(uri, fitMode);
+            }
+
+            clearThemeStudioOverlay(targetPaper);
+            targetPaper.style.background = nextBg;
+            if (typeof state !== 'undefined' && state.pages && state.pages[state.currentPageIndex]) {
+                state.pages[state.currentPageIndex].background = nextBg;
+            }
+            if (typeof updateThumbnails === 'function') updateThumbnails();
+            if (typeof pushHistory === 'function') pushHistory();
+            return true;
         });
+
+        // Wire dialog styling, auto-radio selection, color pickers, and Base64 image loader
+        const dlgBox = document.getElementById('custom-dialog-box');
+        if (dlgBox) {
+            dlgBox.classList.add('op-format-bg-dialog');
+        }
+
+        const selectBgType = (type) => {
+            const radio = document.querySelector(`input[name="bg-type"][value="${type}"]`);
+            if (radio) radio.checked = true;
+            document.querySelectorAll('.ctx-bg-section').forEach(sec => {
+                sec.classList.toggle('is-selected', sec.getAttribute('data-bg-section') === type);
+            });
+            const errBox = document.getElementById('ctx-bg-image-error');
+            if (errBox && type !== 'image') {
+                errBox.style.display = 'none';
+            }
+        };
+
+        document.querySelectorAll('input[name="bg-type"]').forEach(radio => {
+            radio.addEventListener('change', () => selectBgType(radio.value));
+        });
+
+        const wireColorSwatch = (swatchId, inputId, hexId, targetType) => {
+            const sw = document.getElementById(swatchId);
+            const inp = document.getElementById(inputId);
+            const hx = document.getElementById(hexId);
+            if (!sw || !inp) return;
+            sw.addEventListener('click', () => {
+                selectBgType(targetType);
+                if (typeof CustomColorPicker !== 'undefined' && typeof CustomColorPicker.open === 'function') {
+                    CustomColorPicker.open(sw, inp.value, (c) => {
+                        inp.value = c;
+                        sw.style.backgroundColor = c;
+                        if (hx) hx.textContent = String(c || '').toUpperCase();
+                        selectBgType(targetType);
+                    });
+                }
+            });
+        };
+        wireColorSwatch('ctx-bg-color-swatch', 'ctx-bg-color', 'ctx-bg-color-hex', 'solid');
+        wireColorSwatch('ctx-bg-grad-1-swatch', 'ctx-bg-grad-1', 'ctx-bg-grad-1-hex', 'gradient');
+        wireColorSwatch('ctx-bg-grad-2-swatch', 'ctx-bg-grad-2', 'ctx-bg-grad-2-hex', 'gradient');
+
+        const gradDirSel = document.getElementById('ctx-bg-grad-dir');
+        if (gradDirSel) {
+            gradDirSel.addEventListener('change', () => selectBgType('gradient'));
+        }
+
+        const dataInput = document.getElementById('ctx-bg-image-data');
+        const fitSelect = document.getElementById('ctx-bg-image-fit');
+        const previewLayer = document.getElementById('ctx-bg-image-preview-layer');
+        const previewEmpty = document.getElementById('ctx-bg-image-preview-empty');
+        const fileNameEl = document.getElementById('ctx-bg-image-filename');
+        const fileSizeEl = document.getElementById('ctx-bg-image-size');
+        const clearBtn = document.getElementById('ctx-bg-clear-image-btn');
+        const chooseBtn = document.getElementById('ctx-bg-choose-image-btn');
+        const fileInput = document.getElementById('ctx-bg-image-file');
+
+        const refreshImagePreview = () => {
+            const fitMode = fitSelect ? fitSelect.value : 'cover';
+            if (dataInput) dataInput.value = selectedImageDataUri || '';
+            if (selectedImageDataUri) {
+                if (previewLayer) {
+                    previewLayer.style.display = 'block';
+                    previewLayer.style.background = buildBackgroundCss(selectedImageDataUri, fitMode);
+                    if (fitMode === 'tile') {
+                        previewLayer.style.backgroundSize = '24px 24px';
+                    }
+                }
+                if (previewEmpty) previewEmpty.style.display = 'none';
+                if (fileNameEl) fileNameEl.textContent = selectedImageName || tr('Embedded Image');
+                if (fileSizeEl) fileSizeEl.textContent = formatBytesLabel(selectedImageDataUri);
+                if (clearBtn) clearBtn.style.display = '';
+                const errBox = document.getElementById('ctx-bg-image-error');
+                if (errBox) errBox.style.display = 'none';
+            } else {
+                if (previewLayer) {
+                    previewLayer.style.display = 'none';
+                    previewLayer.style.background = 'none';
+                }
+                if (previewEmpty) previewEmpty.style.display = '';
+                if (fileNameEl) fileNameEl.textContent = tr('Embedded directly in .opub');
+                if (fileSizeEl) fileSizeEl.textContent = tr('PNG, JPG, WebP, SVG, or TIFF');
+                if (clearBtn) clearBtn.style.display = 'none';
+            }
+        };
+
+        if (fitSelect) {
+            fitSelect.addEventListener('change', () => {
+                selectBgType('image');
+                refreshImagePreview();
+            });
+        }
+
+        if (chooseBtn && fileInput) {
+            chooseBtn.addEventListener('click', () => {
+                selectBgType('image');
+                fileInput.value = '';
+                fileInput.click();
+            });
+
+            fileInput.addEventListener('change', () => {
+                const file = fileInput.files && fileInput.files[0];
+                if (!file) return;
+                selectBgType('image');
+                const applyLoadedDataUrl = (dataUrl) => {
+                    if (!dataUrl || typeof dataUrl !== 'string') return;
+                    selectedImageDataUri = dataUrl;
+                    selectedImageName = file.name || tr('Embedded Image');
+                    refreshImagePreview();
+                };
+                const readStandard = () => {
+                    const reader = new FileReader();
+                    reader.onload = (evt) => applyLoadedDataUrl(evt.target && evt.target.result);
+                    reader.readAsDataURL(file);
+                };
+                if (window.OP_TIFF && typeof window.OP_TIFF.isTiffFileOrMagic === 'function') {
+                    window.OP_TIFF.isTiffFileOrMagic(file).then((isTiff) => {
+                        if (isTiff && typeof window.OP_TIFF.decodeFileToDataUrl === 'function') {
+                            window.OP_TIFF.decodeFileToDataUrl(file, applyLoadedDataUrl);
+                        } else {
+                            readStandard();
+                        }
+                    }).catch(() => readStandard());
+                } else {
+                    readStandard();
+                }
+            });
+        }
+
+        if (clearBtn) {
+            clearBtn.addEventListener('click', () => {
+                selectedImageDataUri = '';
+                selectedImageName = '';
+                if (fileInput) fileInput.value = '';
+                refreshImagePreview();
+            });
+        }
+
+        refreshImagePreview();
     },
 
     // -- Image Features --

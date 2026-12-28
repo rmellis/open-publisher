@@ -920,8 +920,8 @@
             topics: [
                 {
                     id: 'background-types',
-                    title: 'Solid Color & Gradient Page Backgrounds',
-                    body: '<p>The <strong>Format Background</strong> dialog customizes the paper background of your active page:</p><ul><li><strong>Solid Color:</strong> Click the color swatch to pick any exact hex/RGB paper tint using the <em>Custom Color Picker</em>.</li><li><strong>Two-Stop Gradient:</strong> Blend between <em>Color 1</em> and <em>Color 2</em> across <strong>Top to Bottom</strong>, <strong>Left to Right</strong>, <strong>Diagonal (135 deg)</strong>, or <strong>Radial</strong> directions.</li></ul>'
+                    title: 'Solid Color, Gradient & Image (Base64) Backgrounds',
+                    body: '<p>The <strong>Format Background</strong> dialog customizes the paper background of your active page:</p><ul><li><strong>Solid Color:</strong> Click the color swatch to pick any exact hex/RGB paper tint using the <em>Custom Color Picker</em>.</li><li><strong>Two-Stop Gradient:</strong> Blend between <em>Color 1</em> and <em>Color 2</em> across <strong>Top to Bottom</strong>, <strong>Left to Right</strong>, <strong>Diagonal (135 deg)</strong>, or <strong>Radial</strong> directions.</li><li><strong>Use Image (Base64):</strong> Choose a PNG, JPG, WebP, SVG, or TIFF image and pick a fit mode (<strong>Cover</strong>, <strong>Contain</strong>, <strong>Stretch</strong>, or <strong>Tile</strong>). The image is embedded directly inside your <code>.opub</code> file so it travels offline and deduplicates automatically across multi-page saves.</li></ul>'
                 },
                 {
                     id: 'theme-studio',

@@ -48,10 +48,49 @@ window.isElementDefaultAspectLocked = function(el) {
     if (!el || !el.getAttribute) return false;
     const rawType = String(el.getAttribute('data-type') || '').trim().toLowerCase();
 
-    // Keep visual graphics (images, placeholders, clipart, emojis, shapes, arrows, WordArt, charts, drawings) locked by default
+    // All arrows, block arrows, and lines/connectors default to freeform resize (matching text boxes)
+    if (
+        rawType === 'smart-arrow' ||
+        rawType === 'arrow' ||
+        el.hasAttribute('data-arrow-style') ||
+        el.getAttribute('data-open-line') === 'true' ||
+        !!(el.querySelector && el.querySelector('.smart-arrow-svg, .smart-arrow-baked-img'))
+    ) {
+        return false;
+    }
+
+    const shapeId = el.getAttribute('data-shape-id');
+    if (shapeId && window.AutoShapes && typeof window.AutoShapes.getShape === 'function') {
+        const spec = window.AutoShapes.getShape(shapeId);
+        if (spec && (
+            spec.isOpenLine === true ||
+            spec.category === 'Block Arrows' ||
+            spec.category === 'Lines & Connectors' ||
+            spec.category === 'Lines'
+        )) {
+            return false;
+        }
+    }
+
+    if (rawType === 'shape') {
+        const shapeCat = String(el.getAttribute('data-shape-category') || '').trim().toLowerCase();
+        const shapeName = String(el.getAttribute('data-shape-name') || '').trim().toLowerCase();
+        if (
+            shapeCat.includes('arrow') ||
+            shapeCat.includes('line') ||
+            shapeName.includes('arrow') ||
+            shapeName.includes('flat stop') ||
+            shapeName.includes('standard hollow') ||
+            shapeName.includes('diamond hollow')
+        ) {
+            return false;
+        }
+    }
+
+    // Keep visual graphics (images, placeholders, clipart, emojis, non-arrow shapes, WordArt, charts, drawings) locked by default
     if (
         rawType === 'image' || rawType === 'img' || rawType === 'emoji' ||
-        rawType === 'shape' || rawType === 'smart-arrow' || rawType === 'beta-wordart' ||
+        rawType === 'shape' || rawType === 'beta-wordart' ||
         rawType === 'chart' || rawType === 'drawing' || rawType === 'advertisement' ||
         rawType === 'progress-bar'
     ) {
@@ -59,8 +98,7 @@ window.isElementDefaultAspectLocked = function(el) {
     }
     if (
         el.hasAttribute('data-shape-id') ||
-        el.hasAttribute('data-arrow-style') ||
-        (el.querySelector && el.querySelector('.wa-text, .beta-wa-img, .smart-arrow-svg, .progress-bar-widget'))
+        (el.querySelector && el.querySelector('.wa-text, .beta-wa-img, .progress-bar-widget'))
     ) {
         return window.getDefaultImageLockRatio();
     }

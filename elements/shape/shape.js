@@ -1,13 +1,16 @@
 window.isCompositeSvgElement = function(el) {
     if (!el || !el.querySelector) return false;
-    if (el.hasAttribute && el.hasAttribute('data-shape-id')) {
-        return false;
-    }
     if ((el.dataset && el.dataset.compositeSvg === 'true') ||
         (el.getAttribute && el.getAttribute('data-composite-svg') === 'true')) {
         return true;
     }
+    if (el.hasAttribute && (el.hasAttribute('data-shape-id') || el.hasAttribute('data-shape-name'))) {
+        return false;
+    }
     const content = el.querySelector('.element-content') || el;
+    if (el.getAttribute && el.getAttribute('data-type') === 'shape' && content.querySelector('svg g.shape-path')) {
+        return false;
+    }
     const svgs = Array.from(content.querySelectorAll('svg')).filter(svg => {
         return !svg.closest('.element-border-art, .border-art-wrapper, .element-picture-frame, #native-border-art-border');
     });
@@ -389,11 +392,19 @@ function insertLegacyShapeElement(shapeCfg, opts) {
     const h = options.height || (shapeCfg.defaultSize ? shapeCfg.defaultSize.h : 100);
     const insFill = (typeof colorSchemes !== 'undefined' && colorSchemes[state.currentScheme]) ? colorSchemes[state.currentScheme][3] : 'var(--ui-theme-color)';
     const insStroke = (typeof colorSchemes !== 'undefined' && colorSchemes[state.currentScheme]) ? colorSchemes[state.currentScheme][0] : 'var(--ui-theme-dark)';
-    const svgString = `<svg preserveAspectRatio="none" viewBox="0 0 100 100" style="width:100%; height:100%; overflow:visible; position:absolute; top:0; left:0;"><g class="shape-path" vector-effect="non-scaling-stroke" fill="${insFill}" stroke="${insStroke}" stroke-width="2">${shapeCfg.markup}</g></svg>`;
+    const hasCustomInitFill = shapeCfg.initialFill !== undefined;
+    const hasCustomInitSw = shapeCfg.initialStrokeWidth !== undefined;
+    const startFill = hasCustomInitFill ? shapeCfg.initialFill : insFill;
+    const startSw = hasCustomInitSw ? shapeCfg.initialStrokeWidth : 2;
+    const svgString = `<svg preserveAspectRatio="none" viewBox="0 0 100 100" style="width:100%; height:100%; overflow:visible; position:absolute; top:0; left:0;"><g class="shape-path" fill="${startFill}" stroke="${insStroke}" stroke-width="${startSw}" stroke-linejoin="round" stroke-miterlimit="4">${shapeCfg.markup}</g></svg>`;
     const el = createWrapper(svgString);
     if (!el) return null;
     el.setAttribute('data-type', 'shape');
-    el.setAttribute('data-scheme-fill', '3');
+    if (shapeCfg.name) el.setAttribute('data-shape-name', String(shapeCfg.name));
+    if (shapeCfg.category) el.setAttribute('data-shape-category', String(shapeCfg.category));
+    if (startFill !== 'none' && startFill !== 'transparent') {
+        el.setAttribute('data-scheme-fill', '3');
+    }
     el.setAttribute('data-scheme-stroke', '0');
     el.style.width = Math.round(w) + 'px';
     el.style.height = Math.round(h) + 'px';
@@ -409,7 +420,7 @@ function insertLegacyShapeElement(shapeCfg, opts) {
             content.style.transform = `scale(${sx}, ${sy})`;
         }
     }
-    if (window.AutoShapes && typeof window.AutoShapes.applyDefaultShapeStyleToElement === 'function') {
+    if (!hasCustomInitFill && !hasCustomInitSw && window.AutoShapes && typeof window.AutoShapes.applyDefaultShapeStyleToElement === 'function') {
         window.AutoShapes.applyDefaultShapeStyleToElement(el, false);
     }
     if (typeof applySingleElementScheme === 'function' && typeof state !== 'undefined' && state.currentScheme) {
@@ -543,6 +554,10 @@ window.ShapeDrawMode = (function() {
             filterShapeDropdownItems('');
             dropdown.style.display = 'none';
         }
+        const arrowDropdown = document.getElementById('arrow-dropdown');
+        if (arrowDropdown) {
+            arrowDropdown.style.display = 'none';
+        }
     }
 
     function getPaperLocalCoords(clientX, clientY) {
@@ -598,8 +613,12 @@ window.ShapeDrawMode = (function() {
                         strokeWidth: spec.isOpenLine ? 2.5 : 1.5
                     }, extraOpts));
                 }
+            } else if (d.config.kind === 'smart-arrow' && typeof window.buildSmartArrowPreviewSvg === 'function') {
+                svgHost.innerHTML = window.buildSmartArrowPreviewSvg(d.config.styleId, w, h);
             } else if (d.config.markup) {
-                svgHost.innerHTML = `<svg preserveAspectRatio="none" viewBox="0 0 100 100" style="width:100%; height:100%; overflow:visible;"><g vector-effect="non-scaling-stroke" fill="rgba(0, 118, 112, 0.16)" stroke="#007670" stroke-width="1.5">${d.config.markup}</g></svg>`;
+                const prevFill = d.config.initialFill === 'none' ? 'none' : 'rgba(0, 118, 112, 0.16)';
+                const prevSw = d.config.initialStrokeWidth ? Math.min(4, Math.max(1.5, d.config.initialStrokeWidth * 0.5)) : 1.5;
+                svgHost.innerHTML = `<svg preserveAspectRatio="none" viewBox="0 0 100 100" style="width:100%; height:100%; overflow:visible;"><g fill="${prevFill}" stroke="#007670" stroke-width="${prevSw}" stroke-linejoin="round">${d.config.markup}</g></svg>`;
             }
         }
 
@@ -767,8 +786,9 @@ window.ShapeDrawMode = (function() {
 
         const endPx = d.startPx + dx;
         const endPy = d.startPy + dy;
-        const sx = (isLine && !spec?.isConnector && dx < 0) ? -1 : 1;
-        const sy = (isLine && !spec?.isConnector && dy < 0) ? -1 : 1;
+        const isSmartArrow = d.config.kind === 'smart-arrow';
+        const sx = (((isLine && !spec?.isConnector) || isSmartArrow) && dx < 0) ? -1 : 1;
+        const sy = (((isLine && !spec?.isConnector) || isSmartArrow) && dy < 0) ? -1 : 1;
         let left = Math.min(d.startPx, endPx);
         let top = Math.min(d.startPy, endPy);
         let width = Math.abs(dx);
@@ -865,6 +885,15 @@ window.ShapeDrawMode = (function() {
                 p2World: p2World,
                 connStart: cStart,
                 connEnd: cEnd
+            });
+        } else if (cfg.kind === 'smart-arrow' && typeof window.insertSmartArrow === 'function') {
+            window.insertSmartArrow(cfg.styleId, {
+                left: finalRect.left,
+                top: finalRect.top,
+                width: finalRect.width,
+                height: finalRect.height,
+                scaleX: sx,
+                scaleY: sy
             });
         } else if (cfg.kind === 'legacy') {
             insertLegacyShapeElement(cfg, {
@@ -1201,11 +1230,14 @@ window.initShapes = function() {
         return `<path d="M ${points[0]} L ${points.slice(1).join(' L ')} Z M 50,35 A 15,15 0 1,0 50,65 A 15,15 0 1,0 50,35 Z" fill-rule="evenodd" />`;
     };
 
-    // Helper to instantly generate hollow/outline versions of any array of shapes
+    // Helper to instantly generate hollow/outline versions without trapping Fill or Width on a nested <g>
+    const stripShadeOverlays = (markup) => String(markup || '').replace(/<[^>]+data-shape-overlay\s*=\s*["']shade["'][^>]*\/?>(?:<\/[^>]+>)?/gi, '');
     const makeHollow = (arr) => arr.map(shape => ({
         name: `Hollow ${shape.name}`,
-        // Overrides the parent fill with transparent, and thickens the stroke
-        markup: `<g fill="transparent" stroke-width="6">${shape.markup}</g>`
+        markup: stripShadeOverlays(shape.markup),
+        initialFill: 'none',
+        initialStrokeWidth: 6,
+        isHollow: true
     }));
 
     // --- GENERATE DYNAMIC ARRAYS ---
@@ -1253,14 +1285,14 @@ window.initShapes = function() {
         { name: 'Cloud', markup: `<path d="M30,45 A20,20 0 0,1 70,45 A25,25 0 0,1 90,70 A15,15 0 0,1 75,90 H25 A15,15 0 0,1 15,65 A20,20 0 0,1 30,45 Z" />` },
         { name: 'Teardrop', markup: `<path d="M50,5 C50,5 15,45 15,65 A35,35 0 0,0 85,65 C85,45 50,5 50,5 Z" />` },
         { name: 'Cylinder', markup: `<path d="M15,20 A35,10 0 0,0 85,20 V80 A35,10 0 0,1 15,80 Z M15,20 A35,10 0 0,1 85,20 A35,10 0 0,1 15,20 Z" fill-rule="evenodd" />` },
-        { name: 'Cube', markup: `<path d="M5,35 L35,5 H95 L65,35 Z M5,35 V95 H65 V35 Z M95,5 V65 L65,95 M65,35 V95" fill="none" stroke-width="4" stroke-linejoin="round" />` },
+        { name: 'Cube', markup: `<path d="M5,35 L35,5 H95 V65 L65,95 H5 Z" stroke-linejoin="round" /><path d="M5,35 L35,5 H95 L65,35 Z" fill="rgba(255,255,255,0.22)" stroke="none" data-shape-overlay="shade" /><path d="M65,35 L95,5 V65 L65,95 Z" fill="rgba(0,0,0,0.18)" stroke="none" data-shape-overlay="shade" /><path d="M5,35 H65 V95 M65,35 L95,5" fill="none" stroke-linejoin="round" />` },
         { name: 'Plaque', markup: `<polygon points="15,5 85,5 95,15 95,85 85,95 15,95 5,85 5,15" />` },
         { name: 'Shield', markup: `<path d="M10,10 H90 V40 C90,70 50,95 50,95 C50,95 10,70 10,40 Z" />` },
         { name: 'Folded Corner', markup: `<path d="M15,5 H65 L85,25 V95 H15 Z M65,5 V25 H85" fill-rule="evenodd" />` },
         { name: 'Bevel', markup: `<polygon points="15,15 85,15 95,25 95,95 5,95 5,25" />` },
         { name: 'Pie', markup: `<path d="M50,50 L50,5 A45,45 0 1,1 5,50 Z" />` },
         { name: 'Chord', markup: `<path d="M50,5 A45,45 0 1,1 18.1,81.8 Z" />` },
-        { name: 'No Symbol', markup: `<path d="M50,5 A45,45 0 1,0 50,95 A45,45 0 1,0 50,5 Z M20,20 L80,80" fill="none" stroke-width="8" />` }
+        { name: 'No Symbol', markup: `<path d="M50,5 A45,45 0 1,0 50,95 A45,45 0 1,0 50,5 Z M20,20 L80,80" />`, initialFill: 'none', initialStrokeWidth: 8 }
     ];
 
     const blockArrows = [
@@ -1291,16 +1323,16 @@ window.initShapes = function() {
         "Basic Shapes": basicShapes,
         "Hollow Basic Shapes": makeHollow(basicShapes),
         "Symbols & Icons": [
-            { name: 'Checkmark', markup: `<path d="M10,50 L40,80 L90,10" fill="none" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>` },
-            { name: 'X Mark', markup: `<path d="M15,15 L85,85 M85,15 L15,85" fill="none" stroke-width="12" stroke-linecap="round"/>` },
+            { name: 'Checkmark', markup: `<path d="M10,50 L40,80 L90,10" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`, initialFill: 'none', initialStrokeWidth: 10 },
+            { name: 'X Mark', markup: `<path d="M15,15 L85,85 M85,15 L15,85" fill="none" stroke-linecap="round"/>`, initialFill: 'none', initialStrokeWidth: 10 },
             { name: 'Home', markup: `<path d="M50,5 L5,45 V95 H35 V60 H65 V95 H95 V45 Z" />` },
             { name: 'User', markup: `<circle cx="50" cy="30" r="20" /><path d="M20,95 C20,70 30,60 50,60 C70,60 80,70 80,95 Z" />` },
-            { name: 'Magnifying Glass', markup: `<circle cx="40" cy="40" r="25" fill="none" stroke-width="10"/><line x1="60" y1="60" x2="90" y2="90" stroke-width="12" stroke-linecap="round"/>` },
+            { name: 'Magnifying Glass', markup: `<circle cx="40" cy="40" r="25" /><line x1="60" y1="60" x2="90" y2="90" stroke-linecap="round"/>`, initialFill: 'none', initialStrokeWidth: 8 },
             { name: 'Star Icon', markup: star(5, 20) },
             { name: 'Bell', markup: `<path d="M20,75 C20,60 30,50 30,35 A20,20 0 0,1 70,35 C70,50 80,60 80,75 H20 Z M40,85 A10,10 0 0,0 60,85 Z" />` },
-            { name: 'Lock', markup: `<rect x="25" y="45" width="50" height="40" rx="5" /><path d="M35,45 V30 A15,15 0 0,1 65,30 V45" fill="none" stroke-width="8" />` },
-            { name: 'Unlock', markup: `<rect x="25" y="45" width="50" height="40" rx="5" /><path d="M35,45 V30 A15,15 0 0,1 65,30" fill="none" stroke-width="8" />` },
-            { name: 'Mail', markup: `<rect x="10" y="20" width="80" height="60" rx="5" /><path d="M10,25 L50,55 L90,25" fill="none" stroke-width="6" />` },
+            { name: 'Lock', markup: `<rect x="25" y="45" width="50" height="40" rx="5" /><path d="M35,45 V30 A15,15 0 0,1 65,30 V45" fill="none" />`, initialStrokeWidth: 6 },
+            { name: 'Unlock', markup: `<rect x="25" y="45" width="50" height="40" rx="5" /><path d="M35,45 V30 A15,15 0 0,1 65,30" fill="none" />`, initialStrokeWidth: 6 },
+            { name: 'Mail', markup: `<rect x="10" y="20" width="80" height="60" rx="5" /><path d="M10,25 L50,55 L90,25" fill="none" />`, initialStrokeWidth: 4 },
             { name: 'Play', markup: `<polygon points="30,20 80,50 30,80" />` },
             { name: 'Pause', markup: `<rect x="25" y="20" width="15" height="60" /><rect x="60" y="20" width="15" height="60" />` },
             { name: 'Stop', markup: `<rect x="20" y="20" width="60" height="60" />` },
@@ -1308,15 +1340,15 @@ window.initShapes = function() {
         ],
         "Block Arrows": blockArrows,
         "Hollow Arrows": [
-            { name: 'Standard Hollow Point', markup: `<line x1="10" y1="50" x2="75" y2="50" fill="none" /><polygon points="75,30 95,50 75,70" fill="transparent" />` },
-            { name: 'Standard Hollow Double', markup: `<line x1="25" y1="50" x2="75" y2="50" fill="none" /><polygon points="25,30 5,50 25,70" fill="transparent" /><polygon points="75,30 95,50 75,70" fill="transparent" />` },
-            { name: 'Standard Hollow Curved', markup: `<path d="M 10,50 Q 50,10 75,50" fill="transparent" /><polygon points="65,35 85,60 85,35" fill="transparent" />` },
-            { name: 'Flat Stop', markup: `<line x1="10" y1="50" x2="85" y2="50" fill="none" /><line x1="85" y1="20" x2="85" y2="80" fill="none" />` },
-            { name: 'Flat Stop Double', markup: `<line x1="15" y1="50" x2="85" y2="50" fill="none" /><line x1="15" y1="20" x2="15" y2="80" fill="none" /><line x1="85" y1="20" x2="85" y2="80" fill="none" />` },
-            { name: 'Flat Stop Curved', markup: `<path d="M 10,50 Q 50,10 85,50" fill="transparent" /><line x1="75" y1="60" x2="95" y2="40" fill="none" />` },
-            { name: 'Diamond Hollow', markup: `<line x1="10" y1="50" x2="70" y2="50" fill="none" /><polygon points="70,50 82,38 94,50 82,62" fill="transparent" />` },
-            { name: 'Diamond Hollow Double', markup: `<line x1="30" y1="50" x2="70" y2="50" fill="none" /><polygon points="30,50 18,38 6,50 18,62" fill="transparent" /><polygon points="70,50 82,38 94,50 82,62" fill="transparent" />` },
-            { name: 'Diamond Hollow Curved', markup: `<path d="M 10,50 Q 50,10 70,50" fill="transparent" /><polygon points="70,50 82,38 94,50 82,62" fill="transparent" />` },
+            { name: 'Standard Hollow Point', markup: `<line x1="10" y1="50" x2="75" y2="50" fill="none" /><polygon points="75,30 95,50 75,70" />`, initialFill: 'none', initialStrokeWidth: 5, isHollow: true },
+            { name: 'Standard Hollow Double', markup: `<line x1="25" y1="50" x2="75" y2="50" fill="none" /><polygon points="25,30 5,50 25,70" /><polygon points="75,30 95,50 75,70" />`, initialFill: 'none', initialStrokeWidth: 5, isHollow: true },
+            { name: 'Standard Hollow Curved', markup: `<path d="M 10,50 Q 50,10 75,50" fill="none" /><polygon points="65,35 85,60 85,35" />`, initialFill: 'none', initialStrokeWidth: 5, isHollow: true },
+            { name: 'Flat Stop', markup: `<line x1="10" y1="50" x2="85" y2="50" fill="none" /><line x1="85" y1="20" x2="85" y2="80" fill="none" />`, initialFill: 'none', initialStrokeWidth: 5, isHollow: true },
+            { name: 'Flat Stop Double', markup: `<line x1="15" y1="50" x2="85" y2="50" fill="none" /><line x1="15" y1="20" x2="15" y2="80" fill="none" /><line x1="85" y1="20" x2="85" y2="80" fill="none" />`, initialFill: 'none', initialStrokeWidth: 5, isHollow: true },
+            { name: 'Flat Stop Curved', markup: `<path d="M 10,50 Q 50,10 85,50" fill="none" /><line x1="75" y1="60" x2="95" y2="40" fill="none" />`, initialFill: 'none', initialStrokeWidth: 5, isHollow: true },
+            { name: 'Diamond Hollow', markup: `<line x1="10" y1="50" x2="70" y2="50" fill="none" /><polygon points="70,50 82,38 94,50 82,62" />`, initialFill: 'none', initialStrokeWidth: 5, isHollow: true },
+            { name: 'Diamond Hollow Double', markup: `<line x1="30" y1="50" x2="70" y2="50" fill="none" /><polygon points="30,50 18,38 6,50 18,62" /><polygon points="70,50 82,38 94,50 82,62" />`, initialFill: 'none', initialStrokeWidth: 5, isHollow: true },
+            { name: 'Diamond Hollow Curved', markup: `<path d="M 10,50 Q 50,10 70,50" fill="none" /><polygon points="70,50 82,38 94,50 82,62" />`, initialFill: 'none', initialStrokeWidth: 5, isHollow: true },
             ...makeHollow(blockArrows)
         ],
         "Polygons": polygons,
@@ -1356,8 +1388,8 @@ window.initShapes = function() {
             { name: 'Off-page Connector', markup: `<polygon points="20,15 80,15 80,65 50,95 20,65" />` },
             { name: 'Card', markup: `<polygon points="25,15 95,15 95,85 5,85 5,35" />` },
             { name: 'Punched Tape', markup: `<path d="M5,15 Q25,5 50,15 T95,15 V85 Q75,95 50,85 T5,85 Z" />` },
-            { name: 'Summing Junction', markup: `<circle cx="50" cy="50" r="40" /><path d="M22,22 L78,78 M22,78 L78,22" stroke-width="2" />` },
-            { name: 'Or', markup: `<circle cx="50" cy="50" r="40" /><path d="M50,10 V90 M10,50 H90" stroke-width="2" />` },
+            { name: 'Summing Junction', markup: `<circle cx="50" cy="50" r="40" /><path d="M22,22 L78,78 M22,78 L78,22" fill="none" />` },
+            { name: 'Or', markup: `<circle cx="50" cy="50" r="40" /><path d="M50,10 V90 M10,50 H90" fill="none" />` },
             { name: 'Collate', markup: `<polygon points="5,15 95,15 50,50 95,85 5,85 50,50" fill-rule="evenodd" />` },
             { name: 'Sort', markup: `<path d="M50,5 L95,50 L5,50 Z M50,95 L95,50 L5,50 Z" fill-rule="evenodd" />` },
             { name: 'Merge', markup: `<polygon points="5,15 95,15 50,85" />` },
@@ -1367,16 +1399,16 @@ window.initShapes = function() {
             { name: 'Up Ribbon', markup: `<path d="M5,30 L25,30 L25,10 Q50,30 75,10 L75,30 L95,30 L85,55 L95,80 L5,80 L15,55 Z" />` },
             { name: 'Down Ribbon', markup: `<path d="M5,20 L95,20 L85,45 L95,70 L75,70 L75,90 Q50,70 25,90 L25,70 L5,70 L15,45 Z" />` },
             { name: 'Curved Ribbon', markup: `<path d="M5,40 Q25,20 50,40 T95,40 V80 Q75,60 50,80 T5,80 Z" />` },
-            { name: 'Scroll Vertical', markup: `<path d="M20,10 Q50,0 80,10 V90 Q50,100 20,90 Z M20,10 A10,10 0 1,1 20,30 M80,90 A10,10 0 1,0 80,70" fill="none" stroke-width="4" />` },
-            { name: 'Scroll Horizontal', markup: `<path d="M10,20 Q0,50 10,80 H90 Q100,50 90,20 Z M10,20 A10,10 0 1,0 30,20 M90,80 A10,10 0 1,1 70,80" fill="none" stroke-width="4" />` }
+            { name: 'Scroll Vertical', markup: `<path d="M20,10 Q50,0 80,10 V90 Q50,100 20,90 Z" stroke-linejoin="round" /><path d="M20,10 A10,10 0 1,1 20,30 M80,90 A10,10 0 1,0 80,70" fill="none" stroke-linejoin="round" />` },
+            { name: 'Scroll Horizontal', markup: `<path d="M10,20 Q0,50 10,80 H90 Q100,50 90,20 Z" stroke-linejoin="round" /><path d="M10,20 A10,10 0 1,0 30,20 M90,80 A10,10 0 1,1 70,80" fill="none" stroke-linejoin="round" />` }
         ],
         "Callouts": [
             { name: 'Rect Callout', markup: `<path d="M5,5 H95 V65 H60 L40,95 L40,65 H5 Z" />` },
             { name: 'Rounded Callout', markup: `<path d="M15,5 H85 A10,10 0 0,1 95,15 V55 A10,10 0 0,1 85,65 H60 L40,95 L40,65 H15 A10,10 0 0,1 5,55 V15 A10,10 0 0,1 15,5 Z" />` },
             { name: 'Oval Callout', markup: `<path d="M50,5 A45,30 0 1,1 5,35 C5,50 20,60 30,65 L15,95 L45,70 A45,30 0 0,1 50,5 Z" />` },
             { name: 'Cloud Callout', markup: `<path d="M 30,40 C 20,40 20,60 30,60 C 30,70 50,75 55,65 L 75,90 L 70,60 C 85,60 85,40 75,35 C 90,20 70,10 60,20 C 50,10 35,15 30,30 Z" />` },
-            { name: 'Line Callout 1', markup: `<path d="M10,10 H90 V40 H10 Z M50,40 L30,90" fill="none" stroke-width="4" />` },
-            { name: 'Line Callout 2', markup: `<path d="M10,10 H90 V40 H10 Z M50,40 L30,60 H10" fill="none" stroke-width="4" />` }
+            { name: 'Line Callout 1', markup: `<path d="M10,10 H90 V40 H10 Z" stroke-linejoin="round" /><path d="M50,40 L30,90" fill="none" stroke-linecap="round" />` },
+            { name: 'Line Callout 2', markup: `<path d="M10,10 H90 V40 H10 Z" stroke-linejoin="round" /><path d="M50,40 L30,60 H10" fill="none" stroke-linecap="round" stroke-linejoin="round" />` }
         ]
     };
 
@@ -1493,11 +1525,23 @@ window.initShapes = function() {
             item.title = shape.name;
             item.className = 'shape-dropdown-item';
             item.setAttribute('data-shape-name', shape.name);
+            item.setAttribute('data-shape-category', category);
 
-            item.innerHTML = `<svg class="shape-preview-vector" viewBox="0 0 100 100" style="width:100%; height:100%; overflow:visible;"><g fill="var(--ui-theme-color)" stroke="var(--ui-theme-dark)" stroke-width="2">${shape.markup}</g></svg>`;
+            const previewFill = shape.initialFill !== undefined ? shape.initialFill : 'var(--ui-theme-color)';
+            const previewSw = shape.initialStrokeWidth !== undefined ? shape.initialStrokeWidth : 2;
+            item.innerHTML = `<svg class="shape-preview-vector" viewBox="0 0 100 100" style="width:100%; height:100%; overflow:visible;"><g fill="${previewFill}" stroke="var(--ui-theme-dark)" stroke-width="${previewSw}" stroke-linejoin="round">${shape.markup}</g></svg>`;
 
             item.onclick = () => {
-                handleShapeDropdownPick({ kind: 'legacy', name: shape.name, markup: shape.markup, defaultSize: { w: 100, h: 100 } });
+                handleShapeDropdownPick({
+                    kind: 'legacy',
+                    name: shape.name,
+                    category: category,
+                    markup: shape.markup,
+                    initialFill: shape.initialFill,
+                    initialStrokeWidth: shape.initialStrokeWidth,
+                    isHollow: !!shape.isHollow,
+                    defaultSize: { w: 100, h: 100 }
+                });
             };
 
             grid.appendChild(item);

@@ -1130,6 +1130,17 @@ function computeMultiDragBounds(els) {
         overlay.appendChild(container);
     };
 
+    function getElementFlipFlags(el) {
+        if (!el || !el.getAttribute) return { isFlipX: false, isFlipY: false };
+        const sxAttr = el.getAttribute('data-scaleX');
+        const syAttr = el.getAttribute('data-scaleY');
+        const tf = (el.style && el.style.transform) ? el.style.transform : '';
+        return {
+            isFlipX: (sxAttr === '-1') || tf.includes('scaleX(-1)') || tf.includes('scale(-1'),
+            isFlipY: (syAttr === '-1') || tf.includes('scaleY(-1)') || tf.includes(', -1)')
+        };
+    }
+
     window.renderShapeAdjustControls = function(overlay, el) {
         if (!overlay || !el || !el.hasAttribute('data-shape-id') || !window.AutoShapes) return;
         const oldCont = overlay.querySelector('.shape-adjust-container');
@@ -1140,6 +1151,10 @@ function computeMultiDragBounds(els) {
         overlay._boundAutoShapeId = shapeId;
         if (!handles || handles.length === 0) return;
 
+        const elW = parseFloat(el.style.width) || el.offsetWidth || 100;
+        const elH = parseFloat(el.style.height) || el.offsetHeight || 100;
+        const flip = getElementFlipFlags(el);
+
         const container = document.createElement('div');
         container.className = 'shape-adjust-container';
 
@@ -1147,8 +1162,10 @@ function computeMultiDragBounds(els) {
             const handle = document.createElement('div');
             handle.className = 'shape-adjust-handle';
             handle.dataset.adjustIndex = String(idx);
-            handle.style.left = h.x + 'px';
-            handle.style.top = h.y + 'px';
+            const visualX = flip.isFlipX ? (elW - h.x) : h.x;
+            const visualY = flip.isFlipY ? (elH - h.y) : h.y;
+            handle.style.left = visualX + 'px';
+            handle.style.top = visualY + 'px';
             handle.style.cursor = h.cursor || 'pointer';
             const tr = (str) => (typeof window.t === 'function' ? window.t(str) : str);
             handle.title = tr(h.label ? h.label : 'Adjust Shape') + ' (' + tr('Double-click to reset') + ')';
@@ -1936,11 +1953,16 @@ function computeMultiDragBounds(els) {
         if (targetOverlay._boundAutoShapeId !== shapeId || existing.length !== handles.length) {
             window.renderShapeAdjustControls(targetOverlay, el);
         } else {
+            const elW = parseFloat(el.style.width) || el.offsetWidth || 100;
+            const elH = parseFloat(el.style.height) || el.offsetHeight || 100;
+            const flip = getElementFlipFlags(el);
             handles.forEach((h, idx) => {
                 const hEl = existing[idx];
                 if (hEl) {
-                    hEl.style.left = h.x + 'px';
-                    hEl.style.top = h.y + 'px';
+                    const visualX = flip.isFlipX ? (elW - h.x) : h.x;
+                    const visualY = flip.isFlipY ? (elH - h.y) : h.y;
+                    hEl.style.left = visualX + 'px';
+                    hEl.style.top = visualY + 'px';
                     hEl.style.cursor = h.cursor || 'pointer';
                 }
             });
@@ -8340,14 +8362,6 @@ window.decryptDocumentData = async function(encryptedObj, password) {
                     curDx = dx * cos + dy * sin;
                     curDy = -dx * sin + dy * cos;
                 }
-            }
-            if (d.el) {
-                const sxAttr = d.el.getAttribute('data-scaleX');
-                const syAttr = d.el.getAttribute('data-scaleY');
-                const isFlipX = (sxAttr === '-1') || (d.el.style && d.el.style.transform && (d.el.style.transform.includes('scaleX(-1)') || d.el.style.transform.includes('scale(-1')));
-                const isFlipY = (syAttr === '-1') || (d.el.style && d.el.style.transform && (d.el.style.transform.includes('scaleY(-1)') || d.el.style.transform.includes(', -1)')));
-                if (isFlipX) curDx = -curDx;
-                if (isFlipY) curDy = -curDy;
             }
 
             let newHead = d.startHead;
