@@ -40,6 +40,31 @@ document.addEventListener('keydown', (e) => {
             }
             return;
         }
+        const inFindReplace = !!(activeEl && activeEl.closest && activeEl.closest('#op-find-replace-panel'));
+        const isOtherFormField = (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') && !inFindReplace;
+
+        // Find (Ctrl+F / Cmd+F) & Find and Replace (Ctrl+H / Cmd+H / Cmd+Alt+F)
+        if (!isOtherFormField && (e.ctrlKey || e.metaKey) && !e.shiftKey && e.key) {
+            const lk = e.key.toLowerCase();
+            const dashEl = document.getElementById('dashboard-overlay');
+            const isDashOpen = !!(dashEl && (document.body.classList.contains('dashboard-open') || (dashEl.style.display && dashEl.style.display !== 'none')));
+            if (!isDashOpen) {
+                if (!e.altKey && lk === 'f') {
+                    e.preventDefault();
+                    if (typeof window.showFindReplaceModal === 'function') {
+                        window.showFindReplaceModal('find');
+                    }
+                    return;
+                }
+                if ((!e.altKey && lk === 'h') || (e.metaKey && e.altKey && lk === 'f')) {
+                    e.preventDefault();
+                    if (typeof window.showFindReplaceModal === 'function') {
+                        window.showFindReplaceModal('replace');
+                    }
+                    return;
+                }
+            }
+        }
         if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') {
             return;
         }

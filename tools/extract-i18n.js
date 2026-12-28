@@ -73,6 +73,9 @@ const BASE_UI_KEYS = {
 
 const BASE_PATTERNS = {
     'Page {0} of {1}': 'Page {0} of {1}',
+    '{0} of {1}': '{0} of {1}',
+    'Replaced {0} occurrence': 'Replaced {0} occurrence',
+    'Replaced {0} occurrences': 'Replaced {0} occurrences',
     'Page {0}': 'Page {0}',
     'Pages {0}-{1} of {2}': 'Pages {0}-{1} of {2}',
     'Pages {0} - {1}': 'Pages {0} - {1}',

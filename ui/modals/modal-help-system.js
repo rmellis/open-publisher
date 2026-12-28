@@ -1378,6 +1378,28 @@
                     body: '<p>Re-opening <strong>3D Perspective &amp; Warp</strong> on a warped picture during the same session restores the original unwarped source image and your saved angles so you can refine the perspective or click <strong>Reset to Original</strong> with zero quality loss.</p><div class="op-help-callout"><i class="fas fa-print" aria-hidden="true"></i><div>Warped pictures are baked into crisp high-resolution transparent PNGs, so Tight/Through text wrapping hugs the new tilted silhouette automatically and Standard Print and Vector PDF match your screen 1:1.</div></div>'
                 }
             ]
+        },
+
+        'find-replace': {
+            title: 'Find & Replace Help',
+            buttonTitle: 'Find & Replace Help',
+            topics: [
+                {
+                    id: 'search-scope',
+                    title: 'Single-Page & Multi-Page Search',
+                    body: '<p>Search across every unlocked text box, shape with text, linked text box chain, and table cell in your publication:</p><ul><li><strong>All pages:</strong> Enabled by default so multi-page newsletters, booklets, and brochures count and step across every page (including Master Pages) automatically. Uncheck to limit searching to the current page.</li><li><strong>Non-Destructive Highlights:</strong> Matches are highlighted via a clean floating viewport overlay without inserting extra HTML tags into your document.</li><li><strong>Match Options:</strong> Enable <strong>Match case</strong> for exact capitalization and <strong>Whole word</strong> for Unicode-aware word boundary matching across all scripts.</li></ul>'
+                },
+                {
+                    id: 'replace-undo',
+                    title: 'Replace, Replace All & Undo Safety',
+                    body: '<p>Switch to the <strong>Replace</strong> tab (or press <kbd>Ctrl+H</kbd>) to update text safely while keeping inline formatting intact:</p><ul><li><strong>Replace:</strong> Replaces the active match in place (preserving bold, italic, colors, and literal symbols like <code>$25</code>) and jumps automatically to the next occurrence.</li><li><strong>Replace All:</strong> Updates every matching occurrence on the active page or across all pages in a single Undo step, reflowing linked text box chains automatically.</li><li><strong>Single-Step Undo:</strong> Press <kbd>Ctrl+Z</kbd> anytime to undo a Replace or Replace All cleanly.</li></ul>'
+                },
+                {
+                    id: 'shortcuts',
+                    title: 'Keyboard Shortcuts',
+                    body: '<ul><li><kbd>Ctrl+F</kbd> / <kbd>Cmd+F</kbd>: Open Find (pre-filled with your selected canvas text if any).</li><li><kbd>Ctrl+H</kbd> / <kbd>Cmd+H</kbd>: Open Find &amp; Replace directly on the Replace tab.</li><li><kbd>Enter</kbd> / <kbd>Shift+Enter</kbd>: Jump to the next or previous match.</li><li><kbd>Esc</kbd>: Close Find &amp; Replace and clear all highlights.</li></ul>'
+                }
+            ]
         }
     };
 
@@ -1405,6 +1427,7 @@
         'insert coupon / tear-off': 'coupons',
         'generate qr code': 'qr-code',
         '3d perspective & warp': 'perspective-warp',
+        'find & replace': 'find-replace',
         'insert custom table': 'tables',
         'styled tables': 'tables',
         'table borders': 'tables',
