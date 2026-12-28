@@ -759,18 +759,23 @@
         },
 
         'qr-code': {
-            title: 'QR Code Generator Help',
-            buttonTitle: 'QR Code Generator Help',
+            title: 'QR Code Studio Help',
+            buttonTitle: 'QR Code Studio Help',
             topics: [
                 {
                     id: 'encoding',
-                    title: 'Encoding URLs, Text & Contact Links',
-                    body: '<p>The <strong>Generate QR Code</strong> tool creates high-resolution scannable QR codes directly on your page:</p><ul><li><strong>Supported Content:</strong> Enter any website URL (<code>https://...</code>), plain text message, email link (<code>mailto:...</code>), phone number (<code>tel:...</code>), or Wi-Fi/event string.</li><li><strong>Crisp Print Output:</strong> QR modules are rendered at high resolution so smartphone cameras can scan them reliably from printed flyers, posters, and business cards.</li></ul>'
+                    title: '100% Offline Vector SVG & 7 Content Types',
+                    body: '<p>The <strong>QR Code Studio</strong> generates pure-vector ISO/IEC 18004 SVG QR codes completely offline with zero external servers:</p><ul><li><strong>7 Payload Builders:</strong> Switch between <strong>URL</strong>, <strong>Text</strong>, <strong>Wi-Fi</strong> (WPA/WEP/Open), <strong>vCard</strong> (contact card), <strong>Email</strong>, <strong>Phone</strong>, and <strong>SMS</strong> with full UTF-8 support for international characters.</li><li><strong>Razor-Sharp Vector Output:</strong> QR codes embed as native SVG so they stay crisp at any size in 384 DPI Print and Vector PDF export, or click <strong>Download SVG</strong> to save a standalone vector file.</li></ul>'
                 },
                 {
                     id: 'styling',
-                    title: 'Custom Foreground/Background Colors & Shapes',
-                    body: '<p>Style your QR code to complement your publication design:</p><ul><li><strong>Foreground &amp; Background Swatches:</strong> Pick custom dark foreground and light background colors using the integrated <em>Custom Color Picker</em>.</li><li><strong>Frame Shapes:</strong> Choose between <strong>Standard Square</strong>, <strong>Rounded Corners</strong>, or a <strong>Circular Badge</strong> container.</li><li><strong>Scanning Tip:</strong> Always maintain strong contrast (a dark foreground color against a light background color) to ensure fast camera recognition.</li></ul>'
+                    title: 'Colors, Gradients, Dot/Eye Styles & Scannability Meter',
+                    body: '<p>Customize your QR code to match any flyer, brochure, or poster:</p><ul><li><strong>Presets, Colors &amp; Gradients:</strong> Pick from 6 designer presets, switch between Solid or 2-stop Linear Gradients, toggle <strong>Transparent Background</strong>, and choose from 5 dot styles (Square, Rounded, Dots, Classy, Diamond) and 4 corner eye styles.</li><li><strong>Live Scannability Meter:</strong> Checks exact WCAG contrast ratio and warns if colors are too light or inverted so every printed QR scans reliably.</li></ul>'
+                },
+                {
+                    id: 'logo-frame-edit',
+                    title: 'Center Logos, Scan-Me Frames & Double-Click Re-Editing',
+                    body: '<p>Brand your QR code and update it anytime:</p><ul><li><strong>Center Logo &amp; Auto-H ECC:</strong> Add one of 10 built-in vector icons or upload a custom logo image. Error correction automatically upgrades to <strong>H (30%)</strong> with a clean padded safe zone so smartphones scan reliably.</li><li><strong>Frames &amp; Captions:</strong> Wrap your QR code in a <strong>Rounded Card</strong>, <strong>Circular Badge</strong>, <strong>Bottom/Top Banner</strong> (default <code>SCAN ME</code>), or <strong>Corner Brackets</strong>.</li><li><strong>Double-Click to Edit:</strong> Double-click any QR code on your page (including older legacy QR codes) to reopen QR Code Studio with all settings pre-populated and update it in place.</li></ul>'
                 }
             ]
         },
@@ -1448,6 +1453,7 @@
         'edit ad text': 'advertisements',
         'insert coupon / tear-off': 'coupons',
         'generate qr code': 'qr-code',
+        'qr code studio': 'qr-code',
         '3d perspective & warp': 'perspective-warp',
         'find & replace': 'find-replace',
         'paper stock proofing': 'paper-stock-proofing',
