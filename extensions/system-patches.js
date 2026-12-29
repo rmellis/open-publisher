@@ -1307,7 +1307,7 @@ function computeMultiDragBounds(els) {
         if (el.id === 'native-border-art-border' || el.id === 'native-blueprint-border') return false;
         if (el.classList && (el.classList.contains('op-hf-box') || el.classList.contains('editing-shape') || el.classList.contains('cropping'))) return false;
         if (el.querySelector('svg.smart-arrow-svg, .progress-bar-widget')) return false;
-        if (el.hasAttribute('data-dot-to-dot') || el.hasAttribute('data-bingo-raffle') || el.hasAttribute('data-paper-net') || el.hasAttribute('data-wordsearch') || el.hasAttribute('data-crossword') || el.hasAttribute('data-codebreaker') || el.hasAttribute('data-cryptogram') || el.hasAttribute('data-chart')) return false;
+        if (el.hasAttribute('data-dot-to-dot') || el.hasAttribute('data-bingo-raffle') || el.hasAttribute('data-paper-net') || el.hasAttribute('data-coloring-studio') || el.hasAttribute('data-wordsearch') || el.hasAttribute('data-crossword') || el.hasAttribute('data-codebreaker') || el.hasAttribute('data-cryptogram') || el.hasAttribute('data-chart')) return false;
         if (window.isChartElement && window.isChartElement(el)) return false;
         const content = el.querySelector('.element-content') || el;
         const svg = content.querySelector('svg');

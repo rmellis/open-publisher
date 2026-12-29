@@ -183,7 +183,9 @@ const BASE_PATTERNS = {
     'Auto-fitted ({0}%) to {1}': 'Auto-fitted ({0}%) to {1}',
     'Exceeds {0} page': 'Exceeds {0} page',
     'Inserted 3D paper net ({0} x {1} mm)': 'Inserted 3D paper net ({0} x {1} mm)',
-    'Updated 3D paper net ({0} x {1} mm)': 'Updated 3D paper net ({0} x {1} mm)'
+    'Updated 3D paper net ({0} x {1} mm)': 'Updated 3D paper net ({0} x {1} mm)',
+    '{0}-Fold': '{0}-Fold',
+    'Vector SVG - {0}-Fold': 'Vector SVG - {0}-Fold'
 };
 
 const HTML_ENTITIES = {

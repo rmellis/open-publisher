@@ -1461,6 +1461,23 @@
                     body: '<ul><li><strong>Live 3D Fold Preview:</strong> Switch to <strong>3D Fold Preview</strong> to drag the <strong>Fold (0% - 100%)</strong> slider, click <strong>Animate</strong>, and drag to orbit around your assembled 3D craft before printing.</li><li><strong>Decorating &amp; Hiding Guides:</strong> Use <strong>Show Face &amp; Glue Guides</strong> and <strong>Transparent (None)</strong> panel fill to position logos, patterns, and text over each face on the canvas, then double-click the net to uncheck guides before final printing if desired.</li><li><strong>Cricut, Silhouette &amp; Re-Editing:</strong> Click <strong>Download SVG</strong> to export pure vector cut and score paths for electronic cutting machines or laser cutters, or <strong>double-click</strong> any net on the page to adjust its dimensions anytime.</li></ul>'
                 }
             ]
+        },
+
+        'coloring-mandala': {
+            title: 'Coloring Book & Mandala Studio Help',
+            buttonTitle: 'Coloring Book & Mandala Studio Help',
+            topics: [
+                {
+                    id: 'photo-to-coloring',
+                    title: 'Converting Photos & Clipart into Coloring Pages',
+                    body: '<p>Transform any uploaded photo, TIFF image, selected canvas picture, or 20 categorized built-in coloring scenes (Animals, Nature, Fantasy, and Seasonal) into clean printable outlines 100% locally in your browser:</p><ul><li><strong>6 Outline Modes:</strong> Pick <em>Clean Outlines</em> for crisp general line art, <em>Bold Kids Coloring</em> for chunky crayon-friendly edges, <em>Pencil Sketch</em> for soft graphite shading, <em>Stained Glass Mosaic</em> to overlay leaded mosaic panes, <em>Fine Ink Illustration</em> for intricate adult-coloring pen linework, or <em>Comic Halftone Ink</em> for bold outlines with dot-screen shadow shading.</li><li><strong>Live Tuning &amp; Compare:</strong> Adjust <strong>Line Detail</strong>, <strong>Line Thickness</strong>, and <strong>Speckle Cleanup</strong>, toggle <strong>Transparent Background</strong> to layer outlines over colored paper, and click <strong>Compare Original</strong> anytime.</li></ul>'
+                },
+                {
+                    id: 'mandala-stained-glass',
+                    title: 'Parametric Stained Glass & Mandala Generator',
+                    body: '<ul><li><strong>12 Pure-Vector Styles &amp; Quick Presets:</strong> Pick a 1-click <strong>Quick Preset</strong> or generate infinite-resolution SVG coloring sheets across 12 engines (<em>Lotus Mandala</em>, <em>Rose Window</em>, <em>Geometric Starburst</em>, <em>Kaleidoscope Tile</em>, <em>Floral Wreath</em>, <em>Celtic Medallion</em>, <em>Solar Medallion</em>, <em>Art Deco Glass</em>, <em>Crystal Snowflake</em>, <em>Moroccan Zellige</em>, <em>Butterfly Garden</em>, and <em>Ocean Shell Ring</em>).</li><li><strong>8 Outer Frames, Seeds &amp; Re-Editing:</strong> Customize symmetry folds (<code>6-Fold</code> to <code>24-Fold</code>), ring complexity (<code>3-7</code>), 8 outer frame shapes (Circle, Square, Gothic Arch, Hexagon, Octagon, Diamond, Heart, Scalloped Medallion), and ink color, click <strong>Randomize</strong> for new designs, export via <strong>Download SVG</strong>, or <strong>double-click</strong> any inserted coloring page on the canvas to tweak it later.</li></ul>'
+                }
+            ]
         }
     };
 
@@ -1494,6 +1511,7 @@
         'spreadsheet import assistant': 'spreadsheet-import',
         'paper engineering & 3d nets': 'paper-nets',
         'paper engineering & 3d nets studio': 'paper-nets',
+        'coloring book & mandala studio': 'coloring-mandala',
         'insert custom table': 'tables',
         'styled tables': 'tables',
         'table borders': 'tables',

@@ -830,6 +830,8 @@ function serializeElementNode(el, offsetX = 0) {
             attr.name.startsWith('data-br-') ||
             attr.name === 'data-paper-net' ||
             attr.name === 'data-paper-net-config' ||
+            attr.name === 'data-coloring-studio' ||
+            attr.name === 'data-coloring-config' ||
             attr.name.startsWith('data-picture-frame') ||
             attr.name.startsWith('data-frame-') ||
             attr.name === 'data-toc-box' ||

@@ -1,5 +1,5 @@
 /**
- * OpenPublisher - Offline Vector SVG QR Code Studio (v5.33.2)
+ * OpenPublisher - Offline Vector SVG QR Code Studio (v5.33.3)
  * Self-contained ISO/IEC 18004 QR matrix encoder (Versions 1-14, UTF-8 Byte mode,
  * ECC L/M/Q/H, GF(256) Reed-Solomon, 8-mask ISO penalty optimization) and pure-vector
  * SVG renderer with 7 payload builders, 6 presets, gradients, 5 dot styles, 4 eye styles,
