@@ -1,4 +1,4 @@
-// OpenPublisher - Parametric Maze Architect Studio (v5.33.4)
+// OpenPublisher - Parametric Maze Architect Studio (v5.33.5)
 // 100% offline pure-vector SVG maze generator & solver across 14 topologies/shapes:
 //   - 4 True Mathematical Topologies: Classic Grid, Circular Polar, Hex Honeycomb, Triangular Delta
 //   - 10 Connected Shaped Silhouettes: Heart, 5-Point Star, Diamond, Pine Tree, Castle Tower,
@@ -162,7 +162,7 @@
             showFrameTitle: c.showFrameTitle != null ? !!c.showFrameTitle : false,
             titleText: c.titleText != null ? String(c.titleText) : 'Can You Solve the Maze?',
             showSolution: !!c.showSolution,
-            createAnswerKeyPage: !!c.createAnswerKeyPage
+            createAnswerKeyPage: c.createAnswerKeyPage != null ? !!c.createAnswerKeyPage : true
         };
     }
 
@@ -190,6 +190,35 @@
         }
         return pts;
     })();
+
+    const ROCKET_POLY = [
+        [0, -0.96],
+        [0.32, -0.34],
+        [0.34, -0.14],
+        [0.96, 0.36],
+        [0.96, 0.54],
+        [0.34, 0.48],
+        [0.26, 0.48],
+        [0, 0.96],
+        [-0.26, 0.48],
+        [-0.34, 0.48],
+        [-0.96, 0.54],
+        [-0.96, 0.36],
+        [-0.34, -0.14],
+        [-0.32, -0.34]
+    ];
+
+    const BUTTERFLY_WING_POLY = [
+        [0.10, -0.26],
+        [0.58, -0.94],
+        [0.98, -0.78],
+        [0.94, -0.12],
+        [0.40, 0.06],
+        [0.82, 0.28],
+        [0.70, 0.86],
+        [0.24, 0.78],
+        [0.10, 0.42]
+    ];
 
     function testSilhouettePoint(shapeId, nx, ny) {
         if (shapeId === 'mask-heart') {
@@ -221,18 +250,8 @@
             return mainBody || leftTower || rightTower || keep;
         }
         if (shapeId === 'mask-rocket') {
-            // Pointed nose cone, wide fuselage, swept side fins & exhaust bell
-            let fuselageHalfW = 0;
-            if (ny >= -0.95 && ny <= 0.66) {
-                const t = (ny + 0.95) / 1.61; // 0 at tip, 1 at tail
-                fuselageHalfW = Math.sin(Math.pow(t, 0.62) * Math.PI * 0.76) * 0.48 + 0.08;
-            }
-            const inBody = ny >= -0.95 && ny <= 0.66 && Math.abs(nx) <= fuselageHalfW;
-            const inFins = ny >= 0.16 && ny <= 0.88 && Math.abs(nx) >= 0.24 &&
-                Math.abs(nx) <= (0.44 + ((ny - 0.16) / 0.72) * 0.46) &&
-                ny <= (0.94 - (Math.abs(nx) - 0.40) * 0.25);
-            const inBell = ny >= 0.60 && ny <= 0.92 && Math.abs(nx) <= (0.24 + (ny - 0.60) * 0.35);
-            return inBody || inFins || inBell;
+            // Pointed delta-wing Space Rocket with sleek fuselage, angular swept wings & exhaust flame
+            return pointInPoly(nx, ny, ROCKET_POLY);
         }
         if (shapeId === 'mask-crown') {
             // Wide royal headband + 3 bold flaring crown spires
@@ -256,16 +275,10 @@
             return inHead || earL || earR || inBody || inTail;
         }
         if (shapeId === 'mask-butterfly') {
-            // Symmetrical sweeping upper & lower wings + central body
+            // Symmetrical sweeping forewings & smaller hindwings with top/bottom V-notches, waist pinch & slim central body
             const ax = Math.abs(nx);
-            const inBody = ax <= 0.16 && Math.abs(ny) <= 0.80;
-            const dxU = ax - 0.48, dyU = ny + 0.32;
-            const rotU1 = dxU * 0.84 + dyU * 0.54;
-            const rotU2 = -dxU * 0.54 + dyU * 0.84;
-            const inUpper = (rotU1 * rotU1) / (0.52 * 0.52) + (rotU2 * rotU2) / (0.38 * 0.38) <= 1;
-            const dxL = ax - 0.38, dyL = ny - 0.40;
-            const inLower = (dxL * dxL) / (0.42 * 0.42) + (dyL * dyL) / (0.44 * 0.44) <= 1;
-            return inBody || inUpper || inLower;
+            const inBody = ax <= 0.14 && ny >= -0.44 && ny <= 0.56;
+            return inBody || pointInPoly(ax, ny, BUTTERFLY_WING_POLY);
         }
         if (shapeId === 'mask-house') {
             // Gabled roof + chimney + cozy house walls
@@ -1819,6 +1832,30 @@
                 }
                 body.dark-mode .mz-modal-footer { background: #111827; border-top-color: #334155; }
                 .mz-footer-right { display: flex; align-items: center; gap: 8px; }
+                .mz-answer-key-pill {
+                    padding: 5px 13px; border-radius: 999px;
+                    border: 1.5px solid var(--ui-theme-color, #007670);
+                    background: rgba(0, 118, 112, 0.10);
+                    color: var(--ui-theme-dark, #0b5a54);
+                    font-size: 12px; font-weight: 700;
+                    transition: background 0.15s ease, border-color 0.15s ease;
+                }
+                .mz-answer-key-pill:hover {
+                    background: rgba(0, 118, 112, 0.16);
+                }
+                body.dark-mode .mz-answer-key-pill {
+                    background: rgba(45, 212, 191, 0.14);
+                    border-color: #2dd4bf;
+                    color: #5eead4;
+                }
+                body.dark-mode .mz-answer-key-pill:hover {
+                    background: rgba(45, 212, 191, 0.22);
+                }
+                body.bright-theme .mz-answer-key-pill {
+                    color: #111111 !important;
+                    background: rgba(0, 0, 0, 0.08);
+                    border-color: rgba(0, 0, 0, 0.45);
+                }
                 .mz-btn-secondary {
                     padding: 7px 16px; border-radius: 20px; border: 1px solid var(--ui-border, #cbd5e1);
                     background: transparent; color: var(--ui-text, #1e293b); font-family: inherit;
@@ -1991,7 +2028,7 @@
                         <span>${escapeXml(tr('Download SVG'))}</span>
                     </button>
 
-                    <label class="mz-check-label" style="${editEl ? 'display:none;' : ''}">
+                    <label class="mz-check-label mz-answer-key-pill" style="${editEl ? 'display:none;' : ''}">
                         <input type="checkbox" id="mz-chk-answer-page"${cfg.createAnswerKeyPage ? ' checked' : ''}>
                         <span>${escapeXml(tr('Create Answer Key on New Page'))}</span>
                     </label>
