@@ -1427,6 +1427,40 @@
                     body: '<ul><li><strong>Use bold, dark typography:</strong> Black, deep navy, forest green, and burgundy stay sharp on brown kraft paper, while light yellow, baby blue, and pale pink disappear into brown fibers.</li><li><strong>Hold to Compare (Raw Ink):</strong> Press and hold the compare button to toggle between unassisted ink and live Print Assist right on your canvas.</li><li><strong>Pure White Safety:</strong> Print Assist never prints a colored wash over white page backgrounds - white always stays bare paper so you never waste ink.</li></ul>'
                 }
             ]
+        },
+
+        'spreadsheet-import': {
+            title: 'Spreadsheet Import Assistant Help',
+            buttonTitle: 'Spreadsheet Import Assistant Help',
+            topics: [
+                {
+                    id: 'supported-formats',
+                    title: 'Importing Excel (.xlsx / .xls), CSV & TSV Files',
+                    body: '<p>Open spreadsheets directly in your browser with zero server upload via <strong>Insert -&gt; Table -&gt; Import Excel / CSV / TSV...</strong>, <strong>File -&gt; Open</strong>, or by dragging and dropping a file onto the canvas:</p><ul><li><strong>Multi-Sheet Excel Workbooks:</strong> Choose any worksheet tab from the <strong>Worksheet</strong> dropdown for <code>.xlsx</code> and <code>.xls</code> files, preserving merged cells cleanly.</li><li><strong>Smart CSV &amp; TSV Delimiters:</strong> RFC 4180 parsing handles quoted commas, escaped quotes, and multi-line cells with automatic delimiter detection (<code>,</code>, <code>Tab</code>, <code>;</code>, or <code>|</code>) plus manual override.</li></ul>'
+                },
+                {
+                    id: 'styling-and-sizing',
+                    title: 'Styling, Header Rows & Page Margin Fit',
+                    body: '<ul><li><strong>First Row as Header &amp; Banded Rows:</strong> Toggle bold accent headers and alternating zebra rows with 6 built-in table color themes (<em>Publisher Teal</em>, <em>Classic Slate</em>, <em>Ocean Blue</em>, <em>Forest Green</em>, <em>Warm Amber</em>, and <em>Minimal Gray</em>).</li><li><strong>Keep Excel Colors &amp; Fonts:</strong> For styled <code>.xlsx</code> reports, keep original Excel cell shading, bold/italic formatting, and alignment, or uncheck to apply an OpenPublisher theme instead.</li><li><strong>Row Limit &amp; Fit Width to Page Margins:</strong> Trim stray blank outer rows/columns automatically, cap huge spreadsheets cleanly (<code>First 25 / 50 / 100</code>), and size the table to fit your page margins as a fully editable OpenPublisher table.</li></ul>'
+                }
+            ]
+        },
+
+        'paper-nets': {
+            title: 'Paper Engineering & 3D Nets Help',
+            buttonTitle: 'Paper Engineering & 3D Nets Help',
+            topics: [
+                {
+                    id: 'models-and-scale',
+                    title: '6 Parametric 3D Models & True-to-Scale Printing',
+                    body: '<p>Build exact, print-ready unfolded die-cut templates in <strong>millimeters (<code>mm</code>)</strong> or <strong>inches (<code>in</code>)</strong>:</p><ul><li><strong>6 Craft Models:</strong> Choose from <em>Tuck-Top Box</em>, <em>Gift Envelope</em>, <em>Table Tent</em> (with upside-down back face guide so both sides read upright when folded), <em>Pyramid Tent</em>, <em>Keepsake Cube</em>, and <em>Hexagonal Box</em>.</li><li><strong>1:1 Physical Print Accuracy:</strong> Templates insert onto your page at exact physical 96 DPI scale with an optional <strong>50 mm Scale Check Bar</strong> so you can verify your printer is set to <em>100% / Actual Size</em> (not <em>Fit to Printable Area</em>).</li></ul>'
+                },
+                {
+                    id: 'fold-simulator-and-guides',
+                    title: '3D Fold Simulator, Artwork Guides & Cutting Machines',
+                    body: '<ul><li><strong>Live 3D Fold Preview:</strong> Switch to <strong>3D Fold Preview</strong> to drag the <strong>Fold (0% - 100%)</strong> slider, click <strong>Animate</strong>, and drag to orbit around your assembled 3D craft before printing.</li><li><strong>Decorating &amp; Hiding Guides:</strong> Use <strong>Show Face &amp; Glue Guides</strong> and <strong>Transparent (None)</strong> panel fill to position logos, patterns, and text over each face on the canvas, then double-click the net to uncheck guides before final printing if desired.</li><li><strong>Cricut, Silhouette &amp; Re-Editing:</strong> Click <strong>Download SVG</strong> to export pure vector cut and score paths for electronic cutting machines or laser cutters, or <strong>double-click</strong> any net on the page to adjust its dimensions anytime.</li></ul>'
+                }
+            ]
         }
     };
 
@@ -1457,6 +1491,9 @@
         '3d perspective & warp': 'perspective-warp',
         'find & replace': 'find-replace',
         'paper stock proofing': 'paper-stock-proofing',
+        'spreadsheet import assistant': 'spreadsheet-import',
+        'paper engineering & 3d nets': 'paper-nets',
+        'paper engineering & 3d nets studio': 'paper-nets',
         'insert custom table': 'tables',
         'styled tables': 'tables',
         'table borders': 'tables',

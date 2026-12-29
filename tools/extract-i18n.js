@@ -174,7 +174,16 @@ const BASE_PATTERNS = {
     'Error opening file: {0}': 'Error opening file: {0}',
     'Imported {0} pages ({1} text boxes, {2} tables, {3} images, {4} shapes)': 'Imported {0} pages ({1} text boxes, {2} tables, {3} images, {4} shapes)',
     'Rendering High-Res Image (Page {0})...': 'Rendering High-Res Image (Page {0})...',
-    'Extracting Editable Text (Page {0})...': 'Extracting Editable Text (Page {0})...'
+    'Extracting Editable Text (Page {0})...': 'Extracting Editable Text (Page {0})...',
+    '{0} rows x {1} columns': '{0} rows x {1} columns',
+    'Previewing first {0} of {1} rows': 'Previewing first {0} of {1} rows',
+    'Inserting {0} rows x {1} columns': 'Inserting {0} rows x {1} columns',
+    'Imported table ({0} rows x {1} columns)': 'Imported table ({0} rows x {1} columns)',
+    'Fits on current page ({0})': 'Fits on current page ({0})',
+    'Auto-fitted ({0}%) to {1}': 'Auto-fitted ({0}%) to {1}',
+    'Exceeds {0} page': 'Exceeds {0} page',
+    'Inserted 3D paper net ({0} x {1} mm)': 'Inserted 3D paper net ({0} x {1} mm)',
+    'Updated 3D paper net ({0} x {1} mm)': 'Updated 3D paper net ({0} x {1} mm)'
 };
 
 const HTML_ENTITIES = {
