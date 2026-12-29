@@ -1495,6 +1495,23 @@
                     body: '<ul><li><strong>12 Vector Badge Pairs &amp; 4 Wall Styles:</strong> Add printable Start -&gt; Finish icons (such as <em>Mouse -&gt; Cheese</em>, <em>Bee -&gt; Flower</em>, <em>Rocket -&gt; Planet</em>, or <em>Pirate -&gt; Treasure</em>) and style walls in <em>Crisp Square</em>, <em>Smooth Rounded</em>, <em>Architectural Double</em>, or <em>Bold Kids Paths</em>.</li><li><strong>Live Solution, Answer Key Page &amp; Re-Editing:</strong> Toggle <strong>Show Solution Path</strong> live, check <strong>Create Answer Key on New Page</strong> to generate a matching solved sheet automatically, export via <strong>Download SVG</strong>, or <strong>double-click</strong> any inserted maze on the canvas to edit it later.</li></ul>'
                 }
             ]
+        },
+
+        'sudoku-math': {
+            title: 'Sudoku & Math Studio Help',
+            buttonTitle: 'Sudoku & Math Studio Help',
+            topics: [
+                {
+                    id: 'sudoku-variants-and-symbols',
+                    title: '5 Verified Sudoku Variants, Kids Symbol Themes & Multi-Puzzle Sheets',
+                    body: '<p>Create 100% offline, pure-vector logic puzzles tailored for classrooms, puzzle books, newsletters, and family activity sheets:</p><ul><li><strong>5 Grid Variants &amp; 5 Difficulty Levels:</strong> Choose <em>Kids 4x4</em>, <em>Junior 6x6</em>, <em>Classic 9x9</em>, <em>Diagonal X-Sudoku</em> (where both shaded main diagonals also contain 1-9 without repeats), or <em>Giant 16x16</em> across 5 difficulty presets from <em>Kids Easy</em> to <em>Expert</em>.</li><li><strong>6 Printable Symbol Themes &amp; Multi-Puzzle Layouts:</strong> Render grids with <em>Classic Numbers</em>, <em>Letters (A-P)</em>, <em>Geometric Shapes</em>, <em>Fruits &amp; Treats</em>, <em>Cute Animals</em>, or <em>Space Icons</em> (complete with an automatic bottom <strong>Symbol Key</strong> strip), and pack <strong>1 Large Puzzle</strong>, <strong>2 Puzzles per Sheet</strong>, or <strong>4 Mini Puzzles (2x2)</strong> onto a single page.</li></ul>'
+                },
+                {
+                    id: 'math-squares-calcudoku-and-answers',
+                    title: 'Math Crossword Squares, Calcudoku Cages & Instant Answer Keys',
+                    body: '<ul><li><strong>Math Crossword Square (3x3 to 5x5):</strong> Builds exact-integer horizontal and vertical arithmetic equations evaluated left-to-right and top-to-bottom across <em>Addition</em>, <em>Add &amp; Subtract</em>, <em>Multiply &amp; Divide</em>, or <em>All Operations</em> with zero fractions or negative totals.</li><li><strong>Calcudoku Cages (4x4 to 6x6):</strong> Partitions a valid Latin square into bold polyomino cages with top-left target clues (such as <code>12x</code>, <code>7+</code>, <code>2-</code>, or <code>3÷</code>).</li><li><strong>Live Solution, Page 2 Answer Key &amp; Re-Editing:</strong> Toggle <strong>Show Solution</strong> live, keep <strong>Create Answer Key on New Page</strong> enabled to place the unsolved puzzle on Page 1 and the solved Answer Key on Page 2, export via <strong>Download SVG</strong>, or <strong>double-click</strong> any puzzle on the canvas to update it.</li></ul>'
+                }
+            ]
         }
     };
 
@@ -1531,6 +1548,9 @@
         'coloring book & mandala studio': 'coloring-mandala',
         'parametric maze architect': 'maze-architect',
         'maze architect': 'maze-architect',
+        'sudoku & math puzzle studio': 'sudoku-math',
+        'sudoku & math studio': 'sudoku-math',
+        'sudoku & math': 'sudoku-math',
         'insert custom table': 'tables',
         'styled tables': 'tables',
         'table borders': 'tables',
