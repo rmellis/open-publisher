@@ -1,5 +1,5 @@
 /**
- * OpenPublisher - Non-Blocking Find & Replace Studio (v5.33.6)
+ * OpenPublisher - Non-Blocking Find & Replace Studio (v5.33.7)
  * Zero-dependency floating Find & Replace dialog with multi-page TreeWalker search,
  * non-destructive local paper highlight overlay (zero DOM mutation), Unicode-aware
  * Whole Word matching, formatting-preserving Replace / Replace All, linked text box

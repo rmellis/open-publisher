@@ -1,4 +1,4 @@
-// OpenPublisher - Coloring Book Page Converter & Stained Glass / Mandala Studio (v5.33.6)
+// OpenPublisher - Coloring Book Page Converter & Stained Glass / Mandala Studio (v5.33.7)
 // Two-mode 100% offline creative studio:
 //   Mode A: Photo / Artwork to Coloring Book Page Converter (Clean Outlines, Bold Kids, Pencil Sketch, Stained Glass Mosaic)
 //   Mode B: Parametric Stained Glass & Mandala Generator (Pure Vector SVG with 5 symmetrical styles)

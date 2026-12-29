@@ -836,6 +836,8 @@ function serializeElementNode(el, offsetX = 0) {
             attr.name === 'data-maze-config' ||
             attr.name === 'data-sudoku-math' ||
             attr.name === 'data-sudoku-config' ||
+            attr.name === 'data-tournament-bracket' ||
+            attr.name === 'data-bracket-config' ||
             attr.name.startsWith('data-picture-frame') ||
             attr.name.startsWith('data-frame-') ||
             attr.name === 'data-toc-box' ||

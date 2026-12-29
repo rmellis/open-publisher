@@ -4,7 +4,7 @@ window.isCompositeSvgElement = function(el) {
         (el.getAttribute && el.getAttribute('data-composite-svg') === 'true')) {
         return true;
     }
-    if (el.hasAttribute && (el.hasAttribute('data-shape-id') || el.hasAttribute('data-shape-name') || el.hasAttribute('data-maze-architect') || el.hasAttribute('data-sudoku-math') || el.hasAttribute('data-coloring-studio') || el.hasAttribute('data-paper-net'))) {
+    if (el.hasAttribute && (el.hasAttribute('data-shape-id') || el.hasAttribute('data-shape-name') || el.hasAttribute('data-maze-architect') || el.hasAttribute('data-sudoku-math') || el.hasAttribute('data-tournament-bracket') || el.hasAttribute('data-coloring-studio') || el.hasAttribute('data-paper-net'))) {
         return false;
     }
     const content = el.querySelector('.element-content') || el;

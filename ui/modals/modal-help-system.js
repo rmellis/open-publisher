@@ -1512,6 +1512,23 @@
                     body: '<ul><li><strong>Math Crossword Square (3x3 to 5x5):</strong> Builds exact-integer horizontal and vertical arithmetic equations evaluated left-to-right and top-to-bottom across <em>Addition</em>, <em>Add &amp; Subtract</em>, <em>Multiply &amp; Divide</em>, or <em>All Operations</em> with zero fractions or negative totals.</li><li><strong>Calcudoku Cages (4x4 to 6x6):</strong> Partitions a valid Latin square into bold polyomino cages with top-left target clues (such as <code>12x</code>, <code>7+</code>, <code>2-</code>, or <code>3÷</code>).</li><li><strong>Live Solution, Page 2 Answer Key &amp; Re-Editing:</strong> Toggle <strong>Show Solution</strong> live, keep <strong>Create Answer Key on New Page</strong> enabled to place the unsolved puzzle on Page 1 and the solved Answer Key on Page 2, export via <strong>Download SVG</strong>, or <strong>double-click</strong> any puzzle on the canvas to update it.</li></ul>'
                 }
             ]
+        },
+
+        'tournament-bracket': {
+            title: 'Tournament Bracket Builder Help',
+            buttonTitle: 'Tournament Bracket Builder Help',
+            topics: [
+                {
+                    id: 'formats-seeding-and-rosters',
+                    title: '4 Tournament Formats, Balanced Seeding & Auto-BYEs',
+                    body: '<p>Design crisp, print-ready vector brackets offline for school sports days, esports cups, trivia nights, and community competitions:</p><ul><li><strong>4 Formats &amp; Up to 32 Teams:</strong> Pick <em>Single Elimination</em>, <em>Split Championship</em> (symmetrical left/right wings converging on a grand center Final), <em>Single + 3rd Place</em> (dedicated bronze consolation match), or <em>Double Elimination</em> (Winners + Losers brackets feeding into the Grand Final, up to 16 teams).</li><li><strong>Balanced Seeding, Rosters &amp; BYEs:</strong> Paste participant names one per line, click <strong>Shuffle Seeds</strong>, pick from 5 Quick Sample Rosters, or switch on <strong>Leave Slots Blank (Printable Fill-In)</strong>. Top seeds automatically receive <em>BYE</em> pairings whenever fewer teams than slots are entered.</li></ul>'
+                },
+                {
+                    id: 'styling-print-and-reedit',
+                    title: 'Visual Styles, Connectors, Landscape / Portrait & Re-Editing',
+                    body: '<ul><li><strong>4 Visual Styles &amp; 3 Connectors:</strong> Choose <em>Classic Print</em>, <em>Sports Broadcast</em>, <em>Modern Rounded</em>, or photocopier-friendly <em>Minimal Line Art</em>, paired with <em>Crisp Orthogonal</em>, <em>Rounded Elbows</em>, or <em>Smooth Curved</em> connector lines.</li><li><strong>Print Customization &amp; Re-Editing:</strong> Switch between <strong>Landscape</strong> and <strong>Portrait</strong> posters, toggle Round Headers, Seed Numbers, Score Boxes, Match Numbers, and Trophy Title Banners, export via <strong>Download SVG</strong>, or <strong>double-click</strong> any bracket on your page to edit it later.</li></ul>'
+                }
+            ]
         }
     };
 
@@ -1551,6 +1568,8 @@
         'sudoku & math puzzle studio': 'sudoku-math',
         'sudoku & math studio': 'sudoku-math',
         'sudoku & math': 'sudoku-math',
+        'tournament bracket builder': 'tournament-bracket',
+        'tournament bracket': 'tournament-bracket',
         'insert custom table': 'tables',
         'styled tables': 'tables',
         'table borders': 'tables',

@@ -195,7 +195,15 @@ const BASE_PATTERNS = {
     'Vector SVG - {0}': 'Vector SVG - {0}',
     'Pure Vector SVG ({0} x {1})': 'Pure Vector SVG ({0} x {1})',
     'Puzzle #{0}': 'Puzzle #{0}',
-    'Puzzle inserted! Answer Key created on Page {0}.': 'Puzzle inserted! Answer Key created on Page {0}.'
+    'Puzzle inserted! Answer Key created on Page {0}.': 'Puzzle inserted! Answer Key created on Page {0}.',
+    '{0} Teams': '{0} Teams',
+    'Round {0}': 'Round {0}',
+    'Winners R{0}': 'Winners R{0}',
+    'Losers R{0}': 'Losers R{0}',
+    'Blank ({0} Slots)': 'Blank ({0} Slots)',
+    '{0} / {1} ({2} BYE)': '{0} / {1} ({2} BYE)',
+    '{0} / {1}': '{0} / {1}',
+    'Vector SVG - {0} Teams - {1} Matches': 'Vector SVG - {0} Teams - {1} Matches'
 };
 
 const HTML_ENTITIES = {
@@ -348,7 +356,7 @@ function isValidUiPhrase(raw, knownFonts) {
     if (/^#[0-9a-f]{3,8}$/i.test(s)) return false;
 
     // FontAwesome / CSS class lists or camelCase / snake_case identifiers
-    if (/^(?:fa[srldb]?|fa-[a-z0-9-]+|op-[a-z0-9-]+|vf-[a-z0-9-]+|pub-[a-z0-9-]+|cm-[a-z0-9-]+|mz-[a-z0-9-]+|sm-[a-z0-9-]+|tool-btn|custom-dialog|btn-primary|btn-secondary)(?:\s+[a-z0-9_-]+)*$/i.test(s)) return false;
+    if (/^(?:fa[srldb]?|fa-[a-z0-9-]+|op-[a-z0-9-]+|vf-[a-z0-9-]+|pub-[a-z0-9-]+|cm-[a-z0-9-]+|mz-[a-z0-9-]+|sm-[a-z0-9-]+|tb-[a-z0-9-]+|tool-btn|custom-dialog|btn-primary|btn-secondary)(?:\s+[a-z0-9_-]+)*$/i.test(s)) return false;
     if (!/\s/.test(s)) {
         if (lower === 'minutes') return true;
         // Single token: keep only TitleCase or ALLCAPS human words (e.g. "File", "Home", "Ready", "OK", "TOC", "Placement:", "Hex:")
