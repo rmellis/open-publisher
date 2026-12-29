@@ -832,6 +832,8 @@ function serializeElementNode(el, offsetX = 0) {
             attr.name === 'data-paper-net-config' ||
             attr.name === 'data-coloring-studio' ||
             attr.name === 'data-coloring-config' ||
+            attr.name === 'data-maze-architect' ||
+            attr.name === 'data-maze-config' ||
             attr.name.startsWith('data-picture-frame') ||
             attr.name.startsWith('data-frame-') ||
             attr.name === 'data-toc-box' ||

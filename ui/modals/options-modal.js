@@ -1041,7 +1041,7 @@ window.showOptionsModal = function(initialTab) {
     const snapToGuides = localStorage.getItem('opub_snap_to_guides') !== 'false';
     const useClassicCursors = localStorage.getItem('opub_classic_cursors') !== 'false';
     const lockImageRatio = (typeof window.getDefaultImageLockRatio === 'function') ? window.getDefaultImageLockRatio() : (localStorage.getItem('op_default_lock_image_ratio') !== 'false');
-    const tr = (s) => (typeof window.t === 'function' ? window.t(s) : s);
+    const tr = (s) => (window.OPI18n && typeof window.OPI18n.t === 'function' ? window.OPI18n.t(s) : (typeof window.t === 'function' ? window.t(s) : s));
     const autorecoverEnabled = localStorage.getItem('opub_autorecover_enabled') !== 'false';
     const autorecoverInterval = localStorage.getItem('opub_autorecover_interval') || '10';
     const confirmExit = localStorage.getItem('opub_confirm_exit') !== 'false';
@@ -1332,10 +1332,8 @@ window.showOptionsModal = function(initialTab) {
                     <div style="display: flex; align-items: flex-start; gap: 12px; background: rgba(0, 118, 112, 0.08); border: 1px solid var(--ui-theme-color); border-radius: 6px; padding: 12px 14px; margin-bottom: 16px;">
                         <i class="fas fa-desktop" style="color: var(--ui-theme-color); font-size: 20px; margin-top: 2px;"></i>
                         <div>
-                            <strong style="display: block; font-size: 13px; margin-bottom: 3px;">Desktop Application Mode (Installed App)</strong>
-                            <p style="font-size: 11px; opacity: 0.85; margin: 0; line-height: 1.4;">
-                                You are running Open Publisher as an installed native application. Automatic background recovery, disk backups, exit confirmation, and save notifications are managed natively by the desktop shell to prevent duplicate prompts and double notifications.
-                            </p>
+                            <strong style="display: block; font-size: 13px; margin-bottom: 3px;">${_optEscapeHtml(tr('Desktop Application Mode (Installed App)'))}</strong>
+                            <p style="font-size: 11px; opacity: 0.85; margin: 0; line-height: 1.4;">${_optEscapeHtml(tr('You are running Open Publisher as an installed native application. Automatic background recovery, disk backups, exit confirmation, and save notifications are managed natively by the desktop shell to prevent duplicate prompts and double notifications.'))}</p>
                         </div>
                     </div>
 
@@ -1363,11 +1361,11 @@ window.showOptionsModal = function(initialTab) {
                     <strong style="${sectionHeadingStyle}">Save documents</strong>
                     <label style="${labelStyle}">
                         <input type="checkbox" id="opt-autorecover" ${autorecoverEnabled ? 'checked' : ''} style="${checkboxStyle}">
-                        Save AutoRecover information every 
+                        ${_optEscapeHtml(tr('Save AutoRecover information every'))} 
                         <input type="number" id="opt-autorecover-interval" min="1" max="120" value="${_optEscapeHtml(autorecoverInterval)}" style="width: 45px; margin: 0 6px; padding: 2px 4px; border: 1px solid var(--ui-border, #ccc); border-radius: 3px; background: var(--ui-bg, #fff); color: var(--ui-text, #222); text-align: center;"> 
-                        minutes
+                        ${_optEscapeHtml(tr('minutes'))}
                     </label>
-                    <p style="${subtextStyle}">Automatically saves background publication snapshots to localStorage for disaster recovery.</p>
+                    <p style="${subtextStyle}">${_optEscapeHtml(tr('Automatically saves background publication snapshots to localStorage for disaster recovery.'))}</p>
 
                     <label style="${labelStyle}">
                         <input type="checkbox" id="opt-confirm-exit" ${confirmExit ? 'checked' : ''} style="${checkboxStyle}">

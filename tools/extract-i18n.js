@@ -185,7 +185,10 @@ const BASE_PATTERNS = {
     'Inserted 3D paper net ({0} x {1} mm)': 'Inserted 3D paper net ({0} x {1} mm)',
     'Updated 3D paper net ({0} x {1} mm)': 'Updated 3D paper net ({0} x {1} mm)',
     '{0}-Fold': '{0}-Fold',
-    'Vector SVG - {0}-Fold': 'Vector SVG - {0}-Fold'
+    'Vector SVG - {0}-Fold': 'Vector SVG - {0}-Fold',
+    'Vector SVG - {0} Steps': 'Vector SVG - {0} Steps',
+    '{0} Cells - Pure Vector SVG (800 x 800)': '{0} Cells - Pure Vector SVG (800 x 800)',
+    'Maze inserted! Answer Key created on Page {0}.': 'Maze inserted! Answer Key created on Page {0}.'
 };
 
 const HTML_ENTITIES = {
@@ -303,7 +306,7 @@ function categorizeSourceFile(relPath) {
 function isValidUiPhrase(raw, knownFonts) {
     const s = normalizePhraseKey(raw);
     const isIndexedRich = /<\d+>[\s\S]*?<\/\d+>/.test(s);
-    const maxLen = isIndexedRich ? 600 : 220;
+    const maxLen = isIndexedRich ? 600 : 300;
     if (!s || s.length < 2 || s.length > maxLen) return false;
 
     const plainForCheck = isIndexedRich ? s.replace(/<\/?\d+>/g, '') : s;
@@ -330,7 +333,7 @@ function isValidUiPhrase(raw, knownFonts) {
     if (/^>\s*System/i.test(s)) return false;
     if (/[{}]/.test(s)) return false;
     if (/;/.test(s) && (/:/.test(s) || !/\([^()]*;\s+[a-z][^()]*\)/.test(s))) return false;
-    if (/\$\{|\b(?:function\s+[a-zA-Z_$(]|(?:const|let|var)\s+[a-zA-Z_$]\w*\s*=|typeof\s+[a-zA-Z_$]|window\.|document\.|state\.|localStorage|querySelector|getElementById|addEventListener|classList|setAttribute|getAttribute|parseFloat|parseInt)\b/.test(s)) return false;
+    if (/\$\{|\b(?:function\s+[a-zA-Z_$(]|(?:const|let|var)\s+[a-zA-Z_$]\w*\s*=|typeof\s+[a-zA-Z_$]|window\.|document\.|state\.|localStorage\.|querySelector|getElementById|addEventListener|classList|setAttribute|getAttribute|parseFloat|parseInt)\b/.test(s)) return false;
     if (/===|!==|=>|\|\||&&/.test(s)) return false;
     if (/\b(?:px|em|rem|vh|vw|deg|ms|s)\s*!important\b/i.test(s)) return false;
     if (/^(?:display|position|margin|padding|border|background|color|width|height|font-size|font-family|line-height|z-index|transform|transition|opacity|overflow|flex|grid|align-items|justify-content|box-shadow|text-align|cursor|pointer-events|user-select|white-space)\s*:/i.test(s)) return false;
@@ -340,6 +343,7 @@ function isValidUiPhrase(raw, knownFonts) {
     // FontAwesome / CSS class lists or camelCase / snake_case identifiers
     if (/^(?:fa[srldb]?|fa-[a-z0-9-]+|op-[a-z0-9-]+|vf-[a-z0-9-]+|pub-[a-z0-9-]+|cm-[a-z0-9-]+|tool-btn|custom-dialog|btn-primary|btn-secondary)(?:\s+[a-z0-9_-]+)*$/i.test(s)) return false;
     if (!/\s/.test(s)) {
+        if (lower === 'minutes') return true;
         // Single token: keep only TitleCase or ALLCAPS human words (e.g. "File", "Home", "Ready", "OK", "TOC", "Placement:", "Hex:")
         if (/^[a-z]/.test(s)) return false; // camelCase or lowercase identifier/tag/event
         const sNoTrailColon = s.endsWith(':') ? s.slice(0, -1) : s;

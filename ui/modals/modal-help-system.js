@@ -1478,6 +1478,23 @@
                     body: '<ul><li><strong>12 Pure-Vector Styles &amp; Quick Presets:</strong> Pick a 1-click <strong>Quick Preset</strong> or generate infinite-resolution SVG coloring sheets across 12 engines (<em>Lotus Mandala</em>, <em>Rose Window</em>, <em>Geometric Starburst</em>, <em>Kaleidoscope Tile</em>, <em>Floral Wreath</em>, <em>Celtic Medallion</em>, <em>Solar Medallion</em>, <em>Art Deco Glass</em>, <em>Crystal Snowflake</em>, <em>Moroccan Zellige</em>, <em>Butterfly Garden</em>, and <em>Ocean Shell Ring</em>).</li><li><strong>8 Outer Frames, Seeds &amp; Re-Editing:</strong> Customize symmetry folds (<code>6-Fold</code> to <code>24-Fold</code>), ring complexity (<code>3-7</code>), 8 outer frame shapes (Circle, Square, Gothic Arch, Hexagon, Octagon, Diamond, Heart, Scalloped Medallion), and ink color, click <strong>Randomize</strong> for new designs, export via <strong>Download SVG</strong>, or <strong>double-click</strong> any inserted coloring page on the canvas to tweak it later.</li></ul>'
                 }
             ]
+        },
+
+        'maze-architect': {
+            title: 'Parametric Maze Architect Help',
+            buttonTitle: 'Parametric Maze Architect Help',
+            topics: [
+                {
+                    id: 'topologies-and-algorithms',
+                    title: '14 Maze Topologies, Silhouette Masks & Carving Styles',
+                    body: '<p>Generate 100% connected, guaranteed-solvable pure-vector SVG mazes offline in your browser:</p><ul><li><strong>4 True Graph Topologies &amp; 10 Shaped Masks:</strong> Choose <em>Classic Grid</em>, <em>Circular Polar</em> (outer rim into the central hub), <em>Hex Honeycomb</em> (6-neighbor cells), or <em>Triangular Delta</em> (3-neighbor cells), or pick from 10 connected silhouette masks (<em>Heart</em>, <em>5-Point Star</em>, <em>Diamond</em>, <em>Pine Tree</em>, <em>Castle Tower</em>, <em>Space Rocket</em>, <em>Royal Crown</em>, <em>Playful Cat</em>, <em>Butterfly</em>, and <em>Cozy House</em>).</li><li><strong>3 Carving Engines &amp; 5 Difficulty Levels:</strong> Switch between <em>Winding Corridors</em> (Recursive Backtracker), <em>Branching Labyrinth</em> (Growing Tree), and <em>Tricky Dead-Ends</em> (Randomized Prim\'s) from <em>Kids Easy</em> to <em>Master</em> with reproducible seeds.</li></ul>'
+                },
+                {
+                    id: 'themes-styling-and-answer-key',
+                    title: 'Start / Finish Themes, Wall Styles & Instant Answer Keys',
+                    body: '<ul><li><strong>12 Vector Badge Pairs &amp; 4 Wall Styles:</strong> Add printable Start -&gt; Finish icons (such as <em>Mouse -&gt; Cheese</em>, <em>Bee -&gt; Flower</em>, <em>Rocket -&gt; Planet</em>, or <em>Pirate -&gt; Treasure</em>) and style walls in <em>Crisp Square</em>, <em>Smooth Rounded</em>, <em>Architectural Double</em>, or <em>Bold Kids Paths</em>.</li><li><strong>Live Solution, Answer Key Page &amp; Re-Editing:</strong> Toggle <strong>Show Solution Path</strong> live, check <strong>Create Answer Key on New Page</strong> to generate a matching solved sheet automatically, export via <strong>Download SVG</strong>, or <strong>double-click</strong> any inserted maze on the canvas to edit it later.</li></ul>'
+                }
+            ]
         }
     };
 
@@ -1512,6 +1529,8 @@
         'paper engineering & 3d nets': 'paper-nets',
         'paper engineering & 3d nets studio': 'paper-nets',
         'coloring book & mandala studio': 'coloring-mandala',
+        'parametric maze architect': 'maze-architect',
+        'maze architect': 'maze-architect',
         'insert custom table': 'tables',
         'styled tables': 'tables',
         'table borders': 'tables',
