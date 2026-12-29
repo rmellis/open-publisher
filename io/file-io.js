@@ -717,179 +717,70 @@ window.printCardSheet = function() {
     }
 };
 
-function uploadAndConvertDoc(file) {
+async function uploadAndConvertDoc(file) {
     if (typeof DashboardSystem !== 'undefined' && DashboardSystem && typeof DashboardSystem.close === 'function') {
         try { DashboardSystem.close(); } catch (e) {}
     }
-    
-    // --- 1. THE PRE-FLIGHT MENU ---
-    // Pauses the process to ask the user how they want to import
-    // --- 1. THE PRE-FLIGHT MENU (NARROW-OPTIMIZED UI) ---
-    const promptHtml = `
-        <style>
-            /* Fluid container that respects the parent's width */
-            .op-import-modal { 
-                font-family: 'Segoe UI', Roboto, Helvetica, sans-serif; 
-                color: #334155; 
-                text-align: left; 
-                padding: 0; 
-                width: 100%; 
-                box-sizing: border-box; 
-            }
-            .op-import-modal p { margin-top: 0; font-size: 13px; margin-bottom: 12px; font-weight: 500; }
-            
-            /* Fluid Cards */
-            .op-import-card {
-                display: block; 
-                padding: 10px;
-                border: 2px solid #e2e8f0; 
-                border-radius: 8px; 
-                margin-bottom: 10px;
-                cursor: pointer; 
-                transition: all 0.2s ease; 
-                background: #ffffff;
-                width: 100%; 
-                box-sizing: border-box; /* Crucial: stops borders/padding from adding to the width */
-            }
-            .op-import-card:hover { border-color: #94a3b8; background: #f8fafc; }
-            .op-import-card:has(input:checked) { border-color: #0ea5e9; background: #f0f9ff; }
-            
-            .op-import-card.safe-mode { border-color: #fde68a; background: #fffbeb; }
-            .op-import-card.safe-mode:hover { border-color: #fcd34d; background: #fef3c7; }
-            .op-import-card.safe-mode:has(input:checked) { border-color: #f59e0b; background: #fef3c7; }
 
-            /* Header Row */
-            .op-card-header { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+    const tr = (str, params) => (window.OPI18n && typeof window.OPI18n.t === 'function')
+        ? window.OPI18n.t(str, params)
+        : str;
 
-            .op-import-card input[type="radio"] {
-                width: 16px; height: 16px; margin: 0; cursor: pointer; accent-color: #0ea5e9; flex-shrink: 0;
-            }
-            .op-import-card.safe-mode input[type="radio"] { accent-color: #d97706; }
+    const fileName = String((file && file.name) || '').trim();
+    const isDocxExt = /\.docx$/i.test(fileName);
+    const hasDocxEngine = !!(window.OpenPubDocxImporter && typeof window.OpenPubDocxImporter.isDocxZipFile === 'function');
+    const isDocxZip = (isDocxExt && hasDocxEngine)
+        ? await window.OpenPubDocxImporter.isDocxZipFile(file)
+        : false;
+    const isOffline = (typeof navigator !== 'undefined' && navigator.onLine === false);
 
-            .op-import-icon {
-                display: flex; align-items: center; justify-content: center;
-                width: 28px; height: 28px; border-radius: 6px; font-size: 13px; flex-shrink: 0;
-            }
-            .icon-edit { background: #e0f2fe; color: #0284c7; }
-            .icon-safe { background: #fef3c7; color: #d97706; }
-
-            .op-import-title { font-weight: 600; font-size: 13px; color: #0f172a; line-height: 1.2; }
-            .title-safe { color: #92400e; }
-
-            /* Description that wraps safely */
-            .op-import-desc { 
-                font-size: 11.5px; 
-                color: #64748b; 
-                line-height: 1.4; 
-                margin-left: 24px; 
-                display: block;
-                white-space: normal; /* Forces text to wrap instead of pushing out the side */
-            }
-            .desc-safe { color: #92400e; }
-
-            /* Fluid Buttons */
-            .op-import-actions { display: flex; gap: 8px; margin-top: 15px; width: 100%; box-sizing: border-box; }
-            .op-btn {
-                flex: 1; padding: 8px 0; border-radius: 6px; font-weight: 600; font-size: 12.5px;
-                cursor: pointer; transition: all 0.2s; border: none; outline: none; text-align: center;
-            }
-            .op-btn-cancel { background: #f1f5f9; color: #475569; }
-            .op-btn-cancel:hover { background: #e2e8f0; color: #0f172a; }
-            .op-btn-start { background: #0ea5e9; color: white; }
-            .op-btn-start:hover { background: #0284c7; }
-        </style>
-
-        <div class="op-import-modal">
-            <p>Select how to process this document:</p>
-
-            <label class="op-import-card">
-                <div class="op-card-header">
-                    <input type="radio" name="importMode" id="mode-editable" value="editable" checked>
-                    <div class="op-import-icon icon-edit"><i class="fas fa-file-signature"></i></div>
-                    <span class="op-import-title">Editable Text Mode</span>
-                </div>
-                <span class="op-import-desc">Extracts text and layout. Best for standard files that you need to edit.</span>
-            </label>
-
-            <label class="op-import-card safe-mode">
-                <div class="op-card-header">
-                    <input type="radio" name="importMode" id="mode-image" value="image">
-                    <div class="op-import-icon icon-safe"><i class="fas fa-file-image"></i></div>
-                    <span class="op-import-title title-safe">Flattened Image Mode</span>
-                </div>
-                <span class="op-import-desc desc-safe">Converts the document to a high-res, uneditable image. 100% accurate layout.</span>
-            </label>
-
-            <div class="op-import-actions">
-                <button id="btn-cancel-import" class="op-btn op-btn-cancel">Cancel</button>
-                <button id="btn-start-import" class="op-btn op-btn-start"><i class="fas fa-cloud-upload-alt" style="margin-right:6px;"></i>Start</button>
-            </div>
-        </div>
-    `;
-
-    DialogSystem.show('Import Options', promptHtml, null, true);
-    
-    // Safely expand the physical dialog window so our new cards fit perfectly!
-    setTimeout(() => {
-        const dialogContent = document.getElementById('custom-dialog-content');
-        if (dialogContent && dialogContent.parentElement) {
-            dialogContent.parentElement.style.width = '520px';
-            dialogContent.parentElement.style.maxWidth = '95vw';
-        }
-    }, 10);    
-    // Hide the default confirm button so we can use our custom ones
-    const defaultConfirm = document.getElementById('custom-dialog-confirm');
-    if (defaultConfirm) defaultConfirm.style.display = 'none';
-
-    // Bind Cancel Button
-    document.getElementById('btn-cancel-import').onclick = () => {
-        DialogSystem.close();
-    };
-
-    // Bind Start Button
-    document.getElementById('btn-start-import').onclick = () => {
-        // Lock in the user's choice BEFORE the server is ever contacted!
-        const isImageMode = document.getElementById('mode-image').checked;
-        
-        // --- 2. THE PROGRESS BAR ---
-        // Swap the UI to the progress bar now that the choice is made
+    const showImportProgressModal = (headingText, initialStatus) => {
         const progressHtml = `
-            <div style="text-align:center; padding: 10px;">
-                <p id="convert-status" style="margin-bottom:15px; font-weight:bold;">Processing Document...</p>
-                <div style="width:100%; background:#eee; border-radius:10px; overflow:hidden; height:10px;">
-                    <div id="convert-progress" style="width:0%; height:100%; background:var(--selection); transition: width 0.3s;"></div>
+            <div class="op-word-progress-wrap" style="text-align:center; padding: 10px 6px;">
+                <p id="convert-status" style="margin: 0 0 14px 0; font-weight: 600; font-size: 13px;">${initialStatus}</p>
+                <div style="width:100%; background: rgba(148, 163, 184, 0.24); border-radius: 999px; overflow: hidden; height: 10px;">
+                    <div id="convert-progress" style="width:4%; height:100%; background: var(--ui-theme-color, #007670); border-radius: 999px; transition: width 0.25s ease;"></div>
                 </div>
             </div>
         `;
-        
-        // CRASH FIX: Safely redraw the entire dialog using the native system
-        DialogSystem.show('Processing Document...', progressHtml, null, true);
+        DialogSystem.show(headingText, progressHtml, null, true);
+        const dlgBox = document.getElementById('custom-dialog-box');
+        if (dlgBox) {
+            dlgBox.style.width = '440px';
+            dlgBox.style.maxWidth = 'calc(100vw - 24px)';
+            const footer = dlgBox.querySelector('.custom-dialog-footer');
+            if (footer) footer.style.display = 'none';
+        }
         const newConfirm = document.getElementById('custom-dialog-confirm');
         if (newConfirm) newConfirm.style.display = 'none';
+    };
 
-        // --- 3. EXECUTE CONVERSION ---
+    const runCloudConversion = (isImageMode) => {
+        showImportProgressModal(tr('Processing Document...'), tr('Processing Document...'));
+
         const formData = new FormData();
-        formData.append('docFile', file); 
+        formData.append('docFile', file);
 
         const xhr = new XMLHttpRequest();
         const docEndpoint = window.OPENPUB_SERVER_URL
             ? `${window.OPENPUB_SERVER_URL.replace(/\/$/, '')}/api/convert-doc`
             : 'https://tank-til-wisdom-helicopter.trycloudflare.com/api/convert-doc';
-        xhr.open('POST', docEndpoint, true); 
+        xhr.open('POST', docEndpoint, true);
 
         xhr.upload.onprogress = function(e) {
             if (e.lengthComputable) {
-                const percentComplete = (e.loaded / e.total) * 40; 
+                const percentComplete = (e.loaded / e.total) * 40;
                 const progressBar = document.getElementById('convert-progress');
                 if (progressBar) progressBar.style.width = percentComplete + '%';
-                
+
                 if (percentComplete >= 40) {
                     const statusText = document.getElementById('convert-status');
-                    if (statusText) statusText.innerText = "Generating the layout...";
-                    
+                    if (statusText) statusText.innerText = tr('Generating the layout...');
+
                     let fakeProgress = 40;
+                    clearInterval(window.convertInterval);
                     window.convertInterval = setInterval(() => {
-                        if(fakeProgress < 75) {
+                        if (fakeProgress < 75) {
                             fakeProgress += 1;
                             const pb = document.getElementById('convert-progress');
                             if (pb) pb.style.width = fakeProgress + '%';
@@ -901,16 +792,16 @@ function uploadAndConvertDoc(file) {
 
         xhr.onload = async function() {
             clearInterval(window.convertInterval);
-            
+
             if (xhr.status === 200) {
                 const pb = document.getElementById('convert-progress');
                 if (pb) pb.style.width = '85%';
                 const statusText = document.getElementById('convert-status');
-                if (statusText) statusText.innerText = "Processing Mapping...";
-                
+                if (statusText) statusText.innerText = tr('Processing Mapping...');
+
                 try {
                     const data = JSON.parse(xhr.responseText);
-                    
+
                     const binaryString = window.atob(data.pdfData);
                     const binaryLen = binaryString.length;
                     const bytes = new Uint8Array(binaryLen);
@@ -919,7 +810,7 @@ function uploadAndConvertDoc(file) {
                     }
 
                     const pdf = await pdfjsLib.getDocument({ data: bytes }).promise;
-                    let opPages = [];
+                    const opPages = [];
 
                     let hasImages = false;
                     const ops = pdfjsLib.OPS || { paintJpegXObject: 82, paintImageXObject: 85, paintImageMaskXObject: 83 };
@@ -930,7 +821,7 @@ function uploadAndConvertDoc(file) {
                         const opList = await page.getOperatorList();
                         if (opList.fnArray.some(op => imageOps.includes(op))) {
                             hasImages = true;
-                            break; 
+                            break;
                         }
                     }
 
@@ -938,44 +829,39 @@ function uploadAndConvertDoc(file) {
                         const page = await pdf.getPage(pageNum);
                         const viewport = page.getViewport({ scale: 1.0 });
                         const ratio = 96 / 72;
-                        
+
                         const pageWidth = Math.round(viewport.width * ratio);
                         const pageHeight = Math.round(viewport.height * ratio);
 
                         let elements = [];
-                        let zIndexCounter = 10;
-                        
-                        // ==========================================
-                        // THE FORK IN THE ROAD (IMAGE vs EDITABLE)
-                        // ==========================================
+
                         if (isImageMode) {
-                            // OPTION A: FLATTENED IMAGE MODE
                             const status = document.getElementById('convert-status');
-                            if (status) status.innerText = `Rendering High-Res Image (Page ${pageNum})...`;
-                            
-                            const viewportImg = page.getViewport({ scale: 2.5 }); 
+                            if (status) status.innerText = tr('Rendering High-Res Image (Page {0})...', [pageNum]);
+
+                            const viewportImg = page.getViewport({ scale: 2.5 });
                             const canvas = document.createElement('canvas');
                             const ctx = canvas.getContext('2d');
-                            canvas.width = viewportImg.width; canvas.height = viewportImg.height;
+                            canvas.width = viewportImg.width;
+                            canvas.height = viewportImg.height;
                             await page.render({ canvasContext: ctx, viewport: viewportImg }).promise;
-                            
+
                             const imgDataUrl = canvas.toDataURL('image/jpeg', 0.95);
 
                             elements.push({
-                                left: "0px", top: "0px", width: "100%", height: "100%",
-                                transform: "none", zIndex: "1", type: "box", 
-                                innerHTML: "", imgSrc: imgDataUrl, clipPath: "", bg: "", cropMode: false,
-                                imgStyle: { width: "100%", height: "100%", position: "absolute", pointerEvents: "none" },
-                                scaleX: "1", scaleY: "1"
+                                left: '0px', top: '0px', width: '100%', height: '100%',
+                                transform: 'none', zIndex: '1', type: 'box',
+                                innerHTML: '', imgSrc: imgDataUrl, clipPath: '', bg: '', cropMode: false,
+                                imgStyle: { width: '100%', height: '100%', position: 'absolute', pointerEvents: 'none' },
+                                scaleX: '1', scaleY: '1'
                             });
-
                         } else {
-                            // OPTION B: EDITABLE TEXT MODE (OVERHAULED V2 PIPELINE)
                             const status = document.getElementById('convert-status');
-                            if (status) status.innerText = `Extracting Editable Text (Page ${pageNum})...`;
+                            if (status) status.innerText = tr('Extracting Editable Text (Page {0})...', [pageNum]);
 
                             const pageResult = await window.OpenPubImporter.processPdfPage(page, pageNum, {
                                 isPublisher: false,
+                                nativePdf: true,
                                 hasImages,
                                 structuredPage: (data.structuredPages && data.structuredPages[pageNum - 1]) || null
                             });
@@ -985,13 +871,13 @@ function uploadAndConvertDoc(file) {
                         opPages.push({
                             id: Date.now() + pageNum,
                             width: `${pageWidth}px`, height: `${pageHeight}px`,
-                            background: "#ffffff", elements: elements,
-                            header: "", footer: "", borderStyle: "none", thumb: ""
+                            background: '#ffffff', elements: elements,
+                            header: '', footer: '', borderStyle: 'none', thumb: ''
                         });
                     }
 
-                    const pb = document.getElementById('convert-progress');
-                    if (pb) pb.style.width = '100%';
+                    const pbDone = document.getElementById('convert-progress');
+                    if (pbDone) pbDone.style.width = '100%';
                     setTimeout(() => {
                         if (typeof window.notifyDesktopNewDocument === 'function') {
                             window.notifyDesktopNewDocument(true);
@@ -1008,33 +894,445 @@ function uploadAndConvertDoc(file) {
                         state.currentPageIndex = 0;
                         renderPage(state.pages[0]);
                         resetImportedDocumentUiState();
-                        
-                        updateSidebar();
-                        if(typeof updateThumbnails === 'function') updateThumbnails();
-                        if(typeof pushHistory === 'function') pushHistory(); 
-                        
-                        DialogSystem.close(); 
-                    }, 500);
 
-                } catch(err) {
+                        updateSidebar();
+                        if (typeof updateThumbnails === 'function') updateThumbnails();
+                        if (typeof pushHistory === 'function') pushHistory();
+
+                        DialogSystem.close();
+                    }, 400);
+                } catch (err) {
                     console.error(err);
                     DialogSystem.close();
-                    DialogSystem.alert('Error', "Failed to assemble layout from the Word document, if you are using CodePen, switch to https://openpublisher.app for pub, doc and docx support..");
+                    DialogSystem.alert(tr('Error'), tr('Failed to assemble layout from the Word document, if you are using CodePen, switch to https://openpublisher.app for pub, doc and docx support..'));
                 }
             } else {
                 DialogSystem.close();
-                DialogSystem.alert('Error', "I dont understand, I cannot process this Word file.");
+                DialogSystem.alert(tr('Error'), tr('I dont understand, I cannot process this Word file.'));
             }
         };
 
         xhr.onerror = function() {
             clearInterval(window.convertInterval);
             DialogSystem.close();
-            DialogSystem.alert('Error', "Could not reach the conversion server via cloudflare.");
+            DialogSystem.alert(tr('Error'), tr('Could not reach the conversion server via cloudflare.'));
         };
 
         xhr.send(formData);
     };
+
+    const runNativeDocxImport = async () => {
+        showImportProgressModal(tr('Importing Word Document...'), tr('Unpacking Word .docx archive...'));
+
+        try {
+            const result = await window.OpenPubDocxImporter.importDocxFile(file, (pct, msg) => {
+                const pb = document.getElementById('convert-progress');
+                if (pb && Number.isFinite(pct)) {
+                    pb.style.width = Math.max(5, Math.min(100, Math.round(pct))) + '%';
+                }
+                const st = document.getElementById('convert-status');
+                if (st && msg) st.innerText = msg;
+            });
+
+            if (typeof window.notifyDesktopNewDocument === 'function') {
+                window.notifyDesktopNewDocument(true);
+            }
+            const titleEl = document.getElementById('doc-title');
+            if (titleEl) titleEl.innerText = result.title;
+
+            state.pages = result.pages;
+            if (result.margins) {
+                state.margins = result.margins;
+                state.marginsDpi = 96;
+            }
+            state.hasMasterPage = false;
+            state.headersVisible = !!(result.stats && result.stats.headersFooters > 0);
+            state.showHeaderFooterOnFirstPage = true;
+            state.pageNumberFormat = 'page-n-of-total';
+            state.fontScheme = null;
+            state.history = [];
+            state.historyIndex = -1;
+            state.currentPageIndex = 0;
+
+            renderPage(state.pages[0]);
+            resetImportedDocumentUiState();
+            updateSidebar();
+            if (typeof updateThumbnails === 'function') updateThumbnails();
+            if (typeof pushHistory === 'function') pushHistory();
+
+            DialogSystem.close();
+
+            const st = result.stats || {};
+            const summaryMsg = tr(
+                'Imported {0} pages ({1} text boxes, {2} tables, {3} images, {4} shapes)',
+                [result.pages.length, st.textBoxes || 0, st.tables || 0, st.images || 0, st.shapes || 0]
+            );
+            const statusMsgEl = document.getElementById('status-msg');
+            if (statusMsgEl) statusMsgEl.innerText = summaryMsg;
+        } catch (err) {
+            console.warn('[OpenPubDocxImporter] Local .docx import failed:', err);
+            DialogSystem.close();
+            const fallbackBody = `
+                <div style="font-size:13px; line-height:1.5;">
+                    <p style="margin:0 0 10px 0;">${tr('This .docx file could not be unpacked locally (for example, it may use encryption, password protection, or non-standard XML packaging).')}</p>
+                    <p style="margin:0; opacity:0.85;">${tr('Would you like to convert it using OpenPublisher Cloud Conversion (OPUB-SRV) instead?')}</p>
+                </div>
+            `;
+            DialogSystem.show(
+                tr('Local .docx Import Unavailable'),
+                fallbackBody,
+                () => { setTimeout(() => runCloudConversion(false), 20); },
+                false,
+                tr('Try Cloud Conversion')
+            );
+        }
+    };
+
+    const offlineDocBannerHtml = (!isDocxZip && isOffline) ? `
+        <div class="op-import-offline-notice" role="status">
+            <i class="fas fa-wifi-slash" style="flex-shrink:0; margin-top:2px;"></i>
+            <span>${tr('Legacy .doc files require an internet connection for cloud conversion. Modern .docx, .opub, and .pdf files open 100% locally offline.')}</span>
+        </div>
+    ` : '';
+
+    const nativeDocxCardHtml = isDocxZip ? `
+        <label class="op-import-card">
+            <div class="op-card-header">
+                <input type="radio" name="importMode" id="mode-native" value="native" checked>
+                <div class="op-import-icon icon-native"><i class="fas fa-bolt"></i></div>
+                <span class="op-import-title">${tr('Native Editable Objects (Local / Offline)')}</span>
+                <span class="op-import-badge">${tr('Recommended')}</span>
+            </div>
+            <span class="op-import-desc">${tr('Unpacks text, tables, images, and shapes directly into editable OpenPublisher objects right in your browser. Instant and works offline.')}</span>
+        </label>
+    ` : '';
+
+    const promptHtml = `
+        <style>
+            .op-word-import-modal {
+                font-family: 'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, sans-serif;
+                color: #1e293b;
+                text-align: start;
+                padding: 2px 0 0 0;
+                width: 100%;
+                box-sizing: border-box;
+            }
+            .op-word-import-modal .op-import-lead {
+                margin: 0 0 12px 0;
+                font-size: 13px;
+                font-weight: 600;
+                color: #334155;
+            }
+            .op-word-import-modal .op-import-offline-notice {
+                display: flex;
+                align-items: flex-start;
+                gap: 9px;
+                padding: 9px 11px;
+                margin-bottom: 11px;
+                border-radius: 8px;
+                background: #fff7ed;
+                border: 1px solid #fdba74;
+                color: #9a3412;
+                font-size: 12px;
+                line-height: 1.45;
+            }
+            .op-word-import-modal .op-import-card {
+                display: block;
+                padding: 11px 12px;
+                border: 1.5px solid #dbe3ec;
+                border-radius: 9px;
+                margin-bottom: 10px;
+                cursor: pointer;
+                transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+                background: #ffffff;
+                width: 100%;
+                box-sizing: border-box;
+            }
+            .op-word-import-modal .op-import-card:hover {
+                border-color: #94a3b8;
+                background: #f8fafc;
+            }
+            .op-word-import-modal .op-import-card:has(input:checked) {
+                border-color: var(--ui-theme-color, #007670);
+                background: rgba(0, 118, 112, 0.055);
+                box-shadow: 0 0 0 1px var(--ui-theme-color, #007670);
+            }
+            .op-word-import-modal .op-import-card.safe-mode {
+                border-color: #fde68a;
+                background: #fffbeb;
+            }
+            .op-word-import-modal .op-import-card.safe-mode:hover {
+                border-color: #f59e0b;
+                background: #fef3c7;
+            }
+            .op-word-import-modal .op-import-card.safe-mode:has(input:checked) {
+                border-color: #d97706;
+                background: #fef3c7;
+                box-shadow: 0 0 0 1px #d97706;
+            }
+            .op-word-import-modal .op-card-header {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                margin-bottom: 4px;
+                flex-wrap: wrap;
+            }
+            .op-word-import-modal .op-import-card input[type="radio"] {
+                width: 16px;
+                height: 16px;
+                margin: 0;
+                cursor: pointer;
+                accent-color: var(--ui-theme-color, #007670);
+                flex-shrink: 0;
+            }
+            .op-word-import-modal .op-import-card.safe-mode input[type="radio"] {
+                accent-color: #d97706;
+            }
+            .op-word-import-modal .op-import-icon {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                width: 28px;
+                height: 28px;
+                border-radius: 7px;
+                font-size: 13px;
+                flex-shrink: 0;
+            }
+            .op-word-import-modal .icon-native {
+                background: rgba(0, 118, 112, 0.13);
+                color: var(--ui-theme-dark, #005a55);
+            }
+            .op-word-import-modal .icon-edit {
+                background: #e2e8f0;
+                color: #334155;
+            }
+            .op-word-import-modal .icon-safe {
+                background: #fef3c7;
+                color: #b45309;
+            }
+            .op-word-import-modal .op-import-title {
+                font-weight: 600;
+                font-size: 13px;
+                color: #0f172a;
+                line-height: 1.25;
+            }
+            .op-word-import-modal .title-safe {
+                color: #92400e;
+            }
+            .op-word-import-modal .op-import-badge {
+                display: inline-flex;
+                align-items: center;
+                padding: 2px 8px;
+                border-radius: 999px;
+                font-size: 10.5px;
+                font-weight: 700;
+                letter-spacing: 0.01em;
+                background: rgba(0, 118, 112, 0.13);
+                color: var(--ui-theme-dark, #005a55);
+                margin-inline-start: auto;
+            }
+            .op-word-import-modal .op-import-desc {
+                font-size: 11.5px;
+                color: #475569;
+                line-height: 1.45;
+                margin-inline-start: 24px;
+                display: block;
+                white-space: normal;
+            }
+            .op-word-import-modal .desc-safe {
+                color: #92400e;
+            }
+            .op-word-import-modal .op-import-actions {
+                display: flex;
+                gap: 8px;
+                margin-top: 14px;
+                width: 100%;
+                box-sizing: border-box;
+            }
+            .op-word-import-modal .op-btn {
+                flex: 1;
+                padding: 9px 12px;
+                border-radius: 8px;
+                font-weight: 600;
+                font-size: 12.5px;
+                cursor: pointer;
+                transition: filter 0.15s ease, background-color 0.15s ease;
+                border: 1px solid transparent;
+                outline: none;
+                text-align: center;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 6px;
+            }
+            .op-word-import-modal .op-btn-cancel {
+                background: #f1f5f9;
+                border-color: #cbd5e1;
+                color: #334155;
+            }
+            .op-word-import-modal .op-btn-cancel:hover {
+                background: #e2e8f0;
+                color: #0f172a;
+            }
+            .op-word-import-modal .op-btn-start {
+                background: var(--ui-theme-color, #007670);
+                color: #ffffff;
+            }
+            .op-word-import-modal .op-btn-start:hover {
+                background: var(--ui-theme-dark, #005a55);
+            }
+            body.bright-theme .op-word-import-modal .op-btn-start {
+                color: #111827;
+            }
+            body.dark-mode .op-word-import-modal {
+                color: #e2e8f0;
+            }
+            body.dark-mode .op-word-import-modal .op-import-lead {
+                color: #cbd5e1;
+            }
+            body.dark-mode .op-word-import-modal .op-import-offline-notice {
+                background: rgba(154, 52, 18, 0.24);
+                border-color: rgba(251, 146, 60, 0.45);
+                color: #fed7aa;
+            }
+            body.dark-mode .op-word-import-modal .op-import-card {
+                background: #1e2430;
+                border-color: #334155;
+            }
+            body.dark-mode .op-word-import-modal .op-import-card:hover {
+                background: #252d3b;
+                border-color: #475569;
+            }
+            body.dark-mode .op-word-import-modal .op-import-card:has(input:checked) {
+                border-color: var(--ui-theme-color, #2dd4bf);
+                background: rgba(20, 184, 166, 0.14);
+                box-shadow: 0 0 0 1px var(--ui-theme-color, #2dd4bf);
+            }
+            body.dark-mode .op-word-import-modal .op-import-card.safe-mode {
+                background: rgba(120, 53, 15, 0.22);
+                border-color: rgba(217, 119, 6, 0.45);
+            }
+            body.dark-mode .op-word-import-modal .op-import-card.safe-mode:hover,
+            body.dark-mode .op-word-import-modal .op-import-card.safe-mode:has(input:checked) {
+                background: rgba(146, 64, 14, 0.32);
+                border-color: #f59e0b;
+            }
+            body.dark-mode .op-word-import-modal .icon-native {
+                background: rgba(45, 212, 191, 0.18);
+                color: #5eead4;
+            }
+            body.dark-mode .op-word-import-modal .icon-edit {
+                background: #334155;
+                color: #e2e8f0;
+            }
+            body.dark-mode .op-word-import-modal .icon-safe {
+                background: rgba(245, 158, 11, 0.22);
+                color: #fbbf24;
+            }
+            body.dark-mode .op-word-import-modal .op-import-title {
+                color: #f1f5f9;
+            }
+            body.dark-mode .op-word-import-modal .title-safe {
+                color: #fde68a;
+            }
+            body.dark-mode .op-word-import-modal .op-import-badge {
+                background: rgba(45, 212, 191, 0.18);
+                color: #5eead4;
+            }
+            body.dark-mode .op-word-import-modal .op-import-desc {
+                color: #94a3b8;
+            }
+            body.dark-mode .op-word-import-modal .desc-safe {
+                color: #fcd34d;
+            }
+            body.dark-mode .op-word-import-modal .op-btn-cancel {
+                background: #252d3b;
+                border-color: #3f4a5c;
+                color: #e2e8f0;
+            }
+            body.dark-mode .op-word-import-modal .op-btn-cancel:hover {
+                background: #334155;
+                color: #ffffff;
+            }
+        </style>
+
+        <div class="op-word-import-modal">
+            <p class="op-import-lead">${tr('Select how to process this document:')}</p>
+            ${offlineDocBannerHtml}
+            ${nativeDocxCardHtml}
+
+            <label class="op-import-card">
+                <div class="op-card-header">
+                    <input type="radio" name="importMode" id="mode-cloud-editable" value="cloud-editable" ${!isDocxZip ? 'checked' : ''}>
+                    <div class="op-import-icon icon-edit"><i class="fas fa-file-signature"></i></div>
+                    <span class="op-import-title">${tr('Cloud Exact-Layout Text (OPUB-SRV)')}</span>
+                </div>
+                <span class="op-import-desc">${tr('Converts via the cloud server for complex Word layouts, then extracts editable text.')}</span>
+            </label>
+
+            <label class="op-import-card safe-mode">
+                <div class="op-card-header">
+                    <input type="radio" name="importMode" id="mode-image" value="image">
+                    <div class="op-import-icon icon-safe"><i class="fas fa-file-image"></i></div>
+                    <span class="op-import-title title-safe">${tr('Flattened Image Mode (OPUB-SRV)')}</span>
+                </div>
+                <span class="op-import-desc desc-safe">${tr('Converts each page to a high-resolution uneditable image for 100% locked visual layout.')}</span>
+            </label>
+
+            <div class="op-import-actions">
+                <button type="button" id="btn-cancel-import" class="op-btn op-btn-cancel">${tr('Cancel')}</button>
+                <button type="button" id="btn-start-import" class="op-btn op-btn-start">
+                    <i id="btn-start-import-icon" class="fas ${isDocxZip ? 'fa-bolt' : 'fa-cloud-upload-alt'}"></i>
+                    <span>${tr('Start')}</span>
+                </button>
+            </div>
+        </div>
+    `;
+
+    DialogSystem.show(tr('Import Options'), promptHtml, null, true);
+
+    const dlgBox = document.getElementById('custom-dialog-box');
+    if (dlgBox) {
+        dlgBox.style.width = '530px';
+        dlgBox.style.maxWidth = 'calc(100vw - 24px)';
+        const footer = dlgBox.querySelector('.custom-dialog-footer');
+        if (footer) footer.style.display = 'none';
+    }
+    const defaultConfirm = document.getElementById('custom-dialog-confirm');
+    if (defaultConfirm) defaultConfirm.style.display = 'none';
+
+    const syncStartBtnIcon = () => {
+        const iconEl = document.getElementById('btn-start-import-icon');
+        const nativeRadio = document.getElementById('mode-native');
+        if (iconEl) {
+            iconEl.className = (nativeRadio && nativeRadio.checked)
+                ? 'fas fa-bolt'
+                : 'fas fa-cloud-upload-alt';
+        }
+    };
+    document.querySelectorAll('.op-word-import-modal input[name="importMode"]').forEach(r => {
+        r.addEventListener('change', syncStartBtnIcon);
+    });
+
+    const cancelBtn = document.getElementById('btn-cancel-import');
+    if (cancelBtn) {
+        cancelBtn.onclick = () => {
+            DialogSystem.close();
+        };
+    }
+
+    const startBtn = document.getElementById('btn-start-import');
+    if (startBtn) {
+        startBtn.onclick = () => {
+            const nativeRadio = document.getElementById('mode-native');
+            const imageRadio = document.getElementById('mode-image');
+            if (nativeRadio && nativeRadio.checked) {
+                runNativeDocxImport();
+            } else {
+                runCloudConversion(!!(imageRadio && imageRadio.checked));
+            }
+        };
+    }
 }
 
 function uploadAndConvertExcel(file, fileName) {
@@ -6198,7 +6496,7 @@ function uploadAndConvertPub(file) {
             </style>
             <div style="text-align:center; padding: 10px;">
                 <div id="convert-doodle-wrap-pub">
-                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.32.16" alt="" />
+                    <img id="convert-doodle-pub" src="ui/pub/1.webp?v=5.33.0" alt="" />
                 </div>
                 <p id="convert-status-pub">Processing Publisher Document...</p>
                 <div style="display:flex; align-items:center; gap:10px; width:100%;">
@@ -6225,18 +6523,18 @@ function uploadAndConvertPub(file) {
         };
 
         const PUB_WAIT_STATUS_STEPS = [
-            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.32.16" },
-            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.32.16" },
-            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.32.16" },
-            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.32.16" },
-            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.32.16" },
-            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.32.16" },
-            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.32.16" },
-            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.32.16" },
-            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.32.16" },
-            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.32.16" },
-            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.32.16" },
-            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.32.16" }
+            { text: "Bravely entering the .pub labyrinth...", img: "ui/pub/1.webp?v=5.33.0" },
+            { text: "Untangling Microsoft's secret layout...", img: "ui/pub/2.webp?v=5.33.0" },
+            { text: "Wrestling stubborn paragraphs into submission...", img: "ui/pub/3.webp?v=5.33.0" },
+            { text: "Checking if Comic Sans survived the journey...", img: "ui/pub/4.webp?v=5.33.0" },
+            { text: "Performing emergency layout surgery...", img: "ui/pub/5.webp?v=5.33.0" },
+            { text: "Negotiating a ceasefire with Clippy...", img: "ui/pub/6.webp?v=5.33.0" },
+            { text: "Sweeping stray margin crumbs off the virtual pasteboard...", img: "ui/pub/7.webp?v=5.33.0" },
+            { text: "Calibrating virtual typography rulers...", img: "ui/pub/8.webp?v=5.33.0" },
+            { text: "Convincing stray margins to respect boundaries...", img: "ui/pub/9.webp?v=5.33.0" },
+            { text: "Translating ancient pasteboard coordinates...", img: "ui/pub/10.webp?v=5.33.0" },
+            { text: "Inspecting line spacing with a tiny loupe...", img: "ui/pub/11.webp?v=5.33.0" },
+            { text: "Rounding up runaway text frames...", img: "ui/pub/12.webp?v=5.33.0" }
         ];
 
         // Preload doodle webp frames so transitions swap cleanly without flash

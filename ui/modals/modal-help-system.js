@@ -1250,7 +1250,7 @@
                 {
                     id: 'doc-pub-pdf',
                     title: 'Importing Publisher (.pub), Word (.docx) & PDF Files',
-                    body: '<p>Open Publisher can import existing desktop publishing and office documents via <em>File -&gt; Open</em>:</p><ul><li><strong>Editable Layout Mode:</strong> Reconstructs text boxes, headings, images, and page dimensions as editable canvas elements.</li><li><strong>Exact Visual Fidelity Mode:</strong> Renders each page at high resolution so complex legacy layouts look identical to the original print document.</li></ul>'
+                    body: '<p>OpenPublisher can import existing desktop publishing and office documents via <em>File -&gt; Open</em>:</p><ul><li><strong>Native Editable Objects (.docx - Local / Offline):</strong> Unpacks modern Microsoft Word <code>.docx</code> files directly in your browser with zero server upload, producing independently editable text boxes, native tables (with borders, shading, and merged cells), movable images, AutoShapes, headers/footers, and multi-page pagination.</li><li><strong>Cloud Exact-Layout Text (OPUB-SRV):</strong> Converts legacy <code>.doc</code>, <code>.pub</code>, or complex Word layouts via the conversion server and extracts editable text boxes.</li><li><strong>Flattened Image Mode:</strong> Renders each page as a high-resolution image when you want a 100% locked visual snapshot of the original layout.</li></ul>'
                 },
                 {
                     id: 'spreadsheet-batch-images',

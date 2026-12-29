@@ -171,7 +171,10 @@ const BASE_PATTERNS = {
     'Resolving {0} image assets': 'Resolving {0} image assets',
     'Decoding {0} WordArt objects': 'Decoding {0} WordArt objects',
     'Importing {0} layout elements': 'Importing {0} layout elements',
-    'Error opening file: {0}': 'Error opening file: {0}'
+    'Error opening file: {0}': 'Error opening file: {0}',
+    'Imported {0} pages ({1} text boxes, {2} tables, {3} images, {4} shapes)': 'Imported {0} pages ({1} text boxes, {2} tables, {3} images, {4} shapes)',
+    'Rendering High-Res Image (Page {0})...': 'Rendering High-Res Image (Page {0})...',
+    'Extracting Editable Text (Page {0})...': 'Extracting Editable Text (Page {0})...'
 };
 
 const HTML_ENTITIES = {
