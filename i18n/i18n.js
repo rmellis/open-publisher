@@ -180,6 +180,86 @@
                 dir: 'ltr',
                 status: 'community',
                 contributors: ['OpenPublisher Community']
+            },
+            {
+                code: 'km',
+                nativeName: 'ខ្មែរ',
+                englishName: 'Khmer',
+                dir: 'ltr',
+                status: 'community',
+                contributors: ['@brotac61-ops', 'OpenPublisher Community']
+            },
+            {
+                code: 'ms',
+                nativeName: 'Bahasa Melayu',
+                englishName: 'Malay',
+                dir: 'ltr',
+                status: 'community',
+                contributors: ['OpenPublisher Community']
+            },
+            {
+                code: 'cs',
+                nativeName: 'Čeština',
+                englishName: 'Czech',
+                dir: 'ltr',
+                status: 'community',
+                contributors: ['OpenPublisher Community']
+            },
+            {
+                code: 'hu',
+                nativeName: 'Magyar',
+                englishName: 'Hungarian',
+                dir: 'ltr',
+                status: 'community',
+                contributors: ['OpenPublisher Community']
+            },
+            {
+                code: 'sv',
+                nativeName: 'Svenska',
+                englishName: 'Swedish',
+                dir: 'ltr',
+                status: 'community',
+                contributors: ['OpenPublisher Community']
+            },
+            {
+                code: 'sr',
+                nativeName: 'Srpski',
+                englishName: 'Serbian',
+                dir: 'ltr',
+                status: 'community',
+                contributors: ['OpenPublisher Community']
+            },
+            {
+                code: 'ko',
+                nativeName: '한국어',
+                englishName: 'Korean',
+                dir: 'ltr',
+                status: 'community',
+                contributors: ['OpenPublisher Community']
+            },
+            {
+                code: 'zh-tw',
+                nativeName: '繁體中文',
+                englishName: 'Traditional Chinese',
+                dir: 'ltr',
+                status: 'community',
+                contributors: ['OpenPublisher Community']
+            },
+            {
+                code: 'vi',
+                nativeName: 'Tiếng Việt',
+                englishName: 'Vietnamese',
+                dir: 'ltr',
+                status: 'community',
+                contributors: ['OpenPublisher Community']
+            },
+            {
+                code: 'nb',
+                nativeName: 'Norsk',
+                englishName: 'Norwegian',
+                dir: 'ltr',
+                status: 'community',
+                contributors: ['OpenPublisher Community']
             }
         ]
     };
@@ -832,6 +912,42 @@
         tl: 'fil',
         in: 'id',
         gr: 'el',
+        km: 'km',
+        'km-kh': 'km',
+        ms: 'ms',
+        'ms-my': 'ms',
+        'ms-sg': 'ms',
+        'ms-bn': 'ms',
+        zsm: 'ms',
+        cs: 'cs',
+        'cs-cz': 'cs',
+        hu: 'hu',
+        'hu-hu': 'hu',
+        sv: 'sv',
+        'sv-se': 'sv',
+        'sv-fi': 'sv',
+        sr: 'sr',
+        'sr-rs': 'sr',
+        'sr-latn': 'sr',
+        'sr-latn-rs': 'sr',
+        'sr-me': 'sr',
+        'sr-ba': 'sr',
+        ko: 'ko',
+        'ko-kr': 'ko',
+        'zh-tw': 'zh-tw',
+        'zh-hk': 'zh-tw',
+        'zh-mo': 'zh-tw',
+        'zh-hant': 'zh-tw',
+        'zh-hant-tw': 'zh-tw',
+        'zh-hant-hk': 'zh-tw',
+        vi: 'vi',
+        'vi-vn': 'vi',
+        nb: 'nb',
+        'nb-no': 'nb',
+        no: 'nb',
+        'no-no': 'nb',
+        nn: 'nb',
+        'nn-no': 'nb',
         zh: 'zh-cn',
         'zh-cn': 'zh-cn',
         'zh-sg': 'zh-cn',
@@ -849,6 +965,9 @@
         const clean = String(code || '').trim().toLowerCase().replace(/_/g, '-');
         if (!clean) return null;
         if (clean === 'zh-tw' || clean === 'zh-hk' || clean === 'zh-mo' || clean.startsWith('zh-hant')) {
+            return getLocaleInfo('zh-tw') ? 'zh-tw' : null;
+        }
+        if (clean === 'ko-kp' || clean.startsWith('ko-kp-')) {
             return null;
         }
         if (getLocaleInfo(clean)) return clean;
@@ -1921,6 +2040,27 @@
             htmlEl.setAttribute('lang', info.code);
             htmlEl.setAttribute('dir', dir);
         }
+        if (info.code === 'km' && typeof document !== 'undefined' && document.head && !document.getElementById('op-font-khmer')) {
+            const khmerLink = document.createElement('link');
+            khmerLink.id = 'op-font-khmer';
+            khmerLink.rel = 'stylesheet';
+            khmerLink.href = 'https://fonts.googleapis.com/css2?family=Noto+Sans+Khmer:wght@400;500;600;700&display=swap';
+            document.head.appendChild(khmerLink);
+        }
+        if (info.code === 'ko' && typeof document !== 'undefined' && document.head && !document.getElementById('op-font-korean')) {
+            const koreanLink = document.createElement('link');
+            koreanLink.id = 'op-font-korean';
+            koreanLink.rel = 'stylesheet';
+            koreanLink.href = 'https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap';
+            document.head.appendChild(koreanLink);
+        }
+        if (info.code === 'zh-tw' && typeof document !== 'undefined' && document.head && !document.getElementById('op-font-zh-tw')) {
+            const zhTwLink = document.createElement('link');
+            zhTwLink.id = 'op-font-zh-tw';
+            zhTwLink.rel = 'stylesheet';
+            zhTwLink.href = 'https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap';
+            document.head.appendChild(zhTwLink);
+        }
         if (document.body) {
             document.body.classList.toggle('op-rtl', dir === 'rtl');
         }
@@ -1972,7 +2112,15 @@
         '出版物{0}',
         'Publicație{0}',
         'Yayın{0}',
-        'Δημοσίευση{0}'
+        'Δημοσίευση{0}',
+        'ឯកសារបោះពុម្ព{0}',
+        'Penerbitan{0}',
+        'Publikace{0}',
+        'Kiadvány{0}',
+        'Publikacija{0}',
+        '출판물{0}',
+        'Ấn phẩm{0}',
+        'Publikasjon{0}'
     ];
 
     function escapeRegexLiteral(str) {
@@ -2050,7 +2198,10 @@
     }
 
     function syncLanguageTriggerBadges() {
-        const badge = String(activeLocaleCode || DEFAULT_LOCALE).split('-')[0].toUpperCase();
+        const rawCode = String(activeLocaleCode || DEFAULT_LOCALE).trim().toLowerCase();
+        const badge = (rawCode === 'zh-cn' || rawCode === 'zh-tw')
+            ? rawCode.toUpperCase()
+            : rawCode.split('-')[0].toUpperCase();
         const codeBadge = document.getElementById('status-lang-code');
         if (codeBadge) {
             codeBadge.textContent = badge;
@@ -2343,6 +2494,127 @@
             '<rect x="0" y="0" width="20" height="20" fill="#0D5EAF"/>',
             '<rect x="8" y="0" width="4" height="20" fill="#FFFFFF"/>',
             '<rect x="0" y="8" width="20" height="4" fill="#FFFFFF"/>'
+        ].join(''),
+        km: () => [
+            '<rect x="0" y="0" width="36" height="9.5" fill="#032EA1"/>',
+            '<rect x="0" y="9.5" width="36" height="17" fill="#E00025"/>',
+            '<rect x="0" y="26.5" width="36" height="9.5" fill="#032EA1"/>',
+            '<g fill="#FFFFFF">',
+            '<rect x="10" y="22.4" width="16" height="1.6" rx="0.25"/>',
+            '<rect x="11" y="20.7" width="14" height="1.8" rx="0.2"/>',
+            '<rect x="11.8" y="18.2" width="12.4" height="2.6" rx="0.2"/>',
+            '<path d="M18 11.9 L19.1 14.0 L19.5 18.4 L16.5 18.4 L16.9 14.0 Z"/>',
+            '<path d="M13.6 13.7 L14.5 15.4 L14.9 18.4 L12.3 18.4 L12.7 15.4 Z"/>',
+            '<path d="M22.4 13.7 L23.3 15.4 L23.7 18.4 L21.1 18.4 L21.5 15.4 Z"/>',
+            '</g>',
+            '<g stroke="#CBD5E1" stroke-width="0.45" fill="none">',
+            '<line x1="11.2" y1="22.3" x2="24.8" y2="22.3"/>',
+            '<line x1="12.0" y1="20.6" x2="24.0" y2="20.6"/>',
+            '<line x1="14.9" y1="18.3" x2="21.1" y2="18.3"/>',
+            '<rect x="17.35" y="19.3" width="1.3" height="2.8" fill="#CBD5E1" stroke="none"/>',
+            '</g>'
+        ].join(''),
+        ms: () => {
+            const stripes = ['<rect width="36" height="36" fill="#FFFFFF"/>'];
+            const sh = 36 / 14;
+            for (let i = 0; i < 14; i += 2) {
+                stripes.push(`<rect x="0" y="${(i * sh).toFixed(2)}" width="36" height="${(sh + 0.08).toFixed(2)}" fill="#CC0001"/>`);
+            }
+            const starPts = [];
+            const sx = 15.0, sy = 11.2, outerR = 2.85, innerR = 1.25;
+            for (let i = 0; i < 28; i++) {
+                const a = (i * Math.PI) / 14 - Math.PI / 2;
+                const r = (i % 2 === 0) ? outerR : innerR;
+                starPts.push(`${(sx + r * Math.cos(a)).toFixed(2)},${(sy + r * Math.sin(a)).toFixed(2)}`);
+            }
+            stripes.push(
+                '<rect x="0" y="0" width="20.5" height="19.5" fill="#010066"/>',
+                '<circle cx="10.2" cy="11.2" r="3.75" fill="#FFCC00"/>',
+                '<circle cx="11.45" cy="11.2" r="3.05" fill="#010066"/>',
+                `<polygon points="${starPts.join(' ')}" fill="#FFCC00"/>`
+            );
+            return stripes.join('');
+        },
+        cs: () => [
+            '<rect x="0" y="0" width="36" height="18" fill="#FFFFFF"/>',
+            '<rect x="0" y="18" width="36" height="18" fill="#D7141A"/>',
+            '<polygon points="0,0 18,18 0,36" fill="#11457E"/>'
+        ].join(''),
+        hu: () => [
+            '<rect x="0" y="0" width="36" height="12" fill="#CD2A3E"/>',
+            '<rect x="0" y="12" width="36" height="12" fill="#FFFFFF"/>',
+            '<rect x="0" y="24" width="36" height="12" fill="#436F4D"/>'
+        ].join(''),
+        sv: () => [
+            '<rect width="36" height="36" fill="#006AA7"/>',
+            '<rect x="10.8" y="0" width="5.4" height="36" fill="#FECC02"/>',
+            '<rect x="0" y="15.3" width="36" height="5.4" fill="#FECC02"/>'
+        ].join(''),
+        sr: () => [
+            '<rect x="0" y="0" width="36" height="12" fill="#C6363C"/>',
+            '<rect x="0" y="12" width="36" height="12" fill="#0C4076"/>',
+            '<rect x="0" y="24" width="36" height="12" fill="#FFFFFF"/>',
+            '<g transform="translate(13.5,18)">',
+            '<path d="M-2.8,-4.5 L-1.6,-6.2 L0,-5.1 L1.6,-6.2 L2.8,-4.5 L2.4,-3.4 L-2.4,-3.4 Z" fill="#F4C300" stroke="#9A7200" stroke-width="0.3"/>',
+            '<path d="M-3.5,-3.3 H3.5 V1.2 C3.5,4.1 1.6,5.6 0,6.3 C-1.6,5.6 -3.5,4.1 -3.5,1.2 Z" fill="#C6363C" stroke="#F4C300" stroke-width="0.55"/>',
+            '<path d="M-2.2,-1.7 L-0.7,-2.2 L0,-1.0 L0.7,-2.2 L2.2,-1.7 L1.7,0.4 L2.3,2.2 L0.8,2.6 L0,4.5 L-0.8,2.6 L-2.3,2.2 L-1.7,0.4 Z" fill="#FFFFFF"/>',
+            '<rect x="-1.1" y="-0.2" width="2.2" height="2.4" rx="0.4" fill="#C6363C"/>',
+            '<rect x="-0.95" y="0.7" width="1.9" height="0.55" fill="#FFFFFF"/>',
+            '<rect x="-0.27" y="0.0" width="0.55" height="2.0" fill="#FFFFFF"/>',
+            '</g>'
+        ].join(''),
+        ko: () => {
+            const bar = (x, y, w, h, broken) => {
+                if (!broken) return `<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" fill="#000000"/>`;
+                const seg = (w - 0.9) / 2;
+                return `<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${seg.toFixed(2)}" height="${h.toFixed(2)}" fill="#000000"/>` +
+                    `<rect x="${(x + seg + 0.9).toFixed(2)}" y="${y.toFixed(2)}" width="${seg.toFixed(2)}" height="${h.toFixed(2)}" fill="#000000"/>`;
+            };
+            const trigram = (cx, cy, deg, pattern) => {
+                const w = 6.2, h = 1.05, gap = 0.65;
+                const bars = pattern.map((brk, idx) => bar(-w / 2, (idx - 1) * (h + gap) - h / 2, w, h, brk)).join('');
+                return `<g transform="translate(${cx},${cy}) rotate(${deg})">${bars}</g>`;
+            };
+            return [
+                '<rect width="36" height="36" fill="#FFFFFF"/>',
+                '<g transform="translate(18,18) rotate(-34)">',
+                '<circle cx="0" cy="0" r="7.2" fill="#0047A0"/>',
+                '<path d="M-7.2,0 A7.2,7.2 0 0,1 7.2,0 A3.6,3.6 0 0,1 0,0 A3.6,3.6 0 0,0 -7.2,0 Z" fill="#CD2E3A"/>',
+                '<circle cx="-3.6" cy="0" r="3.6" fill="#CD2E3A"/>',
+                '<circle cx="3.6" cy="0" r="3.6" fill="#0047A0"/>',
+                '</g>',
+                trigram(9.1, 10.6, -50, [false, false, false]),
+                trigram(26.9, 10.6, 50, [true, false, true]),
+                trigram(9.1, 25.4, 50, [false, true, false]),
+                trigram(26.9, 25.4, -50, [true, true, true])
+            ].join('');
+        },
+        'zh-tw': () => {
+            const pts = [];
+            const cx = 10.5, cy = 10.5, outerR = 5.4, innerR = 2.8;
+            for (let i = 0; i < 24; i++) {
+                const a = (i * Math.PI) / 12 - Math.PI / 2;
+                const r = (i % 2 === 0) ? outerR : innerR;
+                pts.push(`${(cx + r * Math.cos(a)).toFixed(2)},${(cy + r * Math.sin(a)).toFixed(2)}`);
+            }
+            return [
+                '<rect width="36" height="36" fill="#FE0000"/>',
+                '<rect x="0" y="0" width="19" height="19" fill="#000095"/>',
+                `<polygon points="${pts.join(' ')}" fill="#FFFFFF"/>`,
+                '<circle cx="10.5" cy="10.5" r="2.95" fill="#000095"/>',
+                '<circle cx="10.5" cy="10.5" r="2.4" fill="#FFFFFF"/>'
+            ].join('');
+        },
+        vi: () => [
+            '<rect width="36" height="36" fill="#DA251D"/>',
+            buildFlagStar(18, 18, 8.2, 3.15, 0, '#FFFF00')
+        ].join(''),
+        nb: () => [
+            '<rect width="36" height="36" fill="#BA0C2F"/>',
+            '<rect x="9.6" y="0" width="7.8" height="36" fill="#FFFFFF"/>',
+            '<rect x="0" y="14.1" width="36" height="7.8" fill="#FFFFFF"/>',
+            '<rect x="11.5" y="0" width="4" height="36" fill="#00205B"/>',
+            '<rect x="0" y="16" width="36" height="4" fill="#00205B"/>'
         ].join('')
     };
 

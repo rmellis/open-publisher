@@ -1,4 +1,4 @@
-// OpenPublisher - Tournament Bracket Builder Studio (v5.33.7)
+// OpenPublisher - Tournament Bracket Builder Studio (v5.34.0)
 // 100% offline pure-vector SVG Tournament Bracket generator:
 //   - 4 Formats: Single Elimination, Split Championship, Single + 3rd Place, Double Elimination
 //   - 4 Sizes: 4, 8, 16, 32 teams with standard balanced seeding, auto-BYEs, Shuffle & 5 quick sample rosters

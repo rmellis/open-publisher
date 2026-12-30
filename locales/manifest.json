@@ -206,6 +206,107 @@
       "contributors": [
         "OpenPublisher Community"
       ]
+    },
+    {
+      "code": "km",
+      "nativeName": "ខ្មែរ",
+      "englishName": "Khmer",
+      "dir": "ltr",
+      "status": "community",
+      "contributors": [
+        "@brotac61-ops",
+        "OpenPublisher Community"
+      ]
+    },
+    {
+      "code": "ms",
+      "nativeName": "Bahasa Melayu",
+      "englishName": "Malay",
+      "dir": "ltr",
+      "status": "community",
+      "contributors": [
+        "OpenPublisher Community"
+      ]
+    },
+    {
+      "code": "cs",
+      "nativeName": "Čeština",
+      "englishName": "Czech",
+      "dir": "ltr",
+      "status": "community",
+      "contributors": [
+        "OpenPublisher Community"
+      ]
+    },
+    {
+      "code": "hu",
+      "nativeName": "Magyar",
+      "englishName": "Hungarian",
+      "dir": "ltr",
+      "status": "community",
+      "contributors": [
+        "OpenPublisher Community"
+      ]
+    },
+    {
+      "code": "sv",
+      "nativeName": "Svenska",
+      "englishName": "Swedish",
+      "dir": "ltr",
+      "status": "community",
+      "contributors": [
+        "OpenPublisher Community"
+      ]
+    },
+    {
+      "code": "sr",
+      "nativeName": "Srpski",
+      "englishName": "Serbian",
+      "dir": "ltr",
+      "status": "community",
+      "contributors": [
+        "OpenPublisher Community"
+      ]
+    },
+    {
+      "code": "ko",
+      "nativeName": "한국어",
+      "englishName": "Korean",
+      "dir": "ltr",
+      "status": "community",
+      "contributors": [
+        "OpenPublisher Community"
+      ]
+    },
+    {
+      "code": "zh-tw",
+      "nativeName": "繁體中文",
+      "englishName": "Traditional Chinese",
+      "dir": "ltr",
+      "status": "community",
+      "contributors": [
+        "OpenPublisher Community"
+      ]
+    },
+    {
+      "code": "vi",
+      "nativeName": "Tiếng Việt",
+      "englishName": "Vietnamese",
+      "dir": "ltr",
+      "status": "community",
+      "contributors": [
+        "OpenPublisher Community"
+      ]
+    },
+    {
+      "code": "nb",
+      "nativeName": "Norsk",
+      "englishName": "Norwegian",
+      "dir": "ltr",
+      "status": "community",
+      "contributors": [
+        "OpenPublisher Community"
+      ]
     }
   ]
 }
