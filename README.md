@@ -23,7 +23,7 @@
   <img src="https://img.shields.io/badge/Release-v5+-teal?style=flat-square" alt="Release v5+"/>
   <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20FreeBSD%20%7C%20Web-teal?style=flat-square" alt="Platforms"/>
   <img src="https://img.shields.io/badge/License-GNU%20GPL%20v2-teal?style=flat-square" alt="GNU GPL v2"/>
-  <img src="https://img.shields.io/badge/Languages-20%20Built--In-teal?style=flat-square" alt="20 Built-In Languages"/>
+  <img src="https://img.shields.io/badge/Languages-30%20Built--In-teal?style=flat-square" alt="30 Built-In Languages"/>
   <img src="https://img.shields.io/badge/Formats-.opub%20%7C%20.pub%20%7C%20.pdf%20%7C%20.docx-teal?style=flat-square" alt="Supported Formats"/>
   <img src="https://img.shields.io/badge/Export-Vector%20PDF%20%7C%20384%20DPI%20%7C%20HTML%20%7C%20XPS-teal?style=flat-square" alt="Export Formats"/>
   <a href="https://kb.openpublisher.app"><img src="https://img.shields.io/badge/Documentation-Knowledge%20Base-teal?style=flat-square&logo=gitbook&logoColor=white" alt="Knowledge Base"/></a>
@@ -43,7 +43,7 @@
 <a id="overview"></a>
 ## Overview
 
-Open Publisher is a free, open-source (GNU GPL v2) WYSIWYG desktop publishing application built as a modern alternative to Microsoft Publisher. Create newsletters, flyers, booklets, business cards, posters, and worksheets from scratch, or open and edit existing **Microsoft Publisher (`.pub` 1995-2021)**, **PDF**, and **Word (`.docx`)** files across **20 built-in languages**, then print at 384 DPI or export **selectable Vector Text & Clickable Links PDFs** with zero watermarks or paywalls.
+Open Publisher is a free, open-source (GNU GPL v2) WYSIWYG desktop publishing application built as a modern alternative to Microsoft Publisher. Create newsletters, flyers, booklets, business cards, posters, and worksheets from scratch, or open and edit existing **Microsoft Publisher (`.pub` 1995-2021)**, **PDF**, and **Word (`.docx`)** files across **30 built-in languages**, then print at 384 DPI or export **selectable Vector Text & Clickable Links PDFs** with zero watermarks or paywalls.
 
 <p align="center">
   <img src="https://github.com/user-attachments/assets/f0b61b5b-26d5-40d6-8cd9-c17092d52471" alt="Open Publisher running on Windows, macOS, Linux and FreeBSD" width="700"/>
@@ -81,17 +81,17 @@ Open Publisher is a free, open-source (GNU GPL v2) WYSIWYG desktop publishing ap
 </tr>
 <tr>
   <td align="center" valign="top">
-    <img src="https://download.openpublisher.app/images/icon_windows_installer.png" width="48" height="48" alt="Windows"/><br/><br/>
-    <a href="https://github.com/rmellis/open-publisher/releases/download/5.1.4/openpublisher5_amd64-windows.exe"><strong>NW.js Installer (.exe)</strong></a><br/>
+    <img src="https://get.openpublisher.app/images/icon_windows_installer.png" width="48" height="48" alt="Windows"/><br/><br/>
+    <a href="https://github.com/rmellis/open-publisher/releases/download/5.1.4/openpublisher5_amd64-windows.exe"><strong>Node Webkit Installer (.exe)</strong></a><br/>
     <sub>Win 10/11 (64-bit) · .opub assoc.</sub><br/>
-    <a href="https://github.com/rmellis/open-publisher/releases/download/5.1.4/openpublisher5_amd64-windows-portable.exe"><strong>NW.js Portable (.exe)</strong></a><br/>
+    <a href="https://github.com/rmellis/open-publisher/releases/download/5.1.4/openpublisher5_amd64-windows-portable.exe"><strong>Node Webkit Portable (.exe)</strong></a><br/>
     <sub>Zero-install · USB &amp; portable</sub><br/>
     <a href="https://github.com/rmellis/open-publisher/releases/download/5.8.0/OpenPublisher5-i386-windowsXP.exe"><strong>Windows XP</strong> (.exe)</a><br/>
     <sub>XP SP3 · 32-bit standalone</sub><br/>
     <sub>Gecko build removed - <a href="#what-happened-to-the-gecko-windows-build">read why</a></sub>
   </td>
   <td align="center" valign="top">
-    <img src="https://download.openpublisher.app/images/icon_macos_dmg.png" width="48" height="48" alt="macOS"/><br/><br/>
+    <img src="https://get.openpublisher.app/images/icon_macos_dmg.png" width="48" height="48" alt="macOS"/><br/><br/>
     <a href="https://github.com/rmellis/open-publisher/releases/download/5.30.13/openpublisher5_arm64-macos.dmg"><strong>Apple Silicon</strong> (.dmg)</a><br/>
     <sub>M1+, macOS 13+ · arm64 · 205 MB</sub><br/>
     <a href="https://github.com/rmellis/open-publisher/releases/download/5.30.13/openpublisher5_amd64-macos-tahoe.dmg"><strong>Intel Modern</strong> (.dmg)</a><br/>
@@ -100,7 +100,7 @@ Open Publisher is a free, open-source (GNU GPL v2) WYSIWYG desktop publishing ap
     <sub>macOS 10.15-15 · 222 MB</sub>
   </td>
   <td align="center" valign="top">
-    <img src="https://download.openpublisher.app/images/icon_linux_deb.png" width="48" height="48" alt="Linux"/><br/><br/>
+    <img src="https://get.openpublisher.app/images/icon_linux_deb.png" width="48" height="48" alt="Linux"/><br/><br/>
     <a href="https://github.com/rmellis/open-publisher/releases/download/5.1.4/openpublisher5_amd64-linux.flatpak"><strong>Flatpak</strong></a><br/>
     <sub>SteamOS, Silverblue &amp; universal</sub><br/>
     <a href="https://github.com/rmellis/open-publisher/releases/download/5.23.2/openpublisher5_amd64-linux.AppImage"><strong>AppImage</strong></a><br/>
@@ -165,15 +165,15 @@ Open Publisher is a free, open-source (GNU GPL v2) WYSIWYG desktop publishing ap
 <a id="why-openpublisher"></a>
 ## Why OpenPublisher?
 
-| Pillar | What You Get Today (v5.34.0+) |
+| Pillar | What You Get Today (v5.34.1+) |
 |---|---|
-| **Microsoft Publisher, PDF & Word Import** | Open and edit classic and modern **Microsoft Publisher (`.pub` / `.pubx`, 1995-2021)**, **PDF** (100% locally in your browser), and **Word (`.doc` / `.docx`)** files in Editable or Flattened mode with zero watermarks or trials. |
-| **Vector Text PDF & 384 DPI Print** | Choose **Opt-In Vector Text & Clickable Links PDF Export** (selectable/searchable text, live `<a href>` hyperlinks, Variable Fonts, CJK/RTL/Thai shaping, 150 DPI email-friendly or 384 DPI print-quality graphics) alongside 384 DPI print, Booklet imposition, and multi-up card/label sheets with crop marks. |
-| **Precision DTP Layout Engine** | Microsoft Publisher-style **Wrap Text** (Square, Tight, Through, Top & Bottom, Both Sides, interactive Edit Wrap Points), **Multi-Column Text Boxes** (1-12 columns with full-height dividers), **Object Grouping (`Ctrl+Shift+G`)**, **Spreads Mode** with solo cover, **Master Pages**, and app-wide physical units (**`cm`, `mm`, `in`, `pt`, `px`**) up to 300+ DPI. |
-| **20 Built-In Languages + Full RTL** | Native UI localization in **English**, **Arabic** (with complete RTL workspace mirroring), **Filipino**, **German**, **Japanese**, **Spanish**, **Thai**, **Portuguese**, **Italian**, **French**, **Ukrainian**, **Dutch**, **Indonesian**, **Polish**, **Hindi**, **Simplified Chinese**, **Romanian**, **Turkish**, **Danish**, and **Greek**, with live instant switching and OS/browser auto-detection. |
-| **Built-In Creative Libraries** | **280+** multi-layer editable templates, **700+** Theme Studio backgrounds with 6 live sliders, **129** Variable Fonts, **214** WordArt styles, **200+** SVG shapes + **98** parametric Smart Arrows, **3,403** transparent clipart items, and a dedicated **Fun** puzzle, Bingo & Raffle ticket studio. |
+| **Microsoft Publisher, PDF, Word & Excel Import** | Open and edit **Word (`.docx`)** files **100% locally offline**, import **`.xlsx` / `.xls` / `.csv` / `.tsv`** spreadsheets via the interactive **Spreadsheet Import Assistant**, edit **PDFs** locally in your browser, decode multi-page **TIFF** files, and convert legacy binary **`.pub` / `.pubx` (1995-2021)** and **`.doc`** files via optional RAM-only open-source server conversion. |
+| **Vector Text PDF, Proofing & 384 DPI Print** | Choose **Opt-In Vector Text & Clickable Links PDF Export** (selectable/searchable text, live `<a href>` hyperlinks, Variable Fonts, CJK/RTL/Thai shaping, 150 DPI email-friendly or 384 DPI print-quality graphics), **Colored Paper Stock Proofing & Kraft Print Assist**, **100% Offline Vector SVG QR Code Studio**, 384 DPI print, Booklet imposition, and multi-up card/label sheets with crop marks. |
+| **Precision DTP Layout Engine** | Microsoft Publisher-style **Wrap Text** (Square, Tight, Through, Top & Bottom, Both Sides, interactive Edit Wrap Points), **Multi-Column Text Boxes** (1-12 columns with full-height dividers), **Real Find & Replace (`Ctrl+F` / `Ctrl+H`)**, **Format Background `Image (Base64)`**, **Object Grouping (`Ctrl+Shift+G`)**, **Spreads Mode** with solo cover, **Master Pages**, and app-wide physical units (**`cm`, `mm`, `in`, `pt`, `px`**) up to 300+ DPI. |
+| **30 Built-In Languages + Full RTL** | Native UI localization across **30 languages**: English (`en`), Arabic (`ar`, full RTL), Filipino/Tagalog (`fil`), German (`de`), Japanese (`ja`), Spanish (`es`), Thai (`th`), Portuguese (`pt`), Italian (`it`), French (`fr`), Ukrainian (`uk`), Dutch (`nl`), Indonesian (`id`), Polish (`pl`), Hindi (`hi`), Simplified Chinese (`zh-cn`), Traditional Chinese Taiwan (`zh-tw`), Romanian (`ro`), Turkish (`tr`), Danish (`da`), Greek (`el`), Khmer (`km`), Malay (`ms`), Czech (`cs`), Hungarian (`hu`), Swedish (`sv`), Serbian Latin (`sr`), South Korean (`ko`), Vietnamese (`vi`), and Norwegian (`nb`), with instant switching, lazy non-Latin UI-chrome font stacks, and a 30-language portal at [get.openpublisher.app](https://get.openpublisher.app/). |
+| **Built-In Creative Libraries** | **280+** multi-layer editable templates, **700+** Theme Studio backgrounds with 6 live sliders, **129** Variable Fonts, **214** WordArt styles, **200+** SVG shapes + **98** parametric Smart Arrows, **3,403** transparent clipart items, and **11 offline pure-vector Fun Tab studios**. |
 | **Free AI Studio & Tablet Touch** | Built-in **AI Studio** (natural-language layouts, FLUX.1 raster images, and SVG vectors with no sign-up or API keys) plus full touch gestures and pen-friendly controls on **iPad and Android tablets**. |
-| **Privacy-First & Open Source** | Licensed under **GNU GPL v2** with zero ads and zero accounts. Local `.opub` and `.pdf` processing, **Web Crypto AES-GCM** password encryption, Document Inspector, and a **4-step crash-safe atomic save** pipeline with 15-minute Previous Versions on desktop. |
+| **Privacy-First & Open Source** | Licensed under **GNU GPL v2** with zero ads and zero accounts. Local `.opub`, `.docx`, and `.pdf` processing, **in-file `.opub` image deduplication**, **Web Crypto AES-GCM** password encryption, Document Inspector, and a **4-step crash-safe atomic save** pipeline with 15-minute Previous Versions on desktop. |
 
 Looking for version-by-version changelogs and release binaries? **[View All GitHub Releases](https://github.com/rmellis/open-publisher/releases)**.
 
@@ -196,15 +196,15 @@ Looking for version-by-version changelogs and release binaries? **[View All GitH
 - Browse **280+ multi-layer editable templates** across 15 categories where every text frame, badge, shape, and photo sits on its own independent layer.
 - Apply templates page-by-page to mix designs across a publication, or pick up where you left off from your recent `.opub` history. See [Templates & Dashboard Guides](https://kb.openpublisher.app).
 
-### 2. Microsoft Publisher (`.pub`), PDF & Word Import
+### 2. Microsoft Publisher (`.pub`), PDF, Word & Excel Import
 
 <p align="center">
   <img src="docs/screenshots/op-pub-import.png" alt="Imported Microsoft Publisher .pub layout with editable linked text boxes and graphics in Open Publisher" width="780"/>
 </p>
 
-- Recover and edit legacy and modern **Microsoft Publisher (`.pub` / `.pubx`, 1995-2021)** files with linked text chains, overlapping wrapped images, captions, and original vector artwork.
-- Open and edit **PDF** documents **100% locally in your browser** (no server upload) or import **Word (`.doc` / `.docx`)** and **Excel (`.xlsx` / `.xls`)** tables via drag-and-drop.
-- Switch between **Editable Text & Graphics Mode** (reconstructed editable text boxes over preserved artwork) and **Flattened Image Mode** for pixel-exact archival reproduction. See [Import & Recovery Guides](https://kb.openpublisher.app).
+- Unpack modern **Word (`.docx`)** files **100% client-side and offline** with zero server upload, converting directly into independently editable text boxes, lists, tables, images, and shapes.
+- Import **Excel (`.xlsx` / `.xls`)**, **`.csv`**, and **`.tsv`** files through the interactive **Spreadsheet Import Assistant** with multi-sheet live preview, delimiter controls, header/banding toggles, and styled editable tables, plus local **PDF** editing and multi-page **TIFF** decoding.
+- Recover and edit legacy binary **Microsoft Publisher (`.pub` / `.pubx`, 1995-2021)** and **Word (`.doc`)** files via optional RAM-only open-source server conversion (with custom shape/table sidecars and self-hosting support), switching between **Editable Text & Graphics Mode** and **Flattened Image Mode**. See [Import & Recovery Guides](https://kb.openpublisher.app).
 
 ### 3. Multi-Page Layouts, Spreads, Wrap Text & Multi-Column Boxes
 
@@ -244,29 +244,32 @@ Looking for version-by-version changelogs and release binaries? **[View All GitH
 - Work comfortably day or night in **Studio Dark Mode** paired with **50+ UI accent themes** featuring automatic high-contrast text adaptation on bright themes (such as Gold and Lime).
 - Assign independent page themes per page or click **Ignore Theme** for full-bleed covers and photo spreads. See [Themes & Appearance Guides](https://kb.openpublisher.app).
 
-### 6. 20 Languages, Arabic RTL & Vector PDF Export
+### 6. 30 Languages, Arabic RTL, Proofing & Vector PDF Export
 
 <p align="center">
-  <img src="docs/screenshots/op-multilingual-rtl.png" alt="Open Publisher Arabic Right-to-Left mirrored workspace and 20-language selector" width="780"/>
+  <img src="docs/showcase/op-30Languages.webp" alt="OpenPublisher Multilingual Showcase across 30 Languages Worldwide" width="840"/>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/op-multilingual-rtl.png" alt="Open Publisher Arabic Right-to-Left mirrored workspace and 30-language selector" width="780"/>
 </p>
 
 <p align="center">
   <img src="docs/screenshots/op-vector-pdf-export.png" alt="Open Publisher Export PDF modal with Standard 384 DPI Print PDF and Opt-In Vector Text and Clickable Links PDF" width="780"/>
 </p>
 
-- Switch instantaneously among **20 built-in languages** (`en`, `ar`, `fil`, `de`, `ja`, `es`, `th`, `pt`, `it`, `fr`, `uk`, `nl`, `id`, `pl`, `hi`, `zh-cn`, `ro`, `tr`, `da`, `el`), including complete **Arabic RTL workspace mirroring** across ribbons, dialogs, sidebars, rulers, and text flow.
-- Export **Opt-In Vector Text & Clickable Links PDFs** with selectable/searchable text, live clickable hyperlinks, Variable Fonts, and CJK/RTL/Thai shaping alongside **Email-Friendly (150 DPI)** or **Print Quality (384 DPI)** graphics.
-- Keep **Standard Print PDF (384 DPI Flattened)**, Booklet imposition, and Multi-Up business card/label sheet printing available whenever pixel-locked physical print output is required. See [Export & Localization Guides](https://kb.openpublisher.app).
+- Switch instantaneously among **30 built-in languages**: English (`en`), Arabic (`ar`, full RTL workspace mirroring), Filipino/Tagalog (`fil`), German (`de`), Japanese (`ja`), Spanish (`es`), Thai (`th`), Portuguese (`pt`), Italian (`it`), French (`fr`), Ukrainian (`uk`), Dutch (`nl`), Indonesian (`id`), Polish (`pl`), Hindi (`hi`), Simplified Chinese (`zh-cn`), Traditional Chinese Taiwan (`zh-tw`), Romanian (`ro`), Turkish (`tr`), Danish (`da`), Greek (`el`), Khmer (`km`), Malay (`ms`), Czech (`cs`), Hungarian (`hu`), Swedish (`sv`), Serbian Latin (`sr`), South Korean (`ko`), Vietnamese (`vi`), and Norwegian (`nb`), with lazy UI-chrome font stacks for Khmer, Korean, and Traditional Chinese (never altering document canvas fonts) and a 30-language download portal at **[get.openpublisher.app](https://get.openpublisher.app/)**.
+- Export **Opt-In Vector Text & Clickable Links PDFs** with selectable/searchable text, live clickable hyperlinks, Variable Fonts, and CJK/RTL/Thai shaping alongside **Email-Friendly (150 DPI)** or **Print Quality (384 DPI)** graphics, paired with **Colored Paper Stock Proofing & Kraft Print Assist** and the **100% Offline Vector SVG QR Code Studio**.
+- Work faster across long publications with **Real Find & Replace (`Ctrl+F` / `Ctrl+H`)**, **Format Background `Image (Base64)`**, and automatic **in-file `.opub` image deduplication**, while keeping **Standard Print PDF (384 DPI Flattened)**, Booklet imposition, and Multi-Up sheet printing ready anytime. See [Export & Localization Guides](https://kb.openpublisher.app).
 
-### 7. Fun & Puzzle Generators (Word Search, Crosswords, Connect-the-Dots, Bingo & Raffle)
+### 7. 11 Offline Fun & Creative Studios (Puzzles, 3D Paper Nets, Mandalas, Mazes & Brackets)
 
 <p align="center">
   <img src="docs/screenshots/op-FunStuff.png" alt="Open Publisher Fun ribbon tools showing a Word Search Answer Key and Connect-the-Dots Path Tool" width="780"/>
 </p>
 
-- Build classroom worksheets, newsletter puzzles, and activity books directly from the **Fun** ribbon tab: **Word Search Studio**, **Crossword Builder**, **Connect-the-Dots Path Tool**, **Codebreaker Grid**, and **Cryptogram Frames** (with automatic Page 2 Answer Keys).
-- Generate up to **100 unique, non-identical Bingo cards** (plus a printable Caller's Master Sheet) or up to **200 sequentially numbered Raffle tickets** with tear-off stubs, barcodes, and sheet cut guides.
-- Double-click any placed puzzle or batch on the canvas to non-destructively re-edit words, clues, paths, or styling. See [Fun & Puzzle Guides](https://kb.openpublisher.app).
+- Build classroom worksheets, activity books, and event kits using **11 offline pure-vector Fun Tab studios**: **Word Search**, **Crosswords**, **Connect-the-Dots**, **Codebreaker**, **Cryptograms**, **Bingo & Raffle** (up to 100 unique Bingo cards + Caller's Sheet or 200 numbered Raffle tickets), **Paper Engineering & 3D Nets Studio** (live 3D fold simulator & cut/score SVG export), **Coloring Book & Mandala Studio** (20 built-in scenes + 12 vector engines), **Parametric Maze Architect** (14 topologies/shapes with BFS solver), **Sudoku & Math / Calcudoku Studio**, and **Tournament Bracket Builder**.
+- Double-click any placed puzzle, net, mandala, maze, bracket, or ticket batch on the canvas to non-destructively re-edit words, clues, dimensions, styles, or Page 2 Answer Keys. See [Fun & Puzzle Guides](https://kb.openpublisher.app).
 
 ### 8. AI Studio & Video Walkthrough
 
@@ -299,7 +302,7 @@ Looking for version-by-version changelogs and release binaries? **[View All GitH
 | Group or ungroup selected elements | `Ctrl+Shift+G` |
 | Temporarily bypass grid snapping | Hold `Ctrl` while dragging |
 | Toggle between current zoom and 100% | `F9` |
-| Switch UI display language (20 languages) | **View** or **File -> Options -> Language** |
+| Switch UI display language (30 languages) | **View** or **File -> Options -> Language** |
 | Step-by-step guides & shortcuts | [Knowledge Base (kb.openpublisher.app)](https://kb.openpublisher.app) · [All Shortcuts](#keyboard-shortcuts-reference) |
 
 ---
@@ -318,18 +321,18 @@ Expand any section below for the full specification tables, platform packages, f
 
 | Category | Highlights |
 |---|---|
-| **Platforms** | Windows (NW.js Installer, Portable, Windows XP), macOS (`arm64` Apple Silicon + Intel Modern & Legacy `.dmg`), Linux (`.flatpak`, `.AppImage`, `.run`, `.deb`, `.rpm`), FreeBSD (`.pkg`), Web & Installable PWA (Desktop, iPad, Android) |
+| **Platforms** | Windows (Node Webkit Installer, Portable, Windows XP), macOS (`arm64` Apple Silicon + Intel Modern & Legacy `.dmg`), Linux (`.flatpak`, `.AppImage`, `.run`, `.deb`, `.rpm`), FreeBSD (`.pkg`), Web & Installable PWA (Desktop, iPad, Android) |
 | **Engine & Limits** | Uncapped 8GB RAM / 4GB GPU VRAM ceilings, asynchronous IPC streams, 60 FPS hardware acceleration |
 | **Physical Units & DPI** | App-wide Centimeters (`cm`), Millimeters (`mm`), Inches (`in`), Points (`pt`), and Pixels (`px`); 72/96/140/150/300 DPI or custom; synchronized rulers, Size & Position dialog, Dimensions sidebar, and print engine |
-| **Vector PDF & 384 DPI Print** | Opt-In **Vector Text & Clickable Links PDF** (150 DPI email-friendly or 384 DPI print-quality graphics), 384 DPI flattened print PDF, zero-spillage single-sheet printing, Booklet imposition, and Business Card / Label multi-up sheet printing with crop marks |
-| **Wrap Text & Multi-Column** | Microsoft Publisher-style Wrap Text (None, Square, Tight, Through, Top & Bottom, Both Sides, Edit Wrap Points) + Multi-Column Text Boxes (1-12 columns with full-height dividers) and cross-page linked text chains |
-| **20 Languages & RTL** | English, Arabic (full RTL workspace mirroring), Filipino, German, Japanese, Spanish, Thai, Portuguese, Italian, French, Ukrainian, Dutch, Indonesian, Polish, Hindi, Simplified Chinese, Romanian, Turkish, Danish, Greek |
-| **Data Protection** | 4-step atomic save, 15-minute shadow snapshots (50 per document), external file watcher, Backup Manager, Previous Versions, Chromium idle auto-save |
+| **Vector PDF, Proofing & 384 DPI Print** | Opt-In **Vector Text & Clickable Links PDF** (150 DPI email-friendly or 384 DPI print-quality graphics), **Colored Paper Stock Proofing & Kraft Print Assist**, **100% Offline Vector SVG QR Code Studio**, 384 DPI flattened print PDF, zero-spillage single-sheet printing, Booklet imposition, and Business Card / Label multi-up sheet printing with crop marks |
+| **Wrap Text & Multi-Column** | Microsoft Publisher-style Wrap Text (None, Square, Tight, Through, Top & Bottom, Both Sides, Edit Wrap Points) + Multi-Column Text Boxes (1-12 columns with full-height dividers), **Real Find & Replace (`Ctrl+F` / `Ctrl+H`)**, **Format Background `Image (Base64)`**, and cross-page linked text chains |
+| **30 Built-In Languages & RTL** | English (`en`), Arabic (`ar`, full RTL workspace mirroring), Filipino/Tagalog (`fil`), German (`de`), Japanese (`ja`), Spanish (`es`), Thai (`th`), Portuguese (`pt`), Italian (`it`), French (`fr`), Ukrainian (`uk`), Dutch (`nl`), Indonesian (`id`), Polish (`pl`), Hindi (`hi`), Simplified Chinese (`zh-cn`), Traditional Chinese Taiwan (`zh-tw`), Romanian (`ro`), Turkish (`tr`), Danish (`da`), Greek (`el`), Khmer (`km`), Malay (`ms`), Czech (`cs`), Hungarian (`hu`), Swedish (`sv`), Serbian Latin (`sr`), South Korean (`ko`), Vietnamese (`vi`), Norwegian (`nb`) |
+| **Data Protection** | 4-step atomic save, **in-file `.opub` image deduplication**, 15-minute shadow snapshots (50 per document), external file watcher, Backup Manager, Previous Versions, Chromium idle auto-save |
 | **Page Formats & Templates** | A3, A4, A5, Letter, Legal, Tabloid, Business Card, Square, Custom Size - plus 280+ editable multi-layer templates across 15 categories |
 | **Typography & Variable Fonts** | 129 bundled Variable Fonts with continuous OpenType axis sliders, 2D Matrix Explorer, and custom `.ttf`/`.otf`/`.woff2` upload; 100 Styled Text Boxes, 40 Clipart Border Art frames, LTR/RTL text direction, Windows font discovery, offline Hunspell US/GB spellcheck & grammar |
 | **Dark Mode & 50+ UI Themes** | Studio Dark Mode appearance paired with 50+ UI accent color themes and automatic bright-theme contrast adaptation |
 | **Theme Studio** | 700+ curated page themes & fine textures, 6 live background adjustment sliders (Pattern Zoom, Contrast, Hue Shift, Brightness, Saturation, Opacity), per-page independent themes, 100 SVG page borders |
-| **Fun & Puzzle Generators** | Dedicated **Fun** ribbon tab: Word Search Studio, Crossword Builder, Connect-the-Dots Path Tool, Codebreaker Grid, Cryptogram Frames, and Bingo & Raffle Ticket Generator with multi-page output & Answer Keys |
+| **11 Fun & Creative Studios** | Dedicated **Fun** ribbon tab: Word Search, Crosswords, Connect-the-Dots, Codebreaker, Cryptograms, Bingo & Raffle, Paper Engineering & 3D Nets Studio, Coloring Book & Mandala Studio (20 scenes + 12 vector engines), Parametric Maze Architect (14 topologies/shapes), Sudoku & Math / Calcudoku Studio, and Tournament Bracket Builder |
 | **Clipboard & Assets** | Unified clipboard engine, 25-item Clipboard Scrapbook drawer, intelligent web paste separation, drag-and-drop shockwave feedback, bulk multi-image import |
 | **Shapes, Smart Arrows & Grouping** | 200+ SVG vector shapes, 98 parametric Smart Arrows with stem-only scaling & interactive tip handle, 3D rotation engine, custom point editing, Object Grouping (`Ctrl+Shift+G`), group resizing & orbit rotation |
 | **Images & Picture Tools** | Picture placeholders, batch picture swap, Fill / Fit / Stretch frame fitting, non-destructive crop, rounded corners (0-100px) with contour shadows, 14-shape clipping, live color/blur/recolor adjustments, Lock Aspect Ratio |
@@ -371,8 +374,8 @@ Expand any section below for the full specification tables, platform packages, f
 
 ### Windows
 
-- **NW.js Installer (`.exe`)** - Full NW.js installer with Start Menu and Desktop shortcuts, multi-resolution high-DPI icon embedding (up to 256x256), and `.opub` registry file association.
-- **NW.js Portable Version (`.exe`)** - Self-contained zero-install executable for USB drives, restricted workstations, or non-admin environments.
+- **Node Webkit Installer (`.exe`)** - Full Node Webkit installer with Start Menu and Desktop shortcuts, multi-resolution high-DPI icon embedding (up to 256x256), and `.opub` registry file association.
+- **Node Webkit Portable Version (`.exe`)** - Self-contained zero-install executable for USB drives, restricted workstations, or non-admin environments.
 - **Windows XP Client (`.exe`)** - Dedicated standalone client for Windows XP SP3 with chromeless runtime and native branding.
 - **Safe Mode Startup** - Launch with `--safe-mode` or `--reset` from the command line to purge cached data and reset layout bounds.
 
@@ -382,7 +385,7 @@ Expand any section below for the full specification tables, platform packages, f
 
 ### What Happened to the Experimental Gecko Windows Build?
 
-OpenPublisher previously tested an experimental Mozilla Gecko-based Windows shell. Because OpenPublisher is a 100% free, self-funded GNU GPL v2 project without commercial EV code-signing certificates, the unsigned 48 KB C# launcher triggered a transient cloud heuristic false positive (later cleared by Microsoft and Malwarebytes) that automated third-party scanners mirrored across VirusTotal. To keep binary reputation permanently clean, the experimental Gecko packages were retired, the proven NW.js Windows Installer and Portable builds (`5.1.4`) were restored and frozen, and desktop fixes (including the `v5.23.1` cold-start `.opub` fix and all subsequent updates through `v5.34.0+`) are delivered automatically through the web app while preserving the wrapper's 4-step atomic save system untouched.
+OpenPublisher previously tested an experimental Mozilla Gecko-based Windows shell. Because OpenPublisher is a 100% free, self-funded GNU GPL v2 project without commercial EV code-signing certificates, the unsigned 48 KB C# launcher triggered a transient cloud heuristic false positive (later cleared by Microsoft and Malwarebytes) that automated third-party scanners mirrored across VirusTotal. To keep binary reputation permanently clean, the experimental Gecko packages were retired, the proven Node Webkit Windows Installer and Portable builds (`5.1.4`) were restored and frozen, and desktop fixes (including the `v5.23.1` cold-start `.opub` fix and all subsequent updates through `v5.34.1+`) are delivered automatically through the web app while preserving the wrapper's 4-step atomic save system untouched.
 
 ### macOS
 
@@ -465,10 +468,10 @@ Open `http://localhost:8080` in your browser so the Service Worker and PWA featu
 |---|---|
 | `.opub` / `.json` | Native format - full fidelity, restores entire working session locally |
 | `.pdf` | Opened and edited **100% locally in your browser** (no server upload, works offline): Editable Text & Graphics Mode or Flattened Image Mode |
-| `.pub`, `.pubx` | Dual-canvas Microsoft Publisher (1995-2021) import via OpenPublisher's conversion backend: Editable Text & Graphics Mode or Flattened Image Mode |
-| `.doc`, `.docx` | Dual-canvas Microsoft Word import via OpenPublisher's conversion backend: Editable Text & Graphics Mode or Flattened Image Mode |
-| `.xlsx`, `.xls` | Interactive table object via Import Wizard (Styled Data Mode or Raw Data Mode) |
-| `.png`, `.jpg`, `.gif`, `.webp`, `.svg`, `.bmp`, `.avif` | Placed directly onto the canvas (single or bulk multi-page import) |
+| `.docx` | **100% client-side offline import** (no server upload): unpacks editable text boxes, lists, tables, images, and shapes directly in your browser |
+| `.pub`, `.pubx`, `.doc` | Optional RAM-only open-source server conversion (with custom shape/table sidecars and self-hosting support): Editable Text & Graphics Mode or Flattened Image Mode |
+| `.xlsx`, `.xls`, `.csv`, `.tsv` | Interactive **Spreadsheet Import Assistant** with multi-sheet live preview, delimiter controls, header/banding toggles, and styled editable tables |
+| `.png`, `.jpg`, `.gif`, `.webp`, `.svg`, `.bmp`, `.avif`, `.tif`, `.tiff` | Placed directly onto the canvas (single, bulk multi-page import, or multi-page TIFF decoding) |
 
 **Dual-Canvas Import Modes (`.pdf`, `.pub`, `.doc`/`.docx`):**
 1. **Editable Text & Graphics Mode** - Separates foreground text from background vector artwork, borders, table grids, and embedded photos. Reconstructs editable text boxes (including linked text chains, baseline grouping, column separation, color/contrast sampling, and drop shadows) over preserved page graphics.
@@ -574,7 +577,7 @@ The centralized `UnitConversionService` synchronizes **File -> Options -> Advanc
 | Need | Where to Go |
 |---|---|
 | **Step-by-step guides & tutorials** | [Knowledge Base (kb.openpublisher.app)](https://kb.openpublisher.app) · [YouTube (@OpenPublisher)](https://www.youtube.com/@OpenPublisher) · [Back To School Video Tutorial](https://youtu.be/V4X0Q-dCXTQ) |
-| **Release notes & downloads** | [GitHub Releases](https://github.com/rmellis/open-publisher/releases) · [Download Portal](https://download.openpublisher.app) |
+| **Release notes & downloads** | [GitHub Releases](https://github.com/rmellis/open-publisher/releases) · [Download Portal](https://get.openpublisher.app/) |
 | **Service status & uptime** | [stats.openpublisher.app](https://stats.openpublisher.app) · [Status Page Repo](https://github.com/rmellis/OpenPublisher-Stats) |
 | **Report a bug or request a feature** | [Open an Issue](https://github.com/rmellis/open-publisher/issues/new/choose) (include OS, app version or "web", and steps to reproduce) |
 | **Contribute code or translations** | Read [CONTRIBUTING.md](CONTRIBUTING.md) first; open an issue before submitting a pull request |

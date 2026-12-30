@@ -6,7 +6,7 @@
 
 - [Web Application](https://openpublisher.app): Live browser-based editor and installable PWA (no install required).
 - [Knowledge Base & Documentation](https://kb.openpublisher.app): Step-by-step feature guides, tutorials, and troubleshooting articles.
-- [Download Portal](https://download.openpublisher.app): Desktop installers and portable builds for Windows, macOS, Linux, and FreeBSD.
+- [Download Portal](https://get.openpublisher.app/): Overhauled 30-language desktop download portal for Windows, macOS, Linux, and FreeBSD (`download.openpublisher.app` redirects here permanently via HTTP 301).
 - [Live Service Status](https://stats.openpublisher.app): Real-time uptime monitoring and 30-day incident history.
 - [GitHub Repository](https://github.com/rmellis/open-publisher): Public GPL v2 source code (plain HTML, CSS, and JavaScript with no build step).
 - [GitHub Releases](https://github.com/rmellis/open-publisher/releases): Full version changelogs and pinned desktop binaries.
@@ -16,10 +16,10 @@
 
 - **Microsoft Publisher (`.pub` / `.pubx`, 1995-2021):** Dual-canvas import pipeline supporting Editable Text & Graphics Mode (reconstructed editable text boxes, linked text chains, wrapped graphics, and preserved background vector artwork) and Flattened Image Mode (pixel-exact archival pages). Conversion uses OpenPublisher's LibreOffice-backed conversion service.
 - **PDF (`.pdf`):** Opened and edited 100% locally inside the user's browser with zero server uploads and full offline support, offering both Editable Text & Graphics Mode and Flattened Image Mode.
-- **Microsoft Word (`.doc` / `.docx`):** Dual-canvas editable or flattened import via OpenPublisher's conversion backend.
-- **Microsoft Excel (`.xlsx` / `.xls`):** Drag-and-drop table import wizard supporting Styled Data Mode (preserving colors and fonts) and Raw Data Mode.
-- **Native `.opub` Format:** OpenPublisher's native JSON-based publication format storing page size, DPI, physical units, spread state, master page overrides, Variable Font axes and uploaded fonts, Wrap Text and multi-column configuration, and optional Web Crypto **AES-GCM** password encryption. Processed 100% locally.
-- **Images:** Drag-and-drop and bulk multi-page import for PNG, JPEG, GIF, WebP, SVG, BMP, ICO, AVIF, and TIFF.
+- **Microsoft Word (`.docx` / `.doc`):** `.docx` files unpack **100% locally in your browser** (zero server upload, offline-capable) into independently editable text boxes, lists, tables, images, and shapes; legacy binary `.doc` files use OpenPublisher's optional RAM-only open-source conversion backend.
+- **Spreadsheets (`.xlsx` / `.xls` / `.csv` / `.tsv`):** Interactive **Spreadsheet Import Assistant** with multi-sheet live preview, delimiter controls, header/banding toggles, merged cells, and styled editable table import.
+- **Native `.opub` Format:** OpenPublisher's native JSON-based publication format storing page size, DPI, physical units, spread state, master page overrides, Variable Font axes and uploaded fonts, Wrap Text and multi-column configuration, automatic in-file image asset deduplication, and optional Web Crypto **AES-GCM** password encryption. Processed 100% locally.
+- **Images:** Drag-and-drop and bulk multi-page import for PNG, JPEG, GIF, WebP, SVG, BMP, ICO, AVIF, and single/multi-page TIFF.
 
 ## Export & Print Capabilities
 
@@ -32,17 +32,17 @@
 
 - **Wrap Text Engine:** Microsoft Publisher-style wrapping (None, Square, Tight, Through, Top and Bottom, Both Sides) around rotated frames, AutoShapes, Shape Crops, and transparent PNG/WebP cutouts, with interactive **Edit Wrap Points** vertex editing.
 - **Multi-Column Text Boxes & Linked Chains:** 1 to 12 equal-width columns inside any text box with configurable column spacing, full-height vertical divider rules, and cross-page linked text box chains.
-- **Layout & Measurement Precision:** Object Grouping (`Ctrl+Shift+G`), multi-element proportional resize and orbit rotation, Spreads Mode with solo Cover Page, Master Pages with per-page overrides, Multi-Page Overview, Smart Guides, Selection Pane, and app-wide physical units (`cm`, `mm`, `in`, `pt`, `px`) at 72/96/140/150/300 DPI or custom.
+- **Layout, Proofing & Find/Replace:** Object Grouping (`Ctrl+Shift+G`), multi-element proportional resize and orbit rotation, Spreads Mode with solo Cover Page, Master Pages with per-page overrides, Multi-Page Overview, Smart Guides, Selection Pane, non-blocking floating **Find & Replace** (`Ctrl+F` / `Ctrl+H`), **Colored Paper Stock Proofing** & Kraft/Pastel Print Assist, Format Background with embedded `Image (Base64)`, and app-wide physical units (`cm`, `mm`, `in`, `pt`, `px`) at 72/96/140/150/300 DPI or custom.
 - **Typography & Proofing:** **129 bundled Variable Fonts** with continuous OpenType axis sliders, 2D Matrix Explorer, and custom `.ttf`/`.otf`/`.woff2` font upload; 100 Styled Text Box presets; 40 Clipart Border Art frames; **214 WordArt styles**; offline US/UK Hunspell spellcheck & grammar; native LTR/RTL text direction.
-- **Templates, Graphics & Puzzles:** **280+ multi-layer editable templates** across 15 categories, **700+ Theme Studio backgrounds** with 6 live adjustment sliders, **200+ SVG vector shapes**, **98 parametric Smart Arrows** (stem-only stretching), **3,403 transparent clipart images**, searchable Twemoji gallery, QR code generator, and a dedicated **Fun** studio (Word Search, Crossword, Connect-the-Dots, Codebreaker, Cryptogram, Bingo cards, and numbered Raffle tickets).
+- **Templates, Graphics & Puzzles:** **280+ multi-layer editable templates** across 15 categories, **700+ Theme Studio backgrounds** with 6 live adjustment sliders, **200+ SVG vector shapes**, **98 parametric Smart Arrows** (drag-to-draw, stem-only stretching), **3,403 transparent clipart images**, searchable Twemoji gallery, **3D Perspective & Warp Studio** for pictures, **100% Offline Pure-Vector SVG QR Code Studio**, and **11 offline pure-vector Fun Tab studios** (Word Search, Crossword, Connect-the-Dots, Codebreaker, Cryptogram, Bingo & Raffle, Paper Engineering & 3D Nets Studio, Coloring Book & Mandala Studio, Parametric Maze Architect, Sudoku & Math / Calcudoku Studio, and Tournament Bracket Builder).
 - **Free AI Studio:** Built-in prompt-driven layout generator, FLUX.1 raster image generator, and SVG vector generator requiring no sign-up or API keys, with single-step `Ctrl+Z` undo.
 
 ## Localization & Platforms
 
-- **13 Built-In Languages:** English (`en`), Arabic (`ar`, with full RTL workspace mirroring across ribbons, sidebars, dialogs, rulers, and text flow), Filipino/Tagalog (`fil`), German (`de`), Japanese (`ja`), Spanish (`es`), Thai (`th`), Portuguese (`pt`), Italian (`it`), French (`fr`), Ukrainian (`uk`), Dutch (`nl`), and Indonesian (`id`), with live language switching and OS/browser locale auto-detection.
+- **30 Built-In Languages:** English (`en`), Arabic (`ar`, with full RTL workspace mirroring across ribbons, sidebars, dialogs, rulers, and text flow), Filipino/Tagalog (`fil`), German (`de`), Japanese (`ja`), Spanish (`es`), Thai (`th`), Portuguese (`pt`), Italian (`it`), French (`fr`), Ukrainian (`uk`), Dutch (`nl`), Indonesian (`id`), Polish (`pl`), Hindi (`hi`), Simplified Chinese (`zh-cn`), Traditional Chinese (`zh-tw`), Romanian (`ro`), Turkish (`tr`), Danish (`da`), Greek (`el`), Khmer (`km`), Malay (`ms`), Czech (`cs`), Hungarian (`hu`), Swedish (`sv`), Serbian Latin (`sr`), South Korean (`ko`), Vietnamese (`vi`), and Norwegian Bokmål (`nb`), with live language switching, lazy-loaded non-Latin UI-chrome webfonts, and OS/browser locale auto-detection.
 - **Web & Tablets:** Rolling release at `https://openpublisher.app` as a web app and installable PWA with touch support on iPad and Android tablets.
 - **Desktop Packages:**
-  - **Windows:** NW.js Installer (`.exe`), NW.js Portable (`.exe`), and Windows XP SP3 standalone client (`.exe`).
+  - **Windows:** Node Webkit Installer (`.exe`), Node Webkit Portable (`.exe`), and Windows XP SP3 standalone client (`.exe`).
   - **macOS:** Native Apple Silicon (`arm64`, macOS 13+) `.dmg`, Intel Modern (macOS 26 Tahoe+ / 13-15) `.dmg`, and Intel Legacy (macOS 10.15-15) `.dmg`. Because OpenPublisher is unsigned freeware, Apple Silicon users run `xattr -cr /Applications/OpenPublisher.app` once in Terminal after moving the app to `/Applications`, and Intel users allow first launch under System Settings -> Privacy & Security -> Open Anyway.
   - **Linux:** `.flatpak`, `.AppImage`, `.deb`, `.rpm`, and universal `.run` self-extracting installer with bundled Noto Color Emoji (COLRv1).
   - **FreeBSD:** Standalone native `.pkg` package.

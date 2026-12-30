@@ -99,7 +99,7 @@
         isIOS: false,
         isMobileOrTablet: false,
         isDesktop: false,
-        downloadUrl: 'https://download.openpublisher.app',
+        downloadUrl: 'https://get.openpublisher.app',
         _desktopShowTimer: null,
 
         init: function() {
@@ -116,7 +116,7 @@
             // 1. Register Service Worker for PWA installability criteria
             if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
                 window.addEventListener('load', () => {
-                    navigator.serviceWorker.register('sw.js?v=5.34.0').catch(err => {
+                    navigator.serviceWorker.register('sw.js?v=5.34.1').catch(err => {
                         console.log('OpenPublisher PWA: Service worker registration note:', err);
                     });
                 });
@@ -198,7 +198,7 @@
             if (titleBtn) {
                 titleBtn.style.display = 'inline-flex';
                 if (this.isDesktop) {
-                    titleBtn.setAttribute('title', 'Download Open Publisher Desktop App for Windows, macOS, Linux & FreeBSD (download.openpublisher.app)');
+                    titleBtn.setAttribute('title', 'Download Open Publisher Desktop App for Windows, macOS, Linux & FreeBSD (get.openpublisher.app)');
                     titleBtn.setAttribute('aria-label', 'Download Open Publisher Desktop App');
                 } else {
                     titleBtn.setAttribute('title', 'Install Open Publisher Web App');
@@ -210,7 +210,7 @@
                 ribbonBtn.style.display = 'inline-flex';
                 if (this.isDesktop) {
                     ribbonBtn.innerHTML = '<i class="fas fa-desktop"></i>Download App';
-                    ribbonBtn.setAttribute('title', 'Download Open Publisher for Windows, macOS, Linux & FreeBSD (download.openpublisher.app)');
+                    ribbonBtn.setAttribute('title', 'Download Open Publisher for Windows, macOS, Linux & FreeBSD (get.openpublisher.app)');
                 } else {
                     ribbonBtn.innerHTML = '<i class="fas fa-mobile-alt"></i>Install App';
                     ribbonBtn.setAttribute('title', 'Install Open Publisher as a Web App on your Home Screen');
@@ -260,7 +260,7 @@
         },
 
         showDesktopDownloadModal: function() {
-            const baseUrl = this.downloadUrl || 'https://download.openpublisher.app';
+            const baseUrl = this.downloadUrl || 'https://get.openpublisher.app';
             const url = baseUrl.includes('?') ? `${baseUrl}&in_app=true` : `${baseUrl}?in_app=true`;
             const dlHtml = `<iframe src="${url}" style="width:100%; height:100%; min-height:500px; border:none; display:block;" title="Download Open Publisher Desktop App"></iframe>`;
             
@@ -346,7 +346,7 @@
                         </button>
                     </div>
                     <div style="text-align: left; background: #f4f6f8; border-radius: 10px; padding: 12px 16px; font-size: 0.85rem; color: #333; line-height: 1.8;">
-                        <div>• <strong>Desktop</strong>: Download standalone native packages from <strong>download.openpublisher.app</strong>.</div>
+                        <div>• <strong>Desktop</strong>: Download standalone native packages from <strong>get.openpublisher.app</strong>.</div>
                         <div>• <strong>Mobile / Tablet</strong>: Open your browser menu and select <strong>Add to Home screen</strong>.</div>
                     </div>
                 </div>

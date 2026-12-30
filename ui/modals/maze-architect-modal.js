@@ -1,4 +1,4 @@
-// OpenPublisher - Parametric Maze Architect Studio (v5.34.0)
+// OpenPublisher - Parametric Maze Architect Studio (v5.34.1)
 // 100% offline pure-vector SVG maze generator & solver across 14 topologies/shapes:
 //   - 4 True Mathematical Topologies: Classic Grid, Circular Polar, Hex Honeycomb, Triangular Delta
 //   - 10 Connected Shaped Silhouettes: Heart, 5-Point Star, Diamond, Pine Tree, Castle Tower,
