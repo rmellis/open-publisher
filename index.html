@@ -30,14 +30,15 @@
 
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://openpublisher.app/">
-    <meta property="og:title" content="Open Publisher - Free Design Tool">
-    <meta property="og:description" content="Design flyers, brochures, and docs in your browser for free. No signup needed.">
+    <meta property="og:title" content="OpenPublisher - Free Open-Source Microsoft Publisher Alternative">
+    <meta property="og:description" content="Free, open-source desktop publishing across 30 languages. Create layouts or edit Microsoft Publisher (.pub), PDF, and Word (.docx) files directly in your browser with no signup.">
     <meta property="og:image" content="https://openpublisher.app/social-share.png">
+    <meta property="og:image:alt" content="OpenPublisher - Free open-source desktop publishing editor workspace">
 
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:url" content="https://openpublisher.app/">
-    <meta name="twitter:title" content="Open Publisher">
-    <meta name="twitter:description" content="The free, privacy-focused desktop publisher for the web.">
+    <meta name="twitter:title" content="OpenPublisher - Free Open-Source Microsoft Publisher Alternative">
+    <meta name="twitter:description" content="Free, open-source desktop publishing in 30 languages with .pub, .pdf, and .docx editing directly in your browser.">
     <meta name="twitter:image" content="https://openpublisher.app/social-share.png">
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
@@ -122,14 +123,23 @@
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   "name": "Open Publisher",
-  "operatingSystem": "Web",
+  "url": "https://openpublisher.app/",
+  "operatingSystem": "Web Browser, Windows, macOS, Linux, FreeBSD",
   "applicationCategory": "DesignApplication",
+  "license": "https://www.gnu.org/licenses/old-licenses/gpl-2.0.html",
+  "image": "https://openpublisher.app/social-share.png",
+  "screenshot": [
+    "https://openpublisher.app/social-share.png",
+    "https://openpublisher.app/docs/screenshots/op-Dashboard.png",
+    "https://openpublisher.app/docs/showcase/op-30Languages.webp",
+    "https://openpublisher.app/docs/screenshots/op-pub-import.png"
+  ],
   "offers": {
     "@type": "Offer",
     "price": "0",
     "priceCurrency": "GBP"
   },
-  "description": "A free, web-based desktop publishing tool for creating flyers, brochures, and documents without signup.",
+  "description": "A free, open-source desktop publishing alternative to Microsoft Publisher in 30 languages for creating flyers, brochures, and editing .pub, .pdf, and .docx documents without signup.",
   "aggregateRating": {
     "@type": "AggregateRating",
     "ratingValue": "5",
@@ -247,7 +257,7 @@
     </svg>
 <div id="splash-screen" style="position: fixed; top: calc(50vh - 150px); left: calc(50vw - 225px); width: 450px; max-width: 90vw; background: transparent; z-index: 999999; box-shadow: 0 15px 40px rgba(0,0,0,0.6); border-radius: 12px; transition: opacity 0.5s ease; cursor: grab;">
     <div id="splash-close" style="position: absolute; top: -10px; right: -10px; width: 30px; height: 30px; background: #e74c3c; color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: sans-serif; font-weight: bold; cursor: pointer; z-index: 10; box-shadow: 0 2px 5px rgba(0,0,0,0.3);" onclick="document.getElementById('splash-screen').style.opacity=0; setTimeout(()=>document.getElementById('splash-screen').remove(), 500);">X</div>
-    <img src="ui/components/startupinfobg.webp?v=5.34.1" width="969" height="701" fetchpriority="high" decoding="sync" style="width: 100%; height: auto; display: block; border-radius: 12px; pointer-events: none; filter: hue-rotate(var(--ui-theme-hue-shift, 0deg)) grayscale(var(--ui-theme-grayscale, 0%));" alt="Open Publisher">
+    <img src="ui/components/startupinfobg.webp?v=5.34.1" width="969" height="701" fetchpriority="high" decoding="sync" style="width: 100%; height: auto; display: block; border-radius: 12px; pointer-events: none; filter: hue-rotate(var(--ui-theme-hue-shift, 0deg)) grayscale(var(--ui-theme-grayscale, 0%));" alt="" role="presentation" aria-hidden="true">
     <style>
         #splash-console::-webkit-scrollbar { display: none !important; }
         #splash-console { scrollbar-width: none !important; -ms-overflow-style: none !important; }
