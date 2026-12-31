@@ -1,4 +1,4 @@
-// Open Publisher UI Interactions (v5.34.2)
+// Open Publisher UI Interactions (v5.34.3)
 (function installRulerTrackingEngine() {
     console.log("🛠️ Ruler Tracking Engine initializing (Selection & Cursor Indicators v5.19.1)...");
 
@@ -1067,7 +1067,7 @@
             aboutGroup.id = 'about-btn-group';
             aboutGroup.className = 'group';
             aboutGroup.innerHTML = `
-                <div class="tool-btn" onclick="window.showKnowledgeBase()"><img src="ui/icons/kb.webp?v=5.34.2" style="width:22px; height:22px; object-fit:contain; pointer-events:none; margin-bottom: 0px; filter: hue-rotate(var(--ui-theme-hue-shift, 0deg)) grayscale(var(--ui-theme-grayscale, 0%));">Knowledge<br>Base</div>
+                <div class="tool-btn" onclick="window.showKnowledgeBase()"><img src="ui/icons/kb.webp?v=5.34.3" style="width:22px; height:22px; object-fit:contain; pointer-events:none; margin-bottom: 0px; filter: hue-rotate(var(--ui-theme-hue-shift, 0deg)) grayscale(var(--ui-theme-grayscale, 0%));">Knowledge<br>Base</div>
                 <div class="tool-btn" onclick="window.showAboutDialog()"><i class="fas fa-info-circle"></i>About</div>
                 <div class="group-label">Help</div>
             `;
@@ -1542,7 +1542,7 @@
             <div class="about-container">
                 <div class="about-header">
                     <div class="about-title"><i class="v5-logo-icon"></i> Open Publisher</div>
-                    <div class="about-subtitle"><span>Free Online Desktop Publishing Tool</span> &bull; <a href="https://github.com/rmellis/open-publisher/releases/latest" target="_blank" rel="noopener noreferrer" class="about-version-link" title="View Release Notes">v5.34.2</a></div>
+                    <div class="about-subtitle"><span>Free Online Desktop Publishing Tool</span> &bull; <a href="https://github.com/rmellis/open-publisher/releases/latest" target="_blank" rel="noopener noreferrer" class="about-version-link" title="View Release Notes">v5.34.3</a></div>
                 </div>
                 
                 <div class="about-desc">
@@ -1551,7 +1551,7 @@
                     editing <span class="about-ext-chip ext-pdf">.pdf</span> files directly, as well as <span class="about-ext-chip ext-pub">.pub</span>, <span class="about-ext-chip ext-doc">.doc</span>, and <span class="about-ext-chip ext-docx">.docx</span> files via cloud conversion.</p>
                     <div class="about-action-btns" style="display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 10px;">
                         <a href="#" onclick="window.showKnowledgeBase(); return false;" class="about-action-btn about-kb-btn" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; background: var(--ui-theme-color); color: #fff; border-radius: 20px; text-decoration: none; font-weight: 600; font-size: 13px; transition: opacity 0.2s;" onmouseover="this.style.opacity='0.85'" onmouseout="this.style.opacity='1'">
-                            <img src="ui/icons/kb.webp?v=5.34.2" style="width:16px; height:16px; object-fit:contain; filter: brightness(0) invert(1);"> Open Knowledge Base
+                            <img src="ui/icons/kb.webp?v=5.34.3" style="width:16px; height:16px; object-fit:contain; filter: brightness(0) invert(1);"> Open Knowledge Base
                         </a>
                         <a href="https://www.facebook.com/people/OpenPublisher-Free-Desktop-Publishing/61595980781121/" target="_blank" rel="noopener noreferrer" class="about-action-btn about-fb-btn" style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; background: #1877F2; color: #fff; border-radius: 20px; text-decoration: none; font-weight: 600; font-size: 13px; transition: opacity 0.2s;" onmouseover="this.style.opacity='0.85'" onmouseout="this.style.opacity='1'">
                             <i class="fab fa-facebook" style="font-size: 15px;"></i> Facebook Page
@@ -5244,15 +5244,29 @@
         </svg>
     `;
 
+    const makeEnvelopeIcon = (label, fs = 8) => `
+        <svg width="40" height="35" viewBox="0 0 36 28" style="display:block;">
+            <path d="M 2 20 L 2 4 C 2 2.9 2.9 2 4 2 L 32 2 C 33.1 2 34 2.9 34 4 L 34 20 C 34 21.1 33.1 22 32 22 L 4 22 C 2.9 22 2 21.1 2 20 Z" fill="none" stroke="currentColor" stroke-width="0.8"/>
+            <path d="M 3 3.5 L 18 12.5 L 33 3.5" fill="none" stroke="currentColor" stroke-opacity="0.45" stroke-width="0.7" stroke-linejoin="round"/>
+            <text x="18" y="18.2" font-family="Arial, sans-serif" font-size="${fs}" font-weight="bold" fill="currentColor" text-anchor="middle">${label}</text>
+        </svg>
+    `;
+
     window.setPageFormatIcon = function(format) {
         let svg = '';
         const f = format ? format.toLowerCase() : '';
         if (f === 'letter') svg = makeIcon('LETTER', 32, 40, 6.5, 17);
+        else if (f === 'a2') svg = makeIcon('A2', 24, 30, 10, 18);
         else if (f === 'a3') svg = makeIcon('A3', 24, 30, 10, 18);
         else if (f === 'a4') svg = makeIcon('A4', 24, 30, 10, 18);
         else if (f === 'a5') svg = makeIcon('A5', 24, 30, 10, 18);
         else if (f === 'legal') svg = makeIcon('LEGAL', 24, 30, 5.5, 17);
         else if (f === 'tabloid') svg = makeIcon('TABLOID', 34, 42, 5.5, 17);
+        else if (f === 'dl') svg = makeEnvelopeIcon('DL', 8);
+        else if (f === 'c6') svg = makeEnvelopeIcon('C6', 8);
+        else if (f === 'c5') svg = makeEnvelopeIcon('C5', 8);
+        else if (f === 'c4') svg = makeEnvelopeIcon('C4', 8);
+        else if (f === 'us10') svg = makeEnvelopeIcon('#10', 7.5);
         else if (f === 'businesscard') {
             svg = `
             <svg width="40" height="35" viewBox="0 0 36 28" style="display:block;">
@@ -5302,7 +5316,7 @@
                     else if (shortEdge >= 1000) fmt = 'Tabloid';
                     else if (shortEdge >= 810 && longEdge > 1100) fmt = 'Legal';
                     else if (shortEdge > 800) fmt = 'Letter';
-                    else if (shortEdge < 400) fmt = 'BusinessCard';
+                    else if (shortEdge < 400 && longEdge < 450) fmt = 'BusinessCard';
                     else if (shortEdge < 600) fmt = 'A5';
                     else fmt = 'A4';
                 }

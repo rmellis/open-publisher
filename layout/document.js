@@ -6,10 +6,16 @@ function setPageSize(format) {
     const standardSizes96 = {
         'A4': { w: '794px', h: '1123px' },
         'Letter': { w: '816px', h: '1056px' },
+        'A2': { w: '1587px', h: '2245px' },
         'A3': { w: '1123px', h: '1587px' },
         'A5': { w: '559px', h: '794px' },
         'Legal': { w: '816px', h: '1344px' },
         'Tabloid': { w: '1056px', h: '1632px' },
+        'DL': { w: '831px', h: '416px' },
+        'C6': { w: '612px', h: '431px' },
+        'C5': { w: '866px', h: '612px' },
+        'C4': { w: '866px', h: '1225px' },
+        'US10': { w: '912px', h: '396px' },
         'BusinessCard': { w: '336px', h: '192px' },
         'Square': { w: '794px', h: '794px' }
     };
@@ -65,48 +71,44 @@ function setPageSize(format) {
     if (typeof state !== 'undefined') state.format = format;
     if (typeof window.setPageFormatIcon === 'function') window.setPageFormatIcon(format);
 
-    // Smart margin adaptation for Business Cards / small label formats:
-    // If margins are currently at the standard full-page default (0.5" / 48px), adapt to the 1/8" (0.125" / 12px) safe zone for business cards.
-    // If switching back from a card to a full-size sheet (A4, Letter, etc.) and margins were at 1/8", restore the 0.5" default.
+    // Smart margin adaptation for Business Cards and Envelopes:
+    // Full sheets default to 0.5" (48px at 96 DPI), envelopes default to 0.25" (24px), and Business Cards default to 0.125" (12px).
+    // Only auto-adapt when current margins match one of the built-in defaults, preserving custom user margins.
     const isCard = format === 'BusinessCard';
+    const isEnvelope = ['DL', 'C6', 'C5', 'C4', 'US10'].includes(format);
+    const targetDefaultInches = isCard ? 0.125 : (isEnvelope ? 0.25 : 0.5);
     if (typeof state !== 'undefined') {
         const curDpi = state.dpi || dpi || 96;
         const curM = state.margins;
         const mDpi = state.marginsDpi || curDpi;
         if (curM) {
-            const isHalfInch = Math.abs(curM.top - Math.round(0.5 * mDpi)) <= 1 &&
-                               Math.abs(curM.bottom - Math.round(0.5 * mDpi)) <= 1 &&
-                               Math.abs(curM.left - Math.round(0.5 * mDpi)) <= 1 &&
-                               Math.abs(curM.right - Math.round(0.5 * mDpi)) <= 1;
-            const isEighthInch = Math.abs(curM.top - Math.round(0.125 * mDpi)) <= 1 &&
-                                 Math.abs(curM.bottom - Math.round(0.125 * mDpi)) <= 1 &&
-                                 Math.abs(curM.left - Math.round(0.125 * mDpi)) <= 1 &&
-                                 Math.abs(curM.right - Math.round(0.125 * mDpi)) <= 1;
-            
-            if (isCard && isHalfInch) {
+            const matchesUniformInches = (inches) => (
+                Math.abs(curM.top - Math.round(inches * mDpi)) <= 1 &&
+                Math.abs(curM.bottom - Math.round(inches * mDpi)) <= 1 &&
+                Math.abs(curM.left - Math.round(inches * mDpi)) <= 1 &&
+                Math.abs(curM.right - Math.round(inches * mDpi)) <= 1
+            );
+            const isHalfInch = matchesUniformInches(0.5);
+            const isQuarterInch = matchesUniformInches(0.25);
+            const isEighthInch = matchesUniformInches(0.125);
+
+            if (isHalfInch || isQuarterInch || isEighthInch) {
+                const targetPx = Math.round(targetDefaultInches * curDpi);
                 state.margins = {
-                    top: Math.round(0.125 * curDpi),
-                    right: Math.round(0.125 * curDpi),
-                    bottom: Math.round(0.125 * curDpi),
-                    left: Math.round(0.125 * curDpi)
-                };
-                state.marginsDpi = curDpi;
-            } else if (!isCard && isEighthInch) {
-                state.margins = {
-                    top: Math.round(0.5 * curDpi),
-                    right: Math.round(0.5 * curDpi),
-                    bottom: Math.round(0.5 * curDpi),
-                    left: Math.round(0.5 * curDpi)
+                    top: targetPx,
+                    right: targetPx,
+                    bottom: targetPx,
+                    left: targetPx
                 };
                 state.marginsDpi = curDpi;
             }
         } else {
-            const defaultInches = isCard ? 0.125 : 0.5;
+            const targetPx = Math.round(targetDefaultInches * curDpi);
             state.margins = {
-                top: Math.round(defaultInches * curDpi),
-                right: Math.round(defaultInches * curDpi),
-                bottom: Math.round(defaultInches * curDpi),
-                left: Math.round(defaultInches * curDpi)
+                top: targetPx,
+                right: targetPx,
+                bottom: targetPx,
+                left: targetPx
             };
             state.marginsDpi = curDpi;
         }
@@ -484,10 +486,16 @@ function changeSize() {
     const presetList = [
         { key: 'A4', label: 'A4' },
         { key: 'Letter', label: 'Letter' },
+        { key: 'A2', label: 'A2' },
         { key: 'A3', label: 'A3' },
         { key: 'A5', label: 'A5' },
         { key: 'Legal', label: 'Legal' },
         { key: 'Tabloid', label: 'Tabloid' },
+        { key: 'DL', label: 'DL' },
+        { key: 'C6', label: 'C6' },
+        { key: 'C5', label: 'C5' },
+        { key: 'C4', label: 'C4' },
+        { key: 'US10', label: 'US #10' },
         { key: 'BusinessCard', label: 'Business Card' },
         { key: 'Square', label: 'Square' }
     ];

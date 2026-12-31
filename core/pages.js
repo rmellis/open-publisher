@@ -148,7 +148,7 @@ function renderPage(pageData) {
                 else if (shortEdge >= 1000) fmt = 'Tabloid';
                 else if (shortEdge >= 810 && longEdge > 1100) fmt = 'Legal';
                 else if (shortEdge > 800) fmt = 'Letter';
-                else if (shortEdge < 400) fmt = 'BusinessCard';
+                else if (shortEdge < 400 && longEdge < 450) fmt = 'BusinessCard';
                 else if (shortEdge < 600) fmt = 'A5';
                 else fmt = 'A4';
             }
@@ -282,8 +282,9 @@ function renderPage(pageData) {
     const marginGuides = paper.querySelector('.margin-guides');
     if (marginGuides) {
         if (!state.margins) {
+            const isEnvelope = ['DL', 'C6', 'C5', 'C4', 'US10'].includes(pageData && pageData.format) || (typeof state !== 'undefined' && ['DL', 'C6', 'C5', 'C4', 'US10'].includes(state.format));
             const isCard = (pageData && (pageData.format === 'BusinessCard' || (parseFloat(pageData.width) <= 360 && parseFloat(pageData.height) <= 260))) || (typeof state !== 'undefined' && state.format === 'BusinessCard');
-            const defaultMarginInches = isCard ? 0.125 : 0.5;
+            const defaultMarginInches = isCard ? 0.125 : (isEnvelope ? 0.25 : 0.5);
             state.margins = {
                 top: Math.round(defaultMarginInches * pageDpi),
                 right: Math.round(defaultMarginInches * pageDpi),
@@ -827,10 +828,16 @@ function addNewPage() {
         const standardSizes96 = {
             'A4': { w: '794px', h: '1123px' },
             'Letter': { w: '816px', h: '1056px' },
+            'A2': { w: '1587px', h: '2245px' },
             'A3': { w: '1123px', h: '1587px' },
             'A5': { w: '559px', h: '794px' },
             'Legal': { w: '816px', h: '1344px' },
             'Tabloid': { w: '1056px', h: '1632px' },
+            'DL': { w: '831px', h: '416px' },
+            'C6': { w: '612px', h: '431px' },
+            'C5': { w: '866px', h: '612px' },
+            'C4': { w: '866px', h: '1225px' },
+            'US10': { w: '912px', h: '396px' },
             'BusinessCard': { w: '336px', h: '192px' },
             'Square': { w: '794px', h: '794px' }
         };
@@ -861,7 +868,8 @@ function addNewPage() {
 
         if (!hasExplicitPaperSize) {
             state.format = resolvedFormat;
-            const defaultMarginInches = (resolvedFormat === 'BusinessCard') ? 0.125 : 0.5;
+            const isEnvelopePreset = ['DL', 'C6', 'C5', 'C4', 'US10'].includes(resolvedFormat);
+            const defaultMarginInches = (resolvedFormat === 'BusinessCard') ? 0.125 : (isEnvelopePreset ? 0.25 : 0.5);
             state.margins = {
                 top: Math.round(defaultMarginInches * curDpi),
                 right: Math.round(defaultMarginInches * curDpi),
@@ -1169,10 +1177,16 @@ function addMasterPage() {
     const standardSizes96 = {
         'A4': { w: '794px', h: '1123px' },
         'Letter': { w: '816px', h: '1056px' },
+        'A2': { w: '1587px', h: '2245px' },
         'A3': { w: '1123px', h: '1587px' },
         'A5': { w: '559px', h: '794px' },
         'Legal': { w: '816px', h: '1344px' },
         'Tabloid': { w: '1056px', h: '1632px' },
+        'DL': { w: '831px', h: '416px' },
+        'C6': { w: '612px', h: '431px' },
+        'C5': { w: '866px', h: '612px' },
+        'C4': { w: '866px', h: '1225px' },
+        'US10': { w: '912px', h: '396px' },
         'BusinessCard': { w: '336px', h: '192px' },
         'Square': { w: '794px', h: '794px' }
     };
@@ -1220,7 +1234,7 @@ function addMasterPage() {
             else if (shortEdge >= 1000) targetFormat = 'Tabloid';
             else if (shortEdge >= 810 && longEdge > 1100) targetFormat = 'Legal';
             else if (shortEdge > 800) targetFormat = 'Letter';
-            else if (shortEdge < 400) targetFormat = 'BusinessCard';
+            else if (shortEdge < 400 && longEdge < 450) targetFormat = 'BusinessCard';
             else if (shortEdge < 600) targetFormat = 'A5';
             else targetFormat = 'A4';
         }
@@ -1466,10 +1480,16 @@ function handleNewDocument() {
             <div style="display:flex; flex-wrap:wrap; gap:6px;">
                 <button type="button" class="btn-secondary newdoc-preset-btn ${defaultPreset === 'A4' ? 'active' : ''}" data-preset="A4" style="padding:4px 8px; font-size:12px;">A4</button>
                 <button type="button" class="btn-secondary newdoc-preset-btn ${defaultPreset === 'Letter' ? 'active' : ''}" data-preset="Letter" style="padding:4px 8px; font-size:12px;">Letter</button>
+                <button type="button" class="btn-secondary newdoc-preset-btn ${defaultPreset === 'A2' ? 'active' : ''}" data-preset="A2" style="padding:4px 8px; font-size:12px;">A2</button>
                 <button type="button" class="btn-secondary newdoc-preset-btn ${defaultPreset === 'A3' ? 'active' : ''}" data-preset="A3" style="padding:4px 8px; font-size:12px;">A3</button>
                 <button type="button" class="btn-secondary newdoc-preset-btn ${defaultPreset === 'A5' ? 'active' : ''}" data-preset="A5" style="padding:4px 8px; font-size:12px;">A5</button>
                 <button type="button" class="btn-secondary newdoc-preset-btn ${defaultPreset === 'Legal' ? 'active' : ''}" data-preset="Legal" style="padding:4px 8px; font-size:12px;">Legal</button>
                 <button type="button" class="btn-secondary newdoc-preset-btn ${defaultPreset === 'Tabloid' ? 'active' : ''}" data-preset="Tabloid" style="padding:4px 8px; font-size:12px;">Tabloid</button>
+                <button type="button" class="btn-secondary newdoc-preset-btn ${defaultPreset === 'DL' ? 'active' : ''}" data-preset="DL" style="padding:4px 8px; font-size:12px;">DL</button>
+                <button type="button" class="btn-secondary newdoc-preset-btn ${defaultPreset === 'C6' ? 'active' : ''}" data-preset="C6" style="padding:4px 8px; font-size:12px;">C6</button>
+                <button type="button" class="btn-secondary newdoc-preset-btn ${defaultPreset === 'C5' ? 'active' : ''}" data-preset="C5" style="padding:4px 8px; font-size:12px;">C5</button>
+                <button type="button" class="btn-secondary newdoc-preset-btn ${defaultPreset === 'C4' ? 'active' : ''}" data-preset="C4" style="padding:4px 8px; font-size:12px;">C4</button>
+                <button type="button" class="btn-secondary newdoc-preset-btn ${defaultPreset === 'US10' ? 'active' : ''}" data-preset="US10" style="padding:4px 8px; font-size:12px;">US #10</button>
                 <button type="button" class="btn-secondary newdoc-preset-btn ${defaultPreset === 'BusinessCard' ? 'active' : ''}" data-preset="BusinessCard" style="padding:4px 8px; font-size:12px;">Business Card</button>
                 <button type="button" class="btn-secondary newdoc-preset-btn ${defaultPreset === 'Square' ? 'active' : ''}" data-preset="Square" style="padding:4px 8px; font-size:12px;">Square</button>
             </div>

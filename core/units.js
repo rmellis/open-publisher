@@ -7,10 +7,16 @@
     const PRESETS = {
         'A4': { name: 'A4', widthMm: 210, heightMm: 297, widthIn: 8.2677, heightIn: 11.6929 },
         'Letter': { name: 'Letter', widthMm: 215.9, heightMm: 279.4, widthIn: 8.5, heightIn: 11.0 },
+        'A2': { name: 'A2', widthMm: 420, heightMm: 594, widthIn: 16.5354, heightIn: 23.3858 },
         'A3': { name: 'A3', widthMm: 297, heightMm: 420, widthIn: 11.6929, heightIn: 16.5354 },
         'A5': { name: 'A5', widthMm: 148, heightMm: 210, widthIn: 5.8268, heightIn: 8.2677 },
         'Legal': { name: 'Legal', widthMm: 215.9, heightMm: 355.6, widthIn: 8.5, heightIn: 14.0 },
         'Tabloid': { name: 'Tabloid', widthMm: 279.4, heightMm: 431.8, widthIn: 11.0, heightIn: 17.0 },
+        'DL': { name: 'DL', widthMm: 220, heightMm: 110, widthIn: 8.6614, heightIn: 4.3307 },
+        'C6': { name: 'C6', widthMm: 162, heightMm: 114, widthIn: 6.3780, heightIn: 4.4882 },
+        'C5': { name: 'C5', widthMm: 229, heightMm: 162, widthIn: 9.0157, heightIn: 6.3780 },
+        'C4': { name: 'C4', widthMm: 229, heightMm: 324, widthIn: 9.0157, heightIn: 12.7559 },
+        'US10': { name: 'US #10', widthMm: 241.3, heightMm: 104.775, widthIn: 9.5, heightIn: 4.125 },
         'BusinessCard': { name: 'Business Card', widthMm: 88.9, heightMm: 50.8, widthIn: 3.5, heightIn: 2.0 },
         'Square': { name: 'Square', widthMm: 210, heightMm: 210, widthIn: 8.2677, heightIn: 8.2677 }
     };
@@ -308,12 +314,18 @@
             const shortIn = shortEdge / activeDpi;
             const longIn = longEdge / activeDpi;
 
+            if (Math.abs(shortIn - 16.54) <= 0.6 && Math.abs(longIn - 23.39) <= 0.6) return 'A2';
             if (Math.abs(shortIn - 11.69) <= 0.6 && Math.abs(longIn - 16.54) <= 0.6) return 'A3';
             if (Math.abs(shortIn - 11.0) <= 0.6 && Math.abs(longIn - 17.0) <= 0.6) return 'Tabloid';
+            if (Math.abs(shortIn - 9.02) <= 0.5 && Math.abs(longIn - 12.76) <= 0.5) return 'C4';
             if (Math.abs(shortIn - 8.5) <= 0.6 && Math.abs(longIn - 14.0) <= 0.6) return 'Legal';
             if (Math.abs(shortIn - 8.5) <= 0.6 && Math.abs(longIn - 11.0) <= 0.6) return 'Letter';
             if (Math.abs(shortIn - 8.27) <= 0.6 && Math.abs(longIn - 11.69) <= 0.6) return 'A4';
+            if (Math.abs(shortIn - 6.38) <= 0.4 && Math.abs(longIn - 9.02) <= 0.4) return 'C5';
             if (Math.abs(shortIn - 5.83) <= 0.5 && Math.abs(longIn - 8.27) <= 0.5) return 'A5';
+            if (Math.abs(shortIn - 4.49) <= 0.3 && Math.abs(longIn - 6.38) <= 0.3) return 'C6';
+            if (Math.abs(shortIn - 4.33) <= 0.25 && Math.abs(longIn - 8.66) <= 0.3) return 'DL';
+            if (Math.abs(shortIn - 4.125) <= 0.25 && Math.abs(longIn - 9.5) <= 0.3) return 'US10';
             if (shortIn <= 2.8 && longIn <= 4.2) return 'BusinessCard';
 
             return 'Custom';

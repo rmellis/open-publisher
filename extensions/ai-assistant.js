@@ -1,5 +1,5 @@
 /* ============================================================================
-   OpenPublisher AI Layout & Command Assistant (v5.34.2)
+   OpenPublisher AI Layout & Command Assistant (v5.34.3)
    - 7-Node Cloudflare Worker Load-Balanced Client with Instant 503 Rollover
    - Dedicated FLUX.1 AI Image Worker (openpub-img-1) & Vector (SVG) Engine
    - Persistent Device UUID (opub_device_id) & 20-Second Local Cooldown
@@ -942,7 +942,7 @@
             '  },',
             '  "pageConfig": {',
             '    "clearCurrentPage": "optional boolean",',
-            '    "format": "optional A4|A3|A5|Letter|Legal|Tabloid|BusinessCard|Square",',
+            '    "format": "optional A4|A2|A3|A5|Letter|Legal|Tabloid|DL|C6|C5|C4|US10|BusinessCard|Square",',
             '    "width_mm": "optional number (only for custom size)",',
             '    "height_mm": "optional number (only for custom size)",',
             '    "orientation": "optional portrait|landscape",',
@@ -1846,7 +1846,7 @@
 
         if (cfg.format && typeof global.setPageSize === 'function') {
             const presets = getUnitService().PRESETS || {
-                A4: 1, Letter: 1, A3: 1, A5: 1, Legal: 1, Tabloid: 1, BusinessCard: 1, Square: 1
+                A4: 1, Letter: 1, A2: 1, A3: 1, A5: 1, Legal: 1, Tabloid: 1, DL: 1, C6: 1, C5: 1, C4: 1, US10: 1, BusinessCard: 1, Square: 1
             };
             const matchedFmt = matchCaseInsensitiveKey(presets, cfg.format);
             if (matchedFmt) {
@@ -3364,7 +3364,7 @@
     global.generateAIImage = generateAIImage;
     global.generateAIVectorSVG = generateAIVectorSVG;
     global.AIAssistant = {
-        VERSION: '5.34.2',
+        VERSION: '5.34.3',
         WORKER_NODES: AI_WORKER_NODES.slice(),
         IMAGE_WORKER_NODES: AI_IMAGE_WORKER_NODES.slice(),
         COOLDOWN_MS,
