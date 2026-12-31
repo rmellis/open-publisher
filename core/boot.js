@@ -8,6 +8,15 @@ function bootOpenPublisher() {
     _opBooted = true;
     window._opBootSelectionChangeActive = true;
     DialogSystem.init(); // Initialize the Modal System
+
+    // Sync initial active measurement unit (respecting ?unit=, saved localStorage, or regional auto-detection)
+    // without persisting URL overrides or regional defaults to localStorage.
+    if (typeof state !== 'undefined' && window.UnitConversionService && typeof window.UnitConversionService.getActiveUnit === 'function') {
+        const initialUnit = window.UnitConversionService.getActiveUnit();
+        state.unit = initialUnit;
+        state.rulerUnit = initialUnit;
+    }
+
     initRulers();
     initColorSchemes();
     initThemes();
@@ -180,9 +189,16 @@ function bootOpenPublisher() {
                 }
             });
 
-            // Load saved measurement unit preference (applies to rulers, Size & Position, sidebars, and modals)
+            // Load saved measurement unit preference unless an explicit ?unit= / ?units= URL override is active
+            const urlOverrides = (window.UnitConversionService && typeof window.UnitConversionService.getUrlOverrides === 'function')
+                ? window.UnitConversionService.getUrlOverrides()
+                : { paperSize: null, unit: null };
             const savedRulerUnit = localStorage.getItem('opub_ruler_unit');
-            if (savedRulerUnit && window.UnitConversionService && typeof window.UnitConversionService.setActiveUnit === 'function') {
+            if (urlOverrides.unit) {
+                state.unit = urlOverrides.unit;
+                state.rulerUnit = urlOverrides.unit;
+                if (typeof window.syncRulers === 'function') window.syncRulers();
+            } else if (savedRulerUnit && window.UnitConversionService && typeof window.UnitConversionService.setActiveUnit === 'function') {
                 window.UnitConversionService.setActiveUnit(savedRulerUnit, { persist: false, recordHistory: false });
             } else if (savedRulerUnit && typeof setRulerUnit === 'function') {
                 setRulerUnit(savedRulerUnit);
@@ -190,6 +206,11 @@ function bootOpenPublisher() {
                 state.unit = savedRulerUnit;
                 state.rulerUnit = savedRulerUnit;
                 state._userExplicitRulerUnit = true;
+            } else if (window.UnitConversionService && typeof window.UnitConversionService.getActiveUnit === 'function') {
+                const resolvedUnit = window.UnitConversionService.getActiveUnit();
+                state.unit = resolvedUnit;
+                state.rulerUnit = resolvedUnit;
+                if (typeof window.syncRulers === 'function') window.syncRulers();
             }
             if (window.DimensionControlService && typeof window.DimensionControlService.sync === 'function') {
                 window.DimensionControlService.sync(null, true);

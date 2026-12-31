@@ -1,5 +1,5 @@
 /**
- * OpenPublisher - Colored Paper Stock Proofing Preview & Kraft / Pastel Print Assist (v5.34.3)
+ * OpenPublisher - Colored Paper Stock Proofing Preview & Kraft / Pastel Print Assist (v5.34.4)
  * Session-only subtractive paper stock proofing overlay (mix-blend-mode: multiply) with
  * optional procedural paper fiber grain, live Print Assist preview, and print-time pixel
  * compensation for pastel card, cream stock, and brown recycled kraft paper.

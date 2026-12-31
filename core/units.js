@@ -34,6 +34,98 @@
     const STORAGE_KEY = 'opub_ruler_unit';
     const PAPER_SIZE_STORAGE_KEY = 'opub_default_paper_size';
 
+    const LETTER_EXACT_LOCALES = new Set([
+        'en-us', 'es-mx', 'en-ca', 'fr-ca', 'es-co', 'es-ve', 'es-cl', 'en-ph', 'es-pr', 'en-bz'
+    ]);
+    const LETTER_COUNTRY_CODES = new Set(['us', 'ca', 'mx', 'ph', 'pr', 'bz', 'co', 've', 'cl']);
+
+    const US_EXACT_TIMEZONES = new Set([
+        'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles',
+        'America/Phoenix', 'America/Anchorage', 'America/Detroit', 'America/Boise',
+        'America/Juneau', 'America/Sitka', 'America/Nome', 'America/Adak',
+        'Pacific/Honolulu'
+    ]);
+    const OTHER_LETTER_TIMEZONES = new Set([
+        'America/Toronto', 'America/Vancouver', 'America/Edmonton', 'America/Winnipeg',
+        'America/Halifax', 'America/St_Johns', 'America/Regina',
+        'America/Mexico_City', 'America/Monterrey', 'America/Tijuana', 'America/Cancun',
+        'Asia/Manila'
+    ]);
+
+    function getCandidateLocales() {
+        const raw = [];
+        if (typeof navigator !== 'undefined') {
+            if (navigator.language) raw.push(navigator.language);
+            if (Array.isArray(navigator.languages)) {
+                for (let i = 0; i < navigator.languages.length; i++) {
+                    if (navigator.languages[i]) raw.push(navigator.languages[i]);
+                }
+            }
+            if (navigator.userLanguage) raw.push(navigator.userLanguage);
+        }
+        const seen = new Set();
+        const out = [];
+        for (let i = 0; i < raw.length; i++) {
+            const norm = String(raw[i]).trim().toLowerCase().replace(/_/g, '-');
+            if (norm && !seen.has(norm)) {
+                seen.add(norm);
+                out.push(norm);
+            }
+        }
+        return out;
+    }
+
+    function extractLocaleRegion(normLocale) {
+        if (!normLocale) return null;
+        const parts = normLocale.split('-');
+        for (let i = 1; i < parts.length; i++) {
+            if (/^[a-z]{2}$/.test(parts[i])) return parts[i];
+        }
+        return null;
+    }
+
+    function isUsTimezone(tz) {
+        if (!tz) return false;
+        return tz.startsWith('US/') ||
+            US_EXACT_TIMEZONES.has(tz) ||
+            tz.startsWith('America/Indiana/') ||
+            tz.startsWith('America/Kentucky/') ||
+            tz.startsWith('America/North_Dakota/');
+    }
+
+    function isOtherLetterTimezone(tz) {
+        if (!tz) return false;
+        return tz.startsWith('Canada/') || OTHER_LETTER_TIMEZONES.has(tz);
+    }
+
+    function isExplicitNonUsTimezone(tz) {
+        if (!tz || isUsTimezone(tz)) return false;
+        if (tz === 'UTC' || tz === 'GMT' || tz.startsWith('Etc/')) return false;
+        return (
+            tz.startsWith('Europe/') ||
+            tz.startsWith('Australia/') ||
+            tz.startsWith('Africa/') ||
+            tz.startsWith('Asia/') ||
+            tz.startsWith('Canada/') ||
+            tz.startsWith('America/') ||
+            tz.startsWith('Pacific/') ||
+            tz.startsWith('Atlantic/') ||
+            tz.startsWith('Indian/')
+        );
+    }
+
+    function parseStrictUnitToken(val) {
+        if (val === null || val === undefined) return null;
+        const u = String(val).trim().toLowerCase();
+        if (!u) return null;
+        if (u === 'in' || u === 'inch' || u === 'inches' || u === '"') return 'in';
+        if (u === 'cm' || u === 'centimeter' || u === 'centimeters') return 'cm';
+        if (u === 'mm' || u === 'millimeter' || u === 'millimeters') return 'mm';
+        if (u === 'pt' || u === 'point' || u === 'points') return 'pt';
+        if (u === 'px' || u === 'pixel' || u === 'pixels') return 'px';
+        return null;
+    }
+
     const UnitConversionService = {
         PRESETS: PRESETS,
         DPI_PRESETS: DPI_PRESETS,
@@ -60,20 +152,78 @@
             return null;
         },
 
-        getActiveUnit: function() {
-            if (typeof state !== 'undefined' && state) {
-                if (state._userExplicitRulerUnit) {
-                    if (state.unit) return this.normalizeUnit(state.unit);
-                    if (state.rulerUnit) return this.normalizeUnit(state.rulerUnit);
+        getUrlOverrides: function() {
+            const result = { paperSize: null, unit: null };
+            try {
+                if (typeof window === 'undefined' || !window.location || !window.location.search) {
+                    return result;
                 }
+                const params = new URLSearchParams(window.location.search);
+                const rawSize = params.get('size') || params.get('paper');
+                if (rawSize) {
+                    const normSize = this.normalizePaperSizePreference(rawSize);
+                    if (normSize && normSize !== 'auto') {
+                        result.paperSize = normSize;
+                    }
+                }
+                const rawUnit = params.get('unit') || params.get('units');
+                if (rawUnit) {
+                    const normUnit = parseStrictUnitToken(rawUnit);
+                    if (normUnit) {
+                        result.unit = normUnit;
+                    }
+                }
+            } catch (_) {}
+            return result;
+        },
+
+        detectRegionalUnit: function() {
+            try {
+                const locales = getCandidateLocales();
+                const tz = (typeof Intl !== 'undefined' && Intl.DateTimeFormat)
+                    ? (Intl.DateTimeFormat().resolvedOptions().timeZone || '')
+                    : '';
+
+                let firstRegion = null;
+                let hasUsLocale = false;
+                for (let i = 0; i < locales.length; i++) {
+                    const loc = locales[i];
+                    const region = extractLocaleRegion(loc);
+                    if (region && !firstRegion) firstRegion = region;
+                    if (loc === 'en-us' || region === 'us') {
+                        hasUsLocale = true;
+                        break;
+                    }
+                }
+
+                if (isExplicitNonUsTimezone(tz)) {
+                    return 'cm';
+                }
+
+                if (hasUsLocale) {
+                    return 'in';
+                }
+
+                if (isUsTimezone(tz) && (!firstRegion || firstRegion === 'us')) {
+                    return 'in';
+                }
+
+                return 'cm';
+            } catch (_) {
+                return 'cm';
             }
-            const saved = this.getSavedUnit();
-            if (saved) return saved;
-            if (typeof state !== 'undefined' && state) {
+        },
+
+        getActiveUnit: function() {
+            if (typeof state !== 'undefined' && state && state._userExplicitRulerUnit) {
                 if (state.unit) return this.normalizeUnit(state.unit);
                 if (state.rulerUnit) return this.normalizeUnit(state.rulerUnit);
             }
-            return 'cm';
+            const urlOverrides = this.getUrlOverrides();
+            if (urlOverrides.unit) return urlOverrides.unit;
+            const saved = this.getSavedUnit();
+            if (saved) return saved;
+            return this.detectRegionalUnit();
         },
 
         setActiveUnit: function(unit, opts) {
@@ -195,24 +345,43 @@
             if (val === null || val === undefined) return 'auto';
             const raw = String(val).trim();
             if (!raw || raw.toLowerCase() === 'auto') return 'auto';
-            const compact = raw.toLowerCase().replace(/[\s_-]+/g, '');
+            const compact = raw.toLowerCase().replace(/[\s_#-]+/g, '');
             const key = Object.keys(PRESETS).find(k => k.toLowerCase() === compact);
             return key || 'auto';
         },
 
         detectRegionalPaperSize: function() {
             try {
-                const locale = (typeof navigator !== 'undefined' && (navigator.language || navigator.userLanguage)) || '';
-                const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
-                const letterRegions = ['en-US', 'es-MX', 'en-CA', 'fr-CA', 'es-CO', 'es-VE', 'es-CL', 'en-PH', 'es-PR', 'en-BZ'];
+                const locales = getCandidateLocales();
+                const tz = (typeof Intl !== 'undefined' && Intl.DateTimeFormat)
+                    ? (Intl.DateTimeFormat().resolvedOptions().timeZone || '')
+                    : '';
 
-                let isLetter = letterRegions.includes(locale) || locale.endsWith('-US') || locale.endsWith('-CA') || locale.endsWith('-MX');
+                let isLetter = false;
+                let localeHasRegion = false;
 
-                if (tz.startsWith('Europe/') || tz.startsWith('Australia/') || tz.startsWith('Africa/') || tz.startsWith('Asia/')) {
-                    if (tz !== 'Asia/Manila') {
-                        isLetter = false;
+                for (let i = 0; i < locales.length; i++) {
+                    const loc = locales[i];
+                    const region = extractLocaleRegion(loc);
+                    if (region) localeHasRegion = true;
+                    if (LETTER_EXACT_LOCALES.has(loc) || (region && LETTER_COUNTRY_CODES.has(region))) {
+                        isLetter = true;
+                        break;
                     }
+                    // If the primary locale specifies a non-Letter country, stop searching fallback locales
+                    if (region) break;
                 }
+
+                // When Linux/generic browsers report bare 'en' (no country subtag), treat unambiguous Letter timezones as positive signal
+                if (!isLetter && !localeHasRegion && (isUsTimezone(tz) || isOtherLetterTimezone(tz))) {
+                    isLetter = true;
+                }
+
+                // Explicitly non-Letter timezones override en-US browser language in UK/EU/AU/AF/Asia (except Philippines)
+                if (tz.startsWith('Europe/') || tz.startsWith('Australia/') || tz.startsWith('Africa/') || (tz.startsWith('Asia/') && tz !== 'Asia/Manila')) {
+                    isLetter = false;
+                }
+
                 return isLetter ? 'Letter' : 'A4';
             } catch (_) {
                 return 'A4';
@@ -226,6 +395,8 @@
         },
 
         getDefaultPaperSize: function() {
+            const urlOverrides = this.getUrlOverrides();
+            if (urlOverrides.paperSize) return urlOverrides.paperSize;
             const pref = this.getSavedPaperSizePreference();
             if (pref !== 'auto') return pref;
             return this.detectRegionalPaperSize();

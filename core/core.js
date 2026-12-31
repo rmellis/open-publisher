@@ -23,6 +23,21 @@ const _initialSavedUnit = (() => {
     return null;
 })();
 
+const _initialResolvedUnit = _initialSavedUnit
+    || (typeof window !== 'undefined' && window.UnitConversionService && typeof window.UnitConversionService.getActiveUnit === 'function'
+        ? window.UnitConversionService.getActiveUnit()
+        : 'cm');
+
+const _hasUrlUnitOverride = (() => {
+    try {
+        if (typeof window !== 'undefined' && window.location && window.location.search) {
+            const p = new URLSearchParams(window.location.search);
+            return Boolean(p.get('unit') || p.get('units'));
+        }
+    } catch (_) {}
+    return false;
+})();
+
 let state = {
     pages: [], 
     hasMasterPage: false,
@@ -51,9 +66,9 @@ let state = {
     currentScheme: 'Classic',
     documentProperties: { author: '', company: '', subject: '', keywords: '' },
     dpi: 96,
-    unit: _initialSavedUnit || 'cm',
-    rulerUnit: _initialSavedUnit || 'cm',
-    _userExplicitRulerUnit: !!_initialSavedUnit,
+    unit: _initialResolvedUnit,
+    rulerUnit: _initialResolvedUnit,
+    _userExplicitRulerUnit: !!_initialSavedUnit && !_hasUrlUnitOverride,
     margins: { top: 48, right: 48, bottom: 48, left: 48 },
     marginsDpi: 96,
 };
