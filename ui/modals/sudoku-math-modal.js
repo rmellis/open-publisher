@@ -1,4 +1,4 @@
-// OpenPublisher - Sudoku & Math Square / Calcudoku Studio (v5.34.1)
+// OpenPublisher - Sudoku & Math Square / Calcudoku Studio (v5.34.2)
 // Two-mode 100% offline pure-vector SVG logic & math puzzle studio:
 //   Mode A: Sudoku & Kids Variants (Kids 4x4, Junior 6x6, Classic 9x9, Diagonal X-Sudoku, Giant 16x16, 6 symbol themes, 1/2/4 per sheet)
 //   Mode B: Math Square & Calcudoku (Exact-integer Math Crossword Squares 3x3-5x5 & Calcudoku / KenKen Latin-square cages 4x4-6x6)

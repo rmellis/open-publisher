@@ -1,5 +1,5 @@
 /* ============================================================================
-   OpenPublisher AI Layout & Command Assistant (v5.34.1)
+   OpenPublisher AI Layout & Command Assistant (v5.34.2)
    - 7-Node Cloudflare Worker Load-Balanced Client with Instant 503 Rollover
    - Dedicated FLUX.1 AI Image Worker (openpub-img-1) & Vector (SVG) Engine
    - Persistent Device UUID (opub_device_id) & 20-Second Local Cooldown
@@ -920,7 +920,8 @@
             `ACTIVE DOCUMENT CONTEXT: Format=${ctx.format}, Size=${ctx.width_mm}x${ctx.height_mm}mm (${ctx.width_active}x${ctx.height_active}${ctx.activeUnit}), Orientation=${ctx.orientation}, ActiveUnits=${ctx.activeUnit}, Margins_mm=${JSON.stringify(ctx.margins_mm)}, ColorScheme="${ctx.colorScheme}" [${schemePaletteStr}], DarkMode=${!!ctx.isDarkMode}, ExistingElements=${ctx.elementCount}.`,
             'COORDINATES: Always use millimeters (x_mm, y_mm, width_mm, height_mm) relative to top-left (0,0). Keep elements cleanly inside page dimensions with good typography, visual hierarchy, and no unintended overlap.',
             '- SPACING RULE: Leave at least 10mm of vertical gap between stacked elements so headings, badges, and boxes never overlap. When borderArt is used, keep all elements at least 20mm away from the page edges (x_mm >= 20, y_mm >= 20).',
-            '- APP COMMANDS RULE: Leave "appCommands" empty ({}) UNLESS the user explicitly asks to change the app UI theme, dark/light mode, guides, grid, baselines, bounds, spreads, proofing, or tools. Colorful or themed layouts MUST use pageConfig.colorScheme or pageConfig.pageTheme, NEVER appCommands.uiTheme.',
+            '- APP COMMANDS RULE: Leave "appCommands" empty ({}) UNLESS the user explicitly asks to change the app UI theme, dark/light mode, guides, grid, baselines, bounds, spreads, proofing, tools, or crop/mask images into shapes. Colorful or themed layouts MUST use pageConfig.colorScheme or pageConfig.pageTheme, NEVER appCommands.uiTheme.',
+            '- QR CODE RULE: NEVER include a "qr_code" element unless the user explicitly asks for a QR code, scannable code, or scan-to-link.',
             '- CONTRAST RULE: Dark backgrounds (page or element fill) require light text (#ffffff or #f8fafc); light backgrounds require dark text (#0f172a or #1e293b). Light cards placed on dark pages must use dark text. Never place similar-toned text on a background.',
             '',
             'REQUIRED 3-PART JSON SCHEMA:',
@@ -935,6 +936,7 @@
             '    "toggleSpreads": "optional boolean",',
             '    "colorProofing": "optional none|protanopia|deuteranopia|tritanopia|achromatopsia",',
             '    "recolorMode": "optional none|grayscale|sepia|invert|warm|cool",',
+            '    "cropImages": "optional { target: \\"all|selected\\", shape: \\"none|circle|oval|rounded_8|rounded_16|rounded_24|rounded_32|triangle|diamond|pentagon|hexagon|octagon|star|cross|right_arrow|left_arrow|trapezoid|parallelogram|shield|speech_bubble\\" }",',
             '    "activateDrawingTool": "optional pencil|brush|spray|eraser",',
             '    "openModalOrSuite": "optional analysis_suite|writers_grade|writers_tone|writers_concise|writers_passive|writers_sentiment|writers_stats|accessibility|design_checker|compress_image|document_inspector"',
             '  },',
@@ -1111,8 +1113,130 @@
     const UI_THEME_INTENT_RE = /\b(ui\s*theme|dark\s*mode|light\s*mode|app\s*theme|interface)\b/i;
     const GUIDES_INTENT_RE = /\b(guide|guides|margin\s*guides)\b/i;
     const VIEW_AID_INTENT_RE = /\b(grid|baseline|baselines|bound|bounds|boundaries|spread|spreads)\b/i;
+    const QR_INTENT_RE = /\b(qr|qr[\s-]?code|scan\s*(?:me|to|code)|scannable)\b/i;
+    const CROP_SHAPE_INTENT_RE = /\b(crop|uncrop|mask|clip|circle|circles|circular|oval|ovals|ellipse|round|rounded|triangle|triangles|diamond|diamonds|pentagon|pentagons|hexagon|hexagons|octagon|octagons|star|stars|cross|arrow|arrows|trapezoid|parallelogram|shield|speech\s*bubble|bubble)\b/i;
     const CONTRAST_MIN = 4.2;
     const CONTRAST_CHECKED_TYPES = new Set(['text_box', 'styled_text_box', 'table', 'styled_table', 'coupon', 'page_part', 'custom_html', 'business_info', 'symbol']);
+
+    const CROP_SHAPE_CLIP_MAP = {
+        'none': 'none',
+        'remove': 'none',
+        'reset': 'none',
+        'uncrop': 'none',
+        'clear': 'none',
+        'rect': 'none',
+        'rectangle': 'none',
+        'rounded_8': 'inset(0 round 8px)',
+        'round_8': 'inset(0 round 8px)',
+        'rounded8': 'inset(0 round 8px)',
+        '8px': 'inset(0 round 8px)',
+        'rounded_16': 'inset(0 round 16px)',
+        'round_16': 'inset(0 round 16px)',
+        'rounded16': 'inset(0 round 16px)',
+        'rounded': 'inset(0 round 16px)',
+        'round': 'inset(0 round 16px)',
+        '16px': 'inset(0 round 16px)',
+        'rounded_24': 'inset(0 round 24px)',
+        'round_24': 'inset(0 round 24px)',
+        'rounded24': 'inset(0 round 24px)',
+        '24px': 'inset(0 round 24px)',
+        'rounded_32': 'inset(0 round 32px)',
+        'round_32': 'inset(0 round 32px)',
+        'rounded32': 'inset(0 round 32px)',
+        '32px': 'inset(0 round 32px)',
+        'circle': 'circle(50%)',
+        'circles': 'circle(50%)',
+        'circular': 'circle(50%)',
+        'oval': 'circle(50%)',
+        'ovals': 'circle(50%)',
+        'ellipse': 'circle(50%)',
+        'triangle': 'polygon(50% 0%, 0% 100%, 100% 100%)',
+        'triangles': 'polygon(50% 0%, 0% 100%, 100% 100%)',
+        'diamond': 'polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)',
+        'diamonds': 'polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)',
+        'pentagon': 'polygon(50% 0%, 100% 38%, 82% 100%, 18% 100%, 0% 38%)',
+        'pentagons': 'polygon(50% 0%, 100% 38%, 82% 100%, 18% 100%, 0% 38%)',
+        'hexagon': 'polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%)',
+        'hexagons': 'polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%)',
+        'hex': 'polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%)',
+        'octagon': 'polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%)',
+        'octagons': 'polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%)',
+        'star': 'polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)',
+        'stars': 'polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)',
+        'cross': 'polygon(33% 0%, 66% 0%, 66% 33%, 100% 33%, 100% 66%, 66% 66%, 66% 100%, 33% 100%, 33% 66%, 0% 66%, 0% 33%, 33% 33%)',
+        'plus': 'polygon(33% 0%, 66% 0%, 66% 33%, 100% 33%, 100% 66%, 66% 66%, 66% 100%, 33% 100%, 33% 66%, 0% 66%, 0% 33%, 33% 33%)',
+        'right_arrow': 'polygon(0% 20%, 60% 20%, 60% 0%, 100% 50%, 60% 100%, 60% 80%, 0% 80%)',
+        'rightarrow': 'polygon(0% 20%, 60% 20%, 60% 0%, 100% 50%, 60% 100%, 60% 80%, 0% 80%)',
+        'arrow_right': 'polygon(0% 20%, 60% 20%, 60% 0%, 100% 50%, 60% 100%, 60% 80%, 0% 80%)',
+        'arrow': 'polygon(0% 20%, 60% 20%, 60% 0%, 100% 50%, 60% 100%, 60% 80%, 0% 80%)',
+        'left_arrow': 'polygon(40% 0%, 40% 20%, 100% 20%, 100% 80%, 40% 80%, 40% 100%, 0% 50%)',
+        'leftarrow': 'polygon(40% 0%, 40% 20%, 100% 20%, 100% 80%, 40% 80%, 40% 100%, 0% 50%)',
+        'arrow_left': 'polygon(40% 0%, 40% 20%, 100% 20%, 100% 80%, 40% 80%, 40% 100%, 0% 50%)',
+        'trapezoid': 'polygon(20% 0%, 80% 0%, 100% 100%, 0% 100%)',
+        'trapezoids': 'polygon(20% 0%, 80% 0%, 100% 100%, 0% 100%)',
+        'parallelogram': 'polygon(25% 0%, 100% 0%, 75% 100%, 0% 100%)',
+        'parallelograms': 'polygon(25% 0%, 100% 0%, 75% 100%, 0% 100%)',
+        'shield': 'polygon(0% 0%, 100% 0%, 100% 75%, 50% 100%, 0% 75%)',
+        'shields': 'polygon(0% 0%, 100% 0%, 100% 75%, 50% 100%, 0% 75%)',
+        'speech_bubble': 'polygon(0% 0%, 100% 0%, 100% 75%, 75% 75%, 75% 100%, 50% 75%, 0% 75%)',
+        'speechbubble': 'polygon(0% 0%, 100% 0%, 100% 75%, 75% 75%, 75% 100%, 50% 75%, 0% 75%)',
+        'bubble': 'polygon(0% 0%, 100% 0%, 100% 75%, 75% 75%, 75% 100%, 50% 75%, 0% 75%)'
+    };
+
+    function resolveCropShapeClipPath(shapeInput) {
+        if (typeof shapeInput !== 'string') return null;
+        const raw = shapeInput.trim();
+        if (!raw) return null;
+        if (/^(?:none|(?:circle|ellipse|inset|polygon)\([^;{}]+\))$/i.test(raw)) {
+            return raw;
+        }
+        const normalized = raw.toLowerCase().replace(/[\s-]+/g, '_');
+        if (Object.prototype.hasOwnProperty.call(CROP_SHAPE_CLIP_MAP, normalized)) {
+            return CROP_SHAPE_CLIP_MAP[normalized];
+        }
+        const compact = normalized.replace(/_/g, '');
+        if (Object.prototype.hasOwnProperty.call(CROP_SHAPE_CLIP_MAP, compact)) {
+            return CROP_SHAPE_CLIP_MAP[compact];
+        }
+        return null;
+    }
+
+    function isCroppableImageElement(el) {
+        if (!el || !el.querySelector || !el.querySelector('img')) return false;
+        const dtype = String(el.getAttribute('data-type') || '').toLowerCase().trim();
+        if (dtype === 'qr') return false;
+        if (
+            el.hasAttribute('data-qr-config') ||
+            el.hasAttribute('data-qr-data') ||
+            el.hasAttribute('data-maze-config') ||
+            el.hasAttribute('data-sudoku-config') ||
+            el.hasAttribute('data-bracket-config') ||
+            el.hasAttribute('data-paper-net-config') ||
+            el.hasAttribute('data-mandala-config') ||
+            el.hasAttribute('data-coloring-config')
+        ) {
+            return false;
+        }
+        return true;
+    }
+
+    /** Filters out elements (such as unrequested QR codes) that the user did not ask for. */
+    function filterUnrequestedElements(elements, userPrompt) {
+        if (!Array.isArray(elements)) return { elements: [], skipped: 0 };
+        const allowQr = QR_INTENT_RE.test(String(userPrompt || ''));
+        const kept = [];
+        let skipped = 0;
+        for (let i = 0; i < elements.length; i++) {
+            const item = elements[i];
+            const type = String((item && item.type) || '').toLowerCase().trim();
+            if (type === 'qr_code' && !allowQr) {
+                skipped++;
+                continue;
+            }
+            kept.push(item);
+        }
+        return { elements: kept, skipped };
+    }
 
     /** Drops app-level UI/view commands the user did not explicitly ask for. */
     function gateAppCommands(cmds, userPrompt) {
@@ -1127,6 +1251,7 @@
             delete gated.toggleBounds;
             delete gated.toggleSpreads;
         }
+        if (!CROP_SHAPE_INTENT_RE.test(text)) delete gated.cropImages;
         return gated;
     }
 
@@ -1496,9 +1621,10 @@
        4. APP COMMANDS & PAGE CONFIG EXECUTORS
        ------------------------------------------------------------------------ */
 
-    function executeAppCommands(cmd, stats) {
+    function executeAppCommands(cmd, stats, preSelectedEl) {
         if (!cmd || typeof cmd !== 'object') return;
         const paper = document.getElementById('paper');
+        const activeSelected = preSelectedEl || (global.state && global.state.selectedEl) || null;
 
         if (typeof cmd.uiTheme === 'string' && cmd.uiTheme.trim()) {
             const t = cmd.uiTheme.trim().toLowerCase();
@@ -1559,7 +1685,7 @@
             stats.commands.push(`colorProofing:${p}`);
         }
 
-        if (typeof cmd.recolorMode === 'string' && global.state?.selectedEl && typeof global.applyImgFilter === 'function') {
+        if (typeof cmd.recolorMode === 'string' && activeSelected && typeof global.applyImgFilter === 'function') {
             const r = cmd.recolorMode.trim().toLowerCase();
             const map = {
                 'none': 'none',
@@ -1569,11 +1695,41 @@
                 'warm': 'sepia(1) hue-rotate(-20deg) saturate(1.8)',
                 'cool': 'sepia(1) hue-rotate(160deg) saturate(1.5)'
             };
-            const selImg = global.state.selectedEl.querySelector('img') ||
-                (global.state.selectedEl.getAttribute('data-type') === 'emoji' ? global.state.selectedEl.querySelector('svg') : null);
+            const selImg = activeSelected.querySelector('img') ||
+                (activeSelected.getAttribute('data-type') === 'emoji' ? activeSelected.querySelector('svg') : null);
             if (selImg) {
                 global.applyImgFilter(map[r] || cmd.recolorMode);
                 stats.commands.push(`recolor:${r}`);
+            }
+        }
+
+        if (cmd.cropImages && paper && typeof global.applyCropShapeToElement === 'function') {
+            const cropCfg = typeof cmd.cropImages === 'string'
+                ? { target: 'all', shape: cmd.cropImages }
+                : cmd.cropImages;
+            const rawShape = cropCfg && typeof cropCfg.shape === 'string' ? cropCfg.shape : '';
+            const clipPath = resolveCropShapeClipPath(rawShape);
+            if (clipPath) {
+                const targetMode = String((cropCfg && cropCfg.target) || 'all').toLowerCase().trim();
+                let targets = [];
+                if (targetMode === 'selected' && isCroppableImageElement(activeSelected)) {
+                    targets = [activeSelected];
+                } else {
+                    targets = Array.from(paper.querySelectorAll('.pub-element, .element')).filter(isCroppableImageElement);
+                }
+                let croppedCount = 0;
+                for (let i = 0; i < targets.length; i++) {
+                    if (global.applyCropShapeToElement(targets[i], clipPath, { recordHistory: false, refreshUi: false })) {
+                        croppedCount++;
+                    }
+                }
+                if (croppedCount > 0) {
+                    if (typeof global.updateThumbnails === 'function') global.updateThumbnails();
+                    if (global.TextWrapEngine && typeof global.TextWrapEngine.scheduleRefresh === 'function') {
+                        global.TextWrapEngine.scheduleRefresh(paper, { immediate: true });
+                    }
+                    stats.commands.push(`cropImages:${rawShape.trim().toLowerCase()}(${croppedCount})`);
+                }
             }
         }
 
@@ -2434,6 +2590,7 @@
         }
 
         // 1. Guarantee a single exact baseline snapshot BEFORE AI mutates anything
+        const preSelectedEl = (global.state && global.state.selectedEl) || null;
         if (typeof global.deselect === 'function') global.deselect();
         if (global.state) {
             const hasSnap = Array.isArray(global.state.history) && global.state.history.length > 0 && global.state.historyIndex >= 0;
@@ -2468,7 +2625,7 @@
         try {
             const gatedCommands = gateAppCommands(plan.appCommands, userPrompt);
             if (gatedCommands) {
-                executeAppCommands(gatedCommands, stats);
+                executeAppCommands(gatedCommands, stats, preSelectedEl);
             }
 
             const pageCfg = Object.assign({}, plan.pageConfig || {});
@@ -2480,11 +2637,15 @@
             }
 
             if (Array.isArray(plan.elements)) {
-                await resolveClipartSources(plan.elements);
+                const filtered = filterUnrequestedElements(plan.elements, userPrompt);
+                stats.skippedElements += filtered.skipped;
+                const activeElements = filtered.elements;
+
+                await resolveClipartSources(activeElements);
 
                 // Pre-resolve any ai_image elements before synchronous DOM placement so Ctrl+Z remains atomic
-                for (let i = 0; i < plan.elements.length; i++) {
-                    const item = plan.elements[i];
+                for (let i = 0; i < activeElements.length; i++) {
+                    const item = activeElements[i];
                     if (item && item.type === 'ai_image' && item.props && item.props.prompt) {
                         try {
                             const imgRes = await generateAIImage(item.props.prompt, item.props.stylePreset || '', {
@@ -2502,11 +2663,11 @@
                 }
 
                 let lastCreatedEl = null;
-                for (let i = 0; i < plan.elements.length; i++) {
+                for (let i = 0; i < activeElements.length; i++) {
                     try {
-                        const created = createAIElement(plan.elements[i], dpi);
+                        const created = createAIElement(activeElements[i], dpi);
                         if (created) {
-                            if (CONTRAST_CHECKED_TYPES.has(String(plan.elements[i].type).toLowerCase().trim())) {
+                            if (CONTRAST_CHECKED_TYPES.has(String(activeElements[i].type).toLowerCase().trim())) {
                                 fixElementContrast(created);
                             }
                             lastCreatedEl = created;
@@ -2523,6 +2684,11 @@
                     global.selectElement(lastCreatedEl);
                 } else if (typeof global.deselect === 'function') {
                     global.deselect();
+                }
+
+                // If cropImages was requested alongside newly generated image elements, apply once after placement
+                if (gatedCommands && gatedCommands.cropImages && !stats.commands.some(c => c.startsWith('cropImages:'))) {
+                    executeAppCommands({ cropImages: gatedCommands.cropImages }, stats, null);
                 }
             }
         } finally {
@@ -3198,7 +3364,7 @@
     global.generateAIImage = generateAIImage;
     global.generateAIVectorSVG = generateAIVectorSVG;
     global.AIAssistant = {
-        VERSION: '5.34.1',
+        VERSION: '5.34.2',
         WORKER_NODES: AI_WORKER_NODES.slice(),
         IMAGE_WORKER_NODES: AI_IMAGE_WORKER_NODES.slice(),
         COOLDOWN_MS,
@@ -3218,8 +3384,11 @@
         insertAIImageToCanvas,
         insertAIVectorToCanvas,
         applyLayout: applyAILayoutResponse,
+        executeAIDesign: applyAILayoutResponse,
         ensureReadableContrast,
         gateAppCommands,
+        filterUnrequestedElements,
+        resolveCropShapeClipPath,
         showModal,
         closeModal,
         switchTab

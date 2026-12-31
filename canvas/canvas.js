@@ -1,6 +1,54 @@
 /* =========================================================================
    CANVAS RULER ENGINE (Hardware Accelerated, 100% Crisp, Zero Lag) (v5.11.10)
    ========================================================================= */
+const MAX_RULER_BACKING_DIM = 4096;
+
+function wireRulerCanvasLossRecovery(canvas) {
+    if (!canvas || canvas._opRulerRecoveryWired) return;
+    canvas._opRulerRecoveryWired = true;
+    // e.preventDefault() on contextlost informs the browser engine that
+    // the application is ready to restore its context when GPU resources recover.
+    canvas.addEventListener('contextlost', (e) => {
+        e.preventDefault();
+        console.warn('[OpenPublisher Ruler] Canvas context lost. Preventing permanent discard.');
+    }, false);
+
+    canvas.addEventListener('contextrestored', () => {
+        console.log('[OpenPublisher Ruler] Canvas context restored. Repainting rulers...');
+        if (window.syncRulers) requestAnimationFrame(window.syncRulers);
+    }, false);
+}
+
+function getOpaqueRulerContext(canvas) {
+    if (!canvas || typeof canvas.getContext !== 'function') return null;
+    try {
+        const ctx = canvas.getContext('2d', { alpha: false });
+        if (ctx) return ctx;
+    } catch (_) {}
+    try {
+        return canvas.getContext('2d');
+    } catch (_) {
+        return null;
+    }
+}
+
+function isContextBroken(ctx) {
+    return !ctx || (typeof ctx.isContextLost === 'function' && ctx.isContextLost());
+}
+
+function replaceBrokenRulerCanvas(oldCanvas, targetW, targetH) {
+    if (!oldCanvas || !oldCanvas.parentNode) return { canvas: oldCanvas, ctx: null };
+    const fresh = document.createElement('canvas');
+    fresh.id = oldCanvas.id;
+    fresh.style.cssText = oldCanvas.style.cssText || 'position:absolute; top:0; left:0; width:100%; height:100%;';
+    fresh.width = targetW;
+    fresh.height = targetH;
+    oldCanvas.parentNode.replaceChild(fresh, oldCanvas);
+    wireRulerCanvasLossRecovery(fresh);
+    const ctx = getOpaqueRulerContext(fresh);
+    return { canvas: fresh, ctx };
+}
+
 window.initRulers = function() {
     const h = document.getElementById('ruler-h');
     const v = document.getElementById('ruler-v');
@@ -26,23 +74,8 @@ window.initRulers = function() {
     const hCanvas = document.getElementById('ruler-h-canvas');
     const vCanvas = document.getElementById('ruler-v-canvas');
 
-    function wireCanvasLossRecovery(canvas) {
-        if (!canvas) return;
-        // e.preventDefault() on contextlost informs the browser engine that
-        // the application is ready to restore its context when GPU resources recover.
-        canvas.addEventListener('contextlost', (e) => {
-            e.preventDefault();
-            console.warn('[OpenPublisher Ruler] Canvas context lost. Preventing permanent discard.');
-        }, false);
-
-        canvas.addEventListener('contextrestored', () => {
-            console.log('[OpenPublisher Ruler] Canvas context restored. Repainting rulers...');
-            if (window.syncRulers) requestAnimationFrame(window.syncRulers);
-        }, false);
-    }
-
-    wireCanvasLossRecovery(hCanvas);
-    wireCanvasLossRecovery(vCanvas);
+    wireRulerCanvasLossRecovery(hCanvas);
+    wireRulerCanvasLossRecovery(vCanvas);
 
     if (!window._rulerLifecycleListenersAttached) {
         window._rulerLifecycleListenersAttached = true;
@@ -71,32 +104,43 @@ window.initRulers = function() {
                 });
             }
         });
+
+        const vp = document.getElementById('viewport');
+        if (vp && !vp._opRulerScrollWired) {
+            vp._opRulerScrollWired = true;
+            vp.addEventListener('scroll', window.syncRulers);
+        }
+
+        window.addEventListener('resize', () => {
+            if (window.syncRulers) window.syncRulers();
+            if (typeof window.updateCanvasScrollBounds === 'function') window.updateCanvasScrollBounds();
+        });
     }
 
-    const vp = document.getElementById('viewport');
-    if(vp) vp.addEventListener('scroll', window.syncRulers);
-    window.addEventListener('resize', () => {
-        if (window.syncRulers) window.syncRulers();
-        if (typeof window.updateCanvasScrollBounds === 'function') window.updateCanvasScrollBounds();
-    });
+    if (!h._opRulerInteractionsWired) {
+        h._opRulerInteractionsWired = true;
+        h.addEventListener('dblclick', (e) => {
+            if (!state.selectedEl || !state.selectedEl.querySelector('[contenteditable="true"]')) return;
+            // Make sure we have an active indent block assigned
+            if (window.updateIndentMarkersPosition) window.updateIndentMarkersPosition();
+            window.tabDialog.open();
+        });
 
-    h.addEventListener('dblclick', (e) => {
-        if (!state.selectedEl || !state.selectedEl.querySelector('[contenteditable="true"]')) return;
-        // Make sure we have an active indent block assigned
-        if (window.updateIndentMarkersPosition) window.updateIndentMarkersPosition();
-        window.tabDialog.open();
-    });
+        // Custom Guide Creation from Horizontal Ruler
+        h.addEventListener('mousedown', (e) => {
+            if (e.target.closest('.indent-marker') || e.target.closest('.ruler-c')) return;
+            createNewGuide('h', e);
+        });
+    }
 
-    // Custom Guide Creation from Rulers
-    h.addEventListener('mousedown', (e) => {
-        if (e.target.closest('.indent-marker') || e.target.closest('.ruler-c')) return;
-        createNewGuide('h', e);
-    });
-    
-    v.addEventListener('mousedown', (e) => {
-        if (e.target.closest('.ruler-c')) return;
-        createNewGuide('v', e);
-    });
+    if (!v._opRulerInteractionsWired) {
+        v._opRulerInteractionsWired = true;
+        // Custom Guide Creation from Vertical Ruler
+        v.addEventListener('mousedown', (e) => {
+            if (e.target.closest('.ruler-c')) return;
+            createNewGuide('v', e);
+        });
+    }
 
     // Ruler corner click recovery
     const rc = document.querySelector('.ruler-c');
@@ -143,12 +187,9 @@ window.isRulerCanvasHealthy = function() {
         return false;
     }
 
-    const hCtx = hCanvas.getContext('2d');
-    const vCtx = vCanvas.getContext('2d');
-    if (!hCtx || !vCtx) return false;
-
-    if (typeof hCtx.isContextLost === 'function' && hCtx.isContextLost()) return false;
-    if (typeof vCtx.isContextLost === 'function' && vCtx.isContextLost()) return false;
+    const hCtx = getOpaqueRulerContext(hCanvas);
+    const vCtx = getOpaqueRulerContext(vCanvas);
+    if (isContextBroken(hCtx) || isContextBroken(vCtx)) return false;
 
     return true;
 };
@@ -221,14 +262,13 @@ window.syncRulers = function() {
         ? window.UnitConversionService.getActiveUnit()
         : ((typeof state !== 'undefined' && state._userExplicitRulerUnit && (state.unit || state.rulerUnit)) ? (state.unit || state.rulerUnit) : 'cm');
 
-    // High-DPI screen support for ultimate crispness (Retina displays)
-    const dpr = window.devicePixelRatio || 1; 
+    // Cap backing-store DPR and pixel dimensions to prevent GPU memory exhaustion on low-RAM / ultra-wide displays
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-    // Match physical canvas pixels to screen pixels
-    const targetHW = Math.max(1, Math.round(hRect.width * dpr));
-    const targetHH = Math.max(1, Math.round(hRect.height * dpr));
-    const targetVW = Math.max(1, Math.round(vRect.width * dpr));
-    const targetVH = Math.max(1, Math.round(vRect.height * dpr));
+    const targetHW = Math.max(1, Math.min(MAX_RULER_BACKING_DIM, Math.round(hRect.width * dpr)));
+    const targetHH = Math.max(1, Math.min(MAX_RULER_BACKING_DIM, Math.round(hRect.height * dpr)));
+    const targetVW = Math.max(1, Math.min(MAX_RULER_BACKING_DIM, Math.round(vRect.width * dpr)));
+    const targetVH = Math.max(1, Math.min(MAX_RULER_BACKING_DIM, Math.round(vRect.height * dpr)));
 
     if (hCanvas.width !== targetHW || hCanvas.height !== targetHH) {
         hCanvas.width = targetHW;
@@ -239,13 +279,29 @@ window.syncRulers = function() {
         vCanvas.height = targetVH;
     }
 
-    const hCtx = hCanvas.getContext('2d');
-    const vCtx = vCanvas.getContext('2d');
-    if (!hCtx || !vCtx) return;
+    let hCtx = getOpaqueRulerContext(hCanvas);
+    if (isContextBroken(hCtx)) {
+        const replaced = replaceBrokenRulerCanvas(hCanvas, targetHW, targetHH);
+        hCanvas = replaced.canvas;
+        hCtx = replaced.ctx;
+    }
 
-    // Idempotent transform
-    hCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    vCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    let vCtx = getOpaqueRulerContext(vCanvas);
+    if (isContextBroken(vCtx)) {
+        const replaced = replaceBrokenRulerCanvas(vCanvas, targetVW, targetVH);
+        vCanvas = replaced.canvas;
+        vCtx = replaced.ctx;
+    }
+
+    if (isContextBroken(hCtx) || isContextBroken(vCtx)) return;
+
+    // Exact per-axis transform keeps tick coordinates pixel-accurate even when clamped to MAX_RULER_BACKING_DIM
+    const hScaleX = targetHW / hRect.width;
+    const hScaleY = targetHH / hRect.height;
+    const vScaleX = targetVW / vRect.width;
+    const vScaleY = targetVH / vRect.height;
+    hCtx.setTransform(hScaleX, 0, 0, hScaleY, 0, 0);
+    vCtx.setTransform(vScaleX, 0, 0, vScaleY, 0, 0);
 
     const isDark = document.body.classList.contains('dark-mode');
     const bgStyle = isDark ? '#333333' : '#eeeeee';

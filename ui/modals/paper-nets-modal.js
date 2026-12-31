@@ -1,4 +1,4 @@
-// OpenPublisher - Paper Engineering & 3D Nets Studio (v5.34.1)
+// OpenPublisher - Paper Engineering & 3D Nets Studio (v5.34.2)
 // Parametric die-cut boxes, gift envelopes, table tents, pyramids, cubes, and hexagonal favor boxes
 // with true-to-scale 96 DPI mm/inch SVG blueprints, Cricut/Silhouette SVG export, live hierarchical
 // 3D Fold Simulator (Rodrigues hinge kinematics + drag-to-orbit), and double-click re-editing.

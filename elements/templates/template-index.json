@@ -1664,32 +1664,32 @@
             "format": "Business Card"
         },
         {
-            "name": "Modern (10up)",
+            "name": "Modern",
             "file": "business_cards_modern__10up_.opub",
-            "width": 794,
-            "height": 1123,
-            "format": "A4"
+            "width": 336,
+            "height": 192,
+            "format": "Business Card"
         },
         {
-            "name": "Dark (10up)",
+            "name": "Dark",
             "file": "business_cards_dark__10up_.opub",
-            "width": 794,
-            "height": 1123,
-            "format": "A4"
+            "width": 336,
+            "height": 192,
+            "format": "Business Card"
         },
         {
-            "name": "Photo (10up)",
+            "name": "Photo",
             "file": "business_cards_photo__10up_.opub",
-            "width": 794,
-            "height": 1123,
-            "format": "A4"
+            "width": 336,
+            "height": 192,
+            "format": "Business Card"
         },
         {
-            "name": "Bold (10up)",
+            "name": "Bold",
             "file": "business_cards_bold__10up_.opub",
-            "width": 794,
-            "height": 1123,
-            "format": "A4"
+            "width": 336,
+            "height": 192,
+            "format": "Business Card"
         },
         {
             "name": "Real Estate Agent",

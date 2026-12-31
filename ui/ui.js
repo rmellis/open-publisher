@@ -3358,67 +3358,6 @@ window.ContextRibbonActions = {
             const currentRadius = currentImg.style.borderRadius || state.selectedEl.getAttribute('data-rounded-corners') || '';
             const initialShape = currentClip || (currentRadius ? `inset(0 round ${currentRadius})` : 'none');
 
-            window.applyCropShape = function(shape) {
-                if (!state.selectedEl) return;
-                const img = state.selectedEl.querySelector('img');
-                if (!img) return;
-                const el = state.selectedEl;
-                const content = el.querySelector('.element-content');
-                const clip = (!shape || shape === 'none') ? 'none' : shape;
-                img.style.clipPath = clip;
-                img.style.webkitClipPath = clip;
-                const rMatch = clip.match(/round\s+([0-9]+(?:\.[0-9]+)?(?:px|%))/i);
-                if (rMatch) {
-                    img.style.borderRadius = rMatch[1];
-                    img.setAttribute('data-rounded-corners', rMatch[1]);
-                    el.setAttribute('data-rounded-corners', rMatch[1]);
-                    el.style.borderRadius = rMatch[1];
-                    if (content) {
-                        content.style.clipPath = '';
-                        content.style.webkitClipPath = '';
-                        content.style.borderRadius = rMatch[1];
-                        content.style.overflow = 'visible';
-                    }
-                    el.style.overflow = 'visible';
-                } else if (clip !== 'none') {
-                    img.style.borderRadius = '';
-                    img.removeAttribute('data-rounded-corners');
-                    el.removeAttribute('data-rounded-corners');
-                    el.style.borderRadius = '';
-                    if (content) {
-                        const hasShadow = (content.style.filter && content.style.filter.includes('drop-shadow')) || (el.style.filter && el.style.filter.includes('drop-shadow'));
-                        if (hasShadow) {
-                            content.style.clipPath = '';
-                            content.style.webkitClipPath = '';
-                            content.style.borderRadius = '';
-                            content.style.overflow = 'visible';
-                            el.style.overflow = 'visible';
-                        } else {
-                            content.style.clipPath = clip;
-                            content.style.webkitClipPath = clip;
-                            content.style.borderRadius = '';
-                            content.style.overflow = 'hidden';
-                        }
-                    }
-                } else {
-                    img.style.borderRadius = '';
-                    img.removeAttribute('data-rounded-corners');
-                    el.removeAttribute('data-rounded-corners');
-                    el.style.borderRadius = '';
-                    if (content) {
-                        content.style.clipPath = '';
-                        content.style.webkitClipPath = '';
-                        content.style.borderRadius = '';
-                    }
-                }
-                if (typeof updateThumbnails === 'function') updateThumbnails();
-                if (window.TextWrapEngine && typeof window.TextWrapEngine.scheduleRefresh === 'function') {
-                    window.TextWrapEngine.scheduleRefresh(document.getElementById('paper'), { immediate: true });
-                }
-                if (typeof pushHistory === 'function') pushHistory();
-                if (typeof DialogSystem !== 'undefined') DialogSystem.close();
-            };
-
             DialogSystem.show('Crop to Shape', `
                 <style>
                     .shape-crop-btn {
@@ -4102,6 +4041,85 @@ window.toggleSnapOption = function(option, btn) {
             const input = document.getElementById('doc-protect-pw');
             if (input) input.focus();
         }, 100);
+    }
+};
+
+window.applyCropShapeToElement = function(el, shape, opts) {
+    if (!el) return false;
+    const img = el.querySelector('img');
+    if (!img) return false;
+    const cfg = Object.assign({ recordHistory: true, refreshUi: true }, opts || {});
+    const content = el.querySelector('.element-content');
+    const clip = (!shape || shape === 'none') ? 'none' : shape;
+
+    img.style.clipPath = clip;
+    img.style.webkitClipPath = clip;
+
+    const rMatch = clip.match(/round\s+([0-9]+(?:\.[0-9]+)?(?:px|%))/i);
+    if (rMatch) {
+        img.style.borderRadius = rMatch[1];
+        img.setAttribute('data-rounded-corners', rMatch[1]);
+        el.setAttribute('data-rounded-corners', rMatch[1]);
+        el.style.borderRadius = rMatch[1];
+        if (content) {
+            content.style.clipPath = '';
+            content.style.webkitClipPath = '';
+            content.style.borderRadius = rMatch[1];
+            content.style.overflow = 'visible';
+        }
+        el.style.overflow = 'visible';
+    } else if (clip !== 'none') {
+        img.style.borderRadius = '';
+        img.removeAttribute('data-rounded-corners');
+        el.removeAttribute('data-rounded-corners');
+        el.style.borderRadius = '';
+        if (content) {
+            const hasShadow = (content.style.filter && content.style.filter.includes('drop-shadow')) || (el.style.filter && el.style.filter.includes('drop-shadow'));
+            if (hasShadow) {
+                content.style.clipPath = '';
+                content.style.webkitClipPath = '';
+                content.style.borderRadius = '';
+                content.style.overflow = 'visible';
+                el.style.overflow = 'visible';
+            } else {
+                content.style.clipPath = clip;
+                content.style.webkitClipPath = clip;
+                content.style.borderRadius = '';
+                content.style.overflow = 'hidden';
+            }
+        }
+    } else {
+        img.style.borderRadius = '';
+        img.removeAttribute('data-rounded-corners');
+        el.removeAttribute('data-rounded-corners');
+        el.style.borderRadius = '';
+        if (content) {
+            content.style.clipPath = '';
+            content.style.webkitClipPath = '';
+            content.style.borderRadius = '';
+        }
+    }
+
+    if (cfg.refreshUi !== false) {
+        if (typeof updateThumbnails === 'function') updateThumbnails();
+        if (window.TextWrapEngine && typeof window.TextWrapEngine.scheduleRefresh === 'function') {
+            window.TextWrapEngine.scheduleRefresh(document.getElementById('paper'), { immediate: true });
+        }
+    }
+    if (cfg.recordHistory !== false && typeof pushHistory === 'function') {
+        pushHistory();
+    }
+    return true;
+};
+
+window.applyCropShape = function(shape) {
+    if (typeof state === 'undefined' || !state.selectedEl) return;
+    const applied = window.applyCropShapeToElement(state.selectedEl, shape, {
+        recordHistory: true,
+        refreshUi: true
+    });
+    if (applied && typeof DialogSystem !== 'undefined') {
+        DialogSystem.close();
     }
 };
 
