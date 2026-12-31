@@ -144,7 +144,25 @@ Open Publisher is a free, open-source (GNU GPL v2) WYSIWYG desktop publishing ap
 > - **School / work Macs (no Terminal access):** Open `https://openpublisher.app` in Safari (**File -> Add to Dock**) or Chrome/Edge (**Install App**) to bypass Gatekeeper.
 > - **One-time Microphone prompt:** Click **Don't Allow** once on first launch (OpenPublisher does not use the microphone).
 
-> **Online vs. Offline Note:** The prebuilt Windows/Linux/macOS desktop packages use a **hybrid architecture** that requires an active internet connection on launch to load the latest live workspace automatically (while still processing your PDF and `.opub` files locally on your device with no server uploads). For **100% air-gapped offline use**, clone this GitHub repository and run the project locally.
+> **Online vs. Offline Note:** The prebuilt Windows/Linux/macOS desktop packages use a **hybrid architecture** that requires an active internet connection on launch to load the latest live workspace automatically (while still processing your `.opub`, `.docx`, `.xlsx`/`.csv`, and `PDF` files locally on your device with no server uploads). For **100% air-gapped offline use**, clone this GitHub repository and run the project locally.
+
+> **Community-Maintained Linux Package (FlatPark):** Prefer managing updates through a Flatpak repository? A developer-approved community package is available on **[FlatPark (`org.openpublisher.OpenPublisher`)](https://flatpark.org/apps/org.openpublisher.OpenPublisher/)**, maintained by [`@jing2uo`](https://github.com/jing2uo). It wraps our official `.deb` unmodified, registers `.opub` file associations, and supports `flatpak update`:
+>
+> ```bash
+> flatpak remote-add --if-not-exists --user flatpark https://dl.flatpark.org/flatpark.flatpakrepo
+> flatpak install --user flatpark org.openpublisher.OpenPublisher
+> ```
+>
+> *Note: Please report FlatPark packaging or sandbox issues to FlatPark first (and mention `@jing2uo` if opening an issue in this repository).*
+
+> **Raspberry Pi & ARM Linux (Online PWA or Offline Self-Host):**
+> - **Online (Recommended):** Open `https://openpublisher.app` in Raspberry Pi OS Chromium and click the **Install** icon in the address bar for a lightweight, hardware-accelerated standalone desktop app with automatic updates.
+> - **Offline / Local Network Self-Host:** Clone the repository and serve it locally with Python:
+>   ```bash
+>   git clone https://github.com/rmellis/open-publisher.git
+>   cd open-publisher && python3 -m http.server 8080
+>   ```
+>   Then open `http://localhost:8080` in Chromium.
 
 > ### Documentation & Knowledge Base
 > This README is a quick-reference overview. For step-by-step guides, screenshots, and video tutorials, visit our documentation hub:
@@ -192,7 +210,7 @@ Looking for version-by-version changelogs and release binaries? **[View All GitH
   <img src="docs/screenshots/op-editableTemplate.png" alt="Editing a multi-layered Back To School template with the Format Picture Studio" width="780"/>
 </p>
 
-- Launch directly into **A4, Letter, A5, A3, Legal, Tabloid, Business Card, Square, or Custom Size** presets with physical units and DPI selection.
+- Launch directly into **A4, Letter, A5, A3, A2, Legal, Tabloid, Business Card, Square, 5 standard envelopes (`DL`, `C6`, `C5`, `C4`, `US #10`), or Custom Size** presets with physical units, automatic safe margins (`0.25"` for envelopes, `0.125"` for Business Cards), and DPI selection.
 - Browse **280+ multi-layer editable templates** across 15 categories where every text frame, badge, shape, and photo sits on its own independent layer.
 - Apply templates page-by-page to mix designs across a publication, or pick up where you left off from your recent `.opub` history. See [Templates & Dashboard Guides](https://kb.openpublisher.app).
 
@@ -289,7 +307,7 @@ Looking for version-by-version changelogs and release binaries? **[View All GitH
 ## Quick Start
 
 1. **Launch:** Open **[openpublisher.app](https://openpublisher.app)** in your browser or install a desktop package from the [Download table](#download).
-2. **Import or Pick a Template:** Choose a blank paper size (A4, Letter, Business Card, Custom Size with `cm`/`mm`/`in`/`pt`/`px` and up to 300 DPI), pick one of **280+ editable templates**, or drop in a `.pub`, `.pdf`, or `.docx` file.
+2. **Import or Pick a Template:** Choose a blank paper size (`A4`, `Letter`, `A5`, `A3`, `A2`, `Legal`, `Tabloid`, `Business Card`, `Square`, `DL`, `C6`, `C5`, `C4`, `US #10`, or Custom Size with `cm`/`mm`/`in`/`pt`/`px` and up to 300 DPI), pick one of **280+ editable templates** (including 10 native 10-up Business Card templates), or drop in a `.pub`, `.pdf`, `.docx`, `.xlsx`, or `.csv` file.
 3. **Design & Layout:** Press `T` for a text box, drop pictures onto the canvas or placeholders, apply **Wrap Text**, **Multi-Column** layouts, **Theme Studio** backgrounds, **Variable Fonts (`VF`)**, **Shapes/Smart Arrows**, or **AI Studio** generations.
 4. **Save `.opub`:** Press `Ctrl+S` (`Cmd+S` on macOS) to save your native `.opub` document with full format, DPI, unit, spread, and font metadata (protected by 4-step atomic saves and 15-minute Previous Versions on desktop).
 5. **Print or Export Vector PDF:** Open **File -> Export -> PDF** for **Vector Text & Clickable Links PDF** (150 DPI email-friendly or 384 DPI print quality) or **Standard 384 DPI Print PDF**, or use Booklet Print, Multi-Up Card Sheets, HTML, or Pack and Go.
@@ -328,34 +346,34 @@ Expand any section below for the full specification tables, platform packages, f
 | **Wrap Text & Multi-Column** | Microsoft Publisher-style Wrap Text (None, Square, Tight, Through, Top & Bottom, Both Sides, Edit Wrap Points) + Multi-Column Text Boxes (1-12 columns with full-height dividers), **Real Find & Replace (`Ctrl+F` / `Ctrl+H`)**, **Format Background `Image (Base64)`**, and cross-page linked text chains |
 | **30 Built-In Languages & RTL** | English (`en`), Arabic (`ar`, full RTL workspace mirroring), Filipino/Tagalog (`fil`), German (`de`), Japanese (`ja`), Spanish (`es`), Thai (`th`), Portuguese (`pt`), Italian (`it`), French (`fr`), Ukrainian (`uk`), Dutch (`nl`), Indonesian (`id`), Polish (`pl`), Hindi (`hi`), Simplified Chinese (`zh-cn`), Traditional Chinese Taiwan (`zh-tw`), Romanian (`ro`), Turkish (`tr`), Danish (`da`), Greek (`el`), Khmer (`km`), Malay (`ms`), Czech (`cs`), Hungarian (`hu`), Swedish (`sv`), Serbian Latin (`sr`), South Korean (`ko`), Vietnamese (`vi`), Norwegian (`nb`) |
 | **Data Protection** | 4-step atomic save, **in-file `.opub` image deduplication**, 15-minute shadow snapshots (50 per document), external file watcher, Backup Manager, Previous Versions, Chromium idle auto-save |
-| **Page Formats & Templates** | A3, A4, A5, Letter, Legal, Tabloid, Business Card, Square, Custom Size - plus 280+ editable multi-layer templates across 15 categories |
+| **Page Formats & Templates** | A2, A3, A4, A5, Letter, Legal, Tabloid, Business Card (10 native 10-up templates), Square, 5 standard envelopes (`DL`, `C6`, `C5`, `C4`, `US #10` with `0.25"` safe margins), Custom Size - plus 280+ editable multi-layer templates across 15 categories |
 | **Typography & Variable Fonts** | 129 bundled Variable Fonts with continuous OpenType axis sliders, 2D Matrix Explorer, and custom `.ttf`/`.otf`/`.woff2` upload; 100 Styled Text Boxes, 40 Clipart Border Art frames, LTR/RTL text direction, Windows font discovery, offline Hunspell US/GB spellcheck & grammar |
 | **Dark Mode & 50+ UI Themes** | Studio Dark Mode appearance paired with 50+ UI accent color themes and automatic bright-theme contrast adaptation |
 | **Theme Studio** | 700+ curated page themes & fine textures, 6 live background adjustment sliders (Pattern Zoom, Contrast, Hue Shift, Brightness, Saturation, Opacity), per-page independent themes, 100 SVG page borders |
 | **11 Fun & Creative Studios** | Dedicated **Fun** ribbon tab: Word Search, Crosswords, Connect-the-Dots, Codebreaker, Cryptograms, Bingo & Raffle, Paper Engineering & 3D Nets Studio, Coloring Book & Mandala Studio (20 scenes + 12 vector engines), Parametric Maze Architect (14 topologies/shapes), Sudoku & Math / Calcudoku Studio, and Tournament Bracket Builder |
 | **Clipboard & Assets** | Unified clipboard engine, 25-item Clipboard Scrapbook drawer, intelligent web paste separation, drag-and-drop shockwave feedback, bulk multi-image import |
 | **Shapes, Smart Arrows & Grouping** | 200+ SVG vector shapes, 98 parametric Smart Arrows with stem-only scaling & interactive tip handle, 3D rotation engine, custom point editing, Object Grouping (`Ctrl+Shift+G`), group resizing & orbit rotation |
-| **Images & Picture Tools** | Picture placeholders, batch picture swap, Fill / Fit / Stretch frame fitting, non-destructive crop, rounded corners (0-100px) with contour shadows, 14-shape clipping, live color/blur/recolor adjustments, Lock Aspect Ratio |
-| **Tables** | 100 styled templates, multi-cell selection, drag-and-drop Excel import (`.xlsx`/`.xls`), 9-way cell alignment sidebar, line spacing, convert table to text |
+| **Images & Picture Tools** | Picture placeholders, batch picture swap, Fill / Fit / Stretch frame fitting, non-destructive crop, rounded corners (0-100px) with contour shadows, 19-shape clipping, **3D Perspective & Warp Studio**, live color/blur/recolor adjustments, Lock Aspect Ratio |
+| **Tables** | 100 styled templates, multi-cell selection, interactive **Spreadsheet Import Assistant** (`.xlsx`/`.xls`/`.csv`/`.tsv`), 9-way cell alignment sidebar, line spacing, convert table to text |
 | **WordArt** | 214 creative styles (Curved, Neon, 3D Extrusion, Holographic, Vaporwave), live hue shifting, unconstrained cursive swash overflow, high-DPI vector font print baking |
-| **Clipart, Emojis & QR** | 3,403 transparent clipart images with multi-mirror fallback, searchable Twemoji studio with Fitzpatrick skin tone picker, Symbol inserter, vector QR code generator |
-| **AI Studio & Assistant** | Prompt-driven layouts (21 editable element types) & SVG vectors via a 7-node cluster, FLUX.1 raster images via a 7-node image cluster, workspace commands, single-step undo (no sign-up or API keys) |
-| **File Import** | Local browser `.pdf` editing, dual-canvas Microsoft Publisher (`.pub`/`.pubx` 1995-2021) and Word (`.doc`/`.docx`) import, Excel (`.xlsx`/`.xls`), native `.opub` |
+| **Clipart, Emojis & QR** | 3,403 transparent clipart images with multi-mirror fallback, searchable Twemoji studio with Fitzpatrick skin tone picker, Symbol inserter, **100% Offline Pure-Vector SVG QR Code Studio** |
+| **AI Studio & Assistant** | Prompt-driven layouts (21 editable element types) & SVG vectors via a 7-node cluster, FLUX.1 raster images via a 7-node image cluster, workspace commands (including intent-gated 19-shape image cropping & unrequested QR guard), single-step undo (no sign-up or API keys) |
+| **File Import** | **100% local browser `.docx` and `.pdf` editing**, interactive **Spreadsheet Import Assistant** (`.xlsx`/`.xls`/`.csv`/`.tsv`), multi-page **TIFF**, optional RAM-only server conversion for legacy binary **`.pub`/`.pubx` (1995-2021)** and **`.doc`**, native `.opub` |
 | **Workspace & Navigation** | 360-degree scratch area scrolling with Return to Page button, physical rulers with selection span markers, Smart Guides, Selection Pane, Multi-Page Overview, Spreads Mode with solo cover, Master Pages, customizable ribbon |
 | **Security & Diagnostics** | AES-GCM password encryption, Document Inspector, automated crash dumps, safe mode launch flags, Developer HUD (`Ctrl+Shift+D`), IPC sniffer |
 
 ### Detailed Tool Reference
 
 - **Text Boxes, Wrap Text, Columns & Proofing:** Press `T` or pick from 100 Styled Text Box presets and 40 Clipart Border Art frames. Supports Shrink Text on Overflow, Grow Box to Fit, cross-page Linked Text Boxes, 1-12 column text boxes with live vertical divider lines, ruler First-Line/Hanging/Left indent markers, Left/Center/Right/Decimal tab stops with Dotted/Dashed/Solid leaders, Drop Cap, Best Fit, highlighted text drag-and-drop, offline US/UK Hunspell spellcheck (red underlines) and grammar/capitalization checks (green underlines), and native LTR/RTL direction (`Ctrl+Left Shift` / `Ctrl+Right Shift`).
-- **Tables & Excel Import:** Insert via standard grid, 100 styled templates, right-click menu, or dropping `.xlsx`/`.xls` files onto the canvas (Styled Data Mode preserving colors/fonts or Raw Data Mode). Includes multi-cell selection, 9-way Table Layout sidebar, point-value line spacing, and Convert Table to Text.
-- **Images, Picture Tools & Clipboard Scrapbook:** Supports drag-and-drop, bulk multi-image import (single-page cascade or one page per image), 25-item persistent Clipboard Scrapbook drawer, intelligent web paste separation, Picture Placeholders, Batch Picture Swap, Fill/Fit/Stretch frame modes, non-destructive crop + pan, 14-shape clipping (circle, star, triangle, heart, diamond, pentagon, hexagon, octagon, cross, arrows, trapezoid, parallelogram, shield, speech bubble), rounded corners (0-100px) with contour drop shadows/glows, Recolor, Brightness/Contrast/Hue/Saturation/Grayscale/Blur/Opacity sliders, Compress Image, and smart Lock Aspect Ratio (locked by default for visual graphics; free resize by default for text boxes and tables).
+- **Tables & Spreadsheet Import:** Insert via standard grid, 100 styled templates, right-click menu, or importing `.xlsx`, `.xls`, `.csv`, and `.tsv` files through the interactive **Spreadsheet Import Assistant** (multi-sheet live preview, delimiter controls, header/banding toggles, Excel styling & merged cells). Includes multi-cell selection, 9-way Table Layout sidebar, point-value line spacing, and Convert Table to Text.
+- **Images, Picture Tools & Clipboard Scrapbook:** Supports drag-and-drop, bulk multi-image import (single-page cascade or one page per image), multi-page TIFF decoding, 25-item persistent Clipboard Scrapbook drawer, intelligent web paste separation, Picture Placeholders, Batch Picture Swap, Fill/Fit/Stretch frame modes, non-destructive crop + pan, **19-shape clipping** (rounded 8-32px, circle/oval, triangle, diamond, pentagon, hexagon, octagon, star, cross, left/right arrows, trapezoid, parallelogram, shield, speech bubble), **3D Perspective & Warp Studio**, rounded corners (0-100px) with contour drop shadows/glows, Recolor, Brightness/Contrast/Hue/Saturation/Grayscale/Blur/Opacity sliders, Compress Image, and smart Lock Aspect Ratio (locked by default for visual graphics; free resize by default for text boxes and tables).
 
 <p align="center">
   <img src="docs/screenshots/batch_image_swap.png" alt="Batch image swap filling picture placeholders" width="500"/>
 </p>
 
 - **Shapes, Smart Arrows, 3D Rotation & Grouping:** 200+ scalable SVG shapes across 8 categories plus 98 parametric Smart Arrows across 7 categories (Basic, Block, Curved, Bent & U-Turn, Callout, Connector, Decorative/Tail) with stem-only stretching and an on-canvas yellow tip handle. Supports Solid, Transparent, Linear/Diagonal/Radial Gradients, and 8 Textured Patterns; non-destructive 3D X/Y/Z rotation; Edit Points polygon morphing; rotation-aware local resizing; Object Grouping (`Ctrl+Shift+G`); and multi-element proportional scaling and orbit rotation.
-- **WordArt, Clipart, Emojis, Symbols & QR:** 214 WordArt styles (Classic, Modern/Minimal, Neon/Glow, Holographic, Vaporwave/Retro, 3D/Depth, Curved/Arched) with double-click re-editing, live hue shift, anisotropic supersampling, and transparent PNG Save as Picture; 3,403 searchable clipart assets; categorized Twemoji gallery with skin tone picker; Unicode Symbol modal; Ad Badges, cut-out Coupons, and vector QR Code generator.
+- **WordArt, Clipart, Emojis, Symbols & QR:** 214 WordArt styles (Classic, Modern/Minimal, Neon/Glow, Holographic, Vaporwave/Retro, 3D/Depth, Curved/Arched) with double-click re-editing, live hue shift, anisotropic supersampling, and transparent PNG Save as Picture; 3,403 searchable clipart assets; categorized Twemoji gallery with skin tone picker; Unicode Symbol modal; Ad Badges, cut-out Coupons, and **100% Offline Pure-Vector SVG QR Code Studio** (7 payload builders, gradients, custom dot/eye styles, center logos, and live scannability contrast meter).
 - **Export, Presentation & Commercial Print Output:**
   - **Opt-In Vector Text & Clickable Links PDF (Beta):** Preserves selectable text, live hyperlinks, Variable Fonts, and CJK/RTL/Thai text with selectable **Email-Friendly (150 DPI JPEG)** or **Print Quality (384 DPI PNG)** graphic layers.
   - **Standard Print PDF (384 DPI Flattened):** Pixel-locked print pipeline with Master Pages, Spreads, Booklet imposition, and Multi-Up Business Card / Label sheets (configurable rows, columns, gutters, bleed, crop marks, duplex alignment).
@@ -393,11 +411,11 @@ Open Publisher provides native integration across both **Apple Silicon (`arm64`)
 
 | Package | Target Mac & OS | Size | Highlights |
 |---|---|---|---|
-| [`openpublisher5_arm64-macos.dmg`](https://github.com/rmellis/open-publisher/releases/download/5.30.13/openpublisher5_arm64-macos.dmg) | **Apple Silicon (`arm64`)**, M1+, macOS 13+ | 205 MB | Native `arm64` (`v5.30.13`), zero Rosetta 2, Chromium 159, Liquid Glass UI fixes, dynamic 13+ language menu bar & panel localization |
-| [`openpublisher5_amd64-macos-tahoe.dmg`](https://github.com/rmellis/open-publisher/releases/download/5.30.13/openpublisher5_amd64-macos-tahoe.dmg) | **Intel (`x86_64`)**, macOS 26 Tahoe+ / Liquid Glass (also works on Intel macOS 13-15) | 229 MB | `v5.30.13` Intel modern build, Chromium 159, refreshed 9-menu bar, dynamic 13+ language localization |
+| [`openpublisher5_arm64-macos.dmg`](https://github.com/rmellis/open-publisher/releases/download/5.30.13/openpublisher5_arm64-macos.dmg) | **Apple Silicon (`arm64`)**, M1+, macOS 13+ | 205 MB | Native `arm64` (`v5.30.13`), zero Rosetta 2, Chromium 159, Liquid Glass UI fixes, dynamic multi-language menu bar & panel localization |
+| [`openpublisher5_amd64-macos-tahoe.dmg`](https://github.com/rmellis/open-publisher/releases/download/5.30.13/openpublisher5_amd64-macos-tahoe.dmg) | **Intel (`x86_64`)**, macOS 26 Tahoe+ / Liquid Glass (also works on Intel macOS 13-15) | 229 MB | `v5.30.13` Intel modern build, Chromium 159, refreshed 9-menu bar, dynamic multi-language localization |
 | [`openpublisher5_amd64-macos.dmg`](https://github.com/rmellis/open-publisher/releases/download/5.1.4/openpublisher5_amd64-macos.dmg) | **Intel Legacy (`x86_64`)**, macOS 10.15 Catalina - 15 Sequoia | 222 MB | Pinned `5.1.4` runtime for older macOS releases |
 
-- Refreshed 9-menu native macOS bar with `Cmd` accelerators, dynamic 13+ language localization synced from macOS `AppleLanguages` across menu bar, tray, and utility windows, Liquid Glass window polish, Retina scaling, and authentic "Open Publisher" process identity.
+- Refreshed 9-menu native macOS bar with `Cmd` accelerators, dynamic multi-language localization synced from macOS `AppleLanguages` across menu bar, tray, and utility windows, Liquid Glass window polish, Retina scaling, and authentic "Open Publisher" process identity.
 
 <p align="center">
   <img src="https://openpublisher.app/docs/screenshots/macos_app.png" alt="Open Publisher on macOS" width="700"/>
@@ -489,7 +507,7 @@ The centralized `UnitConversionService` synchronizes **File -> Options -> Advanc
 | **Points (`pt`)** | `Pixels = (pt / 72) x DPI` |
 | **Pixels (`px`)** | `1:1` direct mapping |
 
-**Supported Page Sizes & DPI Presets:** A3, A4, A5, Letter, Legal, Tabloid, Business Card, Square, and Custom Size (locale-aware default: Letter in US/CA/MX/CO/VE/CL/PH, A4 elsewhere) at **72, 96, 140, 150, 300 DPI**, or any custom DPI. The **300 / 384 DPI** print engine computes physical `@page` inch dimensions with sub-pixel rounding protection to prevent blank trailing pages, and renders device-pixel canvas grids cleanly at any zoom level.
+**Supported Page Sizes & DPI Presets:** A2, A3, A4, A5, Letter, Legal, Tabloid, Business Card, Square, 5 standard envelopes (`DL`, `C6`, `C5`, `C4`, `US #10` with automatic `0.25"` safe margins), and Custom Size (locale-aware default: Letter in US/CA/MX/CO/VE/CL/PH, A4 elsewhere) at **72, 96, 140, 150, 300 DPI**, or any custom DPI. The **300 / 384 DPI** print engine computes physical `@page` inch dimensions with sub-pixel rounding protection to prevent blank trailing pages, and renders device-pixel canvas grids cleanly at any zoom level.
 
 <p align="center">
   <img src="https://github.com/user-attachments/assets/f452cc56-7774-4493-80cb-8eace349f982" alt="Open Publisher DPI and Physical Units Settings" width="439"/>
@@ -544,6 +562,7 @@ The centralized `UnitConversionService` synchronizes **File -> Options -> Advanc
 | `Ctrl + V` | Paste with intelligent context routing |
 | `Ctrl + Shift + V` | Paste without styles |
 | `Ctrl + D` | Duplicate selected element or multi-element group |
+| `Ctrl + F` / `Ctrl + H` | Open floating Find / Find & Replace |
 | `Ctrl + Shift + G` | Group or ungroup selected elements |
 | `Ctrl + A` | Select all |
 | `Ctrl + S` | Save document (Atomic Pipeline) |
@@ -578,6 +597,7 @@ The centralized `UnitConversionService` synchronizes **File -> Options -> Advanc
 |---|---|
 | **Step-by-step guides & tutorials** | [Knowledge Base (kb.openpublisher.app)](https://kb.openpublisher.app) · [YouTube (@OpenPublisher)](https://www.youtube.com/@OpenPublisher) · [Back To School Video Tutorial](https://youtu.be/V4X0Q-dCXTQ) |
 | **Release notes & downloads** | [GitHub Releases](https://github.com/rmellis/open-publisher/releases) · [Download Portal](https://get.openpublisher.app/) |
+| **Community packages** | [FlatPark (Linux Flatpak)](https://flatpark.org/apps/org.openpublisher.OpenPublisher/) *(maintained by [`@jing2uo`](https://github.com/jing2uo))* |
 | **Service status & uptime** | [stats.openpublisher.app](https://stats.openpublisher.app) · [Status Page Repo](https://github.com/rmellis/OpenPublisher-Stats) |
 | **Report a bug or request a feature** | [Open an Issue](https://github.com/rmellis/open-publisher/issues/new/choose) (include OS, app version or "web", and steps to reproduce) |
 | **Contribute code or translations** | Read [CONTRIBUTING.md](CONTRIBUTING.md) first; open an issue before submitting a pull request |
@@ -631,6 +651,8 @@ Want to support ongoing development? [Support OpenPublisher on Patreon](https://
 | [`@Mohammed-OMAN2026`](https://github.com/Mohammed-OMAN2026) | Arabic (`ar`) UI & RTL Review |
 | [`@astraym66`](https://github.com/astraym66) | macOS Apple Silicon & Japanese (`ja`) Localization Testing |
 | [`@frankreibold`](https://github.com/frankreibold) | Founding Supporter & German (`de`) Localization Review |
+| [`@jing2uo`](https://github.com/jing2uo) | FlatPark Linux Flatpak Packaging & Maintenance |
+| [`@brotac61-ops`](https://github.com/brotac61-ops) | Khmer (`km`) Localization Request |
 
 ---
 
