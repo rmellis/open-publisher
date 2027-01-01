@@ -71,7 +71,7 @@ Everything related to opening, saving, and exporting your work is located in the
 You can click **Open** or simply **Drag and Drop** files directly onto the canvas. On Windows, macOS, and Linux, you can also just **double-click an `.opub` file** to launch the app and open your document instantly. We currently support:
 * **Open Publisher Saves (`.opub`, `.json`):** Restores your previous working sessions.
 * **Images (`.png`, `.jpg`, etc.):** Drops the image directly onto your page.
-* **Publisher Files (`.pub`, `.pubx`):** Experimental import for legacy Publisher files.
+* **Publisher Files (`.pub`, `.pubx`):** Legacy Microsoft Publisher file import (upgraded in OpenPublisher v5 to full 1995-2021 dual-canvas editable &amp; flattened import - see [README.md](README.md) and [kb.openpublisher.app](https://kb.openpublisher.app)).
 * **Word Documents (`.doc`, `.docx`):** Because Word layouts can be tricky, dropping a Word file opens an import menu with two choices:
   1. **Editable Text Mode:** The engine will extract the text, fonts, and colors, turning them into editable boxes. 
   2. **Flattened Image Mode (Safe Mode):** Best for strict forms or highly complex medical tables. It renders the document as a high-res, uneditable background image to guarantee 100% layout accuracy.

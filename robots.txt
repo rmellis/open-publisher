@@ -1,5 +1,7 @@
 User-agent: *
 Allow: /
+Disallow: /documentation.pdf
+Disallow: /README-v4-archive.md
 
 User-agent: Googlebot-Image
 Disallow: /ui/components/startupinfobg

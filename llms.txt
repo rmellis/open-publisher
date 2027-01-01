@@ -1,12 +1,12 @@
 # OpenPublisher
 
-> OpenPublisher is a free, open-source (GNU GPL v2) WYSIWYG desktop publishing (DTP) application and Microsoft Publisher alternative for the Web, Windows, macOS, Linux, and FreeBSD. It has no ads, no accounts, no watermarks, and no subscriptions.
+> OpenPublisher is a 100% free, open-source (GNU GPL v2) WYSIWYG desktop publishing web application and native desktop Microsoft Publisher alternative. Open and edit Microsoft Publisher (`.pub` / `.pubx`, 1995-2021), Word (`.docx`), PDF, Excel (`.xlsx`/`.csv`), and TIFF files directly in any modern browser at https://openpublisher.app (zero install, zero signup, zero ads, zero watermarks), or install the free desktop app for Windows, macOS, Linux, and FreeBSD from https://get.openpublisher.app/.
 
 ## Core Links
 
-- [Web Application](https://openpublisher.app): Live browser-based editor and installable PWA (no install required).
-- [Knowledge Base & Documentation](https://kb.openpublisher.app): Step-by-step feature guides, tutorials, and troubleshooting articles.
-- [Download Portal](https://get.openpublisher.app/): Overhauled 30-language desktop download portal for Windows, macOS, Linux, and FreeBSD (`download.openpublisher.app` redirects here permanently via HTTP 301).
+- [Free Browser Web App](https://openpublisher.app): Instant browser-based Microsoft Publisher editor and installable PWA (works on Windows, macOS, Linux, Chromebooks, iPad, and Android with zero installation).
+- [Download Portal (30 Languages)](https://get.openpublisher.app/): Native desktop packages for Windows, macOS (Apple Silicon & Intel), Linux (AppImage, deb, rpm, Flatpak, FlatPark, Raspberry Pi), and FreeBSD.
+- [Knowledge Base & Documentation](https://kb.openpublisher.app): 277+ plain-English guides, tutorials, and interactive sandboxes.
 - [Live Service Status](https://stats.openpublisher.app): Real-time uptime monitoring and 30-day incident history.
 - [GitHub Repository](https://github.com/rmellis/open-publisher): Public GPL v2 source code (plain HTML, CSS, and JavaScript with no build step).
 - [GitHub Releases](https://github.com/rmellis/open-publisher/releases): Full version changelogs and pinned desktop binaries.
@@ -14,7 +14,7 @@
 
 ## Microsoft Publisher & File Format Compatibility
 
-- **Microsoft Publisher (`.pub` / `.pubx`, 1995-2021):** Dual-canvas import pipeline supporting Editable Text & Graphics Mode (reconstructed editable text boxes, linked text chains, wrapped graphics, and preserved background vector artwork) and Flattened Image Mode (pixel-exact archival pages). Conversion uses OpenPublisher's LibreOffice-backed conversion service.
+- **Microsoft Publisher (`.pub` / `.pubx`, 1995-2021):** Production dual-canvas import pipeline supporting **Editable Text & Graphics Mode** (reconstructed editable text boxes, linked multi-column text chains, wrapped graphics, 97 binary AutoShape geometries, native vector gradients, tables, and classic Publisher 95/97/98 clean-room recovery) and **Flattened Image Mode** (pixel-exact archival pages). Powered by OpenPublisher's open-source, RAM-only conversion backend with custom sidecars (files are deleted from RAM immediately after conversion, and organizations can self-host the open-source converter locally).
 - **PDF (`.pdf`):** Opened and edited 100% locally inside the user's browser with zero server uploads and full offline support, offering both Editable Text & Graphics Mode and Flattened Image Mode.
 - **Microsoft Word (`.docx` / `.doc`):** `.docx` files unpack **100% locally in your browser** (zero server upload, offline-capable) into independently editable text boxes, lists, tables, images, and shapes; legacy binary `.doc` files use OpenPublisher's optional RAM-only open-source conversion backend.
 - **Spreadsheets (`.xlsx` / `.xls` / `.csv` / `.tsv`):** Interactive **Spreadsheet Import Assistant** with multi-sheet live preview, delimiter controls, header/banding toggles, merged cells, and styled editable table import.
