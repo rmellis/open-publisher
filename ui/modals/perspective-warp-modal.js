@@ -1,5 +1,5 @@
 /**
- * OpenPublisher - 3D Perspective & Warp Studio (v5.34.5)
+ * OpenPublisher - 3D Perspective & Warp Studio (v5.34.6)
  * Beginner-friendly, zero-dependency projective 3D tilt and 4-corner perspective warp studio
  * for pictures, powered by a WebGL1 inverse-homography fragment shader with automatic
  * Canvas2D projective mesh fallback, source-space SDF rounded corners, optional 3D card edge,

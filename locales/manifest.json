@@ -307,6 +307,17 @@
       "contributors": [
         "OpenPublisher Community"
       ]
+    },
+    {
+      "code": "ca",
+      "nativeName": "Català",
+      "englishName": "Catalan",
+      "dir": "ltr",
+      "status": "community",
+      "contributors": [
+        "@cristinamartisala-design",
+        "OpenPublisher Community"
+      ]
     }
   ]
 }

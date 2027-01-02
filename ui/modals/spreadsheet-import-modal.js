@@ -1,5 +1,5 @@
 /**
- * OpenPublisher - Excel / CSV / TSV Spreadsheet Import Assistant Modal (v5.34.5)
+ * OpenPublisher - Excel / CSV / TSV Spreadsheet Import Assistant Modal (v5.34.6)
  * 100% client-side, offline-capable spreadsheet parser and live table studio for
  * .xlsx, .xls, .csv, and .tsv files with multi-sheet switching, RFC 4180 CSV/TSV
  * delimiter detection, Excel style & merge preservation, and native table insertion.

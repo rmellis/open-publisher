@@ -1,5 +1,5 @@
 /**
- * OpenPublisher - Apple Spotlight-Style Quick Tool & Command Search (v5.34.5)
+ * OpenPublisher - Apple Spotlight-Style Quick Tool & Command Search (v5.34.6)
  * Instant (<5ms) command palette (Ctrl+K / Cmd+K) with frosted-glass Light, Dark,
  * Bright-Theme, and RTL styling, live 30-language ribbon DOM auto-discovery,
  * curated tool/studio/page-size/page registry, category chips, fuzzy highlighting,

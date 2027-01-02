@@ -260,6 +260,14 @@
                 dir: 'ltr',
                 status: 'community',
                 contributors: ['OpenPublisher Community']
+            },
+            {
+                code: 'ca',
+                nativeName: 'Català',
+                englishName: 'Catalan',
+                dir: 'ltr',
+                status: 'community',
+                contributors: ['@cristinamartisala-design', 'OpenPublisher Community']
             }
         ]
     };
@@ -948,6 +956,13 @@
         'no-no': 'nb',
         nn: 'nb',
         'nn-no': 'nb',
+        ca: 'ca',
+        'ca-es': 'ca',
+        'ca-ad': 'ca',
+        'ca-fr': 'ca',
+        'ca-it': 'ca',
+        'ca-valencia': 'ca',
+        val: 'ca',
         zh: 'zh-cn',
         'zh-cn': 'zh-cn',
         'zh-sg': 'zh-cn',
@@ -2120,7 +2135,8 @@
         'Publikacija{0}',
         '출판물{0}',
         'Ấn phẩm{0}',
-        'Publikasjon{0}'
+        'Publikasjon{0}',
+        'Publicació{0}'
     ];
 
     function escapeRegexLiteral(str) {
@@ -2615,6 +2631,13 @@
             '<rect x="0" y="14.1" width="36" height="7.8" fill="#FFFFFF"/>',
             '<rect x="11.5" y="0" width="4" height="36" fill="#00205B"/>',
             '<rect x="0" y="16" width="36" height="4" fill="#00205B"/>'
+        ].join(''),
+        ca: () => [
+            '<rect width="36" height="36" fill="#FCDD09"/>',
+            '<rect x="0" y="4" width="36" height="4" fill="#DA121A"/>',
+            '<rect x="0" y="12" width="36" height="4" fill="#DA121A"/>',
+            '<rect x="0" y="20" width="36" height="4" fill="#DA121A"/>',
+            '<rect x="0" y="28" width="36" height="4" fill="#DA121A"/>'
         ].join('')
     };
 
