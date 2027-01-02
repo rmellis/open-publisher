@@ -688,7 +688,17 @@
       "WordArt Gallery Help": "Aide de la galerie WordArt",
       "WordArt New": "WordArt moderne",
       "WordArt Old": "WordArt classique",
-      "Zero (0\")": "Nulles (0\")"
+      "Zero (0\")": "Nulles (0\")",
+      "A2 (420x594mm)": "A2 (420x594mm)",
+      "C4 (229x324mm)": "C4 (229x324mm)",
+      "C5 (229x162mm)": "C5 (229x162mm)",
+      "C6 (162x114mm)": "C6 (162x114mm)",
+      "DL (220x110mm)": "DL (220x110mm)",
+      "US #10 (9.5x4.125\")": "US #10 (9.5x4.125\")",
+      "OpenPublisher | Free Online Microsoft Publisher (.pub) Editor & Desktop Publishing Web App": "OpenPublisher | Éditeur Microsoft Publisher (.pub) en ligne gratuit et application web de PAO",
+      "Quick Tool & Command Search": "Recherche rapide d'outils et de commandes",
+      "Quick Tool & Command Search (Ctrl+K)": "Recherche rapide d'outils et de commandes (Ctrl+K)",
+      "Search tools...": "Rechercher des outils..."
     },
     "dashboard": {
       "➕ Insert as New Page (After Target)": "➕ Insérer comme nouvelle page (après la cible)",
@@ -4161,7 +4171,19 @@
       "YTAS": "YTAS",
       "Zen 16-Fold Lotus": "Lotus zen 16 axes",
       "Zero Server Uploads:": "Aucun envoi vers un serveur :",
-      "العربية (Arabic)": "العربية (Arabe)"
+      "العربية (Arabic)": "العربية (Arabe)",
+      "Envelope": "Enveloppe",
+      "File & Export": "Fichier et export",
+      "Fun Studios": "Studios créatifs",
+      "Jump to page": "Aller à la page",
+      "Navigate": "Naviguer",
+      "No matching tools found": "Aucun outil correspondant trouvé",
+      "Page Sizes": "Formats de page",
+      "Search tools, studios, page sizes, or pages...": "Rechercher des outils, studios, formats de page ou pages...",
+      "Suggested": "Suggérés",
+      "Tools": "Outils",
+      "Try searching for a studio, page size, export, or tool name.": "Essayez de rechercher un studio, un format de page, un export ou un nom d'outil.",
+      "View & Settings": "Affichage et paramètres"
     },
     "extensions_and_tools": {
       "\"Microsoft Print to PDF\"": "\"Microsoft Print to PDF\"",
@@ -6009,7 +6031,9 @@
       "Zoom": "Zoom",
       "Zoom & Pan:": "Zoom et panoramique :",
       "Zoom In": "Zoom avant",
-      "Zoom Out": "Zoom arrière"
+      "Zoom Out": "Zoom arrière",
+      "DL": "DL",
+      "US #10": "US #10"
     },
     "desktop_wrapper": {
       "(Backup)": "(Sauvegarde)",

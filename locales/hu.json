@@ -698,7 +698,17 @@
       "WordArt Gallery Help": "WordArt galéria súgó",
       "WordArt New": "Új WordArt",
       "WordArt Old": "Régi WordArt",
-      "Zero (0\")": "Nulla (0\")"
+      "Zero (0\")": "Nulla (0\")",
+      "A2 (420x594mm)": "A2 (420x594mm)",
+      "C4 (229x324mm)": "C4 (229x324mm)",
+      "C5 (229x162mm)": "C5 (229x162mm)",
+      "C6 (162x114mm)": "C6 (162x114mm)",
+      "DL (220x110mm)": "DL (220x110mm)",
+      "US #10 (9.5x4.125\")": "US #10 (9.5x4.125\")",
+      "OpenPublisher | Free Online Microsoft Publisher (.pub) Editor & Desktop Publishing Web App": "OpenPublisher | Ingyenes online Microsoft Publisher (.pub) szerkesztő és kiadványszerkesztő webalkalmazás",
+      "Quick Tool & Command Search": "Gyors eszköz- és parancskereső",
+      "Quick Tool & Command Search (Ctrl+K)": "Gyors eszköz- és parancskereső (Ctrl+K)",
+      "Search tools...": "Eszközök keresése..."
     },
     "dashboard": {
       "➕ Insert as New Page (After Target)": "➕ Beszúrás új oldalként (a céloldal után)",
@@ -4171,7 +4181,19 @@
       "YTAS": "YTAS",
       "Zen 16-Fold Lotus": "Zen 16-szoros lótusz",
       "Zero Server Uploads:": "Szerverfeltöltés nélkül:",
-      "العربية (Arabic)": "العربية (arab)"
+      "العربية (Arabic)": "العربية (arab)",
+      "Envelope": "Boríték",
+      "File & Export": "Fájl és exportálás",
+      "Fun Studios": "Kreatív stúdiók",
+      "Jump to page": "Ugrás az oldalra",
+      "Navigate": "Navigálás",
+      "No matching tools found": "Nem található megfelelő eszköz",
+      "Page Sizes": "Oldalméretek",
+      "Search tools, studios, page sizes, or pages...": "Eszközök, stúdiók, oldalméretek vagy oldalak keresése...",
+      "Suggested": "Javasolt",
+      "Tools": "Eszközök",
+      "Try searching for a studio, page size, export, or tool name.": "Próbáljon rákeresni egy stúdióra, oldalméretre, exportálásra vagy eszköznévre.",
+      "View & Settings": "Nézet és beállítások"
     },
     "extensions_and_tools": {
       "\"Microsoft Print to PDF\"": "\"Microsoft Print to PDF\"",
@@ -6019,7 +6041,9 @@
       "Zoom": "Nagyítás",
       "Zoom & Pan:": "Nagyítás és mozgatás:",
       "Zoom In": "Nagyítás",
-      "Zoom Out": "Kicsinyítés"
+      "Zoom Out": "Kicsinyítés",
+      "DL": "DL",
+      "US #10": "US #10"
     },
     "desktop_wrapper": {
       "(Backup)": "(Biztonsági másolat)",

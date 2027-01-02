@@ -699,7 +699,17 @@
       "WordArt Gallery Help": "ជំនួយវិចិត្រសាល WordArt",
       "WordArt New": "WordArt ថ្មី",
       "WordArt Old": "WordArt ចាស់",
-      "Zero (0\")": "សូន្យ (0\")"
+      "Zero (0\")": "សូន្យ (0\")",
+      "A2 (420x594mm)": "A2 (420x594mm)",
+      "C4 (229x324mm)": "C4 (229x324mm)",
+      "C5 (229x162mm)": "C5 (229x162mm)",
+      "C6 (162x114mm)": "C6 (162x114mm)",
+      "DL (220x110mm)": "DL (220x110mm)",
+      "US #10 (9.5x4.125\")": "US #10 (9.5x4.125\")",
+      "OpenPublisher | Free Online Microsoft Publisher (.pub) Editor & Desktop Publishing Web App": "OpenPublisher | កម្មវិធីកែសម្រួល Microsoft Publisher (.pub) និងបោះពុម្ពលើកុំព្យូទ័រតាមអ៊ីនធឺណិតដោយឥតគិតថ្លៃ",
+      "Quick Tool & Command Search": "ស្វែងរកឧបករណ៍ និងពាក្យបញ្ជារហ័ស",
+      "Quick Tool & Command Search (Ctrl+K)": "ស្វែងរកឧបករណ៍ និងពាក្យបញ្ជារហ័ស (Ctrl+K)",
+      "Search tools...": "ស្វែងរកឧបករណ៍..."
     },
     "dashboard": {
       "➕ Insert as New Page (After Target)": "➕ បញ្ចូលជាទំព័រថ្មី (បន្ទាប់ពីទំព័រគោលដៅ)",
@@ -4172,7 +4182,19 @@
       "YTAS": "YTAS",
       "Zen 16-Fold Lotus": "ផ្កាឈូកបត់ 16 ផ្នត់បែប Zen",
       "Zero Server Uploads:": "មិនមានការផ្ទុកឡើងទៅម៉ាស៊ីនមេ៖",
-      "العربية (Arabic)": "العربية (អារ៉ាប់)"
+      "العربية (Arabic)": "العربية (អារ៉ាប់)",
+      "Envelope": "ស្រោមសំបុត្រ",
+      "File & Export": "ឯកសារ និងនាំចេញ",
+      "Fun Studios": "ស្ទូឌីយោកម្សាន្ត",
+      "Jump to page": "លោតទៅទំព័រ",
+      "Navigate": "រុករក",
+      "No matching tools found": "រកមិនឃើញឧបករណ៍ដែលត្រូវគ្នាទេ",
+      "Page Sizes": "ទំហំទំព័រ",
+      "Search tools, studios, page sizes, or pages...": "ស្វែងរកឧបករណ៍ ស្ទូឌីយោ ទំហំទំព័រ ឬទំព័រ...",
+      "Suggested": "បានណែនាំ",
+      "Tools": "ឧបករណ៍",
+      "Try searching for a studio, page size, export, or tool name.": "សាកល្បងស្វែងរកឈ្មោះស្ទូឌីយោ ទំហំទំព័រ ការនាំចេញ ឬឈ្មោះឧបករណ៍។",
+      "View & Settings": "ទិដ្ឋភាព និងការកំណត់"
     },
     "extensions_and_tools": {
       "\"Microsoft Print to PDF\"": "\"Microsoft Print to PDF\"",
@@ -6020,7 +6042,9 @@
       "Zoom": "ពង្រីក/បង្រួម",
       "Zoom & Pan:": "ពង្រីក/បង្រួម និងអូសផ្ទាំង:",
       "Zoom In": "ពង្រីក",
-      "Zoom Out": "បង្រួម"
+      "Zoom Out": "បង្រួម",
+      "DL": "DL",
+      "US #10": "US #10"
     },
     "desktop_wrapper": {
       "(Backup)": "(ឯកសារបម្រុងទុក)",

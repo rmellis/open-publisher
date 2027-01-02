@@ -688,7 +688,17 @@
       "WordArt Gallery Help": "Bantuan Galeri WordArt",
       "WordArt New": "WordArt Baru",
       "WordArt Old": "WordArt Lama",
-      "Zero (0\")": "Nol (0\")"
+      "Zero (0\")": "Nol (0\")",
+      "A2 (420x594mm)": "A2 (420x594mm)",
+      "C4 (229x324mm)": "C4 (229x324mm)",
+      "C5 (229x162mm)": "C5 (229x162mm)",
+      "C6 (162x114mm)": "C6 (162x114mm)",
+      "DL (220x110mm)": "DL (220x110mm)",
+      "US #10 (9.5x4.125\")": "US #10 (9.5x4.125\")",
+      "OpenPublisher | Free Online Microsoft Publisher (.pub) Editor & Desktop Publishing Web App": "OpenPublisher | Editor Microsoft Publisher (.pub) Online Gratis & Aplikasi Web Penerbitan Desktop",
+      "Quick Tool & Command Search": "Pencarian Cepat Alat & Perintah",
+      "Quick Tool & Command Search (Ctrl+K)": "Pencarian Cepat Alat & Perintah (Ctrl+K)",
+      "Search tools...": "Cari alat..."
     },
     "dashboard": {
       "➕ Insert as New Page (After Target)": "➕ Sisipkan sebagai Halaman Baru (Setelah Target)",
@@ -4161,7 +4171,19 @@
       "YTAS": "YTAS",
       "Zen 16-Fold Lotus": "Teratai Zen 16-Lipat",
       "Zero Server Uploads:": "Tanpa Unggahan Server:",
-      "العربية (Arabic)": "العربية (Arab)"
+      "العربية (Arabic)": "العربية (Arab)",
+      "Envelope": "Amplop",
+      "File & Export": "File & Ekspor",
+      "Fun Studios": "Studio Kreatif",
+      "Jump to page": "Lompat ke halaman",
+      "Navigate": "Navigasi",
+      "No matching tools found": "Tidak ada alat yang cocok",
+      "Page Sizes": "Ukuran Halaman",
+      "Search tools, studios, page sizes, or pages...": "Cari alat, studio, ukuran halaman, atau halaman...",
+      "Suggested": "Disarankan",
+      "Tools": "Alat",
+      "Try searching for a studio, page size, export, or tool name.": "Coba cari nama studio, ukuran halaman, ekspor, atau alat.",
+      "View & Settings": "Tampilan & Pengaturan"
     },
     "extensions_and_tools": {
       "\"Microsoft Print to PDF\"": "\"Microsoft Print to PDF\"",
@@ -6009,7 +6031,9 @@
       "Zoom": "Zoom",
       "Zoom & Pan:": "Zoom & Geser:",
       "Zoom In": "Perbesar",
-      "Zoom Out": "Perkecil"
+      "Zoom Out": "Perkecil",
+      "DL": "DL",
+      "US #10": "US #10"
     },
     "desktop_wrapper": {
       "(Backup)": "(Cadangan)",

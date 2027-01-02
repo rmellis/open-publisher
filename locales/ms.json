@@ -698,7 +698,17 @@
       "WordArt Gallery Help": "Bantuan Galeri WordArt",
       "WordArt New": "WordArt Baharu",
       "WordArt Old": "WordArt Lama",
-      "Zero (0\")": "Sifar (0\")"
+      "Zero (0\")": "Sifar (0\")",
+      "A2 (420x594mm)": "A2 (420x594mm)",
+      "C4 (229x324mm)": "C4 (229x324mm)",
+      "C5 (229x162mm)": "C5 (229x162mm)",
+      "C6 (162x114mm)": "C6 (162x114mm)",
+      "DL (220x110mm)": "DL (220x110mm)",
+      "US #10 (9.5x4.125\")": "US #10 (9.5x4.125\")",
+      "OpenPublisher | Free Online Microsoft Publisher (.pub) Editor & Desktop Publishing Web App": "OpenPublisher | Penyunting Microsoft Publisher (.pub) Dalam Talian Percuma & Aplikasi Web Penerbitan Desktop",
+      "Quick Tool & Command Search": "Carian Pantas Alatan & Perintah",
+      "Quick Tool & Command Search (Ctrl+K)": "Carian Pantas Alatan & Perintah (Ctrl+K)",
+      "Search tools...": "Cari alatan..."
     },
     "dashboard": {
       "➕ Insert as New Page (After Target)": "➕ Sisip sebagai Halaman Baharu (Selepas Sasaran)",
@@ -4171,7 +4181,19 @@
       "YTAS": "YTAS",
       "Zen 16-Fold Lotus": "Teratai Lipatan-16 Zen",
       "Zero Server Uploads:": "Tiada Muat Naik Pelayan:",
-      "العربية (Arabic)": "العربية (Arab)"
+      "العربية (Arabic)": "العربية (Arab)",
+      "Envelope": "Sampul surat",
+      "File & Export": "Fail & Eksport",
+      "Fun Studios": "Studio Kreatif",
+      "Jump to page": "Lompat ke halaman",
+      "Navigate": "Navigasi",
+      "No matching tools found": "Tiada alatan yang sepadan ditemui",
+      "Page Sizes": "Saiz Halaman",
+      "Search tools, studios, page sizes, or pages...": "Cari alatan, studio, saiz halaman atau halaman...",
+      "Suggested": "Dicadangkan",
+      "Tools": "Alatan",
+      "Try searching for a studio, page size, export, or tool name.": "Cuba cari nama studio, saiz halaman, eksport atau alatan.",
+      "View & Settings": "Paparan & Tetapan"
     },
     "extensions_and_tools": {
       "\"Microsoft Print to PDF\"": "\"Microsoft Print to PDF\"",
@@ -6019,7 +6041,9 @@
       "Zoom": "Zum",
       "Zoom & Pan:": "Zum & Sorot:",
       "Zoom In": "Zum Masuk",
-      "Zoom Out": "Zum Keluar"
+      "Zoom Out": "Zum Keluar",
+      "DL": "DL",
+      "US #10": "US #10"
     },
     "desktop_wrapper": {
       "(Backup)": "(Sandaran)",

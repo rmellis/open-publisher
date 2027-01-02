@@ -688,7 +688,17 @@
       "WordArt Gallery Help": "Tulong sa Gallery ng WordArt",
       "WordArt New": "Bagong WordArt",
       "WordArt Old": "Lumang WordArt",
-      "Zero (0\")": "Zero (0\")"
+      "Zero (0\")": "Zero (0\")",
+      "A2 (420x594mm)": "A2 (420x594mm)",
+      "C4 (229x324mm)": "C4 (229x324mm)",
+      "C5 (229x162mm)": "C5 (229x162mm)",
+      "C6 (162x114mm)": "C6 (162x114mm)",
+      "DL (220x110mm)": "DL (220x110mm)",
+      "US #10 (9.5x4.125\")": "US #10 (9.5x4.125\")",
+      "OpenPublisher | Free Online Microsoft Publisher (.pub) Editor & Desktop Publishing Web App": "OpenPublisher | Libreng Online na Microsoft Publisher (.pub) Editor at Desktop Publishing Web App",
+      "Quick Tool & Command Search": "Mabilisang Paghahanap ng Tool at Command",
+      "Quick Tool & Command Search (Ctrl+K)": "Mabilisang Paghahanap ng Tool at Command (Ctrl+K)",
+      "Search tools...": "Maghanap ng tools..."
     },
     "dashboard": {
       "➕ Insert as New Page (After Target)": "➕ Ilagay bilang Bagong Pahina (Pagkatapos ng Target)",
@@ -4161,7 +4171,19 @@
       "YTAS": "YTAS",
       "Zen 16-Fold Lotus": "Zen 16-Tupi na Lotus",
       "Zero Server Uploads:": "Walang Pag-upload sa Server:",
-      "العربية (Arabic)": "العربية (Arabic)"
+      "العربية (Arabic)": "العربية (Arabic)",
+      "Envelope": "Sobre",
+      "File & Export": "File at Export",
+      "Fun Studios": "Mga Fun Studio",
+      "Jump to page": "Pumunta sa pahina",
+      "Navigate": "Mag-navigate",
+      "No matching tools found": "Walang nahanap na tugmang tool",
+      "Page Sizes": "Mga Sukat ng Pahina",
+      "Search tools, studios, page sizes, or pages...": "Maghanap ng tools, studios, sukat ng pahina, o mga pahina...",
+      "Suggested": "Iminumungkahi",
+      "Tools": "Mga Tool",
+      "Try searching for a studio, page size, export, or tool name.": "Subukang maghanap ng studio, sukat ng pahina, export, o pangalan ng tool.",
+      "View & Settings": "View at Mga Setting"
     },
     "extensions_and_tools": {
       "\"Microsoft Print to PDF\"": "\"Microsoft Print to PDF\"",
@@ -6009,7 +6031,9 @@
       "Zoom": "Zoom",
       "Zoom & Pan:": "Zoom at Pan:",
       "Zoom In": "Palakihin",
-      "Zoom Out": "Paliitin"
+      "Zoom Out": "Paliitin",
+      "DL": "DL",
+      "US #10": "US #10"
     },
     "desktop_wrapper": {
       "(Backup)": "(Backup)",

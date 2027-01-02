@@ -237,6 +237,15 @@ document.addEventListener('keydown', (e) => {
             return;
         }
 
+        // Quick Tool & Command Search (Ctrl+K / Cmd+K) - strictly without Shift so Ctrl+Shift+K Small Caps stays untouched
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 'k' || e.key === 'K')) {
+            if (window.OPSpotlightSearch && typeof window.OPSpotlightSearch.toggle === 'function') {
+                e.preventDefault();
+                window.OPSpotlightSearch.toggle();
+                return;
+            }
+        }
+
         // Small Caps (Ctrl+Shift+K)
         if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'k' || e.key === 'K') && isTextEditing()) {
             e.preventDefault();

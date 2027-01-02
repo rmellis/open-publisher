@@ -688,7 +688,17 @@
       "WordArt Gallery Help": "Hjælp til WordArt-galleri",
       "WordArt New": "Ny WordArt",
       "WordArt Old": "Ældre WordArt",
-      "Zero (0\")": "Ingen (0\")"
+      "Zero (0\")": "Ingen (0\")",
+      "A2 (420x594mm)": "A2 (420x594mm)",
+      "C4 (229x324mm)": "C4 (229x324mm)",
+      "C5 (229x162mm)": "C5 (229x162mm)",
+      "C6 (162x114mm)": "C6 (162x114mm)",
+      "DL (220x110mm)": "DL (220x110mm)",
+      "US #10 (9.5x4.125\")": "US #10 (9.5x4.125\")",
+      "OpenPublisher | Free Online Microsoft Publisher (.pub) Editor & Desktop Publishing Web App": "OpenPublisher | Gratis online Microsoft Publisher (.pub)-editor og desktop publishing-webapp",
+      "Quick Tool & Command Search": "Hurtig søgning efter værktøjer og kommandoer",
+      "Quick Tool & Command Search (Ctrl+K)": "Hurtig søgning efter værktøjer og kommandoer (Ctrl+K)",
+      "Search tools...": "Søg i værktøjer..."
     },
     "dashboard": {
       "➕ Insert as New Page (After Target)": "➕ Indsæt som ny side (efter mål)",
@@ -4161,7 +4171,19 @@
       "YTAS": "YTAS",
       "Zen 16-Fold Lotus": "Zen-lotus (16-dobbelt)",
       "Zero Server Uploads:": "Ingen serveruploads:",
-      "العربية (Arabic)": "العربية (arabisk)"
+      "العربية (Arabic)": "العربية (arabisk)",
+      "Envelope": "Konvolut",
+      "File & Export": "Filer og eksport",
+      "Fun Studios": "Sjove studier",
+      "Jump to page": "Gå til side",
+      "Navigate": "Navigér",
+      "No matching tools found": "Ingen matchende værktøjer fundet",
+      "Page Sizes": "Sidestørrelser",
+      "Search tools, studios, page sizes, or pages...": "Søg efter værktøjer, studier, sidestørrelser eller sider...",
+      "Suggested": "Foreslået",
+      "Tools": "Værktøjer",
+      "Try searching for a studio, page size, export, or tool name.": "Prøv at søge efter et studie, en sidestørrelse, eksport eller et værktøjsnavn.",
+      "View & Settings": "Visning og indstillinger"
     },
     "extensions_and_tools": {
       "\"Microsoft Print to PDF\"": "\"Microsoft Print to PDF\"",
@@ -6009,7 +6031,9 @@
       "Zoom": "Zoom",
       "Zoom & Pan:": "Zoom og panorering:",
       "Zoom In": "Zoom ind",
-      "Zoom Out": "Zoom ud"
+      "Zoom Out": "Zoom ud",
+      "DL": "DL",
+      "US #10": "US #10"
     },
     "desktop_wrapper": {
       "(Backup)": "(Sikkerhedskopi)",

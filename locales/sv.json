@@ -698,7 +698,17 @@
       "WordArt Gallery Help": "Hjälp om WordArt-galleri",
       "WordArt New": "WordArt Ny",
       "WordArt Old": "WordArt Äldre",
-      "Zero (0\")": "Noll (0\")"
+      "Zero (0\")": "Noll (0\")",
+      "A2 (420x594mm)": "A2 (420x594mm)",
+      "C4 (229x324mm)": "C4 (229x324mm)",
+      "C5 (229x162mm)": "C5 (229x162mm)",
+      "C6 (162x114mm)": "C6 (162x114mm)",
+      "DL (220x110mm)": "DL (220x110mm)",
+      "US #10 (9.5x4.125\")": "US #10 (9.5x4.125\")",
+      "OpenPublisher | Free Online Microsoft Publisher (.pub) Editor & Desktop Publishing Web App": "OpenPublisher | Gratis online-redigerare för Microsoft Publisher (.pub) och webbapp för layout",
+      "Quick Tool & Command Search": "Snabbsök efter verktyg och kommandon",
+      "Quick Tool & Command Search (Ctrl+K)": "Snabbsök efter verktyg och kommandon (Ctrl+K)",
+      "Search tools...": "Sök verktyg..."
     },
     "dashboard": {
       "➕ Insert as New Page (After Target)": "➕ Infoga som ny sida (efter mål)",
@@ -4171,7 +4181,19 @@
       "YTAS": "YTAS",
       "Zen 16-Fold Lotus": "Zen 16-faldig lotus",
       "Zero Server Uploads:": "Inga serveruppladdningar:",
-      "العربية (Arabic)": "العربية (Arabiska)"
+      "العربية (Arabic)": "العربية (Arabiska)",
+      "Envelope": "Kuvert",
+      "File & Export": "Arkiv och export",
+      "Fun Studios": "Kreativa studior",
+      "Jump to page": "Hoppa till sida",
+      "Navigate": "Navigera",
+      "No matching tools found": "Inga matchande verktyg hittades",
+      "Page Sizes": "Sidstorlekar",
+      "Search tools, studios, page sizes, or pages...": "Sök verktyg, studior, sidstorlekar eller sidor...",
+      "Suggested": "Föreslagna",
+      "Tools": "Verktyg",
+      "Try searching for a studio, page size, export, or tool name.": "Prova att söka efter en studio, sidstorlek, export eller ett verktygsnamn.",
+      "View & Settings": "Visa och inställningar"
     },
     "extensions_and_tools": {
       "\"Microsoft Print to PDF\"": "\"Microsoft Print to PDF\"",
@@ -6019,7 +6041,9 @@
       "Zoom": "Zooma",
       "Zoom & Pan:": "Zooma och panorera:",
       "Zoom In": "Zooma in",
-      "Zoom Out": "Zooma ut"
+      "Zoom Out": "Zooma ut",
+      "DL": "DL",
+      "US #10": "US #10"
     },
     "desktop_wrapper": {
       "(Backup)": "(Säkerhetskopia)",

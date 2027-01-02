@@ -698,7 +698,17 @@
       "WordArt Gallery Help": "Hjelp for WordArt-galleri",
       "WordArt New": "WordArt Ny",
       "WordArt Old": "WordArt Gammel",
-      "Zero (0\")": "Ingen (0\")"
+      "Zero (0\")": "Ingen (0\")",
+      "A2 (420x594mm)": "A2 (420x594mm)",
+      "C4 (229x324mm)": "C4 (229x324mm)",
+      "C5 (229x162mm)": "C5 (229x162mm)",
+      "C6 (162x114mm)": "C6 (162x114mm)",
+      "DL (220x110mm)": "DL (220x110mm)",
+      "US #10 (9.5x4.125\")": "US #10 (9.5x4.125\")",
+      "OpenPublisher | Free Online Microsoft Publisher (.pub) Editor & Desktop Publishing Web App": "OpenPublisher | Gratis nettbasert Microsoft Publisher (.pub)-redigerer og DTP-nettapp",
+      "Quick Tool & Command Search": "Hurtigsøk etter verktøy og kommandoer",
+      "Quick Tool & Command Search (Ctrl+K)": "Hurtigsøk etter verktøy og kommandoer (Ctrl+K)",
+      "Search tools...": "Søk i verktøy..."
     },
     "dashboard": {
       "➕ Insert as New Page (After Target)": "➕ Sett inn som ny side (Etter mål)",
@@ -4171,7 +4181,19 @@
       "YTAS": "YTAS",
       "Zen 16-Fold Lotus": "Zen 16-folds lotus",
       "Zero Server Uploads:": "Ingen serveropplastinger:",
-      "العربية (Arabic)": "العربية (Arabisk)"
+      "العربية (Arabic)": "العربية (Arabisk)",
+      "Envelope": "Konvolutt",
+      "File & Export": "Fil og eksport",
+      "Fun Studios": "Moro-studioer",
+      "Jump to page": "Gå til side",
+      "Navigate": "Naviger",
+      "No matching tools found": "Ingen samsvarende verktøy funnet",
+      "Page Sizes": "Sidestørrelser",
+      "Search tools, studios, page sizes, or pages...": "Søk etter verktøy, studioer, sidestørrelser eller sider...",
+      "Suggested": "Foreslått",
+      "Tools": "Verktøy",
+      "Try searching for a studio, page size, export, or tool name.": "Prøv å søke etter et studio, en sidestørrelse, eksport eller et verktøynavn.",
+      "View & Settings": "Visning og innstillinger"
     },
     "extensions_and_tools": {
       "\"Microsoft Print to PDF\"": "\"Microsoft Print to PDF\"",
@@ -6019,7 +6041,9 @@
       "Zoom": "Zoom",
       "Zoom & Pan:": "Zoom og panorering:",
       "Zoom In": "Zoom inn",
-      "Zoom Out": "Zoom ut"
+      "Zoom Out": "Zoom ut",
+      "DL": "DL",
+      "US #10": "US #10"
     },
     "desktop_wrapper": {
       "(Backup)": "(Sikkerhetskopi)",

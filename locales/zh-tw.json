@@ -698,7 +698,17 @@
       "WordArt Gallery Help": "文字藝術師圖庫說明",
       "WordArt New": "新版文字藝術師",
       "WordArt Old": "舊版文字藝術師",
-      "Zero (0\")": "無邊界 (0\")"
+      "Zero (0\")": "無邊界 (0\")",
+      "A2 (420x594mm)": "A2 (420x594mm)",
+      "C4 (229x324mm)": "C4 (229x324mm)",
+      "C5 (229x162mm)": "C5 (229x162mm)",
+      "C6 (162x114mm)": "C6 (162x114mm)",
+      "DL (220x110mm)": "DL (220x110mm)",
+      "US #10 (9.5x4.125\")": "US #10 (9.5x4.125\")",
+      "OpenPublisher | Free Online Microsoft Publisher (.pub) Editor & Desktop Publishing Web App": "OpenPublisher | 免費線上 Microsoft Publisher (.pub) 編輯器與桌上排版網頁應用程式",
+      "Quick Tool & Command Search": "快速工具與指令搜尋",
+      "Quick Tool & Command Search (Ctrl+K)": "快速工具與指令搜尋 (Ctrl+K)",
+      "Search tools...": "搜尋工具..."
     },
     "dashboard": {
       "➕ Insert as New Page (After Target)": "➕ 插入為新頁面 (於目標頁之後)",
@@ -4171,7 +4181,19 @@
       "YTAS": "YTAS",
       "Zen 16-Fold Lotus": "禪意 16 摺蓮花",
       "Zero Server Uploads:": "零伺服器上傳:",
-      "العربية (Arabic)": "العربية（阿拉伯文）"
+      "العربية (Arabic)": "العربية（阿拉伯文）",
+      "Envelope": "信封",
+      "File & Export": "檔案與匯出",
+      "Fun Studios": "趣味工作室",
+      "Jump to page": "跳至頁面",
+      "Navigate": "導覽",
+      "No matching tools found": "找不到符合的工具",
+      "Page Sizes": "頁面尺寸",
+      "Search tools, studios, page sizes, or pages...": "搜尋工具、工作室、頁面尺寸或頁面...",
+      "Suggested": "建議項目",
+      "Tools": "工具",
+      "Try searching for a studio, page size, export, or tool name.": "請嘗試搜尋工作室、頁面尺寸、匯出項目或工具名稱。",
+      "View & Settings": "檢視與設定"
     },
     "extensions_and_tools": {
       "\"Microsoft Print to PDF\"": "「Microsoft Print to PDF」",
@@ -6019,7 +6041,9 @@
       "Zoom": "縮放",
       "Zoom & Pan:": "縮放與平移：",
       "Zoom In": "放大",
-      "Zoom Out": "縮小"
+      "Zoom Out": "縮小",
+      "DL": "DL",
+      "US #10": "US #10"
     },
     "desktop_wrapper": {
       "(Backup)": "(備份)",

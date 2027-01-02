@@ -688,7 +688,17 @@
       "WordArt Gallery Help": "WordArt गैलरी सहायता",
       "WordArt New": "WordArt नया",
       "WordArt Old": "WordArt पुराना",
-      "Zero (0\")": "शून्य (0\")"
+      "Zero (0\")": "शून्य (0\")",
+      "A2 (420x594mm)": "A2 (420x594mm)",
+      "C4 (229x324mm)": "C4 (229x324mm)",
+      "C5 (229x162mm)": "C5 (229x162mm)",
+      "C6 (162x114mm)": "C6 (162x114mm)",
+      "DL (220x110mm)": "DL (220x110mm)",
+      "US #10 (9.5x4.125\")": "US #10 (9.5x4.125\")",
+      "OpenPublisher | Free Online Microsoft Publisher (.pub) Editor & Desktop Publishing Web App": "OpenPublisher | मुफ़्त ऑनलाइन Microsoft Publisher (.pub) संपादक और डेस्कटॉप पब्लिशिंग वेब ऐप",
+      "Quick Tool & Command Search": "त्वरित टूल और कमांड खोज",
+      "Quick Tool & Command Search (Ctrl+K)": "त्वरित टूल और कमांड खोज (Ctrl+K)",
+      "Search tools...": "टूल खोजें..."
     },
     "dashboard": {
       "➕ Insert as New Page (After Target)": "➕ नए पृष्ठ के रूप में डालें (लक्ष्य के बाद)",
@@ -4161,7 +4171,19 @@
       "YTAS": "YTAS",
       "Zen 16-Fold Lotus": "ज़ेन 16-गुना कमल",
       "Zero Server Uploads:": "कोई सर्वर अपलोड नहीं:",
-      "العربية (Arabic)": "العربية (अरबी)"
+      "العربية (Arabic)": "العربية (अरबी)",
+      "Envelope": "लिफ़ाफ़ा",
+      "File & Export": "फ़ाइल और निर्यात",
+      "Fun Studios": "फ़न स्टूडियो",
+      "Jump to page": "पृष्ठ पर जाएँ",
+      "Navigate": "नेविगेट करें",
+      "No matching tools found": "कोई मेल खाने वाला टूल नहीं मिला",
+      "Page Sizes": "पृष्ठ आकार",
+      "Search tools, studios, page sizes, or pages...": "टूल, स्टूडियो, पृष्ठ आकार या पृष्ठ खोजें...",
+      "Suggested": "सुझाए गए",
+      "Tools": "टूल",
+      "Try searching for a studio, page size, export, or tool name.": "किसी स्टूडियो, पृष्ठ आकार, निर्यात या टूल का नाम खोजने का प्रयास करें।",
+      "View & Settings": "दृश्य और सेटिंग्स"
     },
     "extensions_and_tools": {
       "\"Microsoft Print to PDF\"": "\"Microsoft Print to PDF\"",
@@ -6009,7 +6031,9 @@
       "Zoom": "ज़ूम",
       "Zoom & Pan:": "ज़ूम और पैन:",
       "Zoom In": "ज़ूम इन",
-      "Zoom Out": "ज़ूम आउट"
+      "Zoom Out": "ज़ूम आउट",
+      "DL": "DL",
+      "US #10": "US #10"
     },
     "desktop_wrapper": {
       "(Backup)": "(बैकअप)",

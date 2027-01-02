@@ -698,7 +698,17 @@
       "WordArt Gallery Help": "Nápověda ke galerii WordArt",
       "WordArt New": "WordArt (nový)",
       "WordArt Old": "WordArt (starý)",
-      "Zero (0\")": "Žádné (0\")"
+      "Zero (0\")": "Žádné (0\")",
+      "A2 (420x594mm)": "A2 (420x594mm)",
+      "C4 (229x324mm)": "C4 (229x324mm)",
+      "C5 (229x162mm)": "C5 (229x162mm)",
+      "C6 (162x114mm)": "C6 (162x114mm)",
+      "DL (220x110mm)": "DL (220x110mm)",
+      "US #10 (9.5x4.125\")": "US #10 (9.5x4.125\")",
+      "OpenPublisher | Free Online Microsoft Publisher (.pub) Editor & Desktop Publishing Web App": "OpenPublisher | Bezplatný online editor Microsoft Publisher (.pub) a webová aplikace pro DTP",
+      "Quick Tool & Command Search": "Rychlé vyhledávání nástrojů a příkazů",
+      "Quick Tool & Command Search (Ctrl+K)": "Rychlé vyhledávání nástrojů a příkazů (Ctrl+K)",
+      "Search tools...": "Hledat nástroje..."
     },
     "dashboard": {
       "➕ Insert as New Page (After Target)": "➕ Vložit jako novou stránku (za cílovou)",
@@ -4171,7 +4181,19 @@
       "YTAS": "YTAS",
       "Zen 16-Fold Lotus": "Zenový 16cípý lotos",
       "Zero Server Uploads:": "Žádné nahrávání na server:",
-      "العربية (Arabic)": "العربية (arabština)"
+      "العربية (Arabic)": "العربية (arabština)",
+      "Envelope": "Obálka",
+      "File & Export": "Soubor a export",
+      "Fun Studios": "Zábavná studia",
+      "Jump to page": "Přejít na stránku",
+      "Navigate": "Navigace",
+      "No matching tools found": "Nebyly nalezeny žádné odpovídající nástroje",
+      "Page Sizes": "Velikosti stránek",
+      "Search tools, studios, page sizes, or pages...": "Hledat nástroje, studia, velikosti stránek nebo stránky...",
+      "Suggested": "Navrhované",
+      "Tools": "Nástroje",
+      "Try searching for a studio, page size, export, or tool name.": "Zkuste vyhledat studio, velikost stránky, export nebo název nástroje.",
+      "View & Settings": "Zobrazení a nastavení"
     },
     "extensions_and_tools": {
       "\"Microsoft Print to PDF\"": "\"Microsoft Print to PDF\"",
@@ -6019,7 +6041,9 @@
       "Zoom": "Přiblížení",
       "Zoom & Pan:": "Přiblížení a posouvání:",
       "Zoom In": "Přiblížit",
-      "Zoom Out": "Oddálit"
+      "Zoom Out": "Oddálit",
+      "DL": "DL",
+      "US #10": "US #10"
     },
     "desktop_wrapper": {
       "(Backup)": "(Záloha)",

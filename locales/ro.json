@@ -688,7 +688,17 @@
       "WordArt Gallery Help": "Ajutor galerie WordArt",
       "WordArt New": "WordArt nou",
       "WordArt Old": "WordArt vechi",
-      "Zero (0\")": "Zero (0\")"
+      "Zero (0\")": "Zero (0\")",
+      "A2 (420x594mm)": "A2 (420x594mm)",
+      "C4 (229x324mm)": "C4 (229x324mm)",
+      "C5 (229x162mm)": "C5 (229x162mm)",
+      "C6 (162x114mm)": "C6 (162x114mm)",
+      "DL (220x110mm)": "DL (220x110mm)",
+      "US #10 (9.5x4.125\")": "US #10 (9.5x4.125\")",
+      "OpenPublisher | Free Online Microsoft Publisher (.pub) Editor & Desktop Publishing Web App": "OpenPublisher | Editor online gratuit Microsoft Publisher (.pub) și aplicație web de tehnoredactare",
+      "Quick Tool & Command Search": "Căutare rapidă instrumente și comenzi",
+      "Quick Tool & Command Search (Ctrl+K)": "Căutare rapidă instrumente și comenzi (Ctrl+K)",
+      "Search tools...": "Caută instrumente..."
     },
     "dashboard": {
       "➕ Insert as New Page (After Target)": "➕ Inserează ca pagină nouă (după țintă)",
@@ -4161,7 +4171,19 @@
       "YTAS": "YTAS",
       "Zen 16-Fold Lotus": "Lotus zen 16 axe",
       "Zero Server Uploads:": "Zero încărcări pe server:",
-      "العربية (Arabic)": "العربية (Arabă)"
+      "العربية (Arabic)": "العربية (Arabă)",
+      "Envelope": "Plic",
+      "File & Export": "Fișier și export",
+      "Fun Studios": "Studiouri creative",
+      "Jump to page": "Mergi la pagină",
+      "Navigate": "Navighează",
+      "No matching tools found": "Nu au fost găsite instrumente potrivite",
+      "Page Sizes": "Dimensiuni pagină",
+      "Search tools, studios, page sizes, or pages...": "Caută instrumente, studiouri, dimensiuni de pagină sau pagini...",
+      "Suggested": "Sugerate",
+      "Tools": "Instrumente",
+      "Try searching for a studio, page size, export, or tool name.": "Încearcă să cauți un studio, o dimensiune de pagină, un export sau numele unui instrument.",
+      "View & Settings": "Vizualizare și setări"
     },
     "extensions_and_tools": {
       "\"Microsoft Print to PDF\"": "\"Microsoft Print to PDF\"",
@@ -6009,7 +6031,9 @@
       "Zoom": "Zoom",
       "Zoom & Pan:": "Zoom și deplasare:",
       "Zoom In": "Mărire",
-      "Zoom Out": "Micșorare"
+      "Zoom Out": "Micșorare",
+      "DL": "DL",
+      "US #10": "US #10"
     },
     "desktop_wrapper": {
       "(Backup)": "(Copie rezervă)",

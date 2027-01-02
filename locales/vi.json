@@ -698,7 +698,17 @@
       "WordArt Gallery Help": "Trợ giúp Thư viện WordArt",
       "WordArt New": "WordArt Mới",
       "WordArt Old": "WordArt Cũ",
-      "Zero (0\")": "Không lề (0\")"
+      "Zero (0\")": "Không lề (0\")",
+      "A2 (420x594mm)": "A2 (420x594mm)",
+      "C4 (229x324mm)": "C4 (229x324mm)",
+      "C5 (229x162mm)": "C5 (229x162mm)",
+      "C6 (162x114mm)": "C6 (162x114mm)",
+      "DL (220x110mm)": "DL (220x110mm)",
+      "US #10 (9.5x4.125\")": "US #10 (9.5x4.125\")",
+      "OpenPublisher | Free Online Microsoft Publisher (.pub) Editor & Desktop Publishing Web App": "OpenPublisher | Trình chỉnh sửa Microsoft Publisher (.pub) trực tuyến miễn phí & Ứng dụng web dàn trang",
+      "Quick Tool & Command Search": "Tìm nhanh công cụ & lệnh",
+      "Quick Tool & Command Search (Ctrl+K)": "Tìm nhanh công cụ & lệnh (Ctrl+K)",
+      "Search tools...": "Tìm công cụ..."
     },
     "dashboard": {
       "➕ Insert as New Page (After Target)": "➕ Chèn làm trang mới (Sau trang đích)",
@@ -4171,7 +4181,19 @@
       "YTAS": "YTAS",
       "Zen 16-Fold Lotus": "Hoa sen 16 nếp gấp Zen",
       "Zero Server Uploads:": "Không tải lên máy chủ:",
-      "العربية (Arabic)": "العربية (Tiếng Ả Rập)"
+      "العربية (Arabic)": "العربية (Tiếng Ả Rập)",
+      "Envelope": "Phong bì",
+      "File & Export": "Tệp & Xuất",
+      "Fun Studios": "Xưởng sáng tạo",
+      "Jump to page": "Chuyển tới trang",
+      "Navigate": "Điều hướng",
+      "No matching tools found": "Không tìm thấy công cụ phù hợp",
+      "Page Sizes": "Khổ trang",
+      "Search tools, studios, page sizes, or pages...": "Tìm công cụ, xưởng sáng tạo, khổ trang hoặc trang...",
+      "Suggested": "Đề xuất",
+      "Tools": "Công cụ",
+      "Try searching for a studio, page size, export, or tool name.": "Hãy thử tìm tên xưởng sáng tạo, khổ trang, xuất tệp hoặc tên công cụ.",
+      "View & Settings": "Hiển thị & Cài đặt"
     },
     "extensions_and_tools": {
       "\"Microsoft Print to PDF\"": "\"Microsoft Print to PDF\"",
@@ -6019,7 +6041,9 @@
       "Zoom": "Thu phóng",
       "Zoom & Pan:": "Thu phóng & Kéo bảng vẽ:",
       "Zoom In": "Phóng to",
-      "Zoom Out": "Thu nhỏ"
+      "Zoom Out": "Thu nhỏ",
+      "DL": "DL",
+      "US #10": "US #10"
     },
     "desktop_wrapper": {
       "(Backup)": "(Bản sao lưu)",

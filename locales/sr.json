@@ -698,7 +698,17 @@
       "WordArt Gallery Help": "Pomoć za WordArt galeriju",
       "WordArt New": "WordArt novi",
       "WordArt Old": "WordArt stari",
-      "Zero (0\")": "Bez margina (0\")"
+      "Zero (0\")": "Bez margina (0\")",
+      "A2 (420x594mm)": "A2 (420x594mm)",
+      "C4 (229x324mm)": "C4 (229x324mm)",
+      "C5 (229x162mm)": "C5 (229x162mm)",
+      "C6 (162x114mm)": "C6 (162x114mm)",
+      "DL (220x110mm)": "DL (220x110mm)",
+      "US #10 (9.5x4.125\")": "US #10 (9.5x4.125\")",
+      "OpenPublisher | Free Online Microsoft Publisher (.pub) Editor & Desktop Publishing Web App": "OpenPublisher | Besplatni onlajn Microsoft Publisher (.pub) uređivač i veb aplikacija za stono izdavaštvo",
+      "Quick Tool & Command Search": "Brza pretraga alatki i komandi",
+      "Quick Tool & Command Search (Ctrl+K)": "Brza pretraga alatki i komandi (Ctrl+K)",
+      "Search tools...": "Pretraži alatke..."
     },
     "dashboard": {
       "➕ Insert as New Page (After Target)": "➕ Umetni kao novu stranicu (posle ciljne)",
@@ -4171,7 +4181,19 @@
       "YTAS": "YTAS",
       "Zen 16-Fold Lotus": "Zen 16-delni lotos",
       "Zero Server Uploads:": "Bez otpremanja na server:",
-      "العربية (Arabic)": "العربية (Arapski)"
+      "العربية (Arabic)": "العربية (Arapski)",
+      "Envelope": "Koverta",
+      "File & Export": "Datoteka i izvoz",
+      "Fun Studios": "Zabavni studiji",
+      "Jump to page": "Pređi na stranicu",
+      "Navigate": "Kreći se",
+      "No matching tools found": "Nije pronađena nijedna odgovarajuća alatka",
+      "Page Sizes": "Veličine stranica",
+      "Search tools, studios, page sizes, or pages...": "Pretraži alatke, studije, veličine stranica ili stranice...",
+      "Suggested": "Predloženo",
+      "Tools": "Alatke",
+      "Try searching for a studio, page size, export, or tool name.": "Pokušajte da pretražite studio, veličinu stranice, izvoz ili naziv alatke.",
+      "View & Settings": "Prikaz i podešavanja"
     },
     "extensions_and_tools": {
       "\"Microsoft Print to PDF\"": "\"Microsoft Print to PDF\"",
@@ -6019,7 +6041,9 @@
       "Zoom": "Uvećaj",
       "Zoom & Pan:": "Uvećanje i pomeranje:",
       "Zoom In": "Uvećaj",
-      "Zoom Out": "Umanji"
+      "Zoom Out": "Umanji",
+      "DL": "DL",
+      "US #10": "US #10"
     },
     "desktop_wrapper": {
       "(Backup)": "(Rezervna kopija)",

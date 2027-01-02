@@ -688,7 +688,17 @@
       "WordArt Gallery Help": "تعليمات معرض WordArt",
       "WordArt New": "WordArt جديد",
       "WordArt Old": "WordArt كلاسيكي",
-      "Zero (0\")": "صفر (0\")"
+      "Zero (0\")": "صفر (0\")",
+      "A2 (420x594mm)": "A2 (420x594mm)",
+      "C4 (229x324mm)": "C4 (229x324mm)",
+      "C5 (229x162mm)": "C5 (229x162mm)",
+      "C6 (162x114mm)": "C6 (162x114mm)",
+      "DL (220x110mm)": "DL (220x110mm)",
+      "US #10 (9.5x4.125\")": "US #10 (9.5x4.125\")",
+      "OpenPublisher | Free Online Microsoft Publisher (.pub) Editor & Desktop Publishing Web App": "OpenPublisher | محرر Microsoft Publisher (.pub) مجاني عبر الإنترنت وتطبيق نشر مكتبي على الويب",
+      "Quick Tool & Command Search": "بحث سريع عن الأدوات والأوامر",
+      "Quick Tool & Command Search (Ctrl+K)": "بحث سريع عن الأدوات والأوامر (Ctrl+K)",
+      "Search tools...": "ابحث في الأدوات..."
     },
     "dashboard": {
       "➕ Insert as New Page (After Target)": "➕ إدراج كصفحة جديدة (بعد الهدف)",
@@ -4161,7 +4171,19 @@
       "YTAS": "YTAS",
       "Zen 16-Fold Lotus": "لوتس هادئ بـ 16 محوراً",
       "Zero Server Uploads:": "صفر عمليات رفع إلى الخادم:",
-      "العربية (Arabic)": "العربية (Arabic)"
+      "العربية (Arabic)": "العربية (Arabic)",
+      "Envelope": "مظروف",
+      "File & Export": "ملف وتصدير",
+      "Fun Studios": "استوديوهات المرح",
+      "Jump to page": "الانتقال إلى الصفحة",
+      "Navigate": "تنقل",
+      "No matching tools found": "لم يتم العثور على أدوات مطابقة",
+      "Page Sizes": "أحجام الصفحات",
+      "Search tools, studios, page sizes, or pages...": "ابحث عن الأدوات أو الاستوديوهات أو أحجام الصفحات أو الصفحات...",
+      "Suggested": "مقترح",
+      "Tools": "الأدوات",
+      "Try searching for a studio, page size, export, or tool name.": "جرب البحث عن اسم استوديو أو حجم صفحة أو تصدير أو أداة.",
+      "View & Settings": "العرض والإعدادات"
     },
     "extensions_and_tools": {
       "\"Microsoft Print to PDF\"": "\"Microsoft Print to PDF\"",
@@ -6009,7 +6031,9 @@
       "Zoom": "التكبير/التصغير",
       "Zoom & Pan:": "التكبير/التصغير والتحريك:",
       "Zoom In": "تكبير",
-      "Zoom Out": "تصغير"
+      "Zoom Out": "تصغير",
+      "DL": "DL",
+      "US #10": "US #10"
     },
     "desktop_wrapper": {
       "(Backup)": "(نسخة احتياطية)",

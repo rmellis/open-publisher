@@ -688,7 +688,17 @@
       "WordArt Gallery Help": "WordArt Galerisi Yardımı",
       "WordArt New": "Yeni WordArt",
       "WordArt Old": "Eski WordArt",
-      "Zero (0\")": "Sıfır (0\")"
+      "Zero (0\")": "Sıfır (0\")",
+      "A2 (420x594mm)": "A2 (420x594mm)",
+      "C4 (229x324mm)": "C4 (229x324mm)",
+      "C5 (229x162mm)": "C5 (229x162mm)",
+      "C6 (162x114mm)": "C6 (162x114mm)",
+      "DL (220x110mm)": "DL (220x110mm)",
+      "US #10 (9.5x4.125\")": "US #10 (9.5x4.125\")",
+      "OpenPublisher | Free Online Microsoft Publisher (.pub) Editor & Desktop Publishing Web App": "OpenPublisher | Ücretsiz Çevrimiçi Microsoft Publisher (.pub) Düzenleyici ve Masaüstü Yayıncılık Web Uygulaması",
+      "Quick Tool & Command Search": "Hızlı Araç ve Komut Arama",
+      "Quick Tool & Command Search (Ctrl+K)": "Hızlı Araç ve Komut Arama (Ctrl+K)",
+      "Search tools...": "Araçları ara..."
     },
     "dashboard": {
       "➕ Insert as New Page (After Target)": "➕ Yeni Sayfa Olarak Ekle (Hedeften Sonra)",
@@ -4161,7 +4171,19 @@
       "YTAS": "YTAS",
       "Zen 16-Fold Lotus": "Zen 16 Katlı Lotus",
       "Zero Server Uploads:": "Sunucuya Yükleme Yok:",
-      "العربية (Arabic)": "العربية (Arapça)"
+      "العربية (Arabic)": "العربية (Arapça)",
+      "Envelope": "Zarf",
+      "File & Export": "Dosya ve Dışa Aktarma",
+      "Fun Studios": "Eğlence Stüdyoları",
+      "Jump to page": "Sayfaya git",
+      "Navigate": "Gezin",
+      "No matching tools found": "Eşleşen araç bulunamadı",
+      "Page Sizes": "Sayfa Boyutları",
+      "Search tools, studios, page sizes, or pages...": "Araç, stüdyo, sayfa boyutu veya sayfa arayın...",
+      "Suggested": "Önerilen",
+      "Tools": "Araçlar",
+      "Try searching for a studio, page size, export, or tool name.": "Bir stüdyo, sayfa boyutu, dışa aktarma veya araç adı aramayı deneyin.",
+      "View & Settings": "Görünüm ve Ayarlar"
     },
     "extensions_and_tools": {
       "\"Microsoft Print to PDF\"": "\"Microsoft Print to PDF\"",
@@ -6009,7 +6031,9 @@
       "Zoom": "Yakınlaştır",
       "Zoom & Pan:": "Yakınlaştır ve Kaydır:",
       "Zoom In": "Yakınlaştır",
-      "Zoom Out": "Uzaklaştır"
+      "Zoom Out": "Uzaklaştır",
+      "DL": "DL",
+      "US #10": "US #10"
     },
     "desktop_wrapper": {
       "(Backup)": "(Yedek)",

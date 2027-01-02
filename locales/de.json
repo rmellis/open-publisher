@@ -688,7 +688,17 @@
       "WordArt Gallery Help": "Hilfe zum WordArt-Katalog",
       "WordArt New": "WordArt Neu",
       "WordArt Old": "WordArt Alt",
-      "Zero (0\")": "Null (0\")"
+      "Zero (0\")": "Null (0\")",
+      "A2 (420x594mm)": "A2 (420x594mm)",
+      "C4 (229x324mm)": "C4 (229x324mm)",
+      "C5 (229x162mm)": "C5 (229x162mm)",
+      "C6 (162x114mm)": "C6 (162x114mm)",
+      "DL (220x110mm)": "DL (220x110mm)",
+      "US #10 (9.5x4.125\")": "US #10 (9.5x4.125\")",
+      "OpenPublisher | Free Online Microsoft Publisher (.pub) Editor & Desktop Publishing Web App": "OpenPublisher | Kostenloser Online-Editor für Microsoft Publisher (.pub) und Desktop-Publishing-Web-App",
+      "Quick Tool & Command Search": "Schnellsuche für Werkzeuge & Befehle",
+      "Quick Tool & Command Search (Ctrl+K)": "Schnellsuche für Werkzeuge & Befehle (Ctrl+K)",
+      "Search tools...": "Werkzeuge suchen..."
     },
     "dashboard": {
       "➕ Insert as New Page (After Target)": "➕ Als neue Seite einfügen (nach Zielseite)",
@@ -4161,7 +4171,19 @@
       "YTAS": "YTAS",
       "Zen 16-Fold Lotus": "Zen-Lotus (16-fach)",
       "Zero Server Uploads:": "Keine Server-Uploads:",
-      "العربية (Arabic)": "العربية (Arabisch)"
+      "العربية (Arabic)": "العربية (Arabisch)",
+      "Envelope": "Umschlag",
+      "File & Export": "Datei & Export",
+      "Fun Studios": "Spaß-Studios",
+      "Jump to page": "Zur Seite springen",
+      "Navigate": "Navigieren",
+      "No matching tools found": "Keine passenden Werkzeuge gefunden",
+      "Page Sizes": "Seitengrößen",
+      "Search tools, studios, page sizes, or pages...": "Nach Werkzeugen, Studios, Seitengrößen oder Seiten suchen...",
+      "Suggested": "Vorgeschlagen",
+      "Tools": "Werkzeuge",
+      "Try searching for a studio, page size, export, or tool name.": "Suchen Sie nach einem Studio, einer Seitengröße, einem Export oder einem Werkzeugnamen.",
+      "View & Settings": "Ansicht & Einstellungen"
     },
     "extensions_and_tools": {
       "\"Microsoft Print to PDF\"": "\"Microsoft Print to PDF\"",
@@ -6009,7 +6031,9 @@
       "Zoom": "Zoom",
       "Zoom & Pan:": "Zoom & Schwenken:",
       "Zoom In": "Vergrößern",
-      "Zoom Out": "Verkleinern"
+      "Zoom Out": "Verkleinern",
+      "DL": "DL",
+      "US #10": "US #10"
     },
     "desktop_wrapper": {
       "(Backup)": "(Sicherung)",

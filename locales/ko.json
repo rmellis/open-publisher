@@ -698,7 +698,17 @@
       "WordArt Gallery Help": "WordArt 갤러리 도움말",
       "WordArt New": "새 WordArt",
       "WordArt Old": "이전 WordArt",
-      "Zero (0\")": "없음 (0\")"
+      "Zero (0\")": "없음 (0\")",
+      "A2 (420x594mm)": "A2 (420x594mm)",
+      "C4 (229x324mm)": "C4 (229x324mm)",
+      "C5 (229x162mm)": "C5 (229x162mm)",
+      "C6 (162x114mm)": "C6 (162x114mm)",
+      "DL (220x110mm)": "DL (220x110mm)",
+      "US #10 (9.5x4.125\")": "US #10 (9.5x4.125\")",
+      "OpenPublisher | Free Online Microsoft Publisher (.pub) Editor & Desktop Publishing Web App": "OpenPublisher | 무료 온라인 Microsoft Publisher (.pub) 편집기 및 데스크톱 출판 웹 앱",
+      "Quick Tool & Command Search": "빠른 도구 및 명령 검색",
+      "Quick Tool & Command Search (Ctrl+K)": "빠른 도구 및 명령 검색 (Ctrl+K)",
+      "Search tools...": "도구 검색..."
     },
     "dashboard": {
       "➕ Insert as New Page (After Target)": "➕ 새 페이지로 삽입 (대상 페이지 뒤)",
@@ -4171,7 +4181,19 @@
       "YTAS": "YTAS",
       "Zen 16-Fold Lotus": "젠 16접기 연꽃",
       "Zero Server Uploads:": "서버 업로드 없음:",
-      "العربية (Arabic)": "العربية (아랍어)"
+      "العربية (Arabic)": "العربية (아랍어)",
+      "Envelope": "봉투",
+      "File & Export": "파일 및 내보내기",
+      "Fun Studios": "재미 스튜디오",
+      "Jump to page": "페이지로 이동",
+      "Navigate": "탐색",
+      "No matching tools found": "일치하는 도구를 찾을 수 없습니다",
+      "Page Sizes": "페이지 크기",
+      "Search tools, studios, page sizes, or pages...": "도구, 스튜디오, 페이지 크기 또는 페이지 검색...",
+      "Suggested": "추천",
+      "Tools": "도구",
+      "Try searching for a studio, page size, export, or tool name.": "스튜디오, 페이지 크기, 내보내기 또는 도구 이름으로 검색해 보세요.",
+      "View & Settings": "보기 및 설정"
     },
     "extensions_and_tools": {
       "\"Microsoft Print to PDF\"": "\"Microsoft Print to PDF\"",
@@ -6019,7 +6041,9 @@
       "Zoom": "확대/축소",
       "Zoom & Pan:": "확대/축소 및 이동:",
       "Zoom In": "확대",
-      "Zoom Out": "축소"
+      "Zoom Out": "축소",
+      "DL": "DL",
+      "US #10": "US #10"
     },
     "desktop_wrapper": {
       "(Backup)": "(백업)",

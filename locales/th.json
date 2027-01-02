@@ -688,7 +688,17 @@
       "WordArt Gallery Help": "วิธีใช้แกลเลอรี WordArt",
       "WordArt New": "WordArt ใหม่",
       "WordArt Old": "WordArt เก่า",
-      "Zero (0\")": "ศูนย์ (0\")"
+      "Zero (0\")": "ศูนย์ (0\")",
+      "A2 (420x594mm)": "A2 (420x594mm)",
+      "C4 (229x324mm)": "C4 (229x324mm)",
+      "C5 (229x162mm)": "C5 (229x162mm)",
+      "C6 (162x114mm)": "C6 (162x114mm)",
+      "DL (220x110mm)": "DL (220x110mm)",
+      "US #10 (9.5x4.125\")": "US #10 (9.5x4.125\")",
+      "OpenPublisher | Free Online Microsoft Publisher (.pub) Editor & Desktop Publishing Web App": "OpenPublisher | โปรแกรมแก้ไข Microsoft Publisher (.pub) และจัดหน้าสิ่งพิมพ์ออนไลน์ฟรี",
+      "Quick Tool & Command Search": "ค้นหาเครื่องมือและคำสั่งอย่างรวดเร็ว",
+      "Quick Tool & Command Search (Ctrl+K)": "ค้นหาเครื่องมือและคำสั่งอย่างรวดเร็ว (Ctrl+K)",
+      "Search tools...": "ค้นหาเครื่องมือ..."
     },
     "dashboard": {
       "➕ Insert as New Page (After Target)": "➕ แทรกเป็นหน้าใหม่ (ต่อจากหน้าเป้าหมาย)",
@@ -4161,7 +4171,19 @@
       "YTAS": "YTAS",
       "Zen 16-Fold Lotus": "ดอกบัวเซน 16 แฉก",
       "Zero Server Uploads:": "ไม่มีการอัปโหลดไปยังเซิร์ฟเวอร์:",
-      "العربية (Arabic)": "العربية (อาหรับ)"
+      "العربية (Arabic)": "العربية (อาหรับ)",
+      "Envelope": "ซองจดหมาย",
+      "File & Export": "ไฟล์และส่งออก",
+      "Fun Studios": "สตูดิโอสร้างสรรค์",
+      "Jump to page": "ข้ามไปยังหน้า",
+      "Navigate": "นำทาง",
+      "No matching tools found": "ไม่พบเครื่องมือที่ตรงกัน",
+      "Page Sizes": "ขนาดหน้ากระดาษ",
+      "Search tools, studios, page sizes, or pages...": "ค้นหาเครื่องมือ สตูดิโอ ขนาดหน้ากระดาษ หรือหน้า...",
+      "Suggested": "แนะนำ",
+      "Tools": "เครื่องมือ",
+      "Try searching for a studio, page size, export, or tool name.": "ลองค้นหาชื่อสตูดิโอ ขนาดหน้ากระดาษ การส่งออก หรือชื่อเครื่องมือ",
+      "View & Settings": "มุมมองและการตั้งค่า"
     },
     "extensions_and_tools": {
       "\"Microsoft Print to PDF\"": "\"Microsoft Print to PDF\"",
@@ -6009,7 +6031,9 @@
       "Zoom": "ซูม",
       "Zoom & Pan:": "ซูมและเลื่อนมุมมอง:",
       "Zoom In": "ซูมเข้า",
-      "Zoom Out": "ซูมออก"
+      "Zoom Out": "ซูมออก",
+      "DL": "DL",
+      "US #10": "US #10"
     },
     "desktop_wrapper": {
       "(Backup)": "(ไฟล์สำรอง)",

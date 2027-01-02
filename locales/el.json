@@ -688,7 +688,17 @@
       "WordArt Gallery Help": "Βοήθεια συλλογής WordArt",
       "WordArt New": "Νέο WordArt",
       "WordArt Old": "Παλαιό WordArt",
-      "Zero (0\")": "Μηδέν (0\")"
+      "Zero (0\")": "Μηδέν (0\")",
+      "A2 (420x594mm)": "A2 (420x594mm)",
+      "C4 (229x324mm)": "C4 (229x324mm)",
+      "C5 (229x162mm)": "C5 (229x162mm)",
+      "C6 (162x114mm)": "C6 (162x114mm)",
+      "DL (220x110mm)": "DL (220x110mm)",
+      "US #10 (9.5x4.125\")": "US #10 (9.5x4.125\")",
+      "OpenPublisher | Free Online Microsoft Publisher (.pub) Editor & Desktop Publishing Web App": "OpenPublisher | Δωρεάν διαδικτυακός επεξεργαστής Microsoft Publisher (.pub) και εφαρμογή επιτραπέζιας έκδοσης",
+      "Quick Tool & Command Search": "Γρήγορη αναζήτηση εργαλείων και εντολών",
+      "Quick Tool & Command Search (Ctrl+K)": "Γρήγορη αναζήτηση εργαλείων και εντολών (Ctrl+K)",
+      "Search tools...": "Αναζήτηση εργαλείων..."
     },
     "dashboard": {
       "➕ Insert as New Page (After Target)": "➕ Εισαγωγή ως νέα σελίδα (Μετά τη σελίδα προορισμού)",
@@ -4161,7 +4171,19 @@
       "YTAS": "YTAS",
       "Zen 16-Fold Lotus": "Ζεν λωτός 16 αξόνων",
       "Zero Server Uploads:": "Μηδενικές μεταφορτώσεις σε διακομιστή:",
-      "العربية (Arabic)": "العربية (Αραβικά)"
+      "العربية (Arabic)": "العربية (Αραβικά)",
+      "Envelope": "Φάκελος",
+      "File & Export": "Αρχείο & Εξαγωγή",
+      "Fun Studios": "Δημιουργικά στούντιο",
+      "Jump to page": "Μετάβαση στη σελίδα",
+      "Navigate": "Πλοήγηση",
+      "No matching tools found": "Δεν βρέθηκαν αντίστοιχα εργαλεία",
+      "Page Sizes": "Μεγέθη σελίδας",
+      "Search tools, studios, page sizes, or pages...": "Αναζήτηση εργαλείων, στούντιο, μεγεθών σελίδας ή σελίδων...",
+      "Suggested": "Προτεινόμενα",
+      "Tools": "Εργαλεία",
+      "Try searching for a studio, page size, export, or tool name.": "Δοκιμάστε να αναζητήσετε ένα στούντιο, μέγεθος σελίδας, εξαγωγή ή όνομα εργαλείου.",
+      "View & Settings": "Προβολή & Ρυθμίσεις"
     },
     "extensions_and_tools": {
       "\"Microsoft Print to PDF\"": "\"Microsoft Print to PDF\"",
@@ -6009,7 +6031,9 @@
       "Zoom": "Ζουμ",
       "Zoom & Pan:": "Ζουμ και μετατόπιση:",
       "Zoom In": "Μεγέθυνση",
-      "Zoom Out": "Σμίκρυνση"
+      "Zoom Out": "Σμίκρυνση",
+      "DL": "DL",
+      "US #10": "US #10"
     },
     "desktop_wrapper": {
       "(Backup)": "(Αντίγραφο ασφαλείας)",

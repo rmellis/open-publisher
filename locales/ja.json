@@ -688,7 +688,17 @@
       "WordArt Gallery Help": "WordArt ギャラリーのヘルプ",
       "WordArt New": "WordArt (新)",
       "WordArt Old": "WordArt (旧)",
-      "Zero (0\")": "なし (0\")"
+      "Zero (0\")": "なし (0\")",
+      "A2 (420x594mm)": "A2 (420x594mm)",
+      "C4 (229x324mm)": "C4 (229x324mm)",
+      "C5 (229x162mm)": "C5 (229x162mm)",
+      "C6 (162x114mm)": "C6 (162x114mm)",
+      "DL (220x110mm)": "DL (220x110mm)",
+      "US #10 (9.5x4.125\")": "US #10 (9.5x4.125\")",
+      "OpenPublisher | Free Online Microsoft Publisher (.pub) Editor & Desktop Publishing Web App": "OpenPublisher | 無料オンライン Microsoft Publisher (.pub) エディター・DTPウェブアプリ",
+      "Quick Tool & Command Search": "ツールとコマンドのクイック検索",
+      "Quick Tool & Command Search (Ctrl+K)": "ツールとコマンドのクイック検索 (Ctrl+K)",
+      "Search tools...": "ツールを検索..."
     },
     "dashboard": {
       "➕ Insert as New Page (After Target)": "➕ 新しいページとして挿入 (対象の後)",
@@ -4161,7 +4171,19 @@
       "YTAS": "YTAS",
       "Zen 16-Fold Lotus": "禅16回対称ロータス",
       "Zero Server Uploads:": "サーバーへのアップロードなし:",
-      "العربية (Arabic)": "العربية (アラビア語)"
+      "العربية (Arabic)": "العربية (アラビア語)",
+      "Envelope": "封筒",
+      "File & Export": "ファイルと書き出し",
+      "Fun Studios": "お楽しみスタジオ",
+      "Jump to page": "ページへ移動",
+      "Navigate": "移動",
+      "No matching tools found": "一致するツールが見つかりません",
+      "Page Sizes": "ページサイズ",
+      "Search tools, studios, page sizes, or pages...": "ツール、スタジオ、ページサイズ、またはページを検索...",
+      "Suggested": "おすすめ",
+      "Tools": "ツール",
+      "Try searching for a studio, page size, export, or tool name.": "スタジオ、ページサイズ、書き出し、またはツール名で検索してみてください。",
+      "View & Settings": "表示と設定"
     },
     "extensions_and_tools": {
       "\"Microsoft Print to PDF\"": "\"Microsoft Print to PDF\"",
@@ -6009,7 +6031,9 @@
       "Zoom": "ズーム",
       "Zoom & Pan:": "ズームとパン:",
       "Zoom In": "拡大",
-      "Zoom Out": "縮小"
+      "Zoom Out": "縮小",
+      "DL": "DL",
+      "US #10": "US #10"
     },
     "desktop_wrapper": {
       "(Backup)": "(バックアップ)",

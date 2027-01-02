@@ -688,7 +688,17 @@
       "WordArt Gallery Help": "Довідка з колекції WordArt",
       "WordArt New": "Новий WordArt",
       "WordArt Old": "Класичний WordArt",
-      "Zero (0\")": "Нульові (0\")"
+      "Zero (0\")": "Нульові (0\")",
+      "A2 (420x594mm)": "A2 (420x594mm)",
+      "C4 (229x324mm)": "C4 (229x324mm)",
+      "C5 (229x162mm)": "C5 (229x162mm)",
+      "C6 (162x114mm)": "C6 (162x114mm)",
+      "DL (220x110mm)": "DL (220x110mm)",
+      "US #10 (9.5x4.125\")": "US #10 (9.5x4.125\")",
+      "OpenPublisher | Free Online Microsoft Publisher (.pub) Editor & Desktop Publishing Web App": "OpenPublisher | Безкоштовний онлайн-редактор Microsoft Publisher (.pub) та вебзастосунок для верстки",
+      "Quick Tool & Command Search": "Швидкий пошук інструментів і команд",
+      "Quick Tool & Command Search (Ctrl+K)": "Швидкий пошук інструментів і команд (Ctrl+K)",
+      "Search tools...": "Пошук інструментів..."
     },
     "dashboard": {
       "➕ Insert as New Page (After Target)": "➕ Вставити як нову сторінку (після цільової)",
@@ -4161,7 +4171,19 @@
       "YTAS": "YTAS",
       "Zen 16-Fold Lotus": "Дзен-лотос (16 променів)",
       "Zero Server Uploads:": "Без передавання на сервер:",
-      "العربية (Arabic)": "العربية (Арабська)"
+      "العربية (Arabic)": "العربية (Арабська)",
+      "Envelope": "Конверт",
+      "File & Export": "Файл і експорт",
+      "Fun Studios": "Творчі студії",
+      "Jump to page": "Перейти на сторінку",
+      "Navigate": "Навігація",
+      "No matching tools found": "Відповідних інструментів не знайдено",
+      "Page Sizes": "Розміри сторінок",
+      "Search tools, studios, page sizes, or pages...": "Шукайте інструменти, студії, розміри сторінок або сторінки...",
+      "Suggested": "Рекомендовані",
+      "Tools": "Інструменти",
+      "Try searching for a studio, page size, export, or tool name.": "Спробуйте ввести назву студії, розмір сторінки, експорт або назву інструмента.",
+      "View & Settings": "Вигляд і налаштування"
     },
     "extensions_and_tools": {
       "\"Microsoft Print to PDF\"": "\"Microsoft Print to PDF\"",
@@ -6009,7 +6031,9 @@
       "Zoom": "Масштаб",
       "Zoom & Pan:": "Масштаб і панорамування:",
       "Zoom In": "Збільшити",
-      "Zoom Out": "Зменшити"
+      "Zoom Out": "Зменшити",
+      "DL": "DL",
+      "US #10": "US #10"
     },
     "desktop_wrapper": {
       "(Backup)": "(Резервна копія)",

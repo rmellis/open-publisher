@@ -688,7 +688,17 @@
       "WordArt Gallery Help": "艺术字库帮助",
       "WordArt New": "新版艺术字",
       "WordArt Old": "经典艺术字",
-      "Zero (0\")": "无 (0\")"
+      "Zero (0\")": "无 (0\")",
+      "A2 (420x594mm)": "A2 (420x594mm)",
+      "C4 (229x324mm)": "C4 (229x324mm)",
+      "C5 (229x162mm)": "C5 (229x162mm)",
+      "C6 (162x114mm)": "C6 (162x114mm)",
+      "DL (220x110mm)": "DL (220x110mm)",
+      "US #10 (9.5x4.125\")": "US #10 (9.5x4.125\")",
+      "OpenPublisher | Free Online Microsoft Publisher (.pub) Editor & Desktop Publishing Web App": "OpenPublisher | 免费在线 Microsoft Publisher (.pub) 编辑器与桌面排版网页应用",
+      "Quick Tool & Command Search": "快速工具与命令搜索",
+      "Quick Tool & Command Search (Ctrl+K)": "快速工具与命令搜索 (Ctrl+K)",
+      "Search tools...": "搜索工具..."
     },
     "dashboard": {
       "➕ Insert as New Page (After Target)": "➕ 作为新页面插入（目标页之后）",
@@ -4161,7 +4171,19 @@
       "YTAS": "YTAS",
       "Zen 16-Fold Lotus": "静心 16 重莲花",
       "Zero Server Uploads:": "零服务器上传:",
-      "العربية (Arabic)": "العربية (阿拉伯语)"
+      "العربية (Arabic)": "العربية (阿拉伯语)",
+      "Envelope": "信封",
+      "File & Export": "文件与导出",
+      "Fun Studios": "趣味工作室",
+      "Jump to page": "跳转到页面",
+      "Navigate": "导航",
+      "No matching tools found": "未找到匹配的工具",
+      "Page Sizes": "页面尺寸",
+      "Search tools, studios, page sizes, or pages...": "搜索工具、工作室、页面尺寸或页面...",
+      "Suggested": "推荐",
+      "Tools": "工具",
+      "Try searching for a studio, page size, export, or tool name.": "请尝试搜索工作室、页面尺寸、导出方式或工具名称。",
+      "View & Settings": "视图与设置"
     },
     "extensions_and_tools": {
       "\"Microsoft Print to PDF\"": "“Microsoft Print to PDF”",
@@ -6009,7 +6031,9 @@
       "Zoom": "缩放",
       "Zoom & Pan:": "缩放与平移:",
       "Zoom In": "放大",
-      "Zoom Out": "缩小"
+      "Zoom Out": "缩小",
+      "DL": "DL",
+      "US #10": "US #10"
     },
     "desktop_wrapper": {
       "(Backup)": "(备份)",
